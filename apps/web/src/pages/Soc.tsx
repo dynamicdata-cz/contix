@@ -1,3 +1,4 @@
+import { RegisterCard } from "@/components/registers";
 import { Tabs } from "@/components/ui/tabs";
 /**
  * SOC (v0.51–0.52, ADR-046/047): fronta bezpečnostních alertů z Wazuhu a ručních záznamů – triáž analytikem,
@@ -131,6 +132,7 @@ export function SocPage() {
         <>
           <RulesTab onSuppress={(ruleId, description) => setSuppressing({ ruleId, description })} />
           <TuningCard />
+          <RegisterCard kind="rule_review" />
         </>
       )}
       {tab === "sources" && (

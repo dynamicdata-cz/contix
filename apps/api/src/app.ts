@@ -91,6 +91,7 @@ import { supplierReportRoutes } from "./modules/suppliers/reports";
 import { answerLibraryRoutes, trustQuestionnaireRoutes } from "./modules/trust/questionnaires";
 import { publicTrustRoutes, trustCenterRoutes } from "./modules/trust/center";
 import { ismsRoutes } from "./modules/isms/routes";
+import { registerRoutes } from "./modules/registers/routes";
 import { incidentRoutes } from "./modules/incidents/routes";
 import { auditRoutes } from "./modules/audits/routes";
 import { companyRoutes } from "./modules/companies/routes";
@@ -241,6 +242,8 @@ export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams
     .route("/soc", socPlaybookRoutes(db))
     .route("/soc", socHostRoutes(db))
     .route("/isms", ismsRoutes(db))
+    /** Evidence bez vlastního modulu – Výbor, revize pravidel, klíče, vzdálené přístupy (ADR-207). */
+    .route("/registers", registerRoutes(db))
     .route("/incidents", incidentRoutes(db))
     .route("/audits", auditRoutes(db))
     .route("/companies", companyRoutes(db))

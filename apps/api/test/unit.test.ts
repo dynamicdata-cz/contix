@@ -4223,3 +4223,25 @@ describe("CRA – opravy (v1.107, ADR-201)", () => {
     expect(rec!.references).toEqual([{ type: "FIX", url: "https://fix" }, { type: "WEB", url: "https://w" }]);
   });
 });
+
+describe("evidence bez vlastního modulu (v1.116, ADR-207)", () => {
+  test("registerDue: termíny podle druhu a stavu", async () => {
+    const { registerDue, committeeNextDue, openMeetingActions, registerDataSchema } = await import("@contix/shared");
+    const T = "2026-06-01";
+    const e = (kind: any, status: string, eventDate: string | null, dueDate: string | null, data: Record<string, unknown> = {}) => ({ kind, status, eventDate, dueDate, data });
+    expect(registerDue(e("rule_review", "active", "2026-01-01", "2026-05-01"), T)).toEqual({ date: "2026-05-01", overdue: true, what: "Revidovat pravidlo" });
+    expect(registerDue(e("rule_review", "retired", null, "2026-05-01"), T)).toBeNull();
+    expect(registerDue(e("crypto_key", "active", null, "2026-12-31"), T)).toBeNull();
+    expect(registerDue(e("crypto_key", "active", null, "2026-07-15"), T)?.overdue).toBe(false);
+    expect(registerDue(e("crypto_key", "revoked", null, "2026-01-01"), T)).toBeNull();
+    expect(registerDue(e("remote_access", "requested", "2026-06-10", null), T)?.what).toBe("Rozhodnout o žádosti o vzdálený přístup");
+    expect(registerDue(e("remote_access", "approved", "2026-06-10", "2026-06-20"), T)).toBeNull();
+    expect(registerDue(e("remote_access", "active", "2026-05-01", null), T)?.what).toBe("Doplnit konec platnosti vzdáleného přístupu");
+    expect(committeeNextDue([], T)).toEqual({ date: T, overdue: true, what: "Konat první jednání Výboru" });
+    expect(committeeNextDue([e("committee_meeting", "held", "2025-03-01", null)], T)).toEqual({ date: "2026-03-01", overdue: true, what: "Naplánovat jednání Výboru (alespoň 1× ročně)" });
+    expect(committeeNextDue([e("committee_meeting", "held", "2025-03-01", null), e("committee_meeting", "planned", "2026-07-01", null)], T).overdue).toBe(false);
+    expect(openMeetingActions(e("committee_meeting", "held", null, null, { actions: [{ title: "A", done: true }, { title: "B", done: false }] })).map((a) => a.title)).toEqual(["B"]);
+    expect(registerDataSchema("crypto_key").safeParse({ purpose: "x" }).success).toBe(false);
+    expect(registerDataSchema("remote_access").safeParse({ recorded: true, method: "vpn" }).success).toBe(true);
+  });
+});

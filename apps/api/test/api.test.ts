@@ -12232,6 +12232,52 @@ describe.skipIf(!url)("API (integrace)", () => {
     await admin.json(`/api/admin/users/${me.user.id}`, { method: "PATCH", json: { isActive: false } });
   });
 
+  test("evidence bez vlastního modulu (v1.116): Výbor, revize pravidel, klíče, vzdálené přístupy", async () => {
+    const CO = (await admin.json("/api/companies", { method: "POST", json: { name: "EV Evidence s.r.o." } })).body.id as string;
+    const H = { [COMPANY_HEADER]: CO };
+    // Výbor: konané jednání před více než rokem → povinnost naplánovat další; nesplněný úkol po termínu
+    const m = await admin.json("/api/registers/committee", {
+      method: "POST",
+      headers: H,
+      json: { title: "Jednání Výboru 1/2024", eventDate: "2024-03-01", status: "held", data: { kind: "regular", attendees: "Vedení, manažer KB", actions: [{ title: "Schválit plán zvládání rizik", owner: "Manažer KB", due: "2024-06-30", done: false }] } },
+    });
+    expect([m.status, m.body.kind, m.body.data.actions.length, m.body.due]).toEqual([201, "committee_meeting", 1, null]);
+    // neznámé pole, neplatný stav, cizí funkční místo, aktivum u druhu bez aktiva
+    expect((await admin.json("/api/registers/committee", { method: "POST", headers: H, json: { title: "X", status: "held", data: { foo: 1 } } })).status).toBe(400);
+    expect((await admin.json("/api/registers/committee", { method: "POST", headers: H, json: { title: "X", status: "done" } })).status).toBe(400);
+    expect((await admin.json("/api/registers/committee", { method: "POST", headers: H, json: { title: "X", status: "held", ownerPositionId: ids.posMkb } })).status).toBe(400);
+    expect((await admin.json("/api/registers/committee", { method: "POST", headers: H, json: { title: "X", status: "held", assetId: ids.posMkb } })).status).toBe(400);
+    const team = (await admin.json("/api/notifications/team", { headers: H })).body as any[];
+    const mine = team.filter((o) => o.kind === "committee_meeting");
+    expect(mine.map((o) => o.title).sort()).toEqual(["Schválit plán zvládání rizik", "Výbor pro řízení kybernetické bezpečnosti"]);
+    expect(mine.find((o) => o.key === `committee_meeting:${CO}`).detail).toBe("Naplánovat jednání Výboru (alespoň 1× ročně)");
+    // splněný úkol a naplánované jednání → jen termín plánovaného jednání
+    const up = await admin.json(`/api/registers/committee/${m.body.id}`, { method: "PATCH", headers: H, json: { data: { ...m.body.data, actions: [{ ...m.body.data.actions[0], done: true }] } } });
+    expect(up.body.data.actions[0].done).toBe(true);
+    const next = await admin.json("/api/registers/committee", { method: "POST", headers: H, json: { title: "Jednání Výboru 1/2099", eventDate: "2099-03-01", status: "planned" } });
+    expect(next.body.due).toEqual({ date: "2099-03-01", overdue: false, what: "Konat jednání Výboru" });
+    // revize pravidla po termínu; klíč: kompromitovaný = hned; vzdálený přístup po konci platnosti
+    const r = await admin.json("/api/registers/rules", { method: "POST", headers: H, json: { title: "Brute force SSH", eventDate: "2024-01-10", dueDate: "2024-07-10", status: "changed", data: { ruleRef: "100200", source: "wazuh", reason: "falešná hlášení", approvedBy: "Manažer KB" } } });
+    expect([r.status, r.body.due.overdue]).toEqual([201, true]);
+    expect((await admin.json("/api/registers/rules", { method: "POST", headers: H, json: { title: "X", status: "active", data: { source: "splunk" } } })).status).toBe(400);
+    const asset = await admin.json("/api/assets", { method: "POST", headers: H, json: { name: "EV PLC linka 1", assetType: "server" } });
+    const k = await admin.json("/api/registers/keys", { method: "POST", headers: H, json: { title: "Podpisový klíč faktur", status: "compromised", assetId: asset.body.id, data: { purpose: "signing", algorithm: "ECDSA P-256", keyLength: 256, storage: "hsm" } } });
+    expect([k.status, k.body.assetName, k.body.due.what]).toEqual([201, "EV PLC linka 1", "Zneplatnit a vyměnit kompromitovaný klíč"]);
+    const ra = await admin.json("/api/registers/remote", { method: "POST", headers: H, json: { title: "Servis PLC dodavatelem", eventDate: "2024-05-01", dueDate: "2024-05-02", status: "active", assetId: asset.body.id, data: { person: "Servisní technik dodavatele", method: "jump", recorded: true } } });
+    expect([ra.status, ra.body.due.what]).toEqual([201, "Ukončit vzdálený přístup po skončení platnosti"]);
+    const kinds = ((await admin.json("/api/notifications/team", { headers: H })).body as any[]).map((o) => o.kind);
+    expect(["rule_review", "key_rotation", "remote_access"].every((x) => kinds.includes(x))).toBe(true);
+    // uzavřený záznam nemá termín; jiná společnost záznam nevidí
+    expect((await admin.json(`/api/registers/remote/${ra.body.id}`, { method: "PATCH", headers: H, json: { status: "closed", data: { ...ra.body.data, outcome: "Aktualizace firmware" } } })).body.due).toBeNull();
+    const ROOT = { [COMPANY_HEADER]: "00000000-0000-4000-8000-000000000001" };
+    expect(((await admin.json("/api/registers/remote", { headers: ROOT })).body as any[]).some((x) => x.id === ra.body.id)).toBe(false);
+    expect((await admin.json(`/api/registers/remote/${ra.body.id}`, { method: "DELETE", headers: ROOT })).status).toBe(404);
+    // úklid
+    for (const [p, id] of [["committee", m.body.id], ["committee", next.body.id], ["rules", r.body.id], ["keys", k.body.id], ["remote", ra.body.id]] as const)
+      expect((await admin.req(`/api/registers/${p}/${id}`, { method: "DELETE", headers: H })).status).toBe(204);
+    expect(((await admin.json("/api/registers/committee", { headers: H })).body as any[]).length).toBe(0);
+  });
+
   test("revize: žádná odpověď API ani auditní záznam neobsahuje hash hesla, tajemství ani hash tokenu", async () => {
     expect(secretLeaks).toEqual([]);
     const rows = await db.execute(sql`select action, details::text as d from audit_log where details::text ~ '(passwordHash|tokenHash|[a-zA-Z]+Enc|_enc)"\s*:\s*"'`);

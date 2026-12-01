@@ -1,3 +1,4 @@
+import { RegisterCard } from "@/components/registers";
 import { askConfirm } from "@/components/ui/overlay";
 import { ProcessGuide } from "@/components/processGuide";
 import { useT, lbl, tt } from "@/lib/i18n";
@@ -46,7 +47,7 @@ import { InventoryCard, type AccountPreset, type ComputerPreset } from "./Identi
  * Identity a přístupy (v0.28) – kontroly účtů v AD a Entra ID.
  * ============================================================ */
 
-type Tab = "overview" | "findings" | "accounts" | "computers" | "sod" | "reviews" | "automations" | "sources";
+type Tab = "overview" | "findings" | "accounts" | "computers" | "sod" | "reviews" | "automations" | "sources" | "remote";
 const sevSegments = () => IDENTITY_SEVERITIES.map((s) => ({ key: s, label: lbl(IDENTITY_LABELS.severity[s]), color: SEVERITY_COLOR[s] }));
 const ago = (iso: string | null) => {
   if (!iso) return "nikdy";
@@ -88,6 +89,7 @@ export function IdentityPage() {
             ["sod", t("idn.toxickeKombinace")],
             ["reviews", t("idn.prezkumPristupu")],
             ["automations", t("idn.testyOpatreni")],
+            ["remote", t("idn.remoteTab")],
             ["sources", "Zdroje"],
           ] as [Tab, string][]
         ).map(([k, l]) => (
@@ -119,6 +121,7 @@ export function IdentityPage() {
       {tab === "reviews" && <ReviewsTab sources={ov.data?.sources ?? []} />}
       {tab === "automations" && <AutomationsTab sources={ov.data?.sources ?? []} />}
       {tab === "sources" && <Sources sources={ov.data?.sources ?? []} />}
+      {tab === "remote" && <RegisterCard kind="remote_access" />}
       {accountId && <AccountModal id={accountId} onClose={() => setAccountId(null)} />}
     </>
   );

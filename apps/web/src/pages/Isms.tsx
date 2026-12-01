@@ -1,3 +1,4 @@
+import { RegisterCard } from "@/components/registers";
 import { useFormGuard } from "@/lib/unsaved";
 import { EditActions, FormView } from "@/components/detailView";
 import { ProcessGuide } from "@/components/processGuide";
@@ -186,6 +187,7 @@ export function IsmsReviewPage() {
         )}
       </Card>
 
+      <RegisterCard kind="committee_meeting" />
       <DocumentVersions kind="isms_review" writePerm="isms:write" />
       {editing && <ObjectiveModal objective={editing === "new" ? null : editing} edit={can("isms:write")} onClose={() => setEditing(null)} onDone={refresh} />}
     </>

@@ -188,6 +188,7 @@ export const RELATION_COVERAGE: Record<"assets" | "processes" | "risks" | "contr
     info_assessment_assets: "detail",
     map_placements: "detail",
     net_observations: "elsewhere", // Discovery – sledování segmentů
+    register_entries: "elsewhere", // kryptografické klíče (Certifikáty a klíče) a vzdálené přístupy (Identity a přístupy) – v1.116
     plan_assets: "backlink:plan",
     policy_assets: "detail", // související dokumenty
     process_assets: "detail",

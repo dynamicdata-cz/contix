@@ -579,6 +579,8 @@ import type {
   PersonCertInput,
   LocationInput,
   LocationPatch,
+  RegisterEntryDto,
+  RegisterInput,
 } from "@contix/shared";
 import { tt } from "./i18n";
 
@@ -1684,6 +1686,14 @@ export const api = {
     createObjective: (data: ObjectiveInput) => post<ObjectiveDto>("/isms/objectives", data),
     updateObjective: (id: string, data: Partial<ObjectiveInput>) => patch<ObjectiveDto>(`/isms/objectives/${id}`, data),
     removeObjective: (id: string) => del(`/isms/objectives/${id}`),
+  },
+
+  /** Evidence bez vlastního modulu (ADR-207) – cesta druhu z REGISTER_SPEC. */
+  registers: {
+    list: (path: string) => request<RegisterEntryDto[]>(`/registers/${path}`),
+    create: (path: string, data: RegisterInput) => post<RegisterEntryDto>(`/registers/${path}`, data),
+    update: (path: string, id: string, data: Partial<RegisterInput>) => patch<RegisterEntryDto>(`/registers/${path}/${id}`, data),
+    remove: (path: string, id: string) => del(`/registers/${path}/${id}`),
   },
 
   incidents: {

@@ -2,6 +2,16 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.116.0
+
+Evidence, které dosud chyběly – Mapa evidencí v konsolidované dokumentaci 409 je teď celá v CONTIXu.
+
+- **Výbor pro řízení kybernetické bezpečnosti** (Řízení ISMS): jednání s účastníky, programem, projednanými podklady, rozhodnutími, záznamem a úkoly (odpovědnost, termín). Ve frontě práce je termín příštího jednání (alespoň 1× ročně, § 4 odst. 3) a nesplněné úkoly.
+- **Revize detekčních a korelačních pravidel** (SOC → Pravidla): pravidlo / signatura, systém, změna, důvod, kdo provedl a schválil, termín příští revize (§ 21 odst. 3, § 23 odst. 2).
+- **Kryptografické klíče** (Certifikáty a TLS): klíče mimo TLS certifikáty – účel, algoritmus, délka, uložení (HSM, trezor, KMS…), ochrana, výjimky a termín výměny; upozornění 60 dní předem, kompromitovaný klíč hned (§ 25).
+- **Vzdálené přístupy a servisní zásahy** (Identity a přístupy → Vzdálené přístupy): kdo, kam, proč, jak a do kdy, schválení, nahrávání relace a výsledek; upozornění na nevyřízenou žádost a přístup po konci platnosti (§ 27, § 18).
+- Záznamy vlastní funkční místo (předání při změně místa) a jsou v auditním logu.
+
 ## 1.115.3
 
 - **Rack a síťová zásuvka bez síťových údajů**: formulář i detail racku (a síťové zásuvky) ukazují jen „Fyzické údaje“ – výrobce, model a sériové číslo; hostname, FQDN, IP a MAC adresy, OS, bezpečnostní zóna a „Dosažitelné z internetu“ se u nich už nezobrazují.

@@ -56,6 +56,11 @@ export const OBLIGATION_KINDS = [
   "premise_revision",
   // v1.112: požadovaná kvalifikace pracovníků dodavatele (chybí / končí platnost)
   "supplier_qualification",
+  // v1.116 (ADR-207): evidence bez vlastního modulu
+  "committee_meeting",
+  "rule_review",
+  "key_rotation",
+  "remote_access",
 ] as const;
 export type ObligationKind = (typeof OBLIGATION_KINDS)[number];
 
@@ -101,6 +106,10 @@ export const OBLIGATION_LABELS: Record<ObligationKind, string> = {
   person_cert: "Platnost certifikátu osoby",
   premise_revision: "Revize fyzické bezpečnosti lokality",
   supplier_qualification: "Kvalifikace pracovníků dodavatele",
+  committee_meeting: "Jednání Výboru pro řízení KB",
+  rule_review: "Revize detekčního pravidla",
+  key_rotation: "Výměna kryptografického klíče",
+  remote_access: "Vzdálený přístup",
   processing_review: "Přezkum činnosti zpracování (GDPR)",
   ai_review: "Přezkum AI systému a FRIA (AI Act)",
   cra_report: "Hlášení zranitelnosti / incidentu produktu (CRA čl. 14)",

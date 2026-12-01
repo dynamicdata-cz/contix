@@ -677,7 +677,7 @@ test("SOC: ruční alert, převzetí, playbook, ATT&CK, eskalace na incident", a
   await expect(page.getByRole("button", { name: /Získání přihlašovacích údajů/ })).toBeVisible();
   await page.getByRole("button", { name: "Ruční alert" }).click();
   const dlg = page.getByRole("dialog", { name: "Ruční alert" });
-  await dlg.getByLabel("Název").fill("E2E hádání hesel na VPN");
+  await dlg.getByLabel("Název", { exact: true }).fill("E2E hádání hesel na VPN");
   await dlg.getByLabel("Závažnost").selectOption("high");
   await dlg.getByLabel("Techniky MITRE ATT&CK").fill("T1110, X9");
   await expect(dlg.getByText("Neplatné ID techniky: X9")).toBeVisible();
@@ -727,7 +727,7 @@ test("SOC II: případ z vybraných alertů, lhůty, potlačení, ladění pravi
   await page.getByRole("checkbox", { name: "Vybrat alert E2E nový administrátorský účet" }).check();
   await page.getByRole("button", { name: "Do případu (2)" }).click();
   const dlg = page.getByRole("dialog", { name: "Nový případ" });
-  await dlg.getByLabel("Název").fill("E2E zneužití účtu");
+  await dlg.getByLabel("Název", { exact: true }).fill("E2E zneužití účtu");
   await dlg.getByRole("button", { name: "Založit případ" }).click();
   await expect(page.getByRole("heading", { name: /SOC-\d+ E2E zneužití účtu/ })).toBeVisible();
   await expect(page.getByText("Ruční případ")).toBeVisible();
@@ -821,7 +821,7 @@ test("SOC V: zdroj alertů s tokenem a nahlášení phishingu zaměstnancem", as
   await expect(page.getByRole("tab", { name: "Zdroje" })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("button", { name: "Nový zdroj" }).click();
   const dlg = page.getByRole("dialog", { name: "Nový zdroj" });
-  await dlg.getByLabel("Název").fill("E2E Suricata");
+  await dlg.getByLabel("Název", { exact: true }).fill("E2E Suricata");
   await dlg.getByLabel("Formát").selectOption("suricata");
   await dlg.getByRole("button", { name: "Založit a zobrazit token" }).click();
   const tk = page.getByRole("dialog", { name: "Token zdroje E2E Suricata" });
@@ -889,7 +889,7 @@ test("SOC XI: playbook organizace a úkoly týmu z kroků alertu", async () => {
   await page.goto("/soc?tab=playbooks");
   await page.getByRole("listitem").filter({ hasText: "Útok hádáním hesel" }).getByRole("button", { name: "Přizpůsobit" }).click();
   const dlg = page.getByRole("dialog", { name: "Nový playbook" });
-  await dlg.getByLabel("Název").fill("E2E hesla – postup organizace");
+  await dlg.getByLabel("Název", { exact: true }).fill("E2E hesla – postup organizace");
   await dlg.getByLabel("Lhůta kroku 1 v hodinách").fill("4");
   await dlg.getByRole("button", { name: "Uložit" }).click();
   await expect(page.getByTestId("soc-playbooks")).toContainText("E2E hesla – postup organizace");
@@ -927,7 +927,7 @@ test("SOC XIII: zdroj Elastic Security se stahováním – nastavení, stažení
   await page.goto("/soc?tab=sources");
   await page.getByRole("button", { name: "Nový zdroj" }).click();
   const dlg = page.getByRole("dialog", { name: "Nový zdroj" });
-  await dlg.getByLabel("Název").fill("E2E Elastic");
+  await dlg.getByLabel("Název", { exact: true }).fill("E2E Elastic");
   await dlg.getByLabel("Formát").selectOption("elastic");
   const pf = dlg.getByTestId("soc-pull-fields");
   await pf.getByLabel("Adresa Elasticsearch").fill("http://127.0.0.1:9");
@@ -1843,7 +1843,7 @@ test("znalostní báze: nový článek, náhled, zveřejnění, hledání Ctrl+K
   await page.goto("/knowledge");
   await expect(page.getByRole("heading", { name: "Znalostní báze", level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "Nový článek" }).click();
-  await page.getByLabel("Název").fill("E2E runbook phishing");
+  await page.getByLabel("Název", { exact: true }).fill("E2E runbook phishing");
   await page.getByLabel("Štítky").fill("SOC, phishing");
   await page.getByLabel("Stav").selectOption("published");
   await page.getByLabel("Obsah").fill("## Postup\nOvěřte odesílatele a **zablokujte** doménu.");
@@ -1893,7 +1893,7 @@ test("mapy a půdorysy: nahrání, umístění aktiva, semafor (v1.25)", async (
   await page.getByRole("button", { name: "Nahrát mapu" }).click();
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
   await page.locator('input[type="file"]').setInputFiles({ name: "patro.png", mimeType: "image/png", buffer: png });
-  await page.getByLabel("Název").fill("E2E 1. NP");
+  await page.getByLabel("Název", { exact: true }).fill("E2E 1. NP");
   await page.getByLabel("Budova").fill("E2E budova");
   await page.getByRole("button", { name: "Uložit" }).click();
   await expect(page.getByRole("heading", { name: "E2E 1. NP" })).toBeVisible();
@@ -2202,7 +2202,7 @@ test("žádosti o přístup: import osob, žádost, vyřízení (v1.26)", async 
   await page.getByRole("tab", { name: "Role", exact: true }).click();
   await page.getByRole("button", { name: "Nová role" }).click();
   let rd = page.getByRole("dialog");
-  await rd.getByLabel("Název").fill("E2E Technik");
+  await rd.getByLabel("Název", { exact: true }).fill("E2E Technik");
   await rd.getByLabel("Útvar").fill("IT");
   await expect(rd.getByText(/Odpovídá 2 osoby/)).toBeVisible();
   await rd.getByText("E2E VPN").click();
@@ -2244,7 +2244,7 @@ test("projekty: založení ze šablony, dokument odkazem, fáze (v1.31)", async 
   await expect(page.getByRole("heading", { name: "Projekty", level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "Nový projekt" }).click();
   const dlg = page.getByRole("dialog");
-  await dlg.getByLabel("Název").fill("E2E zavedení MFA");
+  await dlg.getByLabel("Název", { exact: true }).fill("E2E zavedení MFA");
   await dlg.getByLabel("Šablona (fáze a dokumenty)").selectOption("security");
   await dlg.getByRole("button", { name: "Založit" }).click();
   await expect(page.getByRole("heading", { name: "E2E zavedení MFA", level: 1 })).toBeVisible();
@@ -2838,6 +2838,28 @@ test("mobil a přístupnost: bez vodorovného posunu stránky, ovládací prvky 
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   expect(problems, problems.join("\n")).toEqual([]);
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
+test("evidence Výboru a vzdálených přístupů (v1.116)", async () => {
+  await page.goto("/isms");
+  const card = page.getByTestId("register-committee_meeting");
+  await card.getByRole("button", { name: "Záznam" }).click();
+  const dlg = page.getByRole("dialog");
+  await dlg.getByLabel("Název", { exact: true }).fill("E2E jednání Výboru");
+  await dlg.getByLabel("Datum jednání").fill("2026-03-02");
+  await dlg.getByLabel("Stav").selectOption("held");
+  await dlg.getByRole("button", { name: "Úkol" }).click();
+  await dlg.getByPlaceholder("Úkol").fill("E2E schválit plán");
+  await dlg.getByRole("button", { name: "Uložit" }).click();
+  await expect(card.getByRole("row", { name: /E2E jednání Výboru/ })).toBeVisible();
+  await page.goto("/identity?tab=remote");
+  const rc = page.getByTestId("register-remote_access");
+  await rc.getByRole("button", { name: "Záznam" }).click();
+  await page.getByRole("dialog").getByLabel("Název", { exact: true }).fill("E2E servis PLC");
+  await page.getByRole("dialog").getByLabel("Způsob přístupu").selectOption("jump");
+  await page.getByRole("dialog").getByRole("button", { name: "Uložit" }).click();
+  await expect(rc.getByRole("row", { name: /E2E servis PLC/ })).toBeVisible();
   expect(errors, errors.join("\n")).toEqual([]);
 });
 

@@ -116,3 +116,4 @@ export * from "./zones";
 export * from "./calendar";
 export * from "./locations";
 export * from "./personCerts";
+export * from "./registers";

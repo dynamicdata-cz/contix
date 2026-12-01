@@ -16,7 +16,7 @@ import { orgUnits, positionHolders, positions, users } from "../../db/schema";
  * Čte se a předává jen to, k čemu má uživatel oprávnění ve společnosti místa (a modul je zapnutý).
  * ============================================================ */
 
-type Def = { table: string; col: string; label: string; link: string; read: Permission; write: Permission; module: string };
+type Def = { table: string; col: string; label: string; link: string; read: Permission; write: Permission; module: string; filter?: string };
 const code = (c = "x.code", n = "x.name") => `coalesce(${c} || ' ', '') || ${n}`;
 export const USAGE: Record<PositionUsageKind, Def> = {
   process: { table: "processes", col: "owner_position_id", label: code(), link: "'/processes/' || x.id", read: "processes:read", write: "processes:write", module: "processes" },
@@ -47,6 +47,10 @@ export const USAGE: Record<PositionUsageKind, Def> = {
   training: { table: "training_courses", col: "owner_position_id", label: code("x.code", "x.title"), link: "'/awareness/' || x.id", read: "awareness:read", write: "awareness:write", module: "awareness" },
   access_review: { table: "access_reviews", col: "reviewer_position_id", label: "x.name", link: "'/identity/reviews/' || x.id", read: "identity:read", write: "identity:write", module: "identity" },
   nukib_registration: { table: "regulation_registrations", col: "responsible_position_id", label: "'Ohlášení NÚKIB – ' || coalesce((select c.name from companies c where c.id = x.company_id), '')", link: "'/admin/companies'", read: "admin:settings", write: "admin:settings", module: "organization" },
+  register_committee: { table: "register_entries", col: "owner_position_id", label: code("x.code", "x.title"), link: "'/isms'", read: "isms:read", write: "isms:write", module: "isms", filter: "kind = 'committee_meeting'" },
+  register_rule: { table: "register_entries", col: "owner_position_id", label: code("x.code", "x.title"), link: "'/soc?tab=rules'", read: "soc:read", write: "soc:write", module: "soc", filter: "kind = 'rule_review'" },
+  register_key: { table: "register_entries", col: "owner_position_id", label: code("x.code", "x.title"), link: "'/assets/certificates'", read: "assets:read", write: "assets:write", module: "assets", filter: "kind = 'crypto_key'" },
+  register_remote: { table: "register_entries", col: "owner_position_id", label: code("x.code", "x.title"), link: "'/identity?tab=remote'", read: "identity:read", write: "identity:write", module: "identity", filter: "kind = 'remote_access'" },
   cycle: { table: "assessment_cycles", col: "leader_position_id", label: "x.title", link: "'/cycles/' || x.id", read: "risks:read", write: "risks:write", module: "risks" },
 };
 /** legal_watch nemá vlastní id – klíčem je act_id. */
@@ -71,7 +75,7 @@ export function positionRoutes(db: Db) {
         const d = USAGE[kind];
         if (!mods.has(d.module) || !hasPermIn(c, d.read, p.companyId)) continue;
         const rows = (await db.execute<{ id: string; label: string; link: string; n: number }>(
-          sql.raw(`select ${idExpr(kind)}::text as id, (${d.label})::text as label, (${d.link})::text as link, count(*) over ()::int as n from ${d.table} x where x.${d.col} = '${p.id}'::uuid order by 2 limit 200`),
+          sql.raw(`select ${idExpr(kind)}::text as id, (${d.label})::text as label, (${d.link})::text as link, count(*) over ()::int as n from ${d.table} x where x.${d.col} = '${p.id}'::uuid${d.filter ? ` and ${d.filter}` : ""} order by 2 limit 200`),
         )) as unknown as { id: string; label: string; link: string; n: number }[];
         if (rows.length) groups.push({ kind, items: rows.map(({ id, label, link }) => ({ id, label, link })), total: rows[0]!.n, canHandover: hasPermIn(c, d.write, p.companyId) });
       }
@@ -100,7 +104,7 @@ export function positionRoutes(db: Db) {
       await db.transaction(async (tx) => {
         for (const k of v.kinds) {
           const d = USAGE[k];
-          const r = (await tx.execute(sql.raw(`update ${d.table} set ${d.col} = '${dst.id}'::uuid where ${d.col} = '${src.id}'::uuid`))) as unknown as { count?: number };
+          const r = (await tx.execute(sql.raw(`update ${d.table} set ${d.col} = '${dst.id}'::uuid where ${d.col} = '${src.id}'::uuid${d.filter ? ` and ${d.filter}` : ""}`))) as unknown as { count?: number };
           moved[k] = Number(r.count ?? 0);
         }
       });

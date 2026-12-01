@@ -1,3 +1,4 @@
+import { RegisterCard } from "@/components/registers";
 import { askConfirm } from "@/components/ui/overlay";
 /** Inventář certifikátů a TLS (ADR-070): koncové body, platnost, řetězec, klíč, podpis, zastaralé protokoly. */
 import { Badge, Button, Card, CardHeader, Checkbox, EmptyState, ErrorBox, Field, Input, Modal, PageHeader, type Tone, Kpi as UiKpi } from "@/components/ui";
@@ -155,6 +156,7 @@ export function CertificatesPage() {
           <PolicyCard policy={d.policy} />
         </>
       )}
+      <RegisterCard kind="crypto_key" />
       {adding && <AddModal onClose={() => setAdding(false)} />}
       {suggest && <SuggestModal onClose={() => setSuggest(false)} />}
     </>

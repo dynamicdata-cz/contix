@@ -33,6 +33,8 @@ import { riskBaseline, riskTriggers } from "../risks/triggers";
 import { loadExceptions } from "../exceptions/service";
 import { CS_T } from "../i18n/service";
 import { socSlaItems } from "../soc/service";
+import { registerEntriesOf } from "../registers/routes";
+import { REGISTER_KINDS, REGISTER_LINKS, REGISTER_SPEC, committeeNextDue, openMeetingActions } from "@contix/shared";
 
 /* ============================================================
  * Sběr povinností s termíny z celé evidence. Nic se nepersistuje –
@@ -71,7 +73,10 @@ export function kindsForModules(enabled: string[]): Set<ObligationKind> {
   k.add("nukib_notice");
   if (m.has("risks")) k.add("risk_action").add("risk_review").add("risk_trigger");
   if (m.has("audits")) k.add("finding").add("audit").add("audit_request");
-  if (m.has("isms")) k.add("isms_review").add("change");
+  if (m.has("isms")) k.add("isms_review").add("change").add("committee_meeting");
+  if (m.has("soc")) k.add("rule_review");
+  if (m.has("assets")) k.add("key_rotation");
+  if (m.has("identity")) k.add("remote_access");
   if (m.has("policies")) k.add("policy_review").add("doc_approval").add("doc_retention");
   if (m.has("continuity")) k.add("plan_test").add("exercise");
   if (m.has("assets")) k.add("cert_expiry").add("premise_revision");
@@ -878,6 +883,42 @@ export async function collectObligations(db: Db, o: CollectOptions): Promise<Obl
             ...owner(null),
           });
     }
+
+  // evidence bez vlastního modulu (v1.116, ADR-207): Výbor, revize pravidel, klíče, vzdálené přístupy
+  {
+    const today = now.toISOString().slice(0, 10);
+    const KIND_OF = { committee_meeting: "committee_meeting", rule_review: "rule_review", crypto_key: "key_rotation", remote_access: "remote_access" } as const;
+    for (const rk of REGISTER_KINDS) {
+      const ok = KIND_OF[rk];
+      if (!want(ok)) continue;
+      const spec = REGISTER_SPEC[rk];
+      const link = REGISTER_LINKS[rk];
+      const entries = await registerEntriesOf(db, rk, o.companyIds);
+      for (const e of entries)
+        if (e.due)
+          push({
+            key: `${ok}:${e.id}`,
+            kind: ok,
+            title: `${e.code ? `${e.code} ` : ""}${e.title}`,
+            detail: t.lbl(e.due.what),
+            companyId: e.companyId,
+            due: e.due.date,
+            link,
+            ...owner(e.ownerPositionId),
+          });
+      if (rk === "committee_meeting") {
+        // jen společnosti, které evidenci Výboru vedou (Výbor je povinný jen v režimu vyšších povinností)
+        for (const companyId of new Set(entries.map((e) => e.companyId))) {
+          const next = committeeNextDue(entries.filter((e) => e.companyId === companyId), today);
+          push({ key: `committee_meeting:${companyId}`, kind: ok, title: t.lbl(spec.title), detail: t.lbl(next.what), companyId, due: next.date, link, ...owner(null) });
+        }
+        for (const e of entries)
+          for (const [i, a] of openMeetingActions(e).entries())
+            if (a.due)
+              push({ key: `committee_meeting:${e.id}:${i}`, kind: ok, title: a.title, detail: `${e.title}${a.owner ? ` – ${a.owner}` : ""}`, companyId: e.companyId, due: a.due, link, ...owner(e.ownerPositionId) });
+      }
+    }
+  }
 
   // další krok postupu u průvodců s garantem (v1.44, ADR-141)
   if (want("guide_step")) for (const x of await guideStepObligations(db, o.companyIds, t)) out.push(x);

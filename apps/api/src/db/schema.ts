@@ -2280,6 +2280,28 @@ export const ismsObjectives = pgTable("isms_objectives", {
   ...timestamps,
 });
 
+/* ============ Evidence bez vlastního modulu (v1.116, ADR-207): Výbor, revize pravidel, klíče, vzdálené přístupy ============ */
+
+export const registerEntries = pgTable(
+  "register_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyRef(),
+    kind: varchar("kind", { length: 40 }).notNull(),
+    code: varchar("code", { length: 50 }),
+    title: varchar("title", { length: 300 }).notNull(),
+    eventDate: date("event_date"),
+    dueDate: date("due_date"),
+    status: varchar("status", { length: 30 }).notNull(),
+    ownerPositionId: uuid("owner_position_id").references(() => positions.id, { onDelete: "set null" }),
+    assetId: uuid("asset_id").references(() => assets.id, { onDelete: "set null" }),
+    data: jsonb("data").$type<Record<string, unknown>>().notNull().default({}),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [index("register_entries_company_kind_idx").on(t.companyId, t.kind)],
+);
+
 /* ============ Incidenty (§ 14 vyhl. 409, § 15–16 zákona) ============ */
 
 export const incidentKindEnum = pgEnum("incident_kind", INCIDENT_KINDS);

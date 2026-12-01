@@ -125,6 +125,10 @@ export const POSITION_USAGE_KINDS = [
   "access_review",
   "cycle",
   "nukib_registration",
+  "register_committee",
+  "register_rule",
+  "register_key",
+  "register_remote",
 ] as const;
 export type PositionUsageKind = (typeof POSITION_USAGE_KINDS)[number];
 export const POSITION_USAGE_LABELS: Record<PositionUsageKind, string> = {
@@ -140,6 +144,10 @@ export const POSITION_USAGE_LABELS: Record<PositionUsageKind, string> = {
   incident: "Řešení incidentů",
   change: "Změny",
   isms_objective: "Cíle ISMS",
+  register_committee: "Jednání Výboru pro řízení KB",
+  register_rule: "Revize detekčních pravidel",
+  register_key: "Kryptografické klíče",
+  register_remote: "Vzdálené přístupy",
   audit_auditor: "Auditor",
   audit_finding: "Nápravná opatření z auditů",
   audit_request: "Požadavky auditora na podklady",
