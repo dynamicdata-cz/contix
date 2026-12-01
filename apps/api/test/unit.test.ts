@@ -4270,3 +4270,16 @@ describe("témata povědomí (v1.118, ADR-209)", () => {
     expect(cov.filter((x) => x.courses.length).map((x) => x.key)).toEqual(["e", "j"]);
   });
 });
+
+describe("mapa evidencí (v1.119, ADR-210)", () => {
+  test("evidenceState", async () => {
+    const { evidenceState, EVIDENCE_MAP, EVIDENCE_KEYS } = await import("@contix/shared");
+    expect(EVIDENCE_MAP.map((d) => d.key)).toEqual([...EVIDENCE_KEYS]);
+    const now = new Date("2026-12-01T00:00:00Z");
+    expect(evidenceState({ maxAgeMonths: 12 }, 0, null, now)).toBe("empty");
+    expect(evidenceState({ maxAgeMonths: 12 }, 3, "2026-01-01T00:00:00Z", now)).toBe("ok");
+    expect(evidenceState({ maxAgeMonths: 12 }, 3, "2025-11-01T00:00:00Z", now)).toBe("stale");
+    expect(evidenceState({ maxAgeMonths: null }, 3, "2020-01-01T00:00:00Z", now)).toBe("ok");
+    expect(evidenceState({ maxAgeMonths: 12 }, 3, null, now, false)).toBe("off");
+  });
+});

@@ -22,6 +22,10 @@ import { currentUser, hasPerm, requireModule, requirePerm } from "../../auth/mid
 import { audit, getSettings, type AppEnv } from "../../auth/service";
 import { profilesByCompany, assertScope, inScope, riskPolicies, scopeOf, settingsFor, targetCompany, visibleIds } from "../../auth/scope";
 import type { Db } from "../../db/client";
+import { evidenceMap, evidenceMapHtml } from "./evidenceMap";
+import { docxResponse, htmlToDocx } from "../documents/docx";
+import { printPage } from "../documents/render";
+import { tFor } from "../i18n/service";
 import {
   assets,
   changeAssets,
@@ -222,6 +226,13 @@ export function ismsRoutes(db: Db) {
     assertScope(c, o?.companyId, "Cíl nenalezen");
   }
 
+  async function evidenceMapPrint(c: Ctx) {
+    const t = await tFor(db, c);
+    const rows = await evidenceMap(db, scopeOf(c).ids, (await getSettings(db)).enabledModules);
+    const org = (await settingsFor(db, c)).organizationName;
+    return { ...evidenceMapHtml(rows, t, org), org, locale: t.locale };
+  }
+
   const ListQuery = z.object({
     q: z.string().optional(),
     status: z.enum(["open", "all", "significant"]).optional(),
@@ -252,6 +263,18 @@ export function ismsRoutes(db: Db) {
           changes: { open: open.length, significantOpen: open.filter((x) => x.significant).length, withGaps: list.filter((x) => x.gaps.length).length },
         };
         return c.json(out);
+      })
+
+      /* ---------- mapa evidencí (v1.119, ADR-210) ---------- */
+      .get("/evidence-map", requirePerm("isms:read"), async (c) => c.json(await evidenceMap(db, scopeOf(c).ids, (await getSettings(db)).enabledModules)))
+      .get("/evidence-map.html", requirePerm("isms:read"), async (c) => {
+        const r = await evidenceMapPrint(c);
+        return c.html(printPage(r.title, r.body, r.locale), 200, { "cache-control": "private, no-store" });
+      })
+      .get("/evidence-map.docx", requirePerm("isms:read"), async (c) => {
+        const r = await evidenceMapPrint(c);
+        await audit(db, { c, user: currentUser(c), action: "isms.evidence_map_exported", entityType: "isms", details: { format: "docx" } });
+        return docxResponse(await htmlToDocx(printPage(r.title, r.body, r.locale), { title: r.title, headerLine: r.org, landscape: true }), `${r.title}.docx`);
       })
 
       /** Kritéria pro určení významných změn stanovená organizací (§ 11 odst. 1 písm. a). */

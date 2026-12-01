@@ -2,6 +2,13 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.119.0
+
+Mapa evidencí přímo v CONTIXu.
+
+- **Řízení ISMS → Mapa evidencí**: 26 povinných evidencí vyhlášky 409 a ISO 27001 (role, Výbor, aktiva, rizika, dodavatelé, školení, incidenty, testy kontinuity, zóny, zdroje logů, klíče, vzdálené přístupy…) s počtem záznamů, poslední změnou a stavem – vedená, prázdná, neaktualizovaná, modul vypnutý. Proklik do evidence.
+- **Tisk a Word** – podklad pro auditora; odpovídá dokumentu EVD-00 konsolidované dokumentace.
+
 ## 1.118.0
 
 Témata bezpečnostního povědomí podle vyhlášky.

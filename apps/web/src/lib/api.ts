@@ -581,6 +581,7 @@ import type {
   LocationPatch,
   RegisterEntryDto,
   AnnexTopicsDto,
+  EvidenceRowDto,
   RegisterInput,
 } from "@contix/shared";
 import { tt } from "./i18n";
@@ -1678,6 +1679,7 @@ export const api = {
   isms: {
     overview: () => request<IsmsOverviewDto>("/isms/overview"),
     criteria: () => request<string[]>("/isms/criteria"),
+    evidenceMap: () => request<EvidenceRowDto[]>("/isms/evidence-map"),
     changes: (q: { q?: string; status?: "open" | "all" | "significant"; from?: string; to?: string } = {}) => request<ChangeListItem[]>(`/isms/changes?${qs(q)}`),
     change: (id: string) => request<ChangeDetail>(`/isms/changes/${id}`),
     createChange: (data: ChangeInput) => post<ChangeDetail>("/isms/changes", data),

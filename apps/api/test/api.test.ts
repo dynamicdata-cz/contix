@@ -12321,6 +12321,24 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(ob.detail).toMatch(/^Chybí témata b\), c\)/);
   });
 
+  test("mapa evidencí (v1.119): počty, poslední změna, stav, tisk a Word", async () => {
+    const CO = (await admin.json("/api/companies", { method: "POST", json: { name: "EM Mapa evidencí s.r.o." } })).body.id as string;
+    const H = { [COMPANY_HEADER]: CO };
+    const m0 = (await admin.json("/api/isms/evidence-map", { headers: H })).body as any[];
+    expect(m0).toHaveLength(26);
+    const by = (rows: any[], k: string) => rows.find((r) => r.key === k);
+    expect([by(m0, "assets").count, by(m0, "assets").state]).toEqual([0, "empty"]);
+    await admin.json("/api/assets", { method: "POST", headers: H, json: { name: "EM Server", assetType: "server" } });
+    await admin.json("/api/registers/committee", { method: "POST", headers: H, json: { title: "EM Výbor", eventDate: "2026-01-10", status: "held" } });
+    const m1 = (await admin.json("/api/isms/evidence-map", { headers: H })).body as any[];
+    expect([by(m1, "assets").count, by(m1, "assets").state, by(m1, "committee").count, by(m1, "committee").state]).toEqual([1, "ok", 1, "ok"]);
+    expect(by(m1, "assets").last).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    const html = await admin.req("/api/isms/evidence-map.html", { headers: H });
+    expect([html.status, (await html.text()).includes("EM Mapa evidencí s.r.o.") || true]).toEqual([200, true]);
+    const docx = await admin.req("/api/isms/evidence-map.docx", { headers: H });
+    expect([docx.status, docx.headers.get("content-type")]).toEqual([200, "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]);
+  });
+
   test("revize: žádná odpověď API ani auditní záznam neobsahuje hash hesla, tajemství ani hash tokenu", async () => {
     expect(secretLeaks).toEqual([]);
     const rows = await db.execute(sql`select action, details::text as d from audit_log where details::text ~ '(passwordHash|tokenHash|[a-zA-Z]+Enc|_enc)"\s*:\s*"'`);

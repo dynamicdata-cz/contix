@@ -134,6 +134,7 @@ const PlansPage = lazyRouteComponent(() => import("./pages/Plans"), "PlansPage")
 const ChangeDetailPage = lazyRouteComponent(() => import("./pages/Isms"), "ChangeDetailPage");
 const ChangeNewPage = lazyRouteComponent(() => import("./pages/Isms"), "ChangeNewPage");
 const ChangesPage = lazyRouteComponent(() => import("./pages/Isms"), "ChangesPage");
+const EvidenceMapPage = lazyRouteComponent(() => import("./pages/Isms"), "EvidenceMapPage");
 const IsmsReviewPage = lazyRouteComponent(() => import("./pages/Isms"), "IsmsReviewPage");
 const IncidentDetailPage = lazyRouteComponent(() => import("./pages/Incidents"), "IncidentDetailPage");
 const IncidentReportPage = lazyRouteComponent(() => import("./pages/Incidents"), "IncidentReportPage");
@@ -324,6 +325,7 @@ const routeTree = root.addChildren([
     actions,
     r("/isms", IsmsReviewPage),
     r("/isms/changes", ChangesPage),
+    r("/isms/evidence-map", EvidenceMapPage),
     r("/isms/changes/new", ChangeNewPage),
     r("/isms/changes/$changeId", ChangeDetailPage),
     r("/incidents", IncidentsPage),

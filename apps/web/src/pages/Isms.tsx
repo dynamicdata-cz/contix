@@ -32,6 +32,8 @@ import { withLegalRefs, CHANGE_DECISIONS,
   type ObjectiveInput,
   type ObjectiveStatus,
   type RiskLevel,
+  EVIDENCE_STATE_LABELS,
+  type EvidenceState,
 } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
@@ -49,7 +51,7 @@ const changeTone: Record<ChangeStatus, Tone> = {
 };
 const objTone: Record<ObjectiveStatus, Tone> = { not_evaluated: "slate", met: "green", partially_met: "amber", not_met: "red", cancelled: "slate" };
 
-export function IsmsTabs({ active }: { active: "review" | "changes" }) {
+export function IsmsTabs({ active }: { active: "review" | "changes" | "evidence" }) {
   const t = useT();
   const tab = (on: boolean) => cn("-mb-px border-b-2 px-3 py-2 text-sm font-medium", on ? "border-brand-600 text-brand-700" : "border-transparent text-slate-500 hover:text-slate-800");
   return (
@@ -59,6 +61,9 @@ export function IsmsTabs({ active }: { active: "review" | "changes" }) {
       </Link>
       <Link to="/isms/changes" className={tab(active === "changes")}>
         {t("isms.rizeniZmen")}
+      </Link>
+      <Link to="/isms/evidence-map" className={tab(active === "evidence")}>
+        {t("evm.tab")}
       </Link>
     </div>
   );
@@ -814,5 +819,78 @@ function ChangeEditor({ ch }: { ch: ChangeDetail | null }) {
       </FormView>
       {ch && <TasksCard kind="change" id={ch.id} className="mt-6" />}
     </div>
+  );
+}
+
+/* ================= Mapa evidencí (v1.119, ADR-210) ================= */
+
+const evmTone: Record<EvidenceState, Tone> = { ok: "green", empty: "red", stale: "amber", off: "slate" };
+
+export function EvidenceMapPage() {
+  const t = useT();
+  const q = useQuery({ queryKey: ["isms", "evidence-map"], queryFn: api.isms.evidenceMap });
+  const rows = q.data ?? [];
+  const n = (s: EvidenceState) => rows.filter((r) => r.state === s).length;
+  return (
+    <>
+      <PageHeader
+        title={t("isms.rizeniIsms")}
+        subtitle={t("evm.sub")}
+        actions={
+          <div className="flex gap-2">
+            <a href="/api/isms/evidence-map.html" target="_blank" rel="noopener">
+              <Button variant="secondary">{t("evm.print")}</Button>
+            </a>
+            <a href="/api/isms/evidence-map.docx">
+              <Button variant="secondary">{t("evm.word")}</Button>
+            </a>
+          </div>
+        }
+      />
+      <IsmsTabs active="evidence" />
+      <ErrorBox error={q.error} />
+      {q.data && (
+        <Card className="overflow-hidden" data-testid="evidence-map">
+          <CardHeader title={t("evm.title")} subtitle={t("evm.summary", { ok: n("ok"), total: rows.filter((r) => r.state !== "off").length, empty: n("empty"), stale: n("stale") })} />
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-5 py-2">{t("evm.col.evidence")}</th>
+                  <th className="px-3 py-2">{t("evm.col.legal")}</th>
+                  <th className="px-3 py-2">{t("evm.col.where")}</th>
+                  <th className="px-3 py-2 text-right">{t("evm.col.count")}</th>
+                  <th className="px-3 py-2">{t("evm.col.last")}</th>
+                  <th className="px-3 py-2">{t("evm.col.state")}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {rows.map((r) => (
+                  <tr key={r.key} className={cn("hover:bg-slate-50", r.state === "off" && "text-slate-400")}>
+                    <td className="px-5 py-2.5 font-medium">{t.lbl(r.title)}</td>
+                    <td className="px-3 py-2.5 text-xs text-slate-600">{r.legal}</td>
+                    <td className="px-3 py-2.5 text-xs">
+                      {r.state === "off" ? (
+                        t.lbl(r.where)
+                      ) : (
+                        <a href={r.link} className="text-brand-700 hover:underline">
+                          {t.lbl(r.where)}
+                        </a>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">{r.count}</td>
+                    <td className="px-3 py-2.5 text-slate-600">{r.last ? fmtDay(r.last.slice(0, 10)) : "—"}</td>
+                    <td className="px-3 py-2.5">
+                      <Badge tone={evmTone[r.state]}>{t.lbl(EVIDENCE_STATE_LABELS[r.state])}</Badge>
+                      {r.state === "stale" && r.maxAgeMonths && <div className="text-xs text-slate-500">{t("evm.staleHint", { n: r.maxAgeMonths })}</div>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+    </>
   );
 }
