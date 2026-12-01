@@ -102,3 +102,15 @@ repozitáři se nic nemerguje.
 
 Kontrola (`apps/api/src/scripts/publish-scan.ts`) zastaví zveřejnění při nálezu tokenů, soukromých klíčů, souborů `.env`,
 hesel v konfiguraci nebo položek ze seznamu zákazů. Seznam zákazů do repozitáře nepatří – zveřejnil by právě to, co chrání.
+
+## Před vydáním (v1.127)
+
+Každá verze se před commitem ověří celou sadou testů včetně e2e:
+
+```bash
+TEST_DATABASE_URL=postgres://contix:contix@localhost:5432/contix_test \
+E2E_DATABASE_URL=postgres://contix:contix@localhost:5432/contix_e2e \
+bun run verify:release
+```
+
+GitHub Actions používají `actions/upload-artifact@v6` (Node.js 24) – bez varování o ukončené podpoře Node.js 20.

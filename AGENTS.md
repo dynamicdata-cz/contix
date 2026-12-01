@@ -13,6 +13,7 @@ React 19 + Vite + TanStack Router/Query · Tailwind 4 + shadcn/ui styl.
 - `bun install` · `bun run dev` · `bun run typecheck` · `bun run admin:create <email> "<jméno>"`
 - `bun test` (unit), integrační: `TEST_DATABASE_URL=postgres://contix:contix@localhost:5432/contix_test bun test`
 - e2e: `E2E_DATABASE_URL=postgres://contix:contix@localhost:5432/contix_e2e bun run e2e` (DB *_e2e se vyprázdní)
+- Před commitem verze: `TEST_DATABASE_URL=… E2E_DATABASE_URL=… bun run verify:release` (typy, unit, revize, integrační **i e2e** testy) – e2e se nevynechává ani u „malé“ změny UI (v1.127).
 - Po změně `apps/api/src/db/schema.ts`: `bun run db:generate` a pak `bun run db:migrate`. Migrace ručně neupravuj.
 
 ## Pravidla

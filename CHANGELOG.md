@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.127.0
+
+Spolehlivější vydávání.
+
+- **`bun run verify:release`**: jedna kontrola před vydáním – typy, unit, revize, integrační i e2e testy (pravidlo v AGENTS.md).
+- **GitHub Actions**: `actions/upload-artifact@v6` (Node.js 24) – bez varování o ukončené podpoře Node.js 20.
+- Poznámky k vydání na GitHubu se předvyplní ze CHANGELOGu (skript vydání otevře stránku nového vydání s textem).
+
 ## 1.126.0
 
 Roční zpráva pro vedení.
