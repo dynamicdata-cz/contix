@@ -15,9 +15,13 @@ import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { currentUser, requireModule, requirePerm } from "../../auth/middleware";
 import { audit, type AppEnv } from "../../auth/service";
-import { assertScope, inScope, targetCompany } from "../../auth/scope";
+import { assertScope, inScope, settingsFor, targetCompany } from "../../auth/scope";
 import type { Db } from "../../db/client";
 import { assets, orgUnits, positions, registerEntries } from "../../db/schema";
+import { docxResponse, htmlToDocx } from "../documents/docx";
+import { printPage } from "../documents/render";
+import { tFor } from "../i18n/service";
+import { minutesHtml } from "./minutes";
 
 /* ============================================================
  * Evidence bez vlastního modulu (v1.116, ADR-207): /registers/<cesta druhu>.
@@ -95,8 +99,24 @@ function kindRoutes(db: Db, kind: RegisterKind) {
     return r;
   };
   const detail = async (id: string) => (await loadRegister(db, kind, eq(registerEntries.id, id)))[0]!;
+  const minutes = async (c: Context<AppEnv>, id: string) => {
+    if (kind !== "committee_meeting") throw new HTTPException(404, { message: "Záznam nenalezen" });
+    const cur = await one(c, id);
+    const t = await tFor(db, c);
+    const org = (await settingsFor(db, null, cur.companyId)).organizationName;
+    const m = minutesHtml(await detail(id), t, org);
+    return { ...m, org, html: printPage(m.title, m.body, t.locale) };
+  };
   return new Hono<AppEnv>()
     .use("*", requireModule(db, spec.module))
+    /** Záznam o průběhu jednání Výboru – tisk a Word (v1.120). */
+    .get("/:id/minutes.html", requirePerm(read), async (c) => c.html((await minutes(c, c.req.param("id"))).html, 200, { "cache-control": "private, no-store" }))
+    .get("/:id/minutes.docx", requirePerm(read), async (c) => {
+      const id = c.req.param("id");
+      const m = await minutes(c, id);
+      await audit(db, { c, user: currentUser(c), action: "register.minutes_exported", entityType: `register_${kind}`, entityId: id, details: { format: "docx" } });
+      return docxResponse(await htmlToDocx(m.html, { title: m.title, headerLine: m.org }), `${m.title}.docx`);
+    })
     .get("/", requirePerm(read), async (c) => c.json(await loadRegister(db, kind, inScope(c, registerEntries.companyId))))
     .post("/", requirePerm(write), zValidator("json", RegisterInput), async (c) => {
       const { companyId: requested, data, ...input } = c.req.valid("json");

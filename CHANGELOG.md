@@ -2,6 +2,13 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.120.0
+
+Výbor pro řízení KB: zápis z jednání jedním klikem.
+
+- **Zápis (Word)** u jednání Výboru: záznam o průběhu jednání podle § 4 odst. 3 písm. d) – údaje jednání, účastníci, program, projednané podklady, průběh, rozhodnutí, úkoly s odpovědností a termínem a místo pro ověření.
+- **Předvyplněný program** nového jednání (kontrola úkolů, přezkoumání SŘBI, rizika, BIA, audity, incidenty a změny, zdroje) a seznam podkladů podle § 4 odst. 2 písm. a)–e).
+
 ## 1.119.0
 
 Mapa evidencí přímo v CONTIXu.

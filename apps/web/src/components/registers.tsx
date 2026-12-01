@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { cn, fmtDay } from "@/lib/utils";
-import { REGISTER_SPEC, type MeetingAction, type RegisterEntryDto, type RegisterField, type RegisterKind } from "@contix/shared";
+import { REGISTER_SPEC, registerDefaults, type MeetingAction, type RegisterEntryDto, type RegisterField, type RegisterKind } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -113,7 +113,7 @@ function RegisterModal({ kind, entry, edit, onClose, onDone }: { kind: RegisterK
     ownerPositionId: entry?.ownerPositionId ?? null,
   });
   const [asset, setAsset] = useState<PickedAsset[]>(entry?.assetId ? [{ id: entry.assetId, name: entry.assetName ?? "" }] : []);
-  const [data, setData] = useState<Record<string, unknown>>(entry?.data ?? {});
+  const [data, setData] = useState<Record<string, unknown>>(entry?.data ?? registerDefaults(kind));
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
   const nz = (v: string) => (v ? v : null);
   const body = () => ({
@@ -141,6 +141,11 @@ function RegisterModal({ kind, entry, edit, onClose, onDone }: { kind: RegisterK
             <Button variant="danger" className="mr-auto" aria-label={t("reg.delete")} onClick={async () => (await askConfirm(t("reg.deleteConfirm"))) && del.mutate()}>
               <Trash2 size={14} />
             </Button>
+          )}
+          {entry && kind === "committee_meeting" && (
+            <a href={`/api/registers/committee/${entry.id}/minutes.docx`}>
+              <Button variant="secondary">{t("reg.minutesWord")}</Button>
+            </a>
           )}
           <Button variant="secondary" onClick={onClose}>
             {t("common.close")}

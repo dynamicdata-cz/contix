@@ -4283,3 +4283,14 @@ describe("mapa evidencí (v1.119, ADR-210)", () => {
     expect(evidenceState({ maxAgeMonths: 12 }, 3, null, now, false)).toBe("off");
   });
 });
+
+describe("Výbor: výchozí program (v1.120, ADR-211)", () => {
+  test("registerDefaults", async () => {
+    const { registerDefaults, registerDataSchema } = await import("@contix/shared");
+    const d = registerDefaults("committee_meeting");
+    expect(String(d.agenda)).toMatch(/^1\. Kontrola plnění úkolů/);
+    expect(String(d.materials)).toContain("§ 4 odst. 2 písm. e)");
+    expect(registerDataSchema("committee_meeting").safeParse(d).success).toBe(true);
+    expect(registerDefaults("crypto_key")).toEqual({});
+  });
+});

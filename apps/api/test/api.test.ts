@@ -12282,11 +12282,18 @@ describe.skipIf(!url)("API (integrace)", () => {
     // splněný úkol a naplánované jednání → jen termín plánovaného jednání
     const up = await admin.json(`/api/registers/committee/${m.body.id}`, { method: "PATCH", headers: H, json: { data: { ...m.body.data, actions: [{ ...m.body.data.actions[0], done: true }] } } });
     expect(up.body.data.actions[0].done).toBe(true);
+    // v1.120: zápis z jednání (tisk, Word); jen u Výboru
+    const mh = await admin.req(`/api/registers/committee/${m.body.id}/minutes.html`, { headers: H });
+    const mt = await mh.text();
+    expect([mh.status, mt.includes("Záznam o průběhu jednání Výboru"), mt.includes("Schválit plán zvládání rizik")]).toEqual([200, true, true]);
+    const md = await admin.req(`/api/registers/committee/${m.body.id}/minutes.docx`, { headers: H });
+    expect([md.status, md.headers.get("content-type")]).toEqual([200, "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]);
     const next = await admin.json("/api/registers/committee", { method: "POST", headers: H, json: { title: "Jednání Výboru 1/2099", eventDate: "2099-03-01", status: "planned" } });
     expect(next.body.due).toEqual({ date: "2099-03-01", overdue: false, what: "Konat jednání Výboru" });
     // revize pravidla po termínu; klíč: kompromitovaný = hned; vzdálený přístup po konci platnosti
     const r = await admin.json("/api/registers/rules", { method: "POST", headers: H, json: { title: "Brute force SSH", eventDate: "2024-01-10", dueDate: "2024-07-10", status: "changed", data: { ruleRef: "100200", source: "wazuh", reason: "falešná hlášení", approvedBy: "Manažer KB" } } });
     expect([r.status, r.body.due.overdue]).toEqual([201, true]);
+    expect((await admin.req(`/api/registers/rules/${r.body.id}/minutes.docx`, { headers: H })).status).toBe(404);
     expect((await admin.json("/api/registers/rules", { method: "POST", headers: H, json: { title: "X", status: "active", data: { source: "splunk" } } })).status).toBe(400);
     const asset = await admin.json("/api/assets", { method: "POST", headers: H, json: { name: "EV PLC linka 1", assetType: "server" } });
     const k = await admin.json("/api/registers/keys", { method: "POST", headers: H, json: { title: "Podpisový klíč faktur", status: "compromised", assetId: asset.body.id, data: { purpose: "signing", algorithm: "ECDSA P-256", keyLength: 256, storage: "hsm" } } });

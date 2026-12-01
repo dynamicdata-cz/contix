@@ -273,4 +273,28 @@ export const REGISTER_LINKS: Record<RegisterKind, string> = {
   remote_access: "/identity?tab=remote",
 };
 
+/** Výchozí údaje nového záznamu (v1.120): program a podklady jednání Výboru podle § 4 odst. 2 a § 3 písm. f) vyhl. 409. */
+export const COMMITTEE_AGENDA = [
+  "1. Kontrola plnění úkolů z minulého jednání",
+  "2. Zpráva o přezkoumání SŘBI a vyhodnocení cílů",
+  "3. Zpráva o hodnocení rizik a plán zvládání rizik",
+  "4. Výsledky analýzy dopadů (BIA)",
+  "5. Výsledky auditů a kontrol kybernetické bezpečnosti, nápravná opatření",
+  "6. Kybernetické bezpečnostní incidenty a významné změny",
+  "7. Zdroje, rozpočet a rozvoj bezpečnostních rolí",
+  "8. Různé, úkoly a termín příštího jednání",
+].join("\n");
+export const COMMITTEE_MATERIALS = [
+  "zpráva o přezkoumání systému řízení bezpečnosti informací (§ 4 odst. 2 písm. a))",
+  "zpráva o hodnocení rizik (§ 4 odst. 2 písm. b))",
+  "plán zvládání rizik (§ 4 odst. 2 písm. c))",
+  "výsledky analýzy dopadů (§ 4 odst. 2 písm. d))",
+  "výsledky auditů kybernetické bezpečnosti a kontrol (§ 4 odst. 2 písm. e))",
+].map((x) => `– ${x}`).join("\n");
+
+export function registerDefaults(kind: RegisterKind): Record<string, unknown> {
+  if (kind === "committee_meeting") return { kind: "regular", agenda: COMMITTEE_AGENDA, materials: COMMITTEE_MATERIALS };
+  return {};
+}
+
 export const registerKindOfPath = (path: string): RegisterKind | null => REGISTER_KINDS.find((k) => REGISTER_SPEC[k].path === path) ?? null;
