@@ -1,5 +1,5 @@
 import { allPacks } from "../modules/i18n/service";
-import { ChangePasswordInput, companyTree, LoginInput, MfaCodeInput, ROOT_COMPANY_ID, type MeDto } from "@contix/shared";
+import { ChangePasswordInput, CONTIX_VERSION, companyTree, LoginInput, MfaCodeInput, ROOT_COMPANY_ID, type MeDto } from "@contix/shared";
 import { getCompanies } from "./scope";
 import { zValidator } from "@hono/zod-validator";
 import { and, eq, isNull, lt, ne, sql } from "drizzle-orm";
@@ -91,6 +91,8 @@ export function authRoutes(deps: { db: Db; config: Config; adAuth?: AdAuthentica
       homeCompanyId: auth.scope.home,
       canGroupView: auth.scope.canGroupView,
       locale: await effectiveLocale(auth.user.locale, settings.defaultLocale),
+      // nový uživatel (první den) staré novinky nepotřebuje
+      seenVersion: auth.user.seenVersion ?? (Date.now() - auth.user.createdAt.getTime() < 86_400_000 ? CONTIX_VERSION : null),
     };
   }
 
@@ -180,6 +182,12 @@ export function authRoutes(deps: { db: Db; config: Config; adAuth?: AdAuthentica
 
       .get("/me", async (c) => {
         return c.json(await me(needSession(c)));
+      })
+      /** Co je nového (v1.125): uživatel viděl novinky aktuální verze. */
+      .post("/me/seen-version", async (c) => {
+        const a = needSession(c);
+        await db.update(users).set({ seenVersion: CONTIX_VERSION }).where(eq(users.id, a.user.id));
+        return c.json({ seenVersion: CONTIX_VERSION });
       })
 
       /* ---------- MFA ---------- */

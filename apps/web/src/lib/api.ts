@@ -770,6 +770,7 @@ export const api = {
   auth: {
     providers: () => request<{ organizationName: string; local: boolean; ad: boolean; oidc: AuthProviderInfo[] }>("/auth/providers"),
     me: () => request<MeDto>("/auth/me"),
+    markSeen: () => post<{ seenVersion: string }>("/auth/me/seen-version"),
     login: (email: string, password: string) => post<{ ok: boolean; mfaRequired: boolean }>("/auth/login", { email, password }),
     logout: () => post("/auth/logout"),
     verifyMfa: (code: string) => post("/auth/mfa/verify", { code }),

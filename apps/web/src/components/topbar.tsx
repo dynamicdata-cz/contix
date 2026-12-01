@@ -4,6 +4,7 @@
  */
 import { ContixMark } from "@/components/logo";
 import { openCommandPalette } from "@/components/commandPalette";
+import { openWhatsNew } from "@/components/whatsNew";
 import { useSwitchCompany } from "@/components/company";
 import { DropdownMenu, type MenuItem } from "@/components/ui/menu";
 import { useMe } from "@/lib/auth";
@@ -13,7 +14,7 @@ import { getTopbar, TOPBAR_EVENT } from "@/lib/theme";
 import { FRAMEWORKS, GROUP_SCOPE, type TopbarColor } from "@contix/shared";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Bell, Building, Check, ChevronDown, LogOut, Menu, Network, Search, UserRound } from "lucide-react";
+import { Bell, Building, Check, ChevronDown, LogOut, Menu, Network, Search, Sparkles, UserRound } from "lucide-react";
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
@@ -90,6 +91,7 @@ export function TopBar({ onMenu, pending, onLogout }: { onMenu: () => void; pend
           }
           items={[
             { label: t("top.profile"), icon: <UserRound size={16} />, to: "/profile" },
+            { label: t("wn.menu"), icon: <Sparkles size={16} />, onClick: openWhatsNew },
             "separator",
             { label: t("nav.logout"), icon: <LogOut size={16} />, onClick: onLogout, danger: true },
           ]}

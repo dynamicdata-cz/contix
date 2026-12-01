@@ -247,6 +247,8 @@ export const users = pgTable(
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
     /** Jazyk ovládání (BCP 47, např. cs, en, sr-Latn); null = výchozí jazyk organizace. */
     locale: varchar("locale", { length: 20 }),
+    /** Poslední verze CONTIXu, jejíž novinky uživatel viděl (v1.125, ADR-216); null = před touto funkcí. */
+    seenVersion: varchar("seen_version", { length: 20 }),
     /** Uživatel založený synchronizací z adresáře (Identity a přístupy) – spravuje ho tento zdroj. */
     directorySourceId: uuid("directory_source_id").references((): AnyPgColumn => identitySources.id, { onDelete: "set null" }),
     ...timestamps,

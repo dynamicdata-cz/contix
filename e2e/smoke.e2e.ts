@@ -2895,6 +2895,17 @@ test("konzultant: klient s tokenem, náhled odesílaných dat (v1.124)", async (
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("co je nového: nabídka uživatele otevře přehled novinek (v1.125)", async () => {
+  await page.goto("/");
+  await expect(page.getByTestId("whats-new-banner")).toHaveCount(0); // nový uživatel staré novinky nevidí
+  await page.getByRole("button", { name: "Uživatelská nabídka" }).click();
+  await page.getByRole("menuitem", { name: "Co je nového" }).click();
+  await expect(page.getByTestId("whats-new-list")).toContainText("Hodnocení zralosti");
+  await page.getByTestId("whats-new-close").click();
+  await expect(page.getByTestId("whats-new-list")).toHaveCount(0);
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("rychlé založení útvaru z výběru a přehled útvaru (v1.76)", async () => {
   await page.goto("/assets/new");
   await page.getByLabel("Název *").fill("E2E server 176");

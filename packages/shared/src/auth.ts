@@ -420,6 +420,8 @@ export interface MeDto {
   canGroupView: boolean;
   /** Jazyk, ve kterém se má aplikace zobrazit (uživatel → organizace). */
   locale: string;
+  /** Poslední verze, jejíž novinky uživatel viděl (Co je nového, v1.125); null = zobrazit nejnovější. */
+  seenVersion: string | null;
 }
 
 export interface AuthProviderInfo {

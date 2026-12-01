@@ -2,6 +2,13 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.125.0
+
+Co je nového.
+
+- Po aktualizaci se uživateli **jednou** nad obsahem stránky zobrazí krátké shrnutí novinek s odkazy na nové obrazovky (Zobrazit vše / Rozumím). Nový uživatel staré novinky nevidí.
+- **Nabídka uživatele → Co je nového**: přehled novinek posledních verzí kdykoli.
+
 ## 1.124.0
 
 Konzultantský přehled přes instance zákazníků.

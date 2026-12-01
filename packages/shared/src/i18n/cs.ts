@@ -11575,4 +11575,12 @@ export const CS = {
   "cons.preview": "Náhled odesílaných dat",
   "cons.sendNow": "Odeslat teď",
   "cons.previewHint": "Přesně tato data se odešlou:",
+  "wn.menu": "Co je nového",
+  "wn.title": "Co je nového v CONTIXu",
+  "wn.version": "Verze {v}",
+  "wn.open": "Otevřít",
+  "wn.bannerTitle": "Novinky ve verzi {v}:",
+  "wn.showAll": "Zobrazit vše",
+  "wn.dismiss": "Rozumím",
+  "wn.close": "Zavřít",
 } as const;

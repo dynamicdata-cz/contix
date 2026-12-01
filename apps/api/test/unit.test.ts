@@ -4343,3 +4343,25 @@ describe("hodnocení zralosti (v1.123)", () => {
     expect(three.includes("&lt;a&gt;")).toBe(true);
   });
 });
+
+import { WHATS_NEW, whatsNewSince } from "@contix/shared";
+
+describe("co je nového (v1.125)", () => {
+  const list = [
+    { version: "1.125.0", items: [{ text: "c" }] },
+    { version: "1.124.0", items: [{ text: "b" }] },
+    { version: "1.123.0", items: [{ text: "a" }] },
+  ];
+  test("novinky od poslední viděné verze, nejvýš do aktuální", () => {
+    expect(whatsNewSince("1.123.0", "1.125.0", list).map((e) => e.version)).toEqual(["1.125.0", "1.124.0"]);
+    expect(whatsNewSince("1.125.0", "1.125.0", list)).toEqual([]);
+    expect(whatsNewSince("1.123.0", "1.124.0", list).map((e) => e.version)).toEqual(["1.124.0"]);
+    expect(whatsNewSince(null, "1.125.0", list).map((e) => e.version)).toEqual(["1.125.0"]);
+  });
+  test("seznam je od nejnovější verze a každá položka má anglický překlad", async () => {
+    const { EN_LABELS } = await import("../../../packages/shared/src/i18n/en.labels");
+    const vs = WHATS_NEW.map((e) => e.version);
+    expect(vs).toEqual([...vs].sort((a, b) => b.localeCompare(a, "en", { numeric: true })));
+    expect(WHATS_NEW.flatMap((e) => e.items).filter((i) => !EN_LABELS[`lbl:${i.text}`]).map((i) => i.text)).toEqual([]);
+  });
+});

@@ -8,6 +8,7 @@ import { TopBar } from "@/components/topbar";
 import { ContixMark, ContixWordmark } from "@/components/logo";
 import { HelpWidget } from "@/components/help/Help";
 import { Breadcrumbs } from "@/components/breadcrumbs";
+import { WhatsNewBanner } from "@/components/whatsNew";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { Children, isValidElement, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
@@ -398,6 +399,7 @@ export function Layout() {
       <main className="flex-1 overflow-y-auto">
         <TopBar onMenu={() => setDrawer(true)} pending={pending} onLogout={() => logout.mutate()} />
         <div className="app-main mx-auto max-w-7xl px-4 pb-24 pt-5 md:px-8">
+          <WhatsNewBanner />
           <Breadcrumbs />
           {/* po načtení vlastních rámců se stránka vykreslí znovu (memoizované seznamy požadavků) */}
           {fwCatalog.isPending ? null : <Outlet key={frameworkRegistryVersion} />}

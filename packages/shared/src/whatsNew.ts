@@ -1,0 +1,64 @@
+import { compareVersions } from "./craVuln";
+
+/* ============================================================
+ * Co je nového (v1.125, ADR-216): krátké shrnutí novinek pro uživatele, zobrazí se jednou po aktualizaci.
+ * Texty jsou pro uživatele (ne technický CHANGELOG); anglické překlady přes EN_LABELS (t.lbl).
+ * Nová verze = nová položka na začátek WHATS_NEW (jen pokud má uživatel co vidět).
+ * ============================================================ */
+
+export interface WhatsNewEntry {
+  version: string;
+  items: { text: string; link?: string }[];
+}
+
+export const WHATS_NEW: WhatsNewEntry[] = [
+  {
+    version: "1.125.0",
+    items: [{ text: "Po aktualizaci se jednou zobrazí, co je v CONTIXu nového. Celý přehled najdete v nabídce uživatele → Co je nového." }],
+  },
+  {
+    version: "1.124.0",
+    items: [{ text: "Konzultantský přehled: souhrn stavu zákaznických instancí na jednom místě (Administrace → Konzultant).", link: "/admin/consultant" }],
+  },
+  {
+    version: "1.123.0",
+    items: [{ text: "Hodnocení zralosti po oddílech vyhlášky nebo normy: stávající a cílová úroveň, radar a vývoj v čase.", link: "/isms/maturity" }],
+  },
+  {
+    version: "1.122.0",
+    items: [{ text: "Detail aktiva ukazuje i kryptografické klíče a vzdálené přístupy, které se ho týkají." }],
+  },
+  {
+    version: "1.121.0",
+    items: [
+      { text: "Graf aktiv má vlastní pás Prostory (budova › místnost › rack) a hranu „Umístěno v“.", link: "/assets/graph" },
+      { text: "Lokality → Nový rack: rack se založí a rovnou umístí do místnosti.", link: "/assets/locations" },
+    ],
+  },
+  {
+    version: "1.120.0",
+    items: [{ text: "Výbor pro řízení KB: zápis z jednání do Wordu a předvyplněný program jednání.", link: "/isms" }],
+  },
+  {
+    version: "1.119.0",
+    items: [{ text: "Mapa evidencí: všechny povinné evidence, počet záznamů, poslední změna a stav na jedné stránce.", link: "/isms/evidence-map" }],
+  },
+  {
+    version: "1.118.0",
+    items: [{ text: "Povědomí a školení → Témata podle vyhlášky: které z 25 témat pokrývají vaše kurzy.", link: "/awareness" }],
+  },
+  {
+    version: "1.117.0",
+    items: [{ text: "Hromadný import dokumentace umí přidat novou verzi existujícího dokumentu a vyřadit dokumenty nahrazené novou sadou.", link: "/policies" }],
+  },
+];
+
+/**
+ * Novinky, které uživatel ještě neviděl: verze > seen a ≤ current.
+ * `seen = null` (uživatel z doby před touto funkcí) → jen nejnovější položka.
+ */
+export function whatsNewSince(seen: string | null, current: string, list: WhatsNewEntry[] = WHATS_NEW): WhatsNewEntry[] {
+  const upTo = list.filter((e) => compareVersions(e.version, current) <= 0);
+  if (seen == null) return upTo.slice(0, 1);
+  return upTo.filter((e) => compareVersions(e.version, seen) > 0);
+}

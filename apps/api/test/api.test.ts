@@ -12460,6 +12460,17 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect((await admin.req(`/api/admin/consultant/clients/${kp.id}`, { method: "DELETE" })).status).toBe(204);
   }, 120_000);
 
+  test("co je nového (v1.125): nový uživatel novinky nevidí, po označení se nezobrazí", async () => {
+    const me0 = (await admin.json("/api/auth/me")).body;
+    expect(me0.seenVersion).toBe(CONTIX_VERSION); // admin testu je založený dnes
+    await db.update(schema.users).set({ seenVersion: "1.120.0" }).where(eq(schema.users.id, me0.user.id));
+    expect((await admin.json("/api/auth/me")).body.seenVersion).toBe("1.120.0");
+    const r = await admin.json("/api/auth/me/seen-version", { method: "POST" });
+    expect([r.status, r.body.seenVersion]).toEqual([200, CONTIX_VERSION]);
+    expect((await admin.json("/api/auth/me")).body.seenVersion).toBe(CONTIX_VERSION);
+    expect((await app.request("/api/auth/me/seen-version", { method: "POST", headers: { origin: "http://localhost:5173" } })).status).toBe(401);
+  });
+
   test("revize: žádná odpověď API ani auditní záznam neobsahuje hash hesla, tajemství ani hash tokenu", async () => {
     expect(secretLeaks).toEqual([]);
     const rows = await db.execute(sql`select action, details::text as d from audit_log where details::text ~ '(passwordHash|tokenHash|[a-zA-Z]+Enc|_enc)"\s*:\s*"'`);

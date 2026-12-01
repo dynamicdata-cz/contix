@@ -11576,4 +11576,12 @@ export const EN: Record<keyof typeof CS, string> = {
   "cons.preview": "Preview data to be sent",
   "cons.sendNow": "Send now",
   "cons.previewHint": "Exactly this data will be sent:",
+  "wn.menu": "What's new",
+  "wn.title": "What's new in CONTIX",
+  "wn.version": "Version {v}",
+  "wn.open": "Open",
+  "wn.bannerTitle": "New in version {v}:",
+  "wn.showAll": "Show all",
+  "wn.dismiss": "Got it",
+  "wn.close": "Close",
 };
