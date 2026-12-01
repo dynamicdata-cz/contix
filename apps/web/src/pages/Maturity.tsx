@@ -17,9 +17,13 @@ import {
   type MaturityLevel,
   type MaturityScore,
   type MaturitySectionDto,
+  type MaturityTaskDto,
+  TASK_LABELS,
+  type TaskStatus,
 } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2 } from "lucide-react";
+import { ListTodo, Plus, Trash2 } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { IsmsTabs } from "./Isms";
 
@@ -36,6 +40,12 @@ export function MaturityPage() {
   const [fw, setFw] = useState<FrameworkId>(decree);
   const [selId, setSelId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  // odkaz z úkolu: /isms/maturity?a=<id> (v1.128)
+  const [wanted] = useState(() => new URLSearchParams(window.location.search).get("a"));
+  const target = useQuery({ queryKey: ["maturity", "one", wanted], queryFn: () => api.isms.maturity.get(wanted!), enabled: !!wanted, retry: false });
+  useEffect(() => {
+    if (target.data) (setFw(target.data.framework), setSelId(target.data.id));
+  }, [target.data]);
   const list = useQuery({ queryKey: ["maturity", fw], queryFn: () => api.isms.maturity.list(fw) });
   const sections = useQuery({ queryKey: ["maturity", "sections", fw], queryFn: () => api.isms.maturity.sections(fw), retry: false });
   const items = list.data ?? [];
@@ -163,6 +173,19 @@ function Editor({
       return cur.some((s) => s.section === section) ? cur.map((s) => (s.section === section ? next : s)) : [...cur, next];
     });
   };
+  const qc = useQueryClient();
+  const taskQ = useQuery({ queryKey: ["maturity", "tasks", m.id], queryFn: () => api.isms.maturity.tasks(m.id) });
+  const taskBy = useMemo(() => {
+    const out = new Map<string, MaturityTaskDto>();
+    for (const x of taskQ.data ?? []) if (x.status !== "cancelled") out.set(x.section, x);
+    return out;
+  }, [taskQ.data]);
+  const mkTasks = useMutation({
+    mutationFn: (sections?: string[]) => api.isms.maturity.createTasks(m.id, { sections }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["maturity", "tasks", m.id] }),
+  });
+  // úkoly se zakládají z uloženého hodnocení – při neuložených změnách nejdřív uložit
+  const gapsWithoutTask = m.scores.filter((s) => s.target != null && (s.current ?? 0) < s.target && !taskBy.has(s.section));
   const save = useMutation({ mutationFn: () => api.isms.maturity.update(m.id, { scores }), onSuccess: () => (setDirty(false), onSaved()) });
   const remove = useMutation({ mutationFn: () => api.isms.maturity.remove(m.id), onSuccess: onDeleted });
   const applySuggested = () => {
@@ -200,7 +223,15 @@ function Editor({
             </div>
           }
         />
-        <ErrorBox error={save.error ?? remove.error} />
+        <ErrorBox error={save.error ?? remove.error ?? mkTasks.error} />
+        {canEdit && gapsWithoutTask.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-2 text-xs text-slate-600">
+            <span>{dirty ? t("mat.tasksSaveFirst") : t("mat.tasksHint", { n: gapsWithoutTask.length })}</span>
+            <Button variant="secondary" disabled={dirty || mkTasks.isPending} onClick={() => mkTasks.mutate(undefined)} data-testid="maturity-tasks-all">
+              <ListTodo size={16} /> {t("mat.tasksAll", { n: gapsWithoutTask.length })}
+            </Button>
+          </div>
+        )}
         {canEdit && sections.some((s) => s.suggested != null) && (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-5 py-2 text-xs text-slate-600">
             <span>{t("mat.suggestHint")}</span>
@@ -248,6 +279,20 @@ function Editor({
                         <div className="mt-1">
                           <Badge tone={gap >= 2 ? "red" : "amber"}>{t("mat.gap", { n: gap })}</Badge>
                         </div>
+                      )}
+                      {taskBy.get(r.section) ? (
+                        <Link to="/actions" search={{ task: taskBy.get(r.section)!.taskId } as never} className="mt-1 block text-xs text-brand-700 hover:underline" data-testid="maturity-task-link">
+                          {taskBy.get(r.section)!.code} · {t.lbl(TASK_LABELS.status[taskBy.get(r.section)!.status as TaskStatus] ?? taskBy.get(r.section)!.status)}
+                        </Link>
+                      ) : (
+                        canEdit &&
+                        !dirty &&
+                        gap != null &&
+                        gap > 0 && (
+                          <button className="mt-1 block text-xs text-brand-700 hover:underline" onClick={() => mkTasks.mutate([r.section])} disabled={mkTasks.isPending}>
+                            {t("mat.taskOne")}
+                          </button>
+                        )
                       )}
                     </td>
                     <td className="px-3 py-2.5">

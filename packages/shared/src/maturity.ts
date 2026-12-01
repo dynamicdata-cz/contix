@@ -67,6 +67,26 @@ export interface MaturityDto {
   updatedAt: string;
 }
 
+/** Úkol založený z mezery v oddílu (v1.128). */
+export interface MaturityTaskDto {
+  section: string;
+  taskId: string;
+  code: string;
+  title: string;
+  status: string;
+  dueDate: string | null;
+}
+export const MaturityTasksInput = z.object({
+  /** Oddíly, pro které založit úkol; bez výčtu = všechny oddíly s mezerou (cíl > stávající). */
+  sections: z.array(z.string().trim().min(1).max(40)).max(200).optional(),
+  ownerPositionId: z.string().uuid().nullable().optional(),
+});
+export type MaturityTasksInput = z.input<typeof MaturityTasksInput>;
+
+/** Název úkolu z mezery v oddílu. */
+export const maturityTaskTitle = (section: string, sectionTitle: string, current: number | null, target: number) =>
+  `Zralost ${section}${sectionTitle ? ` ${sectionTitle}` : ""}: z úrovně ${current ?? 0} na ${target}`.slice(0, 500);
+
 /** Oddíl rámce s mírou shody z posouzení požadavků (pro návrh úrovně). */
 export interface MaturitySectionDto {
   section: string;

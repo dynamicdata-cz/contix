@@ -11608,4 +11608,8 @@ export const EN: Record<keyof typeof CS, string> = {
   "srv.rep.colTarget": "Target value",
   "srv.rep.colOwner": "Owner",
   "srv.rep.colDue": "Due date",
+  "mat.tasksHint": "Sections with a gap and no task: {n}. The task gets the target date as its due date.",
+  "mat.tasksSaveFirst": "Tasks are created from the saved assessment – save your changes first.",
+  "mat.tasksAll": "Create tasks ({n})",
+  "mat.taskOne": "Create task",
 };

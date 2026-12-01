@@ -2878,6 +2878,9 @@ test("hodnocení zralosti: založení, úroveň, uložení a radar (v1.123)", as
   await page.getByTestId("maturity-save").click();
   await expect(page.getByTestId("maturity-save")).toBeDisabled();
   await expect(page.getByTestId("maturity-radar").locator("svg")).toBeVisible();
+  // úkol z mezery (v1.128)
+  await page.getByTestId("maturity-tasks-all").click();
+  await expect(table.getByTestId("maturity-task-link").first()).toContainText("Otevřeno");
   expect(errors, errors.join("\n")).toEqual([]);
 });
 

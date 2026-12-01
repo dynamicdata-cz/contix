@@ -30,6 +30,7 @@ export const ENTITY_TABLES: Record<string, string> = {
   vulnerability: "asset_vulnerabilities",
   identity_finding: "identity_findings",
   sod_violation: "sod_violations",
+  maturity: "maturity_assessments",
   location: "data_locations",
   task: "tasks",
 };

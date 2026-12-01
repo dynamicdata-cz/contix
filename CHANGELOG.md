@@ -2,6 +2,13 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.128.0
+
+Úkoly z hodnocení zralosti.
+
+- **Řízení ISMS → Zralost**: u oddílu, kde stávající úroveň nedosahuje cíle, **Založit úkol**; tlačítkem **Založit úkoly** pro všechny mezery najednou. Úkol dostane termín podle termínu cíle, prioritu podle velikosti mezery a popis cílové úrovně; u oddílu se pak zobrazuje jeho číslo a stav.
+- Úkol odkazuje zpět na hodnocení (ve frontě práce i v kalendáři lhůt); stejný oddíl nedostane druhý úkol. Smazáním hodnocení úkoly nezaniknou.
+
 ## 1.127.0
 
 Spolehlivější vydávání.

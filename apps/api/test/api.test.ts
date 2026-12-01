@@ -12396,6 +12396,12 @@ describe.skipIf(!url)("API (integrace)", () => {
     const b = (await admin.json("/api/isms/maturity", { method: "POST", headers: H, json: { framework: "cz409", title: "Zralost 2026", assessedOn: "2026-11-30", scores: [{ section: "§ 3", current: 3, target: 4 }, { section: "§ 4", current: 1, target: 3 }] } })).body;
     const p = await admin.json(`/api/isms/maturity/${b.id}`, { method: "PATCH", headers: H, json: { note: "Po auditu", scores: [{ section: "§ 3", current: 4, target: 4 }, { section: "§ 4", current: 2, target: 3 }] } });
     expect([p.body.note, p.body.avgCurrent]).toEqual(["Po auditu", 3]);
+    // úkoly z mezer (v1.128): jen § 4 (2 → 3), podruhé se nezaloží znovu
+    const mt = await admin.json(`/api/isms/maturity/${b.id}/tasks`, { method: "POST", headers: H, json: {} });
+    expect([mt.status, mt.body.created, mt.body.tasks.map((x: any) => x.section)]).toEqual([201, 1, ["§ 4"]]);
+    expect((await admin.json(`/api/isms/maturity/${b.id}/tasks`, { method: "POST", headers: H, json: { sections: ["§ 4", "§ 3"] } })).body.created).toBe(0);
+    const tk = (await admin.json(`/api/actions/tasks/${mt.body.tasks[0].taskId}`, { headers: H })).body;
+    expect([tk.title.startsWith("Zralost § 4"), tk.sourceKind, tk.sourceLabel, tk.sourceLink, tk.priority]).toEqual([true, "maturity", "Zralost 2026", `/isms/maturity?a=${b.id}`, "medium"]);
     // seznam: nejnovější první; jiný rámec prázdný
     expect(((await admin.json("/api/isms/maturity?framework=cz409", { headers: H })).body as any[]).map((x) => x.title)).toEqual(["Zralost 2026", "Zralost 2025"]);
     expect((await admin.json("/api/isms/maturity?framework=iso27001", { headers: H })).body).toEqual([]);

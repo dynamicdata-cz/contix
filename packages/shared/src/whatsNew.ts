@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.128.0",
+    items: [{ text: "Z hodnocení zralosti lze jedním kliknutím založit úkoly pro oddíly, kde stávající úroveň nedosahuje cíle.", link: "/isms/maturity" }],
+  },
+  {
     version: "1.126.0",
     items: [{ text: "Zpráva pro vedení nově obsahuje zralost, stav povinných evidencí, témata povědomí, jednání Výboru a cíle na další období.", link: "/management" }],
   },

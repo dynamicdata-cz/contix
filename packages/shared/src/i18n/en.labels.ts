@@ -3025,4 +3025,7 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Povědomí a školení → Témata podle vyhlášky: které z 25 témat pokrývají vaše kurzy.": "Awareness and training → Decree topics: which of the 25 topics your courses cover.",
   "lbl:Hromadný import dokumentace umí přidat novou verzi existujícího dokumentu a vyřadit dokumenty nahrazené novou sadou.": "Bulk documentation import can add a new version of an existing document and retire documents replaced by the new set.",
   "lbl:Zpráva pro vedení nově obsahuje zralost, stav povinných evidencí, témata povědomí, jednání Výboru a cíle na další období.": "The management report now includes maturity, the status of required records, awareness topics, committee meetings and objectives for the next period.",
+  "lbl:Hodnocení zralosti": "Maturity assessment",
+  "lbl:Chybí oprávnění zakládat úkoly": "Missing permission to create tasks",
+  "lbl:Z hodnocení zralosti lze jedním kliknutím založit úkoly pro oddíly, kde stávající úroveň nedosahuje cíle.": "From a maturity assessment you can create tasks with one click for sections where the current level falls short of the target.",
 };

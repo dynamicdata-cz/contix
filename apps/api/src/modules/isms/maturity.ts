@@ -4,6 +4,10 @@ import {
   MATURITY_LEVEL_LABELS,
   MaturityInput,
   MaturityPatch,
+  MaturityTasksInput,
+  MATURITY_LEVEL_HINTS,
+  maturityTaskTitle,
+  type MaturityTaskDto,
   maturityAverages,
   maturityGap,
   maturityRadarSvg,
@@ -17,15 +21,15 @@ import {
   type Translate,
 } from "@contix/shared";
 import { zValidator } from "@hono/zod-validator";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { currentUser, requirePerm } from "../../auth/middleware";
 import { audit, type AppEnv } from "../../auth/service";
-import { assertScope, inScope, settingsFor, soleCompany, targetCompany } from "../../auth/scope";
+import { assertScope, hasPermIn, inScope, settingsFor, soleCompany, targetCompany } from "../../auth/scope";
 import type { Db } from "../../db/client";
-import { maturityAssessments, users } from "../../db/schema";
+import { maturityAssessments, tasks, users } from "../../db/schema";
 import { loadRequirementRows } from "../controls/routes";
 import { docxResponse, htmlToDocx } from "../documents/docx";
 import { html as h, printPage } from "../documents/render";
@@ -126,6 +130,15 @@ ${chart ? `<div style="text-align:center">${chart}</div>` : ""}
   return { title, body };
 }
 
+/** Úkoly založené z hodnocení (oddíl = pořadí oddílu v rámci, `tasks.source_step`). */
+export async function maturityTasks(db: Db, m: Pick<MaturityDto, "id" | "framework">): Promise<MaturityTaskDto[]> {
+  const secs = frameworkSections(m.framework);
+  const rows = await db.select().from(tasks).where(and(eq(tasks.sourceKind, "maturity"), eq(tasks.sourceId, m.id)));
+  return rows
+    .filter((r) => r.sourceStep != null && secs[r.sourceStep])
+    .map((r) => ({ section: secs[r.sourceStep!]!.section, taskId: r.id, code: `#${r.seq}`, title: r.title, status: r.status, dueDate: r.dueDate }));
+}
+
 const ListQuery = z.object({ framework: z.string().max(50).optional() });
 const SectionsQuery = z.object({ framework: z.string().max(50), companyId: z.string().uuid().optional() });
 
@@ -179,6 +192,36 @@ export function maturityRoutes(db: Db) {
       await audit(db, { c, user: currentUser(c), action: "maturity.exported", entityType: "maturity_assessment", entityId: id, details: { format: "docx" } });
       return docxResponse(await htmlToDocx(r.html, { title: r.title, headerLine: r.org, landscape: true }), `${r.title}.docx`);
     })
+    .get("/:id/tasks", requirePerm("isms:read"), async (c) => c.json(await maturityTasks(db, await one(c, c.req.param("id")))))
+    /** Úkoly z mezer (v1.128): jeden úkol na oddíl, existující nezrušený úkol se nezakládá znovu. */
+    .post("/:id/tasks", requirePerm("isms:write"), zValidator("json", MaturityTasksInput), async (c) => {
+      const m = await one(c, c.req.param("id"));
+      if (!hasPermIn(c, "actions:write", m.companyId)) throw new HTTPException(403, { message: "Chybí oprávnění zakládat úkoly" });
+      const input = c.req.valid("json");
+      const secs = frameworkSections(m.framework);
+      const have = new Set(
+        (await db.select({ step: tasks.sourceStep }).from(tasks).where(and(eq(tasks.sourceKind, "maturity"), eq(tasks.sourceId, m.id), ne(tasks.status, "cancelled")))).map((x) => x.step),
+      );
+      const wanted = m.scores.filter((s) => (input.sections ? input.sections.includes(s.section) : true) && s.target != null && (s.current ?? 0) < s.target);
+      const values = wanted
+        .map((s) => ({ s, step: secs.findIndex((x) => x.section === s.section) }))
+        .filter(({ step }) => step >= 0 && !have.has(step))
+        .map(({ s, step }) => ({
+          companyId: m.companyId,
+          title: maturityTaskTitle(s.section, secs[step]!.title, s.current ?? null, s.target!),
+          description: [`Cílová úroveň ${s.target}: ${MATURITY_LEVEL_HINTS[s.target as MaturityLevel]}`, s.note ? `Poznámka z hodnocení: ${s.note}` : null, `Hodnocení: ${m.title} (${m.assessedOn})`].filter(Boolean).join("\n\n"),
+          sourceKind: "maturity",
+          sourceId: m.id,
+          sourceStep: step,
+          ownerPositionId: input.ownerPositionId ?? null,
+          dueDate: s.targetDate ?? null,
+          priority: s.target! - (s.current ?? 0) >= 2 ? "high" : "medium",
+          createdById: currentUser(c).id,
+        }));
+      if (values.length) await db.insert(tasks).values(values);
+      await audit(db, { c, user: currentUser(c), action: "maturity.tasks_created", entityType: "maturity_assessment", entityId: m.id, details: { created: values.length } });
+      return c.json({ created: values.length, skipped: wanted.length - values.length, tasks: await maturityTasks(db, m) }, 201);
+    })
     .post("/", requirePerm("isms:write"), zValidator("json", MaturityInput), async (c) => {
       const { companyId: requested, scores, ...input } = c.req.valid("json");
       checkFw(input.framework);
@@ -204,6 +247,8 @@ export function maturityRoutes(db: Db) {
       const id = c.req.param("id");
       const cur = await one(c, id);
       await db.delete(maturityAssessments).where(eq(maturityAssessments.id, id));
+      // úkoly z hodnocení zůstávají, jen bez vazby na smazané hodnocení
+      await db.update(tasks).set({ sourceKind: null, sourceId: null, sourceStep: null }).where(and(eq(tasks.sourceKind, "maturity"), eq(tasks.sourceId, id)));
       await audit(db, { c, user: currentUser(c), action: "maturity.deleted", entityType: "maturity_assessment", entityId: id, details: { title: cur.title } });
       return c.body(null, 204);
     });

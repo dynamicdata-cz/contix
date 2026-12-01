@@ -27,3 +27,9 @@ i *jak vyspělé* je řízení v jednotlivých oblastech, kam se chce organizace
 
 - Změna oddílů rámce (nová verze vyhlášky) staré hodnocení nerozbije – neznámé oddíly se jen nezobrazí.
 - Poslední hodnocení každé společnosti a rámce vrací `latestMaturity` (pro zprávu pro vedení a konzultantský přehled).
+
+## Doplněk v1.128: úkoly z mezer
+
+Z oddílu, kde stávající úroveň nedosahuje cíle, se zakládá úkol (`tasks.source_kind = "maturity"`,
+`source_id` = hodnocení, `source_step` = pořadí oddílu v rámci). Jeden nezrušený úkol na oddíl a hodnocení;
+termín = termín cíle, priorita vysoká při mezeře ≥ 2. Úkoly se zakládají z uloženého hodnocení.

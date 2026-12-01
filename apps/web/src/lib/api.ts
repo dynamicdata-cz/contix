@@ -591,6 +591,8 @@ import type {
   MaturityInput,
   MaturityPatch,
   MaturitySectionDto,
+  MaturityTaskDto,
+  MaturityTasksInput,
   RegisterInput,
 } from "@contix/shared";
 import { tt } from "./i18n";
@@ -1705,6 +1707,9 @@ export const api = {
     maturity: {
       list: (framework?: string) => request<MaturityDto[]>(`/isms/maturity?${qs({ framework })}`),
       sections: (framework: string) => request<MaturitySectionDto[]>(`/isms/maturity/sections?${qs({ framework })}`),
+      get: (id: string) => request<MaturityDto>(`/isms/maturity/${id}`),
+      tasks: (id: string) => request<MaturityTaskDto[]>(`/isms/maturity/${id}/tasks`),
+      createTasks: (id: string, data: MaturityTasksInput) => post<{ created: number; skipped: number; tasks: MaturityTaskDto[] }>(`/isms/maturity/${id}/tasks`, data),
       create: (data: MaturityInput) => post<MaturityDto>("/isms/maturity", data),
       update: (id: string, data: MaturityPatch) => patch<MaturityDto>(`/isms/maturity/${id}`, data),
       remove: (id: string) => del(`/isms/maturity/${id}`),

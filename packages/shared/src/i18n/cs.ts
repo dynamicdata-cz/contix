@@ -11607,4 +11607,8 @@ export const CS = {
   "srv.rep.colTarget": "Cílová hodnota",
   "srv.rep.colOwner": "Odpovídá",
   "srv.rep.colDue": "Termín",
+  "mat.tasksHint": "Oddílů s mezerou bez úkolu: {n}. Úkol dostane termín podle termínu cíle.",
+  "mat.tasksSaveFirst": "Úkoly se zakládají z uloženého hodnocení – nejdřív uložte změny.",
+  "mat.tasksAll": "Založit úkoly ({n})",
+  "mat.taskOne": "Založit úkol",
 } as const;

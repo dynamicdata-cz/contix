@@ -13,7 +13,7 @@ export const TASK_PRIORITIES = ["low", "medium", "high"] as const;
 export type TaskPriority = (typeof TASK_PRIORITIES)[number];
 
 /** Druh záznamu, ke kterému je úkol navázán (null = samostatný úkol). */
-export const TASK_SOURCES = ["incident", "supplier", "change", "control", "asset", "process", "risk", "policy", "audit", "processing", "isms_review", "soc_alert", "exercise", "info_item", "ai_system", "cra_product", "soc2", "project", "sectest_finding", "host_finding", "vulnerability", "identity_finding", "sod_violation"] as const;
+export const TASK_SOURCES = ["incident", "supplier", "change", "control", "asset", "process", "risk", "policy", "audit", "processing", "isms_review", "soc_alert", "exercise", "info_item", "ai_system", "cra_product", "soc2", "project", "sectest_finding", "host_finding", "vulnerability", "identity_finding", "sod_violation", "maturity"] as const;
 export type TaskSource = (typeof TASK_SOURCES)[number];
 
 /** Druhy akcí v jednotném přehledu. */
@@ -48,6 +48,7 @@ export const TASK_LABELS = {
     vulnerability: "Zranitelnost",
     identity_finding: "Nález účtu (identity)",
     sod_violation: "Oddělení povinností (SoD)",
+    maturity: "Hodnocení zralosti",
   } satisfies Record<TaskSource, string>,
 } as const;
 
@@ -78,6 +79,7 @@ export function taskSourceLink(kind: TaskSource | null, id: string | null): stri
     vulnerability: `/findings?source=vulnerability&focus=${id}`,
     identity_finding: `/findings?source=identity&focus=${id}`,
     sod_violation: `/findings?source=identity&focus=${id}`,
+    maturity: `/isms/maturity?a=${id}`,
   };
   return map[kind];
 }
