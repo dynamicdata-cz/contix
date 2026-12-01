@@ -12306,6 +12306,21 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(((await admin.json("/api/registers/committee", { headers: H })).body as any[]).length).toBe(0);
   });
 
+  test("témata povědomí podle přílohy č. 6 / č. 3 (v1.118): pokrytí a povinnost", async () => {
+    const CO = (await admin.json("/api/companies", { method: "POST", json: { name: "TP Témata s.r.o." } })).body.id as string;
+    const H = { [COMPANY_HEADER]: CO };
+    const empty = (await admin.json("/api/awareness/annex-topics", { headers: H })).body;
+    expect([empty.applies, empty.missing, empty.topics.length]).toEqual([true, 25, 25]);
+    const c1 = await admin.json("/api/awareness", { method: "POST", headers: H, json: { title: "TP Roční školení", topics: ["a) Techniky zabezpečení zařízení", "techniky socialniho inzenyrstvi", "Vlastní téma"] } });
+    await admin.json("/api/awareness", { method: "POST", headers: H, json: { title: "TP Neaktivní", active: false, topics: ["b) Firewall, antivirový program a jejich omezení"] } });
+    const cov = (await admin.json("/api/awareness/annex-topics", { headers: H })).body;
+    expect(cov.missing).toBe(23);
+    expect(cov.topics.filter((x: any) => x.courses.length).map((x: any) => [x.key, x.courses[0].id])).toEqual([["a", c1.body.id], ["k", c1.body.id]]);
+    const ob = ((await admin.json("/api/notifications/team", { headers: H })).body as any[]).find((o) => o.key === `awareness_topics:${CO}`);
+    expect([ob.kind, ob.title, ob.link]).toEqual(["awareness_topics", "Plán povědomí nepokrývá 23 témat přílohy vyhlášky", "/awareness?tab=topics"]);
+    expect(ob.detail).toMatch(/^Chybí témata b\), c\)/);
+  });
+
   test("revize: žádná odpověď API ani auditní záznam neobsahuje hash hesla, tajemství ani hash tokenu", async () => {
     expect(secretLeaks).toEqual([]);
     const rows = await db.execute(sql`select action, details::text as d from audit_log where details::text ~ '(passwordHash|tokenHash|[a-zA-Z]+Enc|_enc)"\s*:\s*"'`);

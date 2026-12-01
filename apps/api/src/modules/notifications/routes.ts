@@ -64,6 +64,7 @@ export function notificationRoutes(deps: { db: Db; config: Config; mailer?: Mail
           rule_review: "soc:read",
           key_rotation: "assets:read",
           remote_access: "identity:read",
+          awareness_topics: "awareness:read",
         };
         for (const k of [...kinds]) if (!hasPerm(c, need[k] as never)) kinds.delete(k);
         return c.json(await collectObligations(db, { companyIds: scopeOf(c).ids, leadDays: s.leadDays, kinds, includeLater: false, t: await tFor(db, c), config }));

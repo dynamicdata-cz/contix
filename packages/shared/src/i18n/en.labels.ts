@@ -2,6 +2,7 @@ import { hardeningEnLabels } from "../hardening";
 
 /** Anglické překlady hotových českých textů (t.lbl / lbl) – klíč `lbl:<český text>`. Generováno z *_LABELS, MODULES, SECURITY_ROLES, stupnic rizik, map v komponentách a chybových hlášek API. */
 export const EN_LABELS: Record<string, string> = {
+  "lbl:Témata povědomí podle vyhlášky": "Awareness topics required by the decree",
   "lbl:Revize detekčních pravidel": "Detection rule reviews",
   "lbl:Vzdálené přístupy": "Remote access",
   "lbl:Jednání Výboru, projednané podklady, rozhodnutí a úkoly. Výbor jedná alespoň jednou ročně a z jednání se pořizuje záznam.": "Committee meetings, materials discussed, decisions and tasks. The committee meets at least once a year and minutes are kept.",

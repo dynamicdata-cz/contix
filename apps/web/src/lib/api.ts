@@ -580,6 +580,7 @@ import type {
   LocationInput,
   LocationPatch,
   RegisterEntryDto,
+  AnnexTopicsDto,
   RegisterInput,
 } from "@contix/shared";
 import { tt } from "./i18n";
@@ -1816,6 +1817,7 @@ export const api = {
   awareness: {
     list: () => request<CourseListItem[]>("/awareness"),
     mine: () => request<MyTrainingItem[]>("/awareness/mine"),
+    annexTopics: () => request<AnnexTopicsDto>("/awareness/annex-topics"),
     log: (from?: string, to?: string) => request<TrainingLogRow[]>(`/awareness/log?${new URLSearchParams({ ...(from && { from }), ...(to && { to }) })}`),
     get: (id: string) => request<CourseDetail>(`/awareness/${id}`),
     create: (data: CourseInput) => post<CourseDetail>("/awareness", data),

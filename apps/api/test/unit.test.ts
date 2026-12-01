@@ -4257,3 +4257,16 @@ describe("import dokumentace jako nová verze (v1.117)", () => {
     expect(nextImportVersion(["3"], "3.1")).toBe("3.1");
   });
 });
+
+describe("témata povědomí (v1.118, ADR-209)", () => {
+  test("annexTopicCoverage páruje s písmenem i bez, bez diakritiky, jen aktivní kurzy", async () => {
+    const { annexTopicCoverage, ANNEX_TOPICS, annexTopicLabel } = await import("@contix/shared");
+    expect(ANNEX_TOPICS.map((x) => x.key).join("")).toBe("abcdefghijklmnopqrstuvwxy");
+    expect(annexTopicLabel(ANNEX_TOPICS[9]!)).toBe("j) Vícefaktorová autentizace");
+    const cov = annexTopicCoverage([
+      { id: "1", title: "A", active: true, topics: ["j) Vícefaktorová autentizace", "vicefaktorova autentizace", "AKTUALIZACE SOFTWARE"] },
+      { id: "2", title: "B", active: false, topics: ["c) Škodlivé programy a jejich projevy"] },
+    ]);
+    expect(cov.filter((x) => x.courses.length).map((x) => x.key)).toEqual(["e", "j"]);
+  });
+});

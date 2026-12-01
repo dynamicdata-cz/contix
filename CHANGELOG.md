@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.118.0
+
+Témata bezpečnostního povědomí podle vyhlášky.
+
+- **Povědomí a školení → Témata podle vyhlášky**: všech 25 témat přílohy č. 6 vyhl. 409 (= příloha č. 3 vyhl. 410) s kurzy, které je pokrývají; nepokrytá témata jsou vyznačená.
+- Ve formuláři kurzu se témata přílohy nabízejí jako první („a) Techniky zabezpečení zařízení“…).
+- **Fronta práce**: „Plán povědomí nepokrývá N témat přílohy vyhlášky“ s výčtem chybějících písmen.
+
 ## 1.117.0
 
 Nahrání nové verze dokumentace do společnosti, která už starou sadu má.

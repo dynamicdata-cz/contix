@@ -1,4 +1,7 @@
 import {
+  annexTopicCoverage,
+  czDecreeOf,
+  type AnnexTopicsDto,
   CourseInput,
   CoursePatch,
   RecordInput,
@@ -17,7 +20,7 @@ import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { currentUser, hasPerm, requireModule, requirePerm } from "../../auth/middleware";
-import { assertScope, inScope, targetCompany } from "../../auth/scope";
+import { assertScope, inScope, profilesByCompany, scopeOf, targetCompany } from "../../auth/scope";
 import { audit, type AppEnv } from "../../auth/service";
 import type { Db } from "../../db/client";
 import { policies, policyVersions, positions, trainingCourses, trainingRecords, trainingSessionParticipants, trainingSessions, users } from "../../db/schema";
@@ -66,6 +69,31 @@ export async function coursePeople(db: Db, course: CourseRow, members?: Audience
     const s = trainingState(course, lc, t, x.since);
     return { userId: x.userId, name: x.name, email: x.email, lastCompleted: lc, validUntil: s.validUntil, dueDate: s.dueDate, state: s.state };
   });
+}
+
+/** Pokrytí témat přílohy za společnosti (jen české profily – výčet je z vyhlášky 409 / 410). */
+export async function annexCoverageFor(db: Db, companyIds: string[]): Promise<AnnexTopicsDto> {
+  const profiles = await profilesByCompany(db);
+  const ids = companyIds.filter((id) => profiles.get(id) && czDecreeOf(profiles.get(id)!));
+  if (!ids.length) return { applies: false, topics: [], missing: 0 };
+  const rows = await db.select({ id: trainingCourses.id, title: trainingCourses.title, active: trainingCourses.active, topics: trainingCourses.topics }).from(trainingCourses).where(inArray(trainingCourses.companyId, ids));
+  const topics = annexTopicCoverage(rows.map((r) => ({ ...r, topics: r.topics ?? [] })));
+  return { applies: true, topics, missing: topics.filter((x) => !x.courses.length).length };
+}
+
+/** Chybějící témata přílohy po společnostech (pro frontu práce): jen společnosti s aktivním kurzem a českým profilem. */
+export async function annexGapsByCompany(db: Db, companyIds: string[]): Promise<{ companyId: string; missing: string[] }[]> {
+  if (!companyIds.length) return [];
+  const profiles = await profilesByCompany(db);
+  const rows = await db.select({ id: trainingCourses.id, companyId: trainingCourses.companyId, title: trainingCourses.title, active: trainingCourses.active, topics: trainingCourses.topics }).from(trainingCourses).where(inArray(trainingCourses.companyId, companyIds));
+  const out: { companyId: string; missing: string[] }[] = [];
+  for (const id of new Set(rows.filter((r) => r.active).map((r) => r.companyId))) {
+    const p = profiles.get(id);
+    if (!p || !czDecreeOf(p)) continue;
+    const missing = annexTopicCoverage(rows.filter((r) => r.companyId === id).map((r) => ({ ...r, topics: r.topics ?? [] }))).filter((x) => !x.courses.length).map((x) => x.key);
+    if (missing.length) out.push({ companyId: id, missing });
+  }
+  return out;
 }
 
 export async function loadCourses(db: Db, where?: SQL) {
@@ -199,6 +227,8 @@ export function awarenessRoutes(db: Db) {
       .use("*", requireModule(db, "awareness"))
       .get("/", requirePerm("awareness:read"), async (c) => c.json((await loadCourses(db, inScope(c, trainingCourses.companyId))).map((x) => x.item)))
       .get("/mine", requirePerm("obligations:self"), async (c) => c.json(await mine(currentUser(c).id)))
+      /** Pokrytí témat přílohy č. 6 vyhl. 409 / přílohy č. 3 vyhl. 410 aktivními kurzy (v1.118, ADR-209). */
+      .get("/annex-topics", requirePerm("awareness:read"), async (c) => c.json(await annexCoverageFor(db, scopeOf(c).ids)))
 
       /** Přehled poučení a školení se seznamem osob (§ 10 odst. 5). */
       .get(

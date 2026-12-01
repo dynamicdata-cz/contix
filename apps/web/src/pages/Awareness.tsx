@@ -19,6 +19,8 @@ import {
   EMPTY_AUDIENCE,
   SESSION_STATUSES,
   SUGGESTED_TOPICS,
+  ANNEX_TOPICS,
+  annexTopicLabel,
   type CourseDetail,
   type CourseForm,
   type CourseInput,
@@ -54,7 +56,10 @@ export function AwarenessPage() {
   const t = useT();
   const can = useCan();
   const group = useGroupView();
-  const [tab, setTab] = useState<"plan" | "log" | "certs">(() => (new URLSearchParams(window.location.search).get("tab") === "certs" ? "certs" : "plan"));
+  const [tab, setTab] = useState<"plan" | "log" | "certs" | "topics">(() => {
+    const q = new URLSearchParams(window.location.search).get("tab");
+    return q === "certs" || q === "topics" ? q : "plan";
+  });
   const list = useQuery({ queryKey: ["awareness"], queryFn: api.awareness.list });
   const year = new Date().getFullYear();
   const [from, setFrom] = useState(`${year}-01-01`);
@@ -90,6 +95,7 @@ export function AwarenessPage() {
           [
             ["plan", t("awr.planSkoleni")],
             ["log", t("awr.prehledAbsolvovani10Odst5")],
+            ["topics", t("awr.tab.topics")],
             ["certs", t("pc.title")],
           ] as const
         ).map(([k, l]) => (
@@ -98,7 +104,9 @@ export function AwarenessPage() {
           </button>
         ))}
       </div>
-      {tab === "certs" ? (
+      {tab === "topics" ? (
+        <AnnexTopicsCard />
+      ) : tab === "certs" ? (
         <PersonCertsCard />
       ) : tab === "plan" ? (
         <Card className="overflow-hidden">
@@ -345,7 +353,7 @@ function CourseEditor({ c }: { c: CourseDetail | null }) {
                 value={f.topics}
                 onChange={(v) => set("topics", v)}
                 disabled={!edit}
-                options={SUGGESTED_TOPICS.map((tx) => ({ id: tx, label: tx }))}
+                options={[...ANNEX_TOPICS.map(annexTopicLabel), ...SUGGESTED_TOPICS].map((tx) => ({ id: tx, label: tx }))}
                 known={f.topics.map((tx) => ({ id: tx, label: tx }))}
                 placeholder={t("awr.pridatTemaZNavrhu")}
                 emptyLabel={t("awr.zadna")}
@@ -598,5 +606,47 @@ function RecordModal({ course, onClose, onDone }: { course: CourseDetail; onClos
       </div>
       <ErrorBox error={m.error} />
     </Modal>
+  );
+}
+
+/** Pokrytí témat přílohy č. 6 vyhl. 409 / č. 3 vyhl. 410 aktivními kurzy (v1.118). */
+function AnnexTopicsCard() {
+  const t = useT();
+  const q = useQuery({ queryKey: ["awareness", "annex-topics"], queryFn: api.awareness.annexTopics });
+  const d = q.data;
+  return (
+    <Card className="overflow-hidden" data-testid="awr-annex-topics">
+      <CardHeader title={t("awr.topics.title")} subtitle={t("awr.topics.sub")} />
+      <ErrorBox error={q.error} />
+      {d && !d.applies && <EmptyState>{t("awr.topics.na")}</EmptyState>}
+      {d?.applies && (
+        <>
+          <div className="px-5 pt-4 text-sm">
+            {d.missing ? <Badge tone="amber">{t("awr.topics.missing", { n: d.missing, total: d.topics.length })}</Badge> : <Badge tone="green">{t("awr.topics.allOk")}</Badge>}
+          </div>
+          <table className="mt-3 w-full text-sm">
+            <tbody className="divide-y divide-slate-100">
+              {d.topics.map((x) => (
+                <tr key={x.key}>
+                  <td className="w-10 px-5 py-2 text-slate-500">{x.key})</td>
+                  <td className="px-3 py-2">{x.text}</td>
+                  <td className="px-3 py-2 text-xs">
+                    {x.courses.length ? (
+                      x.courses.map((c) => (
+                        <Link key={c.id} to="/awareness/$courseId" params={{ courseId: c.id }} className="mr-2 text-brand-700 hover:underline">
+                          {c.title}
+                        </Link>
+                      ))
+                    ) : (
+                      <Badge tone="amber">{t("awr.topics.none")}</Badge>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </Card>
   );
 }

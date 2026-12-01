@@ -37,6 +37,76 @@ export const AWARENESS_LABELS = {
   state: { ok: "Platné", due_soon: "Brzy vyprší", overdue: "Po termínu", missing: "Neabsolvováno" },
 };
 
+/**
+ * Témata pro rozvoj bezpečnostního povědomí – příloha č. 6 vyhl. 409/2025 Sb. = příloha č. 3 vyhl. 410/2025 Sb.
+ * (stejný výčet a) až y); úřední dílo, převzato z e-Sbírky, znění od 1. 11. 2025). Téma kurzu se páruje podle textu
+ * (s písmenem i bez něj) – `annexTopicCoverage` (v1.118, ADR-209).
+ */
+export const ANNEX_TOPICS: { key: string; text: string }[] = [
+  ["a", "Techniky zabezpečení zařízení"],
+  ["b", "Firewall, antivirový program a jejich omezení"],
+  ["c", "Škodlivé programy a jejich projevy"],
+  ["d", "Rizika stahování programů a aplikací"],
+  ["e", "Aktualizace software"],
+  ["f", "Rizika povolení a zakázání spouštění maker"],
+  ["g", "Rizika spustitelných souborů"],
+  ["h", "Zásady zabezpečení uživatelských účtů"],
+  ["i", "Používání, tvorba a správa hesel"],
+  ["j", "Vícefaktorová autentizace"],
+  ["k", "Techniky sociálního inženýrství"],
+  ["l", "On-line identita, digitální stopa a její minimalizace"],
+  ["m", "Zásady práce v počítačové síti"],
+  ["n", "Používání vzdáleného připojení (VPN)"],
+  ["o", "Bezpečná elektronická komunikace"],
+  ["p", "Bezpečnost webových stránek"],
+  ["q", "Zálohování, ukládání a šifrování dat"],
+  ["r", "Bezpečné používání přenosných technických nosičů dat"],
+  ["s", "Využívání služeb cloud computingu"],
+  ["t", "Pravidla a postupy pro oznamování neobvyklého chování technických aktiv a podezření na zranitelnost"],
+  ["u", "Základní postup při reakci na kybernetickou bezpečnostní událost nebo kybernetický bezpečnostní incident"],
+  ["v", "Zásady bezpečného používání pracovních zařízení pro soukromé účely"],
+  ["w", "Zásady bezpečného používání soukromých zařízení pro pracovní účely"],
+  ["x", "Osobní odpovědnost zaměstnance při dodržování zásad kybernetické bezpečnosti"],
+  ["y", "Aktuální hrozby v kybernetické bezpečnosti"],
+].map(([key, text]) => ({ key: key!, text: text! }));
+
+/** Popisek tématu přílohy v kurzu: „a) Techniky zabezpečení zařízení“. */
+export const annexTopicLabel = (t: { key: string; text: string }) => `${t.key}) ${t.text}`;
+
+const topicNorm = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/^\s*[a-y]\)\s*/, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+export interface AnnexTopicCoverage {
+  key: string;
+  text: string;
+  /** Aktivní kurzy, které téma obsahují. */
+  courses: { id: string; title: string }[];
+}
+
+/** Pokrytí témat přílohy aktivními kurzy (při čtení, nepersistovat). */
+export function annexTopicCoverage(courses: { id: string; title: string; active: boolean; topics: string[] }[]): AnnexTopicCoverage[] {
+  return ANNEX_TOPICS.map((t) => {
+    const want = topicNorm(t.text);
+    return {
+      ...t,
+      courses: courses.filter((c) => c.active && c.topics.some((x) => topicNorm(x) === want)).map((c) => ({ id: c.id, title: c.title })),
+    };
+  });
+}
+
+export interface AnnexTopicsDto {
+  /** Výčet témat platí (společnost v rozsahu má český profil 409 / 410). */
+  applies: boolean;
+  topics: AnnexTopicCoverage[];
+  missing: number;
+}
+
 /** Návrhy témat (vlastní formulace) – ověřte proti příloze č. 6 vyhl. 409 / příloze č. 3 vyhl. 410. */
 export const SUGGESTED_TOPICS = [
   "Bezpečnostní politika a povinnosti uživatelů",

@@ -61,6 +61,8 @@ export const OBLIGATION_KINDS = [
   "rule_review",
   "key_rotation",
   "remote_access",
+  // v1.118 (ADR-209): plán povědomí nepokrývá témata přílohy č. 6 / č. 3
+  "awareness_topics",
 ] as const;
 export type ObligationKind = (typeof OBLIGATION_KINDS)[number];
 
@@ -110,6 +112,7 @@ export const OBLIGATION_LABELS: Record<ObligationKind, string> = {
   rule_review: "Revize detekčního pravidla",
   key_rotation: "Výměna kryptografického klíče",
   remote_access: "Vzdálený přístup",
+  awareness_topics: "Témata povědomí podle vyhlášky",
   processing_review: "Přezkum činnosti zpracování (GDPR)",
   ai_review: "Přezkum AI systému a FRIA (AI Act)",
   cra_report: "Hlášení zranitelnosti / incidentu produktu (CRA čl. 14)",

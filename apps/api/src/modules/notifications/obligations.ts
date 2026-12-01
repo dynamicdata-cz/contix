@@ -34,6 +34,7 @@ import { loadExceptions } from "../exceptions/service";
 import { CS_T } from "../i18n/service";
 import { socSlaItems } from "../soc/service";
 import { registerEntriesOf } from "../registers/routes";
+import { annexGapsByCompany } from "../awareness/routes";
 import { REGISTER_KINDS, REGISTER_LINKS, REGISTER_SPEC, committeeNextDue, openMeetingActions } from "@contix/shared";
 
 /* ============================================================
@@ -83,7 +84,7 @@ export function kindsForModules(enabled: string[]): Set<ObligationKind> {
   if (m.has("suppliers")) k.add("contract").add("supplier_questionnaire").add("supplier_report").add("supplier_qualification");
   if (m.has("risks") || m.has("continuity")) k.add("assessment_cycle");
   if (m.has("controls")) k.add("control_test").add("evidence_expiry");
-  if (m.has("awareness")) k.add("person_cert");
+  if (m.has("awareness")) k.add("person_cert").add("awareness_topics");
   if (m.has("gdpr")) k.add("processing_review");
   if (m.has("aiact")) k.add("ai_review");
   if (m.has("cra")) k.add("cra_report").add("cra_support");
@@ -919,6 +920,20 @@ export async function collectObligations(db: Db, o: CollectOptions): Promise<Obl
       }
     }
   }
+
+  // témata povědomí podle přílohy č. 6 vyhl. 409 / č. 3 vyhl. 410 (v1.118, ADR-209)
+  if (want("awareness_topics"))
+    for (const g of await annexGapsByCompany(db, o.companyIds))
+      push({
+        key: `awareness_topics:${g.companyId}`,
+        kind: "awareness_topics",
+        title: t("srv.obl.awrTopics", { n: g.missing.length }),
+        detail: t("srv.obl.awrTopicsDetail", { keys: g.missing.map((k) => `${k})`).join(", ") }),
+        companyId: g.companyId,
+        due: now.toISOString().slice(0, 10),
+        link: "/awareness?tab=topics",
+        ...owner(null),
+      });
 
   // další krok postupu u průvodců s garantem (v1.44, ADR-141)
   if (want("guide_step")) for (const x of await guideStepObligations(db, o.companyIds, t)) out.push(x);
