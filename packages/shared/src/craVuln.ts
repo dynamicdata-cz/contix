@@ -442,6 +442,48 @@ export interface HarborState {
   /** komponenty produktu pocházejí ze SBOM v Harboru */
   sbomFromHarbor?: boolean;
 }
+/* ---------- zdroj SBOM z adresy (v1.130, ADR-220) ---------- */
+
+/** Stav posledního stažení SBOM z adresy produktu. */
+export interface SbomSourceState {
+  syncedAt?: string;
+  error?: string | null;
+  /** imported = komponenty produktu nahrazeny; unchanged = SBOM se nezměnil; manual = ponechán ručně nahraný SBOM */
+  status?: "imported" | "unchanged" | "manual" | "error";
+  /** počet komponent ve staženém SBOM */
+  components?: number | null;
+  /** otisk seznamu komponent (purl / název / verze) – změna se pozná i bez porovnání souboru */
+  digest?: string | null;
+  /** verze produktu podle SBOM (metadata.component.version / název dokumentu SPDX) */
+  sbomVersion?: string | null;
+  /** komponenty produktu pocházejí z tohoto zdroje */
+  fromSource?: boolean;
+}
+export interface SbomSourceDto {
+  url: string;
+  hasToken: boolean;
+  verifyTls: boolean;
+  hasCa: boolean;
+  autoSync: boolean;
+  state: SbomSourceState;
+}
+/** Adresa SBOM (CycloneDX / SPDX JSON) s volitelným tokenem: GET s hlavičkou Authorization: Bearer <token>. */
+export const SbomSourceInput = z.object({
+  url: z.string().trim().max(1000).regex(/^https?:\/\/[^\s/]+(\/\S*)?$/i, "Zadejte adresu http(s)://…"),
+  /** neuvedeno = beze změny, prázdný = odebrat */
+  token: z.string().trim().max(4000).optional(),
+  verifyTls: z.boolean().default(true),
+  /** vlastní certifikační autorita serveru (PEM), např. interní CA nebo lab; prázdný = odebrat */
+  caPem: z
+    .string()
+    .trim()
+    .max(20_000)
+    .refine((v) => !v || v.includes("-----BEGIN CERTIFICATE-----"), "Certifikát ve formátu PEM (-----BEGIN CERTIFICATE-----)")
+    .optional(),
+  autoSync: z.boolean().default(true),
+});
+export type SbomSourceInput = z.input<typeof SbomSourceInput>;
+
 export interface HarborSettingsDto {
   url: string;
   username: string;

@@ -1,4 +1,4 @@
-import { parseHarborRef, type HarborState } from "./craVuln";
+import { parseHarborRef, type HarborState, type SbomSourceDto } from "./craVuln";
 import { z } from "zod";
 import { patchOf } from "./zutil";
 import { CPE_RE, type CraProductFileDto, type CraSupplyCheckItem } from "./craSupply";
@@ -577,6 +577,8 @@ export interface CraProductDto {
   /** Obraz v Harboru a stav posledního načtení skenu (v1.107). */
   harborRef: string | null;
   harborState: HarborState;
+  /** Zdroj SBOM z adresy (v1.130): CONTIX si SBOM stahuje sám; null = nenastaven. */
+  sbomSource: SbomSourceDto | null;
   memberStates: string[];
   ownerPositionId: string | null;
   ownerPositionName: string | null;

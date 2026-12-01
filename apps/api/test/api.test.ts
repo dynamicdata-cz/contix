@@ -11889,6 +11889,81 @@ describe.skipIf(!url)("API (integrace)", () => {
     await admin.json("/api/cra/harbor", { method: "PUT", json: { url: "", username: "", password: "", verifyTls: true, autoSyncHours: 24 } });
   });
 
+  test("Zdroj SBOM z adresy (v1.130): stažení s tokenem, jen při změně, ruční SBOM má přednost, plánovač", async () => {
+    const CO = (await admin.json("/api/companies", { method: "POST", json: { name: "SBOM zdroj s.r.o." } })).body.id as string;
+    const H = { [COMPANY_HEADER]: CO };
+    const p = (await admin.json("/api/cra", { method: "POST", headers: H, json: { name: "Wombat", version: "0.7.2" } })).body;
+    expect(p.sbomSource).toBeNull();
+    // validace: jen http(s), CA jen PEM
+    expect((await admin.json(`/api/cra/${p.id}/sbom-source`, { method: "PUT", headers: H, json: { url: "ftp://x/sbom" } })).status).toBe(400);
+    expect((await admin.json(`/api/cra/${p.id}/sbom-source`, { method: "PUT", headers: H, json: { url: "https://w.test/api/system/sbom", caPem: "neni pem" } })).status).toBe(400);
+    const save = await admin.json(`/api/cra/${p.id}/sbom-source`, { method: "PUT", headers: H, json: { url: "https://w.test/api/system/sbom", token: "wsb_tajny-token", verifyTls: true, autoSync: true } });
+    expect(save.status).toBe(200);
+    expect(save.body.sbomSource).toEqual({ url: "https://w.test/api/system/sbom", hasToken: true, verifyTls: true, hasCa: false, autoSync: true, state: {} });
+    expect(JSON.stringify(save.body)).not.toContain("tajny");
+    expect(JSON.stringify(save.body)).not.toContain("Enc");
+    // náhradní server: CycloneDX s komponentami, jinak 401 / přesměrování
+    let komponenty = [
+      { name: "hono", version: "4.6.14", purl: "pkg:npm/hono@4.6.14", licenses: [{ license: { id: "MIT" } }] },
+      { name: "react", version: "19.0.0", purl: "pkg:npm/react@19.0.0" },
+    ];
+    let odpoved: "ok" | "401" | "302" | "html" = "ok";
+    const calls: { url: string; auth: string | null; redirect: unknown }[] = [];
+    const fake = (async (url: string, init?: RequestInit) => {
+      calls.push({ url, auth: (init?.headers as Record<string, string>)?.authorization ?? null, redirect: init?.redirect });
+      if (odpoved === "401") return new Response("no", { status: 401 });
+      if (odpoved === "302") return new Response(null, { status: 302, headers: { location: "https://jinam.test/" } });
+      if (odpoved === "html") return new Response("<html>login</html>", { status: 200 });
+      return Response.json({ bomFormat: "CycloneDX", specVersion: "1.6", metadata: { component: { name: "Wombat", version: "0.7.2" } }, components: komponenty });
+    }) as any;
+    const { syncSbomSource, autoSbomSourceSync } = await import("../src/modules/cra/sbomSource");
+    const t0 = new Date("2026-12-01T10:00:00Z");
+    const r1 = await syncSbomSource(db, config, p.id, fake, t0);
+    expect([r1.status, r1.components, r1.imported, r1.sbomVersion]).toEqual(["imported", 2, true, "0.7.2"]);
+    expect(calls[0]).toEqual({ url: "https://w.test/api/system/sbom", auth: "Bearer wsb_tajny-token", redirect: "manual" });
+    const comps = (await admin.json(`/api/cra/${p.id}/components`, { headers: H })).body as any[];
+    expect(comps.map((x) => [x.purl, x.license]).sort()).toEqual([["pkg:npm/hono@4.6.14", "MIT"], ["pkg:npm/react@19.0.0", null]]);
+    // stejný SBOM → beze změny, komponenty se nepřepisují
+    const r2 = await syncSbomSource(db, config, p.id, fake, t0);
+    expect([r2.status, r2.imported]).toEqual(["unchanged", false]);
+    // nová verze s jinou komponentou → načte se
+    komponenty = [...komponenty, { name: "mp4-muxer", version: "5.2.2", purl: "pkg:npm/mp4-muxer@5.2.2" } as any];
+    expect((await syncSbomSource(db, config, p.id, fake, t0)).status).toBe("imported");
+    expect(((await admin.json(`/api/cra/${p.id}`, { headers: H })).body.componentCount)).toBe(3);
+    // chyby: odmítnutý token, přesměrování (token se nesmí poslat jinam), odpověď není SBOM
+    odpoved = "401";
+    await expect(syncSbomSource(db, config, p.id, fake, t0)).rejects.toThrow("odmítl přístup");
+    const stavChyba = (await admin.json(`/api/cra/${p.id}`, { headers: H })).body.sbomSource.state;
+    expect([stavChyba.status, stavChyba.error, stavChyba.components]).toEqual(["error", expect.stringContaining("HTTP 401"), 3]);
+    odpoved = "302";
+    await expect(syncSbomSource(db, config, p.id, fake, t0)).rejects.toThrow("přesměrovává");
+    expect(calls.at(-1)!.url).toBe("https://w.test/api/system/sbom");
+    odpoved = "html";
+    await expect(syncSbomSource(db, config, p.id, fake, t0)).rejects.toThrow("není SBOM");
+    odpoved = "ok";
+    // ručně nahraný SBOM má přednost; výslovné nahrazení
+    expect((await admin.json(`/api/cra/${p.id}/sbom`, { method: "POST", headers: H, json: { text: JSON.stringify({ bomFormat: "CycloneDX", components: [{ name: "vlastni", version: "1.0" }] }) } })).status).toBe(200);
+    expect((await syncSbomSource(db, config, p.id, fake, t0)).status).toBe("manual");
+    expect(((await admin.json(`/api/cra/${p.id}/components`, { headers: H })).body as any[]).map((x) => x.name)).toEqual(["vlastni"]);
+    expect((await syncSbomSource(db, config, p.id, fake, t0, { replace: true })).status).toBe("imported");
+    // plánovač: jednou za 24 h, jen s automatickým stahováním
+    expect(await autoSbomSourceSync(db, config, fake, new Date(t0.getTime() + 3_600_000))).toBe(0);
+    expect(await autoSbomSourceSync(db, config, fake, new Date(t0.getTime() + 25 * 3_600_000))).toBeGreaterThanOrEqual(1);
+    // změna bez tokenu token ponechá; vypnutí automatického stahování
+    const upd = await admin.json(`/api/cra/${p.id}/sbom-source`, { method: "PUT", headers: H, json: { url: "https://w.test/api/system/sbom", verifyTls: false, autoSync: false } });
+    expect([upd.body.sbomSource.hasToken, upd.body.sbomSource.verifyTls, upd.body.sbomSource.autoSync]).toEqual([true, false, false]);
+    const pocet = calls.length;
+    await autoSbomSourceSync(db, config, fake, new Date(t0.getTime() + 100 * 3_600_000));
+    expect(calls.length).toBe(pocet);
+    // audit bez tokenu
+    const log = await db.execute(sql`select details from audit_log where action like 'cra.sbom_source%' and entity_id = ${p.id}`);
+    expect(JSON.stringify(log)).not.toContain("tajny");
+    // odebrání zdroje: komponenty zůstanou
+    const rm = await admin.json(`/api/cra/${p.id}/sbom-source`, { method: "DELETE", headers: H });
+    expect([rm.body.sbomSource, rm.body.componentCount]).toEqual([null, 3]);
+    await admin.json(`/api/cra/${p.id}`, { method: "DELETE", headers: H });
+  });
+
   test("Harbor SBOM (v1.110): komponenty produktu ze SBOM obrazu, ruční SBOM se bez potvrzení nepřepíše", async () => {
     const CO = (await admin.json("/api/companies", { method: "POST", json: { name: "HS SBOM s.r.o." } })).body.id as string;
     const H = { [COMPANY_HEADER]: CO };

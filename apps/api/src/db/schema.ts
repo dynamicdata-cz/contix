@@ -2,6 +2,7 @@ import {
   type MaturityScore,
   type ConsultantReport,
   type HarborState,
+  type SbomSourceState,
   type SupplierCertRequirement,
   type QuestionnaireStaffCert,
   type NetScanSummary,
@@ -3771,6 +3772,15 @@ export const soc2Engagements = pgTable(
  * CRA – produkty s digitálními prvky, SBOM, hlášení čl. 14 (v0.97, ADR-092)
  * ================================================================ */
 
+/** Uložený zdroj SBOM produktu (token jen šifrovaně, do odpovědí API se nevrací). */
+export interface SbomSourceStored {
+  url: string;
+  tokenEnc: string | null;
+  verifyTls: boolean;
+  caPem: string | null;
+  autoSync: boolean;
+}
+
 export const craProducts = pgTable(
   "cra_products",
   {
@@ -3811,6 +3821,9 @@ export const craProducts = pgTable(
     /** Obraz v registru Harbor (v1.107, ADR-201): „projekt/repozitář:tag“ nebo „…@sha256:…“; stav posledního načtení. */
     harborRef: varchar("harbor_ref", { length: 500 }),
     harborState: jsonb("harbor_state").$type<HarborState>().notNull().default({}),
+    /** Zdroj SBOM z adresy (v1.130, ADR-220): adresa, token jen šifrovaně, ověřování TLS / vlastní CA; stav stažení. */
+    sbomSource: jsonb("sbom_source").$type<SbomSourceStored>(),
+    sbomSourceState: jsonb("sbom_source_state").$type<SbomSourceState>().notNull().default({}),
     ...timestamps,
   },
   (t) => [index("cra_products_company_idx").on(t.companyId)],

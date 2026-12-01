@@ -55,6 +55,7 @@ import {
   type CsafAdvisory,
   craUpgradeCommand,
   HarborSettingsInput,
+  SbomSourceInput,
   purlType,
   vexSuggestion,
 } from "@contix/shared";
@@ -71,6 +72,7 @@ import type { Db } from "../../db/client";
 import { users, craAdvisories, craProductFiles, assets, craComponents, craFindings, craProductAssets, craProductProcesses, craProductRisks, craProductSuppliers, craProducts, craReports, orgUnits, positionHolders, positions, processes, riskAssets, risks, suppliers, vulnIntel } from "../../db/schema";
 import type { FetchLike } from "../discovery/connectors/wazuh";
 import { harborSettings, harborWebhookProducts, saveHarborSettings, setHarborWebhook, syncHarborProduct, verifyHarborWebhook } from "./harbor";
+import { removeSbomSource, saveSbomSource, sbomSourceDto, syncSbomSource } from "./sbomSource";
 import type { Config } from "../../config";
 import { componentRefOf, getOsvSettings, matchProducts, osvRecordsFromUpload, osvStatus, startOsvRefresh, storeOsvRecords, storeOsvSettings } from "./osv";
 import { tFor, translatorFor } from "../i18n/service";
@@ -245,6 +247,7 @@ export function craRoutes(db: Db, deps: { fetchImpl?: FetchLike; config?: Config
         cpe: p.cpe,
         harborRef: p.harborRef ?? null,
         harborState: p.harborState ?? {},
+        sbomSource: sbomSourceDto(p),
         memberStates: p.memberStates,
         ownerPositionId: p.ownerPositionId,
         ownerPositionName: ownerName,
@@ -577,6 +580,35 @@ export function craRoutes(db: Db, deps: { fetchImpl?: FetchLike; config?: Config
           throw new HTTPException(502, { message: (e as Error).message });
         }
       })
+      /* ---------- zdroj SBOM z adresy (v1.130, ADR-220) ---------- */
+      /** Adresa SBOM, token (jen šifrovaně), ověřování TLS / vlastní CA, automatické stahování. */
+      .put("/:id/sbom-source", requirePerm("cra:read"), zValidator("json", SbomSourceInput), async (c) => {
+        const p = await editable(c, c.req.param("id"));
+        if (!deps.config) throw new HTTPException(500, { message: "Chybí konfigurace" });
+        const v = c.req.valid("json");
+        await saveSbomSource(db, deps.config, p, v);
+        await audit(db, { c, user: currentUser(c), action: "cra.sbom_source_saved", entityType: "cra_product", entityId: p.id, details: { url: v.url, verifyTls: v.verifyTls, autoSync: v.autoSync, tokenChanged: v.token !== undefined, caChanged: v.caPem !== undefined } });
+        return c.json(await one(c, p.id));
+      })
+      .delete("/:id/sbom-source", requirePerm("cra:read"), async (c) => {
+        const p = await editable(c, c.req.param("id"));
+        await removeSbomSource(db, p);
+        await audit(db, { c, user: currentUser(c), action: "cra.sbom_source_removed", entityType: "cra_product", entityId: p.id });
+        return c.json(await one(c, p.id));
+      })
+      /** Stáhne SBOM hned; `replace` nahradí i ručně nahraný SBOM. */
+      .post("/:id/sbom-source/sync", requirePerm("cra:read"), async (c) => {
+        const p = await editable(c, c.req.param("id"));
+        if (!deps.config) throw new HTTPException(500, { message: "Chybí konfigurace" });
+        const body = z.object({ replace: z.boolean().optional() }).safeParse(await c.req.json().catch(() => ({}))).data;
+        try {
+          const r = await syncSbomSource(db, deps.config, p.id, deps.harborFetch, new Date(), { replace: body?.replace === true });
+          await audit(db, { c, user: currentUser(c), action: "cra.sbom_source_synced", entityType: "cra_product", entityId: p.id, details: { status: r.status, components: r.components, imported: r.imported } });
+          return c.json(r);
+        } catch (e) {
+          throw new HTTPException(502, { message: (e as Error).message });
+        }
+      })
       /** Přijetí návrhů stavu VEX (všech, nebo vybraných nálezů). */
       .post("/:id/vex/suggestions", requirePerm("cra:read"), zValidator("json", z.object({ findingIds: z.array(z.string().uuid()).max(5000).optional() })), async (c) => {
         const p = await editable(c, c.req.param("id"));
@@ -748,6 +780,8 @@ export function craRoutes(db: Db, deps: { fetchImpl?: FetchLike; config?: Config
           for (let i = 0; i < parsed.components.length; i += 500) await tx.insert(craComponents).values(parsed.components.slice(i, i + 500).map((x) => ({ ...x, name: x.name.slice(0, 300), productId: p.id })));
           // ručně nahraný SBOM má přednost před SBOM z Harboru (v1.110)
           if (p.harborState?.sbomFromHarbor) await tx.update(craProducts).set({ harborState: { ...p.harborState, sbomFromHarbor: false } }).where(eq(craProducts.id, p.id));
+          // … i před SBOM stahovaným z adresy (v1.130)
+          if (p.sbomSourceState?.fromSource) await tx.update(craProducts).set({ sbomSourceState: { ...p.sbomSourceState, fromSource: false } }).where(eq(craProducts.id, p.id));
         });
         const m = await matchProducts(db, [p.id]);
         await audit(db, { c, user: currentUser(c), action: "cra.sbom_imported", entityType: "cra_product", entityId: p.id, details: { format: parsed.format, components: parsed.components.length, replace, matches: m.matches } });

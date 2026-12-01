@@ -3024,6 +3024,7 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Mapa evidencí: všechny povinné evidence, počet záznamů, poslední změna a stav na jedné stránce.": "Evidence map: all required records, entry counts, last change and status on one page.",
   "lbl:Povědomí a školení → Témata podle vyhlášky: které z 25 témat pokrývají vaše kurzy.": "Awareness and training → Decree topics: which of the 25 topics your courses cover.",
   "lbl:Hromadný import dokumentace umí přidat novou verzi existujícího dokumentu a vyřadit dokumenty nahrazené novou sadou.": "Bulk documentation import can add a new version of an existing document and retire documents replaced by the new set.",
+  "lbl:U produktu CRA lze nastavit adresu SBOM: CONTIX si SBOM (např. z Wombatu nebo ze systému výrobce) stáhne sám jednou denně a při změně přepočítá zranitelnosti.": "A CRA product can now have an SBOM URL: CONTIX downloads the SBOM (e.g. from Wombat or the manufacturer's system) itself once a day and recalculates vulnerabilities when it changes.",
   "lbl:Zpráva pro vedení nově obsahuje zralost, stav povinných evidencí, témata povědomí, jednání Výboru a cíle na další období.": "The management report now includes maturity, the status of required records, awareness topics, committee meetings and objectives for the next period.",
   "lbl:Hodnocení zralosti": "Maturity assessment",
   "lbl:Chybí oprávnění zakládat úkoly": "Missing permission to create tasks",

@@ -822,6 +822,7 @@ function SbomCard({ p }: { p: CraProductDto }) {
         }
       />
       <div className="space-y-3 p-5 pt-0">
+        <SbomSourceBox p={p} />
         {imp.data && <SuccessBox>{t("cra.sbomImported", { n: imp.data.imported, format: imp.data.format })}</SuccessBox>}
         <ErrorBox error={imp.error ?? add.error ?? rm.error} />
         {p.componentCount > 10 && <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("cra.filterPh")} aria-label={t("cra.filterPh")} className="max-w-xs" />}
@@ -869,6 +870,105 @@ function SbomCard({ p }: { p: CraProductDto }) {
         )}
       </div>
     </Card>
+  );
+}
+
+/** Zdroj SBOM z adresy (v1.130, ADR-220): CONTIX si SBOM stahuje sám jednou denně, např. z Wombatu. */
+function SbomSourceBox({ p }: { p: CraProductDto }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const src = p.sbomSource;
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ url: src?.url ?? "", token: "", verifyTls: src?.verifyTls ?? true, caPem: "", autoSync: src?.autoSync ?? true });
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ["cra", "detail", p.id] });
+    qc.invalidateQueries({ queryKey: ["cra", "components", p.id] });
+    qc.invalidateQueries({ queryKey: ["cra", "findings", p.id] });
+  };
+  const save = useMutation({
+    mutationFn: () => api.cra.saveSbomSource(p.id, { url: f.url, verifyTls: f.verifyTls, autoSync: f.autoSync, ...(f.token ? { token: f.token } : {}), ...(f.caPem ? { caPem: f.caPem } : {}) }),
+    onSuccess: () => (setF((x) => ({ ...x, token: "", caPem: "" })), setOpen(false), refresh()),
+  });
+  const sync = useMutation({ mutationFn: (replace: boolean = false) => api.cra.syncSbomSource(p.id, replace), onSuccess: refresh, onError: refresh });
+  const remove = useMutation({ mutationFn: () => api.cra.removeSbomSource(p.id), onSuccess: () => (setF({ url: "", token: "", verifyTls: true, caPem: "", autoSync: true }), refresh()) });
+  const st = src?.state ?? {};
+  if (!src && !open)
+    return p.canEdit ? (
+      <p className="text-sm text-slate-500">
+        {t("cra.sbomSource.none")}{" "}
+        <button type="button" className="text-brand-700 underline" onClick={() => setOpen(true)} data-testid="cra-sbom-source-add">
+          {t("cra.sbomSource.add")}
+        </button>
+      </p>
+    ) : null;
+  return (
+    <div className="space-y-2 rounded-md border border-slate-200 p-3" data-testid="cra-sbom-source">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0 text-sm">
+          <span className="font-medium">{t("cra.sbomSource.title")}</span>
+          {src && <span className="ml-2 break-all font-mono text-xs text-slate-500">{src.url}</span>}
+        </div>
+        {p.canEdit && src && !open && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" disabled={sync.isPending} onClick={() => sync.mutate(false)} data-testid="cra-sbom-source-sync">
+              <RefreshCw size={14} /> {sync.isPending ? t("cra.sbomSource.running") : t("cra.sbomSource.sync")}
+            </Button>
+            <Button variant="secondary" onClick={() => setOpen(true)}>
+              {t("cra.sbomSource.edit")}
+            </Button>
+          </div>
+        )}
+      </div>
+      {src && (
+        <p className="text-xs text-slate-500" data-testid="cra-sbom-source-state">
+          {st.syncedAt ? t("cra.sbomSource.synced", { d: fmtDate(st.syncedAt) }) : t("cra.sbomSource.never")}
+          {st.status && st.status !== "error" && <> · {t(`cra.sbomSource.status.${st.status}`, { n: st.components ?? 0 })}</>}
+          {st.sbomVersion && <> · {t("cra.sbomSource.version", { v: st.sbomVersion })}</>}
+          {" · "}
+          {src.autoSync ? t("cra.sbomSource.daily") : t("cra.sbomSource.manualOnly")}
+          {!src.verifyTls && <span className="ml-1 text-amber-700">· {t("cra.sbomSource.noTls")}</span>}
+          {st.error && <span className="ml-1 text-red-700">· {st.error}</span>}
+          {p.canEdit && st.status === "manual" && (
+            <button type="button" className="ml-1 text-brand-700 underline" disabled={sync.isPending} onClick={() => sync.mutate(true)} data-testid="cra-sbom-source-replace">
+              {t("cra.sbomSource.replace")}
+            </button>
+          )}
+        </p>
+      )}
+      {sync.data && <SuccessBox>{t(sync.data.imported ? "cra.sbomSource.doneImported" : "cra.sbomSource.doneSame", { n: sync.data.components ?? 0 })}</SuccessBox>}
+      <ErrorBox error={save.error ?? sync.error ?? remove.error} />
+      {open && p.canEdit && (
+        <div className="space-y-3 border-t border-slate-100 pt-3">
+          <p className="text-xs text-slate-500">{t("cra.sbomSource.help")}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label={t("cra.sbomSource.url")}>
+              <Input value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://wombat.example/api/system/sbom" />
+            </Field>
+            <Field label={src?.hasToken ? t("cra.sbomSource.tokenKept") : t("cra.sbomSource.token")}>
+              <Input type="password" autoComplete="off" value={f.token} onChange={(e) => setF({ ...f, token: e.target.value })} placeholder={src?.hasToken ? "••••••••" : "Bearer token"} />
+            </Field>
+          </div>
+          <Field label={src?.hasCa ? t("cra.sbomSource.caKept") : t("cra.sbomSource.ca")} hint={t("cra.sbomSource.caHint")}>
+            <Textarea rows={3} className="font-mono text-xs" value={f.caPem} onChange={(e) => setF({ ...f, caPem: e.target.value })} placeholder="-----BEGIN CERTIFICATE-----" />
+          </Field>
+          <Checkbox checked={f.autoSync} onChange={(v) => setF({ ...f, autoSync: v })} label={t("cra.sbomSource.autoSync")} />
+          <Checkbox checked={f.verifyTls} onChange={(v) => setF({ ...f, verifyTls: v })} label={t("cra.sbomSource.verifyTls")} hint={t("cra.sbomSource.verifyTlsHint")} />
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={!f.url.trim() || save.isPending} onClick={() => save.mutate()} data-testid="cra-sbom-source-save">
+              {t("cra.sbomSource.save")}
+            </Button>
+            <Button variant="secondary" onClick={() => setOpen(false)}>
+              {t("cra.sbomSource.cancel")}
+            </Button>
+            {src && (
+              <Button variant="danger" disabled={remove.isPending} onClick={async () => (await askConfirm(t("cra.sbomSource.removeConfirm"))) && remove.mutate()}>
+                {t("cra.sbomSource.remove")}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 

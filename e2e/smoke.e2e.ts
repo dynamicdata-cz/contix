@@ -2088,6 +2088,25 @@ test("CRA: nastavení Harboru a obraz produktu (v1.107)", async () => {
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("CRA: zdroj SBOM z adresy (v1.130)", async () => {
+  await page.goto("/cra");
+  const headers = { origin: new URL(page.url()).origin };
+  const p = await (await page.request.post("/api/cra", { data: { name: "E2E Wombat" }, headers })).json();
+  await page.goto(`/cra/${p.id}`);
+  await page.getByTestId("cra-sbom-source-add").click();
+  await page.getByPlaceholder("https://wombat.example/api/system/sbom").fill("https://wombat.example/api/system/sbom");
+  await page.getByPlaceholder("Bearer token").fill("wsb_e2e-token");
+  await page.getByTestId("cra-sbom-source-save").click();
+  const stav = page.getByTestId("cra-sbom-source-state");
+  await expect(stav).toContainText("Zatím nestaženo");
+  await expect(stav).toContainText("automaticky denně");
+  await expect(page.getByTestId("cra-sbom-source")).toContainText("https://wombat.example/api/system/sbom");
+  await expect(page.getByTestId("cra-sbom-source-sync")).toBeVisible();
+  // token se do stránky nevrací
+  await expect(page.getByTestId("cra-sbom-source")).not.toContainText("wsb_e2e-token");
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("tento týden a kalendář lhůt s exportem .ics (v1.98)", async () => {
   await page.goto("/");
   await expect(page.getByTestId("week-card")).toBeVisible();

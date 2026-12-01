@@ -2,6 +2,15 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.130.0
+
+SBOM produktu se stahuje sám.
+
+- **CRA → produkt → SBOM → Stahovat SBOM z adresy**: adresa SBOM (CycloneDX nebo SPDX JSON), volitelný token (posílá se v hlavičce `Authorization: Bearer`, ukládá se šifrovaně), vlastní certifikační autorita serveru nebo vypnuté ověřování TLS (jen lab).
+- CONTIX si SBOM stáhne **jednou denně** (nebo tlačítkem Stáhnout teď); komponenty nahradí jen **při změně** a přepočítá párování zranitelností. Ručně nahraný SBOM má přednost – nahradí se jen výslovně.
+- Vhodné pro produkty, které SBOM vydávají samy – např. Wombat (`/api/system/sbom` s tokenem jen pro čtení).
+- Oprava: metriky zranitelností (měsíční vývoj) vynechávaly aktuální měsíc, když databáze neběžela v UTC.
+
 ## 1.129.0
 
 Úkoly z jednání Výboru.

@@ -9,7 +9,10 @@ import { getVulnSla, vulnDueSql, vulnOverdueSql } from "./intel";
  * Počítá se při čtení (SQL agregace, bez dotazů v cyklu), nepersistuje se. `scope` = podmínka nad assets.company_id.
  */
 export async function vulnMetrics(db: Db, scope: SQL, months = 12, now = new Date()): Promise<VulnMetricsDto> {
+  // Měsíce v UTC nezávisle na časovém pásmu databáze (v1.130: s pásmem Europe/Prague chyběl aktuální měsíc)
   const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (months - 1), 1));
+  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const utcDen = (d: Date) => d.toISOString().slice(0, 10);
   const sla = await getVulnSla(db);
   const days = sql<number>`extract(epoch from (now() - ${assetVulnerabilities.firstSeenAt})) / 86400`;
   const [monthly, mttr, aging, [slaRow], [overdue], bySource, [triage]] = await Promise.all([
@@ -17,11 +20,11 @@ export async function vulnMetrics(db: Db, scope: SQL, months = 12, now = new Dat
       with v as (
         select av.first_seen_at, av.resolved_at, av.status from asset_vulnerabilities av join assets on assets.id = av.asset_id
          where ${scope} and av.status in ('open', 'accepted', 'resolved')),
-      m as (select generate_series(${start.toISOString()}::timestamptz, date_trunc('month', now()), interval '1 month') as s)
-      select to_char(m.s, 'YYYY-MM') as month,
-        (select count(*)::int from v where v.first_seen_at >= m.s and v.first_seen_at < m.s + interval '1 month') as opened,
-        (select count(*)::int from v where v.status = 'resolved' and v.resolved_at >= m.s and v.resolved_at < m.s + interval '1 month') as closed,
-        (select count(*)::int from v where v.first_seen_at < least(m.s + interval '1 month', now()) and (v.resolved_at is null or v.resolved_at >= least(m.s + interval '1 month', now()))) as open
+      m as (select g at time zone 'UTC' as s, (g + interval '1 month') at time zone 'UTC' as e from generate_series(${utcDen(start)}::timestamp, ${utcDen(end)}::timestamp, interval '1 month') g)
+      select to_char(m.s at time zone 'UTC', 'YYYY-MM') as month,
+        (select count(*)::int from v where v.first_seen_at >= m.s and v.first_seen_at < m.e) as opened,
+        (select count(*)::int from v where v.status = 'resolved' and v.resolved_at >= m.s and v.resolved_at < m.e) as closed,
+        (select count(*)::int from v where v.first_seen_at < least(m.e, now()) and (v.resolved_at is null or v.resolved_at >= least(m.e, now()))) as open
       from m order by m.s`),
     db
       .select({ severity: assetVulnerabilities.severity, days: sql<number | null>`avg(extract(epoch from (${assetVulnerabilities.resolvedAt} - ${assetVulnerabilities.firstSeenAt})) / 86400)`, n: sql<number>`count(*)::int` })

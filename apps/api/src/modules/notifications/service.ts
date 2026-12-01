@@ -1,5 +1,6 @@
 import { sweepDangling } from "../quality/dangling";
 import { autoHarborSync } from "../cra/harbor";
+import { autoSbomSourceSync } from "../cra/sbomSource";
 import { closeResolvedSourceTasks } from "../findings/sourceTasks";
 import { processDefectDojo } from "../vulnerabilities/defectdojo";
 import { autoNetboxSync } from "../connections/netbox";
@@ -600,6 +601,8 @@ export function startNotificationScheduler(db: Db, config: Config, intervalMs = 
       if (((await getSettings(db)).enabledModules as string[]).includes("cra")) void maybeRefreshOsv(db).catch((e) => console.error("OSV:", (e as Error).message));
       // výsledky skenů obrazů z Harboru pro produkty CRA (v1.107) – podle intervalu, na pozadí
       if (((await getSettings(db)).enabledModules as string[]).includes("cra")) void autoHarborSync(db, config).catch((e) => console.error("Harbor:", (e as Error).message));
+      // SBOM produktů stahovaný z adresy (v1.130, ADR-220) – jednou denně, na pozadí
+      if (((await getSettings(db)).enabledModules as string[]).includes("cra")) void autoSbomSourceSync(db, config).catch((e) => console.error("Zdroj SBOM:", (e as Error).message));
       // automatická synchronizace aktiv a zranitelností z Wazuhu (běží na pozadí, nečeká se na ni)
       await autoWazuhSync(db, config).catch((e) => {
         error = `Wazuh synchronizace: ${(e as Error).message}`;

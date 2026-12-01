@@ -156,6 +156,8 @@ async function harborSbom(db: Db, p: typeof craProducts.$inferSelect, url: strin
   await db.transaction(async (tx) => {
     await tx.delete(craComponents).where(eq(craComponents.productId, p.id));
     for (let i = 0; i < parsed.components.length; i += 500) await tx.insert(craComponents).values(parsed.components.slice(i, i + 500).map((x) => ({ ...x, name: x.name.slice(0, 300), productId: p.id })));
+    // komponenty už nejsou ze zdroje SBOM z adresy (v1.130)
+    if (p.sbomSourceState?.fromSource) await tx.update(craProducts).set({ sbomSourceState: { ...p.sbomSourceState, fromSource: false } }).where(eq(craProducts.id, p.id));
   });
   await matchProducts(db, [p.id]);
   return { sbomComponents: parsed.components.length, sbomStatus: "imported" as const, sbomFromHarbor: true, sbomImported: true };
