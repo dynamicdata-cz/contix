@@ -3,9 +3,9 @@
 name: CI
 
 on:
+  # tag v<verze> ukazuje na stejný commit jako main (vydání) – testy běží jednou, na main (v1.122)
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
 
 permissions:

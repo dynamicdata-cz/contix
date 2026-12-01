@@ -2,6 +2,11 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.122.0
+
+- **Detail aktiva → Kde je záznam použit**: kryptografické klíče (termín výměny) a vzdálené přístupy a servisní zásahy (od – do), které se aktiva týkají, s odkazem do evidence.
+- **CI**: u tagu vydání se testy neopakují (commit už prošel testy na main) – v GitLabu jen sestavení se SBOM, na GitHubu jen běh na main. Žádné zdvojené pipeline u vydání.
+
 ## 1.121.0
 
 Přehlednější graf aktiv a lokality.

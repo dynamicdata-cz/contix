@@ -1,6 +1,8 @@
 # GitLab CI
 
-Pipeline (`.gitlab-ci.yml`) běží při každém pushi:
+Pipeline (`.gitlab-ci.yml`) běží při každém pushi do větve a u merge requestu. U tagu `v<verze>` (commit už prošel
+testy na main) se spouští jen `build` (SBOM) a ruční `publish` – kontroly ani e2e se neopakují (v1.122). GitHub
+Actions ve veřejném repozitáři běží jen na `main` a u pull requestů.
 
 | Fáze | Úloha | Obsah |
 |---|---|---|

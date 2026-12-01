@@ -12300,6 +12300,10 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect([k.status, k.body.assetName, k.body.due.what]).toEqual([201, "EV PLC linka 1", "Zneplatnit a vyměnit kompromitovaný klíč"]);
     const ra = await admin.json("/api/registers/remote", { method: "POST", headers: H, json: { title: "Servis PLC dodavatelem", eventDate: "2024-05-01", dueDate: "2024-05-02", status: "active", assetId: asset.body.id, data: { person: "Servisní technik dodavatele", method: "jump", recorded: true } } });
     expect([ra.status, ra.body.due.what]).toEqual([201, "Ukončit vzdálený přístup po skončení platnosti"]);
+    // v1.122: klíče a vzdálené přístupy v zpětných vazbách aktiva
+    const bl = (await admin.json(`/api/links/asset/${asset.body.id}`, { headers: H })).body;
+    expect(bl.groups.find((g: any) => g.kind === "crypto_key").items[0]).toMatchObject({ label: "Podpisový klíč faktur", link: "/assets/certificates" });
+    expect(bl.groups.find((g: any) => g.kind === "remote_access").items[0]).toMatchObject({ label: "Servis PLC dodavatelem", sub: "2024-05-01 – 2024-05-02", link: "/identity?tab=remote" });
     const kinds = ((await admin.json("/api/notifications/team", { headers: H })).body as any[]).map((o) => o.kind);
     expect(["rule_review", "key_rotation", "remote_access"].every((x) => kinds.includes(x))).toBe(true);
     // uzavřený záznam nemá termín; jiná společnost záznam nevidí

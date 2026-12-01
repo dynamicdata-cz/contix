@@ -37,12 +37,15 @@ export const BACKLINK_KINDS = [
   "legal_task",
   "control_automation",
   "data_location",
+  // v1.122 (ADR-213): evidence bez vlastního modulu u aktiva
+  "crypto_key",
+  "remote_access",
 ] as const;
 export type BacklinkKind = (typeof BACKLINK_KINDS)[number];
 
 /** Které druhy zpětných vazeb se u cíle zobrazují (přímé vazby, které detail už ukazuje, se neopakují). */
 export const BACKLINKS_FOR: Record<LinkTarget, readonly BacklinkKind[]> = {
-  asset: ["incident", "change", "control", "supplier", "plan", "activity", "ai_system", "cra_product", "project", "tls_endpoint", "access_resource", "scenario_proposal", "audit"],
+  asset: ["incident", "change", "control", "supplier", "plan", "activity", "ai_system", "cra_product", "project", "tls_endpoint", "crypto_key", "remote_access", "access_resource", "scenario_proposal", "audit"],
   process: ["incident", "change", "bia", "plan", "supplier", "activity", "ai_system", "cra_product", "project", "subprocess", "supplier_contract", "audit"],
   risk: ["incident", "change", "audit_finding", "supplier", "supplier_report", "supplier_questionnaire", "ai_system", "cra_product", "project", "cra_finding", "attack_path", "scenario_proposal"],
   control: ["incident", "change", "audit_finding", "treatment_action", "exception", "supplier_report", "activity", "ai_system", "legal_task", "control_automation", "audit"],
@@ -77,6 +80,8 @@ export const LINK_LABELS: { kind: Record<BacklinkKind, string>; target: Record<L
     legal_task: "Úkoly ze změn předpisů",
     control_automation: "Automatické testy opatření",
     data_location: "Umístění dat",
+    crypto_key: "Kryptografické klíče",
+    remote_access: "Vzdálené přístupy a servisní zásahy",
   },
   target: { asset: "Aktivum", process: "Proces", risk: "Riziko", control: "Opatření", supplier: "Dodavatel" },
 };
@@ -188,7 +193,7 @@ export const RELATION_COVERAGE: Record<"assets" | "processes" | "risks" | "contr
     info_assessment_assets: "detail",
     map_placements: "detail",
     net_observations: "elsewhere", // Discovery – sledování segmentů
-    register_entries: "elsewhere", // kryptografické klíče (Certifikáty a klíče) a vzdálené přístupy (Identity a přístupy) – v1.116
+    register_entries: "backlink:crypto_key", // klíče a vzdálené přístupy (v1.122 – zpětné vazby crypto_key, remote_access)
     plan_assets: "backlink:plan",
     policy_assets: "detail", // související dokumenty
     process_assets: "detail",
