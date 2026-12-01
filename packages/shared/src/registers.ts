@@ -48,6 +48,8 @@ export const MeetingAction = z.object({
   owner: z.string().trim().max(200).optional().nullable(),
   due: z.string().date().optional().nullable(),
   done: z.boolean().default(false),
+  /** Úkol v CONTIXu, který bod zápisu sleduje (v1.129) – zakládá a synchronizuje server. */
+  taskId: z.string().uuid().optional().nullable(),
 });
 export type MeetingAction = z.infer<typeof MeetingAction>;
 

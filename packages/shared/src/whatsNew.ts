@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.129.0",
+    items: [{ text: "Body zápisu z jednání Výboru jsou úkoly ve frontě práce; splnění úkolu se propíše do zápisu a naopak.", link: "/isms" }],
+  },
+  {
     version: "1.128.0",
     items: [{ text: "Z hodnocení zralosti lze jedním kliknutím založit úkoly pro oddíly, kde stávající úroveň nedosahuje cíle.", link: "/isms/maturity" }],
   },

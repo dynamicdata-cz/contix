@@ -3028,4 +3028,6 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Hodnocení zralosti": "Maturity assessment",
   "lbl:Chybí oprávnění zakládat úkoly": "Missing permission to create tasks",
   "lbl:Z hodnocení zralosti lze jedním kliknutím založit úkoly pro oddíly, kde stávající úroveň nedosahuje cíle.": "From a maturity assessment you can create tasks with one click for sections where the current level falls short of the target.",
+  "lbl:Jednání Výboru": "Committee meeting",
+  "lbl:Body zápisu z jednání Výboru jsou úkoly ve frontě práce; splnění úkolu se propíše do zápisu a naopak.": "Items from committee meeting minutes are tasks in the work queue; completing a task updates the minutes and vice versa.",
 };

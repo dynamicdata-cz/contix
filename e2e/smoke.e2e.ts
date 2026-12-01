@@ -2853,6 +2853,9 @@ test("evidence Výboru a vzdálených přístupů (v1.116)", async () => {
   await dlg.getByPlaceholder("Úkol").fill("E2E schválit plán");
   await dlg.getByRole("button", { name: "Uložit" }).click();
   await expect(card.getByRole("row", { name: /E2E jednání Výboru/ })).toBeVisible();
+  // bod zápisu je úkol ve frontě práce (v1.129)
+  await page.goto("/actions");
+  await expect(page.getByText("E2E schválit plán").first()).toBeVisible();
   await page.goto("/identity?tab=remote");
   const rc = page.getByTestId("register-remote_access");
   await rc.getByRole("button", { name: "Záznam" }).click();

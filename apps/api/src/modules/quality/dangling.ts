@@ -31,6 +31,7 @@ export const ENTITY_TABLES: Record<string, string> = {
   identity_finding: "identity_findings",
   sod_violation: "sod_violations",
   maturity: "maturity_assessments",
+  committee: "register_entries",
   location: "data_locations",
   task: "tasks",
 };

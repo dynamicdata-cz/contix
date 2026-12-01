@@ -21,6 +21,7 @@ import { assets, orgUnits, positions, registerEntries } from "../../db/schema";
 import { docxResponse, htmlToDocx } from "../documents/docx";
 import { printPage } from "../documents/render";
 import { tFor } from "../i18n/service";
+import { cancelCommitteeTasks, syncCommitteeTasks } from "./committeeTasks";
 import { minutesHtml } from "./minutes";
 
 /* ============================================================
@@ -128,6 +129,7 @@ function kindRoutes(db: Db, kind: RegisterKind) {
         .insert(registerEntries)
         .values({ ...input, kind, companyId, data: cleanData(kind, data), createdById: currentUser(c).id })
         .returning();
+      if (kind === "committee_meeting") await syncCommitteeTasks(db, r!.id, currentUser(c).id);
       await audit(db, { c, user: currentUser(c), action: "register.created", entityType: `register_${kind}`, entityId: r!.id, details: { title: r!.title, status: r!.status } });
       return c.json(await detail(r!.id), 201);
     })
@@ -141,6 +143,7 @@ function kindRoutes(db: Db, kind: RegisterKind) {
       const input = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)) as Partial<Row>;
       if (data !== undefined) input.data = cleanData(kind, data);
       await db.update(registerEntries).set({ ...input, updatedAt: new Date() }).where(eq(registerEntries.id, id));
+      if (kind === "committee_meeting") await syncCommitteeTasks(db, id, currentUser(c).id);
       await audit(db, { c, user: currentUser(c), action: "register.updated", entityType: `register_${kind}`, entityId: id, details: input });
       return c.json(await detail(id));
     })
@@ -148,6 +151,7 @@ function kindRoutes(db: Db, kind: RegisterKind) {
       const id = c.req.param("id");
       const cur = await one(c, id);
       await db.delete(registerEntries).where(eq(registerEntries.id, id));
+      if (kind === "committee_meeting") await cancelCommitteeTasks(db, id);
       await audit(db, { c, user: currentUser(c), action: "register.deleted", entityType: `register_${kind}`, entityId: id, details: { title: cur.title } });
       return c.body(null, 204);
     });

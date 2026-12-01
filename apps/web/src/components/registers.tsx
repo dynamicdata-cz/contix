@@ -248,11 +248,16 @@ function ActionsField({ label, value, edit, onChange }: { label: string; value: 
     <div className="space-y-2">
       <div className="text-sm font-medium text-slate-700">{label}</div>
       {value.map((a, i) => (
-        <div key={i} className="grid items-center gap-2 sm:grid-cols-[1fr_12rem_9rem_auto_auto]">
+        <div key={i} className="grid items-center gap-2 sm:grid-cols-[1fr_12rem_9rem_auto_auto_auto]">
           <Input aria-label={t("reg.actionTitle")} placeholder={t("reg.actionTitle")} value={a.title} disabled={!edit} onChange={(e) => upd(i, { title: e.target.value })} />
           <Input aria-label={t("reg.actionOwner")} placeholder={t("reg.actionOwner")} value={a.owner ?? ""} disabled={!edit} onChange={(e) => upd(i, { owner: e.target.value || null })} />
           <Input aria-label={t("reg.actionDue")} type="date" value={a.due ?? ""} disabled={!edit} onChange={(e) => upd(i, { due: e.target.value || null })} />
           <Checkbox checked={a.done} disabled={!edit} onChange={(v) => upd(i, { done: v })} label={t("reg.actionDone")} />
+          {a.taskId && (
+            <a href={`/actions?task=${a.taskId}`} className="text-xs text-brand-700 hover:underline" data-testid="reg-action-task" title={t("reg.actionTaskHint")}>
+              {t("reg.actionTask")}
+            </a>
+          )}
           {edit && (
             <Button variant="secondary" className="px-2 py-1" aria-label={t("reg.delete")} onClick={() => onChange(value.filter((_, j) => j !== i))}>
               <Trash2 size={13} />

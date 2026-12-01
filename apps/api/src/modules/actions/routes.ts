@@ -31,6 +31,7 @@ import { tFor } from "../i18n/service";
 import { loadActionItems, sourceLabels, type ActionScope } from "./service";
 import { onPlaybookTaskDone } from "../soc/playbooks";
 import { onFindingTaskDone } from "../sectests/retest";
+import { onCommitteeTaskStatus } from "../registers/committeeTasks";
 
 /* Akce a úkoly (ADR-043). */
 
@@ -228,6 +229,8 @@ export function actionRoutes(db: Db) {
       const [r] = await db.update(tasks).set(input).where(eq(tasks.id, cur.id)).returning();
       // úkol z playbooku alertu SOC → hotový krok (ADR-060)
       if (input.status === "done" && cur.status !== "done") await onPlaybookTaskDone(db, r!, currentUser(c).id);
+      // úkol z jednání Výboru → bod zápisu splněn / znovu otevřen (v1.129)
+      if (input.status && input.status !== cur.status) await onCommitteeTaskStatus(db, r!);
       // úkol z nálezu bezpečnostního testu → opakovaný test ověří opravu (v1.63)
       const verified = input.status === "done" && cur.status !== "done" ? await onFindingTaskDone(db, r!, currentUser(c).id) : null;
       await audit(db, { c, user: currentUser(c), action: "task.updated", entityType: "task", entityId: cur.id, details: { fields: Object.keys(input), status: r!.status, ...(verified ? { retest: true } : {}) } });
@@ -281,6 +284,7 @@ export function actionRoutes(db: Db) {
           }
           const [r] = await db.update(tasks).set(set).where(eq(tasks.id, cur.id)).returning();
           if (set.status === "done" && cur.status !== "done") await onPlaybookTaskDone(db, r!, currentUser(c).id);
+          if (set.status && set.status !== cur.status) await onCommitteeTaskStatus(db, r!);
           if (set.status === "done" && cur.status !== "done") await onFindingTaskDone(db, r!, currentUser(c).id);
           updated++;
         }

@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.129.0
+
+Úkoly z jednání Výboru.
+
+- Každý bod zápisu z jednání Výboru je **úkol ve frontě práce** (termín, odpovědné funkční místo jednání, v popisu odpovědná osoba a odkaz na jednání). U bodu je odkaz **Úkol**.
+- Splnění se propisuje **oběma směry**: splněný úkol odškrtne bod v zápisu, zaškrtnutý bod splní úkol; odebraný bod úkol zruší, smazané jednání zruší jeho otevřené úkoly. Změna názvu nebo termínu bodu se přenese do úkolu.
+- Bod se sledovaným úkolem už není v povinnostech a kalendáři podruhé.
+
 ## 1.128.0
 
 Úkoly z hodnocení zralosti.

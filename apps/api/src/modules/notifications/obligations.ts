@@ -915,7 +915,8 @@ export async function collectObligations(db: Db, o: CollectOptions): Promise<Obl
         }
         for (const e of entries)
           for (const [i, a] of openMeetingActions(e).entries())
-            if (a.due)
+            // bod se sledovaným úkolem (v1.129) hlídá úkol sám – tady by byl dvakrát
+            if (a.due && !a.taskId)
               push({ key: `committee_meeting:${e.id}:${i}`, kind: ok, title: a.title, detail: `${e.title}${a.owner ? ` – ${a.owner}` : ""}`, companyId: e.companyId, due: a.due, link, ...owner(e.ownerPositionId) });
       }
     }

@@ -1,7 +1,7 @@
 import { TASK_LABELS, actionOverdue, sortActions, taskSourceLink, type ActionItem, type ActionKind, type TaskSource, type TaskStatus, type Translate, IDENTITY_RULE_INFO, type IdentityRule } from "@contix/shared";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../../db/client";
-import { maturityAssessments, projectTasks, assetVulnerabilities, identityFindings, sodViolations, hostFindings, hostInventories, secTestFindings, aiSystems, craProducts, projects, soc2Engagements, alertSuggestions, exercises, infoFeedItems, infoItemReviews, assets, auditFindings, audits, changes, controls, incidents, legalTasks, policies, positions, processes, processingActivities, risks, riskTreatmentActions, suppliers, tasks, users } from "../../db/schema";
+import { maturityAssessments, registerEntries, projectTasks, assetVulnerabilities, identityFindings, sodViolations, hostFindings, hostInventories, secTestFindings, aiSystems, craProducts, projects, soc2Engagements, alertSuggestions, exercises, infoFeedItems, infoItemReviews, assets, auditFindings, audits, changes, controls, incidents, legalTasks, policies, positions, processes, processingActivities, risks, riskTreatmentActions, suppliers, tasks, users } from "../../db/schema";
 import { CS_T } from "../i18n/service";
 import { hostFindingTitle } from "../collector/findings";
 import { identitySubjectSql } from "../identity/query";
@@ -51,6 +51,8 @@ export async function sourceLabels(db: Db, pairs: { kind: string | null; id: str
   q("sod_violation", (ids) => db.select({ id: sodViolations.id, companyId: sodViolations.companyId, p: sodViolations.person, s: sodViolations.subject }).from(sodViolations).where(inArray(sodViolations.id, ids)), (r) => `SoD: ${r.p || r.s}`.slice(0, 200));
   // hodnocení zralosti (v1.128): úkol z mezery v oddílu
   q("maturity", (ids) => db.select({ id: maturityAssessments.id, companyId: maturityAssessments.companyId, n: maturityAssessments.title }).from(maturityAssessments).where(inArray(maturityAssessments.id, ids)), (r) => r.n);
+  // jednání Výboru (v1.129): úkol z bodu zápisu
+  q("committee", (ids) => db.select({ id: registerEntries.id, companyId: registerEntries.companyId, n: registerEntries.title, d: registerEntries.eventDate }).from(registerEntries).where(inArray(registerEntries.id, ids)), (r) => (r.d ? `${r.n} (${r.d})` : r.n));
   await Promise.all(jobs);
   return out;
 }

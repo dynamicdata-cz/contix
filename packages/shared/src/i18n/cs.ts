@@ -11611,4 +11611,6 @@ export const CS = {
   "mat.tasksSaveFirst": "Úkoly se zakládají z uloženého hodnocení – nejdřív uložte změny.",
   "mat.tasksAll": "Založit úkoly ({n})",
   "mat.taskOne": "Založit úkol",
+  "reg.actionTask": "Úkol",
+  "reg.actionTaskHint": "Bod zápisu se sleduje jako úkol ve frontě práce; splnění se propisuje oběma směry.",
 } as const;

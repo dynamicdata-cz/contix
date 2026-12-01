@@ -12279,7 +12279,9 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect((await admin.json("/api/registers/committee", { method: "POST", headers: H, json: { title: "X", status: "held", assetId: ids.posMkb } })).status).toBe(400);
     const team = (await admin.json("/api/notifications/team", { headers: H })).body as any[];
     const mine = team.filter((o) => o.kind === "committee_meeting");
-    expect(mine.map((o) => o.title).sort()).toEqual(["Schválit plán zvládání rizik", "Výbor pro řízení kybernetické bezpečnosti"]);
+    expect(mine.map((o) => o.title).sort()).toEqual(["Výbor pro řízení kybernetické bezpečnosti"]);
+    // bod zápisu se od v1.129 sleduje jako úkol (ne jako druhá povinnost Výboru)
+    expect(team.filter((o) => o.title === "Schválit plán zvládání rizik").map((o) => o.kind)).toEqual(["task"]);
     expect(mine.find((o) => o.key === `committee_meeting:${CO}`).detail).toBe("Naplánovat jednání Výboru (alespoň 1× ročně)");
     // splněný úkol a naplánované jednání → jen termín plánovaného jednání
     const up = await admin.json(`/api/registers/committee/${m.body.id}`, { method: "PATCH", headers: H, json: { data: { ...m.body.data, actions: [{ ...m.body.data.actions[0], done: true }] } } });
@@ -12496,6 +12498,44 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(html).not.toContain("RZ splněný cíl");
     const docx = await admin.req("/api/reports/management.docx?periodFrom=2026-01-01&periodTo=2026-11-30", { headers: H });
     expect(docx.status).toBe(200);
+  });
+
+  test("úkoly z jednání Výboru (v1.129): bod zápisu = úkol, splnění oběma směry, odebrání zruší úkol", async () => {
+    const CO = (await admin.json("/api/companies", { method: "POST", json: { name: "VU Výbor úkoly s.r.o." } })).body.id as string;
+    const H = { [COMPANY_HEADER]: CO };
+    const m = await admin.json("/api/registers/committee", {
+      method: "POST",
+      headers: H,
+      json: { title: "VU jednání 1", eventDate: "2026-11-20", status: "held", data: { actions: [{ title: "VU schválit politiku", owner: "ředitel", due: "2026-12-31", done: false }, { title: "VU revize rizik", due: "2027-01-31", done: false }] } },
+    });
+    expect(m.status).toBe(201);
+    const acts = m.body.data.actions as any[];
+    expect(acts.every((a) => typeof a.taskId === "string")).toBe(true);
+    const t1 = (await admin.json(`/api/actions/tasks/${acts[0].taskId}`, { headers: H })).body;
+    expect([t1.title, t1.dueDate, t1.sourceKind, t1.sourceLabel, t1.status, t1.description.includes("Odpovídá: ředitel")]).toEqual(["VU schválit politiku", "2026-12-31", "committee", "VU jednání 1 (2026-11-20)", "open", true]);
+    // bod s úkolem není v povinnostech dvakrát
+    const cal = (await admin.json("/api/calendar?from=2026-11-01&to=2027-03-01", { headers: H })).body.items as any[];
+    expect(cal.filter((o) => o.title === "VU schválit politiku").map((o) => o.kind)).not.toContain("committee_meeting");
+    // splnění úkolu → bod zápisu splněn
+    await admin.json(`/api/actions/tasks/${acts[0].taskId}`, { method: "PATCH", headers: H, json: { status: "done" } });
+    let e = (await admin.json("/api/registers/committee", { headers: H })).body.find((x: any) => x.id === m.body.id);
+    expect(e.data.actions.map((a: any) => a.done)).toEqual([true, false]);
+    // úprava zápisu: změna termínu, druhý bod odebrán, nový bod; cizí taskId se nepřevezme
+    const p = await admin.json(`/api/registers/committee/${m.body.id}`, {
+      method: "PATCH",
+      headers: H,
+      json: { data: { actions: [{ ...e.data.actions[0], due: "2026-12-15" }, { title: "VU nový bod", due: null, done: false, taskId: t1.id }] } },
+    });
+    const a2 = p.body.data.actions as any[];
+    expect(a2[1].taskId).not.toBe(t1.id);
+    expect((await admin.json(`/api/actions/tasks/${acts[1].taskId}`, { headers: H })).body.status).toBe("cancelled");
+    expect((await admin.json(`/api/actions/tasks/${acts[0].taskId}`, { headers: H })).body.dueDate).toBe("2026-12-15");
+    // bod znovu otevřen v zápisu → úkol znovu otevřen
+    await admin.json(`/api/registers/committee/${m.body.id}`, { method: "PATCH", headers: H, json: { data: { actions: [{ ...a2[0], done: false }, a2[1]] } } });
+    expect((await admin.json(`/api/actions/tasks/${acts[0].taskId}`, { headers: H })).body.status).toBe("open");
+    // smazání jednání zruší otevřené úkoly
+    await admin.req(`/api/registers/committee/${m.body.id}`, { method: "DELETE", headers: H });
+    expect((await admin.json(`/api/actions/tasks/${a2[1].taskId}`, { headers: H })).body.status).toBe("cancelled");
   });
 
   test("revize: žádná odpověď API ani auditní záznam neobsahuje hash hesla, tajemství ani hash tokenu", async () => {

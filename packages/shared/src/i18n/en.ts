@@ -11612,4 +11612,6 @@ export const EN: Record<keyof typeof CS, string> = {
   "mat.tasksSaveFirst": "Tasks are created from the saved assessment – save your changes first.",
   "mat.tasksAll": "Create tasks ({n})",
   "mat.taskOne": "Create task",
+  "reg.actionTask": "Task",
+  "reg.actionTaskHint": "The item is tracked as a task in the work queue; completion is synchronised both ways.",
 };
