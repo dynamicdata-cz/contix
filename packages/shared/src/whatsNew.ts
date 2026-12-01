@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.126.0",
+    items: [{ text: "Zpráva pro vedení nově obsahuje zralost, stav povinných evidencí, témata povědomí, jednání Výboru a cíle na další období.", link: "/management" }],
+  },
+  {
     version: "1.125.0",
     items: [{ text: "Po aktualizaci se jednou zobrazí, co je v CONTIXu nového. Celý přehled najdete v nabídce uživatele → Co je nového." }],
   },

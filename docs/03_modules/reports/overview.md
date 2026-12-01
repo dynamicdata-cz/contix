@@ -23,3 +23,8 @@ Výstupy: obrazovka, **Tisk / PDF**, **Word**. Zpráva se neukládá – formál
 U každého dokumentu (SoA, zpráva o hodnocení rizik, plán zvládání, zpráva o přezkoumání) je tlačítko **Word** –
 pro náhled aktuálního stavu i pro uloženou / schválenou verzi. Široké dokumenty jsou na šířku. Viz
 [ADR-018](../../05_decisions/ADR-018-reports-word-export.md).
+
+## Roční zpráva pro vedení (v1.126, ADR-217)
+
+Zpráva obsahuje i zralost (poslední hodnocení hlavního rámce), stav povinných evidencí, pokrytí témat povědomí
+podle vyhlášky, jednání Výboru v období a otevřené cíle ISMS jako návrh plánu na další období.

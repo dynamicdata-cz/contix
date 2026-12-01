@@ -1,4 +1,4 @@
-import { type RemediationStat, FINDING_LABELS, profileLabelKey, profileOf, reportBasisOf, INCIDENT_LABELS,
+import { type RemediationStat, type ObjectiveStatus, OBJECTIVE_LABELS, FINDING_LABELS, profileLabelKey, profileOf, reportBasisOf, INCIDENT_LABELS,
   OBLIGATION_LABELS,
   RISK_LABELS,
   attackTactic,
@@ -36,6 +36,7 @@ import { assuranceStats } from "../assurance/routes";
 import { docxResponse, htmlToDocx } from "../documents/docx";
 import { html as h, printPage } from "../documents/render";
 import { seriesPng } from "./png";
+import { managementExtra } from "./managementExtra";
 import { ismsReviewSnapshot, metaOf } from "../documents/snapshots";
 import { getNotificationSettings } from "../notifications/service";
 import { socReportStats } from "../soc/grc";
@@ -279,6 +280,44 @@ export async function managementReport(
       "/findings",
     );
   }
+  // roční zpráva (v1.126, ADR-217): zralost, evidence, povědomí, Výbor
+  const extra = await managementExtra(db, companyId, { ...s, enabledModules: s.enabledModules as string[] }, from, to);
+  if (extra.maturity && extra.maturity.avgCurrent != null)
+    k(
+      "maturity",
+      t("srv.rep.maturity"),
+      `${extra.maturity.avgCurrent.toLocaleString(t.locale)} / ${extra.maturity.avgTarget == null ? "—" : extra.maturity.avgTarget.toLocaleString(t.locale)}`,
+      extra.maturity.overdueTargets > 0 ? "warning" : "ok",
+      t("srv.rep.maturityDetail", { fw: extra.maturity.framework, date: extra.maturity.assessedOn, overdue: extra.maturity.overdueTargets }),
+      "/isms/maturity",
+    );
+  if (extra.evidence)
+    k(
+      "evidence",
+      t("srv.rep.evidence"),
+      `${extra.evidence.kept} / ${extra.evidence.total}`,
+      extra.evidence.empty.length > 0 ? "error" : extra.evidence.stale.length > 0 ? "warning" : "ok",
+      t("srv.rep.evidenceDetail", { empty: extra.evidence.empty.length, stale: extra.evidence.stale.length }),
+      "/isms/evidence-map",
+    );
+  if (extra.awareness)
+    k(
+      "awareness_topics",
+      t("srv.rep.awarenessTopics"),
+      `${extra.awareness.covered} / ${extra.awareness.total}`,
+      extra.awareness.missing.length > 0 ? "warning" : "ok",
+      extra.awareness.missing.length ? t("srv.rep.awarenessMissing", { list: extra.awareness.missing.map((x) => `${x})`).join(" ") }) : t("srv.rep.none"),
+      "/awareness?tab=topics",
+    );
+  if (extra.committee)
+    k(
+      "committee",
+      t("srv.rep.committee"),
+      String(extra.committee.meetings),
+      extra.committee.meetings === 0 ? "error" : extra.committee.overdueActions > 0 ? "warning" : "ok",
+      t("srv.rep.committeeDetail", { open: extra.committee.openActions, overdue: extra.committee.overdueActions }),
+      "/isms",
+    );
   // DORA – finanční subjekt (ADR-086): závažné incidenty IKT, třetí strany IKT, testování digitální provozní odolnosti
   const profile = profileOf(s);
   if (profile.doraEntity) {
@@ -422,6 +461,7 @@ export async function managementReport(
           neverTested: review.continuity.neverTested,
         }
       : null,
+    extra,
     documents: review.documents.map((d) => ({
       title: d.title,
       version: d.version,
@@ -594,8 +634,27 @@ ${attention.length ? `<ul>${attention.map((x) => `<li><b>${esc(x.label)}: ${esc(
       body += `<div class="chart">${trendsSvg({ points: pts, keys, label, type, month: mon, locale: loc, columns: 2 })}</div>`;
     }
   }
+  const x = r.extra;
+  if (x?.maturity)
+    body += `<h2>${esc(t("srv.rep.hMaturity"))}</h2><p>${esc(t("srv.rep.maturityText", { fw: x.maturity.framework, title: x.maturity.title, date: day(x.maturity.assessedOn), cur: x.maturity.avgCurrent ?? "—", tgt: x.maturity.avgTarget ?? "—" }))}</p>${
+      x.maturity.weakest.length
+        ? `<p>${esc(t("srv.rep.maturityWeakest"))}</p><ul>${x.maturity.weakest.map((w) => `<li>${esc(w.section)}: ${w.current} → ${w.target}</li>`).join("")}</ul>`
+        : ""
+    }`;
+  if (x?.evidence || x?.awareness) {
+    body += `<h2>${esc(t("srv.rep.hEvidence"))}</h2>`;
+    if (x.evidence)
+      body += `<p>${esc(t("srv.rep.evidenceText", { kept: x.evidence.kept, total: x.evidence.total }))}${x.evidence.empty.length ? ` ${esc(t("srv.rep.evidenceEmpty", { list: x.evidence.empty.map((e) => t.lbl(e)).join(", ") }))}` : ""}${x.evidence.stale.length ? ` ${esc(t("srv.rep.evidenceStale", { list: x.evidence.stale.map((e) => t.lbl(e)).join(", ") }))}` : ""}</p>`;
+    if (x.awareness) body += `<p>${esc(t("srv.rep.awarenessText", { covered: x.awareness.covered, total: x.awareness.total }))}${x.awareness.missing.length ? ` ${esc(t("srv.rep.awarenessMissing", { list: x.awareness.missing.map((m) => `${m})`).join(" ") }))}` : ""}</p>`;
+  }
+  if (x?.committee)
+    body += `<h2>${esc(t("srv.rep.hCommittee"))}</h2><p>${esc(t("srv.rep.committeeText", { n: x.committee.meetings, last: x.committee.lastMeeting ? day(x.committee.lastMeeting) : "—", open: x.committee.openActions, overdue: x.committee.overdueActions }))}</p>`;
   if (r.documents.length)
     body += `<h2>${esc(t("srv.rep.h7"))}</h2><ul>${r.documents.map((d) => `<li>${d.approvedAt ? esc(t("srv.rep.docApproved", { title: d.title, version: d.version, date: day(d.approvedAt) })) : `${esc(d.title)} v${d.version}`}</li>`).join("")}</ul>`;
+  if (x?.objectives.length)
+    body += `<h2>${esc(t("srv.rep.hPlan"))}</h2><p class="small">${esc(t("srv.rep.planIntro"))}</p><table><thead><tr><th>${esc(t("srv.rep.colObjective"))}</th><th>${esc(t("srv.rep.colTarget"))}</th><th>${esc(t("srv.rep.colOwner"))}</th><th>${esc(t("srv.rep.colDue"))}</th><th>${esc(t("srv.rep.colState"))}</th></tr></thead><tbody>${x.objectives
+      .map((o) => `<tr><td>${esc([o.code, o.title].filter(Boolean).join(" "))}</td><td>${esc(o.target ?? "")}</td><td>${esc(o.owner ?? "")}</td><td>${o.dueDate ? day(o.dueDate) : "—"}</td><td>${esc(t.lbl(OBJECTIVE_LABELS[o.status as ObjectiveStatus] ?? o.status))}</td></tr>`)
+      .join("")}</tbody></table>`;
   body += `<p class="small muted">${esc(t("srv.rep.footer", { date: day(r.generatedAt) }))}</p>
 <div class="sig"><div>${esc(t("srv.rep.submittedBy"))}</div><div>${esc(t("srv.rep.discussed"))}</div></div>`;
   return printPage(t("srv.rep.pageTitle", { date: day(r.periodTo) }), body, t.locale);

@@ -49,19 +49,21 @@ export async function evidenceMap(db: Db, companyIds: string[], enabledModules: 
   const on = new Set(enabledModules);
   if (!companyIds.length) return EVIDENCE_MAP.map((d) => ({ ...d, count: 0, last: null, state: evidenceState(d, 0, null, now, on.has(d.module)) }));
   const ids = arr(companyIds);
-  const out: EvidenceRowDto[] = [];
-  for (const d of EVIDENCE_MAP) {
-    let st: Stat = { n: 0, last: null };
-    if (d.key === "exceptions") {
-      const list = await loadExceptions(db, Object.fromEntries(EXCEPTION_KINDS.map((k) => [k, companyIds])));
-      st = { n: list.length, last: null };
-    } else {
+  // dotazy běží souběžně (v1.126 – mapa je součástí zprávy pro vedení a souhrnu pro konzultanta)
+  const stats = await Promise.all(
+    EVIDENCE_MAP.map(async (d): Promise<Stat> => {
+      if (d.key === "exceptions") {
+        const list = await loadExceptions(db, Object.fromEntries(EXCEPTION_KINDS.map((k) => [k, companyIds])));
+        return { n: list.length, last: null };
+      }
       const rows = (await db.execute(QUERIES[d.key](ids))) as unknown as { n: number | null; last: unknown }[];
-      st = { n: Number(rows[0]?.n ?? 0), last: iso(rows[0]?.last) };
-    }
-    out.push({ ...d, count: st.n, last: st.last, state: evidenceState(d, st.n, st.last, now, on.has(d.module) || d.module === "organization") });
-  }
-  return out;
+      return { n: Number(rows[0]?.n ?? 0), last: iso(rows[0]?.last) };
+    }),
+  );
+  return EVIDENCE_MAP.map((d, i) => {
+    const st = stats[i]!;
+    return { ...d, count: st.n, last: st.last, state: evidenceState(d, st.n, st.last, now, on.has(d.module) || d.module === "organization") };
+  });
 }
 
 /** Tisková podoba mapy (HTML pro printPage / htmlToDocx). */

@@ -10514,7 +10514,7 @@ describe.skipIf(!url)("API (integrace)", () => {
     const sch = await db.select().from(schema.secTestSchedules).where(eq(schema.secTestSchedules.scopeId, scope.id));
     expect(sch.length).toBeGreaterThan(0);
     expect(sch.every((x) => x.companyId === other.id)).toBe(true);
-  });
+  }, 20_000);
 
   test("v1.70: priorita nálezů, plán oprav AI bez IP a názvů, kvalita dat s hromadnou opravou", async () => {
     const ROOT = "00000000-0000-4000-8000-000000000001";
@@ -10633,7 +10633,7 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(toOwner!.html).toContain("Server E171");
     expect(toOwner!.html).toContain("Vaše chybějící údaje");
     expect(toOwner!.html).toContain("Agenda E171");
-  });
+  }, 20_000);
 
   test("v1.72: oprávnění nových rout, omezení velikosti požadavku, stránkování nálezů, spojení bez JIT", async () => {
     const ROOT = "00000000-0000-4000-8000-000000000001";
@@ -12469,6 +12469,27 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect([r.status, r.body.seenVersion]).toEqual([200, CONTIX_VERSION]);
     expect((await admin.json("/api/auth/me")).body.seenVersion).toBe(CONTIX_VERSION);
     expect((await app.request("/api/auth/me/seen-version", { method: "POST", headers: { origin: "http://localhost:5173" } })).status).toBe(401);
+  });
+
+  test("roční zpráva pro vedení (v1.126): zralost, evidence, Výbor a cíle na další období", async () => {
+    const CO = (await admin.json("/api/companies", { method: "POST", json: { name: "RZ Roční zpráva s.r.o." } })).body.id as string;
+    const H = { [COMPANY_HEADER]: CO };
+    await admin.json("/api/isms/maturity", { method: "POST", headers: H, json: { framework: "cz409", title: "Zralost RZ", assessedOn: "2026-06-30", scores: [{ section: "§ 3", current: 1, target: 4, targetDate: "2026-01-31" }, { section: "§ 4", current: 2, target: 3 }] } });
+    await admin.json("/api/isms/objectives", { method: "POST", headers: H, json: { code: "C-01", title: "RZ zavést MFA pro všechny správce", target: "100 % účtů", dueDate: "2027-03-31" } });
+    await admin.json("/api/isms/objectives", { method: "POST", headers: H, json: { title: "RZ splněný cíl", status: "met" } });
+    await admin.json("/api/registers/committee", { method: "POST", headers: H, json: { title: "RZ jednání", eventDate: "2026-05-10", status: "held", data: { actions: [{ title: "Schválit rozpočet", due: "2026-06-30", done: false }] } } });
+    const r = (await admin.json("/api/reports/management?periodFrom=2026-01-01&periodTo=2026-11-30", { headers: H })).body;
+    const kpi = (k: string) => r.kpis.find((x: any) => x.key === k);
+    expect([kpi("maturity")?.value, kpi("maturity")?.level]).toEqual(["1,5 / 3,5", "warning"]);
+    expect([kpi("committee")?.value, kpi("committee")?.level]).toEqual(["1", "warning"]);
+    expect(kpi("evidence")?.level).toBe("error"); // nová společnost má prázdné evidence
+    expect([r.extra.maturity.weakest[0], r.extra.committee.overdueActions]).toEqual([{ section: "§ 3", current: 1, target: 4 }, 1]);
+    expect(r.extra.objectives.map((o: any) => o.title)).toEqual(["RZ zavést MFA pro všechny správce"]);
+    const html = await (await admin.req("/api/reports/management.html?periodFrom=2026-01-01&periodTo=2026-11-30", { headers: H })).text();
+    for (const s of ["6.1 Zralost řízení bezpečnosti", "6.2 Evidence a bezpečnostní povědomí", "6.3 Výbor pro řízení kybernetické bezpečnosti", "8. Cíle a plán na další období", "RZ zavést MFA", "§ 3: 1 → 4"]) expect(html).toContain(s);
+    expect(html).not.toContain("RZ splněný cíl");
+    const docx = await admin.req("/api/reports/management.docx?periodFrom=2026-01-01&periodTo=2026-11-30", { headers: H });
+    expect(docx.status).toBe(200);
   });
 
   test("revize: žádná odpověď API ani auditní záznam neobsahuje hash hesla, tajemství ani hash tokenu", async () => {

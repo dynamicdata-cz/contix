@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.126.0
+
+Roční zpráva pro vedení.
+
+- **Zpráva pro vedení** (přehled, tisk i Word) nově obsahuje: **zralost** (průměr a cíl, oddíly s největším rozdílem, cíle po termínu), **povinné evidence** (vedené, prázdné, neaktualizované), **témata povědomí** podle vyhlášky, **jednání Výboru** v období a otevřené úkoly z jednání a **cíle a plán na další období** (otevřené cíle ISMS k projednání a schválení).
+- Nové ukazatele v semaforu: zralost, evidence, témata povědomí, jednání Výboru.
+- Rychlejší mapa evidencí a souhrn pro konzultanta (souběžné dotazy).
+
 ## 1.125.0
 
 Co je nového.

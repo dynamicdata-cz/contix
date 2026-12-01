@@ -23,8 +23,6 @@ import { audit, getSettings, type AppEnv } from "../../auth/service";
 import { getCompanies, settingsFor } from "../../auth/scope";
 import type { Db } from "../../db/client";
 import { appSettings, consultantClients } from "../../db/schema";
-import { evidenceMap } from "../isms/evidenceMap";
-import { latestMaturity } from "../isms/maturity";
 import { collectObligations, kindsForModules } from "../notifications/obligations";
 import { getNotificationSettings } from "../notifications/service";
 import { managementReport } from "../reports/routes";
@@ -66,18 +64,16 @@ export async function buildConsultantReport(db: Db, now = new Date()): Promise<C
   const base = await getSettings(db);
   const cos = (await getCompanies(db)).filter((c) => c.active);
   const notif = await getNotificationSettings(db);
-  const maturity = await latestMaturity(db, cos.map((c) => c.id));
-  const companies: ConsultantCompanySummary[] = [];
-  for (const co of cos) {
+  const one = async (co: (typeof cos)[number]): Promise<ConsultantCompanySummary> => {
     const s = await settingsFor(db, null, co.id);
     const mods = s.enabledModules as string[];
     const r = await managementReport(db, co.id);
     const fw = profileOf(s).defaultFramework;
     const comp = r.compliance.find((x) => x.framework === fw) ?? r.compliance[0] ?? null;
-    const m = maturity.find((x) => x.companyId === co.id && x.framework === fw) ?? maturity.find((x) => x.companyId === co.id) ?? null;
+    const m = r.extra?.maturity ?? null;
     const obl = await collectObligations(db, { companyIds: [co.id], leadDays: notif.leadDays, kinds: kindsForModules(mods), includeLater: false, now });
-    const ev = mods.includes("isms") ? await evidenceMap(db, [co.id], mods, now) : null;
-    companies.push({
+    const ev = r.extra?.evidence ?? null;
+    return {
       name: co.name,
       profile: r.profileName,
       framework: comp?.name ?? null,
@@ -87,14 +83,17 @@ export async function buildConsultantReport(db: Db, now = new Date()): Promise<C
       risks: r.risks ? { total: r.risks.total, unacceptable: r.risks.unacceptable, untreated: r.risks.untreated } : null,
       plan: r.plan ? { open: r.plan.open, overdue: r.plan.overdue } : null,
       incidents: r.incidents ? { incidents: r.incidents.incidents, significant: r.incidents.significant, overdueReports: r.incidents.overdueReports } : null,
-      evidence: ev ? { kept: ev.filter((x) => x.state === "ok").length, empty: ev.filter((x) => x.state === "empty").length, stale: ev.filter((x) => x.state === "stale").length } : null,
+      evidence: ev ? { kept: ev.kept, empty: ev.empty.length, stale: ev.stale.length } : null,
       nextDeadlines: obl
         .filter((o) => o.due)
         .sort((a, b) => a.due!.localeCompare(b.due!))
         .slice(0, 10)
         .map((o) => ({ kind: o.kind, due: o.due!.slice(0, 10) })),
-    });
-  }
+    };
+  };
+  // po pěti společnostech souběžně (souhrn skupiny s desítkami společností)
+  const companies: ConsultantCompanySummary[] = [];
+  for (let i = 0; i < cos.length; i += 5) companies.push(...(await Promise.all(cos.slice(i, i + 5).map(one))));
   return ConsultantReport.parse({ schema: CONSULTANT_SCHEMA, instance: base.organizationName, version: CONTIX_VERSION, generatedAt: now.toISOString(), companies });
 }
 

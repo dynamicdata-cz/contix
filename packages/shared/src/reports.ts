@@ -40,6 +40,16 @@ export interface ManagementReport {
   documents: { title: string; version: number; approvedAt: string | null }[];
   /** Nálezy ze všech zdrojů a jejich náprava v období (v1.69, ADR-162). */
   findings?: import("./findings").FindingsRemediationDto | null;
+  /** Roční zpráva (v1.126, ADR-217): zralost, evidence, povědomí, Výbor, cíle na další období. */
+  extra?: ManagementExtra;
+}
+
+export interface ManagementExtra {
+  maturity: { framework: string; title: string; assessedOn: string; avgCurrent: number | null; avgTarget: number | null; overdueTargets: number; weakest: { section: string; current: number; target: number }[] } | null;
+  evidence: { total: number; kept: number; empty: string[]; stale: string[] } | null;
+  awareness: { covered: number; total: number; missing: string[] } | null;
+  committee: { meetings: number; lastMeeting: string | null; openActions: number; overdueActions: number } | null;
+  objectives: { code: string | null; title: string; target: string | null; dueDate: string | null; status: string; owner: string | null }[];
 }
 
 /** Úroveň podle prahů (vyšší = horší). */
