@@ -12346,6 +12346,21 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect([docx.status, docx.headers.get("content-type")]).toEqual([200, "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]);
   });
 
+  test("graf: prostory po úrovních a hrana „umístěno v“ (v1.121)", async () => {
+    const CO = (await admin.json("/api/companies", { method: "POST", json: { name: "GP Graf prostor s.r.o." } })).body.id as string;
+    const H = { [COMPANY_HEADER]: CO };
+    const room = (await admin.json("/api/premises", { method: "POST", headers: H, json: { name: "GP Serverovna", kind: "room" } })).body;
+    const rack = (await admin.json("/api/assets", { method: "POST", headers: H, json: { name: "GP RACK1", assetType: "rack", ipAddresses: [], macAddresses: [] } })).body;
+    const srv = (await admin.json("/api/assets", { method: "POST", headers: H, json: { name: "GP Server", assetType: "server", ipAddresses: [], macAddresses: [] } })).body;
+    expect((await admin.json(`/api/premises/${room.id}/assets`, { method: "POST", headers: H, json: { assetIds: [rack.id] } })).status).toBeLessThan(300);
+    expect((await admin.json(`/api/premises/${rack.id}/assets`, { method: "POST", headers: H, json: { assetIds: [srv.id] } })).status).toBeLessThan(300);
+    const g = (await admin.json("/api/assets/graph", { headers: H })).body;
+    const layer = (id: string) => g.nodes.find((n: any) => n.id === id).layer;
+    expect([layer(room.id), layer(rack.id), layer(srv.id)]).toEqual(["premises", "premises", "infrastructure"]);
+    const e = (from: string, to: string) => g.edges.find((x: any) => x.from === from && x.to === to);
+    expect([e(rack.id, room.id)?.kind, e(srv.id, rack.id)?.kind, e(srv.id, rack.id)?.depKind]).toEqual(["placed", "placed", "located_in"]);
+  });
+
   test("revize: žádná odpověď API ani auditní záznam neobsahuje hash hesla, tajemství ani hash tokenu", async () => {
     expect(secretLeaks).toEqual([]);
     const rows = await db.execute(sql`select action, details::text as d from audit_log where details::text ~ '(passwordHash|tokenHash|[a-zA-Z]+Enc|_enc)"\s*:\s*"'`);

@@ -2,6 +2,16 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.121.0
+
+Přehlednější graf aktiv a lokality.
+
+- **Graf vazeb: nová vrstva Prostory** – budovy, patra, místnosti a racky mají vlastní pás, seřazený po úrovních (budova nahoře, rack dole). Vrstva „Lidé a dodavatelé“ už prostory neobsahuje.
+- **Hrana „Umístěno v“** se kreslí jinak než technická závislost a dá se v grafu vypnout.
+- **Lokality → Nový rack**: rack se založí a rovnou umístí do vybrané místnosti.
+- Formulář lokality upozorní, když název vypadá jako rack (RACK1, R03, Rozvaděč…) – rack je zařízení, ne lokalita.
+- Oprava (1.117.0): tlačítko importu dokumentace má opět popisek „Importovat N dokumentů“, pokud se nic neaktualizuje ani nevyřazuje.
+
 ## 1.120.0
 
 Výbor pro řízení KB: zápis z jednání jedním klikem.

@@ -179,6 +179,7 @@ function LocationDetail({ id, write, onEdit, onAddChild, onOpen }: { id: string;
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["premises", id], queryFn: () => api.premises.get(id) });
   const [placing, setPlacing] = useState<{ id: string; name: string } | null>(null);
+  const [newRack, setNewRack] = useState(false);
   const [withNested, setWithNested] = useState(false);
   const [mapsOpen, setMapsOpen] = useState(false);
   const refresh = (d: LocationDetailDto) => {
@@ -312,6 +313,9 @@ function LocationDetail({ id, write, onEdit, onAddChild, onOpen }: { id: string;
                 <Button variant="secondary" onClick={() => setMapsOpen(true)}>
                   {t("prem.setMaps")}
                 </Button>
+                <Button variant="secondary" onClick={() => setNewRack(true)} data-testid="loc-new-rack">
+                  <Plus size={15} /> {t("prem.newRack")}
+                </Button>
                 <Button onClick={() => setPlacing({ id: d.id, name: d.name })} data-testid="loc-place">
                   <Plus size={15} /> {t("prem.place")}
                 </Button>
@@ -407,6 +411,17 @@ function LocationDetail({ id, write, onEdit, onAddChild, onOpen }: { id: string;
           onClose={() => setPlacing(null)}
           onDone={(r) => {
             setPlacing(null);
+            if ("content" in r) refresh(r);
+            else qc.invalidateQueries({ queryKey: ["premises"] });
+          }}
+        />
+      )}
+      {newRack && (
+        <NewRackModal
+          location={{ id: d.id, name: d.name }}
+          onClose={() => setNewRack(false)}
+          onDone={(r) => {
+            setNewRack(false);
             if ("content" in r) refresh(r);
             else qc.invalidateQueries({ queryKey: ["premises"] });
           }}
@@ -617,7 +632,7 @@ function LocationModal({ node, parentId, nodes, onClose, onDone }: { node: Locat
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={t("prem.f.name")}>
+        <Field label={t("prem.f.name")} hint={looksLikeRack(f.name) ? t("prem.rackNameHint") : undefined}>
           <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} data-testid="loc-name" />
         </Field>
         <Field label={t("prem.f.kind")}>
@@ -756,6 +771,56 @@ function LocationModal({ node, parentId, nodes, onClose, onDone }: { node: Locat
         </Field>
         <Field label={t("prem.f.note")}>
           <Textarea rows={2} value={ph.note} onChange={(e) => setPh({ ...ph, note: e.target.value })} />
+        </Field>
+      </div>
+      <ErrorBox error={save.error} />
+    </Modal>
+  );
+}
+
+/** Název lokality, který vypadá jako rack (RACK1, Rozvaděč 2, R03…) – rack je zařízení, ne lokalita (v1.121). */
+export const looksLikeRack = (name: string) => /^\s*(rack|racks?\s*\d|rozvad[eě]č|r\d{1,3}\b)/i.test(name.trim());
+
+/** Nový rack přímo v lokalitě: založí aktivum typu rack a umístí ho (v1.121). */
+function NewRackModal({ location, onClose, onDone }: { location: { id: string; name: string }; onClose: () => void; onDone: (r: LocationDetailDto | { ok: true }) => void }) {
+  const t = useT();
+  const [f, setF] = useState({ name: "", manufacturer: "", model: "", serialNumber: "" });
+  const nz = (v: string) => v.trim() || null;
+  const save = useMutation({
+    mutationFn: async () => {
+      const a = await api.assets.create({ name: f.name.trim(), assetType: "rack", assetClass: "supporting", ipAddresses: [], macAddresses: [], manufacturer: nz(f.manufacturer), model: nz(f.model), serialNumber: nz(f.serialNumber) });
+      return api.premises.place(location.id, [a.id]);
+    },
+    onSuccess: onDone,
+  });
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={t("prem.newRackTitle", { name: location.name })}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            {t("common.cancelAction")}
+          </Button>
+          <Button onClick={() => save.mutate()} disabled={save.isPending || !f.name.trim()} data-testid="loc-new-rack-save">
+            {t("prem.save")}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label={t("prem.f.name")} className="sm:col-span-2">
+          <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="RACK1" data-testid="loc-new-rack-name" />
+        </Field>
+        <Field label={t("prem.rack.manufacturer")}>
+          <Input value={f.manufacturer} onChange={(e) => setF({ ...f, manufacturer: e.target.value })} />
+        </Field>
+        <Field label={t("prem.rack.model")}>
+          <Input value={f.model} onChange={(e) => setF({ ...f, model: e.target.value })} />
+        </Field>
+        <Field label={t("prem.rack.serial")}>
+          <Input value={f.serialNumber} onChange={(e) => setF({ ...f, serialNumber: e.target.value })} />
         </Field>
       </div>
       <ErrorBox error={save.error} />

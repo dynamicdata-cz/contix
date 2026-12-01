@@ -4294,3 +4294,21 @@ describe("Výbor: výchozí program (v1.120, ADR-211)", () => {
     expect(registerDefaults("crypto_key")).toEqual({});
   });
 });
+
+describe("graf prostor (v1.121)", () => {
+  test("placementDepth a řádky pásu podle hloubky", async () => {
+    const { placementDepth, layoutGraph, assetLayer } = await import("@contix/shared");
+    expect([assetLayer("rack", "supporting"), assetLayer("facility", "supporting"), assetLayer("network_device", "supporting")]).toEqual(["premises", "premises", "network"]);
+    const edges = [
+      { from: "floor", to: "bld", kind: "placed" as const },
+      { from: "room", to: "floor", kind: "placed" as const },
+      { from: "rack", to: "room", kind: "placed" as const },
+      { from: "srv", to: "rack", kind: "depends" as const },
+    ];
+    expect(["bld", "floor", "room", "rack"].map((id) => placementDepth(id, edges))).toEqual([0, 1, 2, 3]);
+    const nodes = ["bld", "floor", "room", "rack"].map((id) => ({ id, name: id, layer: "premises" as const }));
+    const l = layoutGraph(nodes, edges, { rowGroup: new Map(nodes.map((n) => [n.id, placementDepth(n.id, edges)])) });
+    const ys = ["bld", "floor", "room", "rack"].map((id) => l.pos.get(id)!.y);
+    expect(ys.every((y, i) => i === 0 || y > ys[i - 1]!)).toBe(true);
+  });
+});

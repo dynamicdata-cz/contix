@@ -2,6 +2,9 @@ import { hardeningEnLabels } from "../hardening";
 
 /** Anglické překlady hotových českých textů (t.lbl / lbl) – klíč `lbl:<český text>`. Generováno z *_LABELS, MODULES, SECURITY_ROLES, stupnic rizik, map v komponentách a chybových hlášek API. */
 export const EN_LABELS: Record<string, string> = {
+  "lbl:Umístěno v": "Placed in",
+  "lbl:Prostory (budovy, místnosti, racky)": "Premises (buildings, rooms, racks)",
+  "lbl:Lidé a dodavatelé": "People and suppliers",
   "lbl:Bezpečnostní role a zastupitelnost": "Security roles and deputies",
   "lbl:Organizace → funkční místa s bezpečnostní rolí": "Organization → positions with a security role",
   "lbl:Jednání Výboru pro řízení kybernetické bezpečnosti": "Cybersecurity committee meetings",

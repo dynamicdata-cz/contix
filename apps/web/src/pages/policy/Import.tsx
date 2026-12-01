@@ -157,7 +157,7 @@ export function ImportTab() {
                   </div>
                 )}
                 <Button disabled={!(preview.summary.create + toUpdate + toRetire) || run.isPending} onClick={() => run.mutate()}>
-                  {run.isPending ? "Importuji…" : t("dms.imp.run", { create: preview.summary.create, update: toUpdate, retire: toRetire })}
+                  {run.isPending ? "Importuji…" : toUpdate + toRetire ? t("dms.imp.run", { create: preview.summary.create, update: toUpdate, retire: toRetire }) : t("dms.importovatDokumentu", { create: preview.summary.create })}
                 </Button>
               </div>
             </div>

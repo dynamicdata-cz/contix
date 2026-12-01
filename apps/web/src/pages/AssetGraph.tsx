@@ -17,6 +17,7 @@ import {
   hostKeyOfAsset,
   impactOf,
   layoutGraph,
+  placementDepth,
   neighborhood,
   type AssetDepKind,
   type AssetGraphEdge,
@@ -34,10 +35,10 @@ const RES_COLOR: Record<string, string> = { critical: SEVERITY_COLOR.critical, h
 const NODE_W = 170;
 const NODE_H = 46;
 /** Barva vrstvy – pás grafu ji kreslí s nízkým krytím, takže sedí ve světlém i tmavém režimu (v1.98.1). */
-const LAYER_TINT: Record<AssetLayer, string> = { process: "#7c3aed", primary: "#2563eb", application: "#0284c7", infrastructure: "#64748b", network: "#d97706", people: "#65a30d" };
+const LAYER_TINT: Record<AssetLayer, string> = { process: "#7c3aed", primary: "#2563eb", application: "#0284c7", infrastructure: "#64748b", network: "#d97706", people: "#65a30d", premises: "#0f766e" };
 /** Výplň uzlu: plocha karty (var. barva) / zasažené výpadkem / závislosti – přes color-mix, aby se přizpůsobila režimu. */
 const NODE_FILL = { base: "var(--color-white)", impact: "color-mix(in srgb, #ef4444 18%, var(--color-white))", deps: "color-mix(in srgb, #0ea5e9 18%, var(--color-white))" };
-const EDGE_STYLE: Record<GraphEdgeKind, { color: string; dash?: string }> = { supports: { color: "#64748b" }, depends: { color: "#2563eb", dash: "6 4" }, process: { color: "#7c3aed", dash: "2 4" } };
+const EDGE_STYLE: Record<GraphEdgeKind, { color: string; dash?: string }> = { supports: { color: "#64748b" }, depends: { color: "#2563eb", dash: "6 4" }, process: { color: "#7c3aed", dash: "2 4" }, placed: { color: "#0f766e", dash: "1 3" } };
 const SEV = (l: string | null | undefined) => (l === "critical" || l === "high" || l === "medium" || l === "low" ? SEVERITY_COLOR[l] : STATUS_COLORS.neutral);
 
 function overlayColor(o: Overlay, n: AssetGraphNode, res?: Map<string, { sev: string; spof: boolean }>): string {
@@ -76,7 +77,7 @@ export function AssetGraphPage() {
   const [retired, setRetired] = useState(false);
   const q = useQuery({ queryKey: ["assets", "graph", retired], queryFn: () => api.assets.graph(retired) });
   const [layers, setLayers] = useState<Set<AssetLayer>>(new Set(ASSET_LAYERS));
-  const [edgeKinds, setEdgeKinds] = useState<Set<GraphEdgeKind>>(new Set(["supports", "depends", "process"]));
+  const [edgeKinds, setEdgeKinds] = useState<Set<GraphEdgeKind>>(new Set(["supports", "depends", "process", "placed"]));
   const [overlay, setOverlay] = useState<Overlay>("health");
   const [text, setText] = useState("");
   const [isolated, setIsolated] = useState(false);
@@ -115,7 +116,9 @@ export function AssetGraphPage() {
       const linked = new Set(edges.flatMap((e) => [e.from, e.to]));
       nodes = nodes.filter((n) => linked.has(n.id) || n.id === selected);
     }
-    return { nodes, edges, layout: layoutGraph(nodes, edges) };
+    // prostory po úrovních: budova › patro › místnost › rack (hloubka podle hran „umístěno v“)
+    const rowGroup = new Map(nodes.filter((n) => n.layer === "premises").map((n) => [n.id, placementDepth(n.id, data.edges)]));
+    return { nodes, edges, layout: layoutGraph(nodes, edges, { rowGroup }) };
   }, [data, layers, edgeKinds, selected, depth, impact, isolated]);
 
   const im = useMemo(() => (selected && view && impact ? impactOf(view.edges, selected) : null), [selected, view, impact]);
@@ -220,7 +223,7 @@ export function AssetGraphPage() {
         </div>
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-sm" role="group" aria-label={t("ag.edges")}>
           <span className="text-xs font-medium uppercase tracking-wide text-slate-500">{t("ag.edges")}</span>
-          {(["supports", "depends", "process"] as GraphEdgeKind[]).filter((k) => k !== "process" || data?.overlays.processes).map((k) => (
+          {(["supports", "depends", "placed", "process"] as GraphEdgeKind[]).filter((k) => k !== "process" || data?.overlays.processes).map((k) => (
             <label key={k} className="inline-flex items-center gap-1.5">
               <input type="checkbox" checked={edgeKinds.has(k)} onChange={() => setEdgeKinds(toggle(edgeKinds, k))} />
               <svg width="26" height="8" aria-hidden>
@@ -498,7 +501,7 @@ function NodePanel({
       <div className="mt-4 rounded-md bg-slate-50 p-2 text-xs text-slate-700" data-testid="asset-graph-impact">
         {t("ag.impactSummary", { a: im.affected.size, d: im.dependsOn.size })}
       </div>
-      <EdgeList title={t("ag.dependsOn")} items={out.map((e) => ({ id: e.to, label: label(e), removable: e.kind === "depends" }))} name={name} onPick={onPick} onRemove={canEdit ? (id) => remove.mutate(id) : undefined} />
+      <EdgeList title={t("ag.dependsOn")} items={out.map((e) => ({ id: e.to, label: label(e), removable: e.kind === "depends" || e.kind === "placed" }))} name={name} onPick={onPick} onRemove={canEdit ? (id) => remove.mutate(id) : undefined} />
       <EdgeList title={t("ag.dependedBy")} items={inc.map((e) => ({ id: e.from, label: label(e), removable: false }))} name={name} onPick={onPick} />
       {canEdit && n.kind === "asset" && (
         <div className="mt-4 space-y-2 border-t border-slate-100 pt-3">

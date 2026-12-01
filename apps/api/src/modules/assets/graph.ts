@@ -145,7 +145,7 @@ export function assetGraphRoutes(db: Db) {
         });
         const edges: AssetGraphEdge[] = [
           ...links.map((l) => ({ from: l.primaryId, to: l.supportingId, kind: "supports" as const, depKind: null, note: l.note })),
-          ...deps.map((d) => ({ from: d.fromId, to: d.toId, kind: "depends" as const, depKind: d.kind as AssetDepKind, note: d.note })),
+          ...deps.map((d) => ({ from: d.fromId, to: d.toId, kind: d.kind === "located_in" ? ("placed" as const) : ("depends" as const), depKind: d.kind as AssetDepKind, note: d.note })),
         ];
         const seenProc = new Set<string>();
         for (const p of procRows) {

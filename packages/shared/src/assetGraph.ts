@@ -9,7 +9,7 @@ import type { HealthStatus } from "./vuln";
  * alerty SOC, rizika), detail uzlu a analýza dopadu výpadku. Rozložení je deterministické (`layoutGraph`).
  * ============================================================ */
 
-export const ASSET_LAYERS = ["process", "primary", "application", "infrastructure", "network", "people"] as const;
+export const ASSET_LAYERS = ["process", "primary", "application", "infrastructure", "network", "people", "premises"] as const;
 export type AssetLayer = (typeof ASSET_LAYERS)[number];
 
 const LAYER_OF: Partial<Record<AssetType, AssetLayer>> = {
@@ -32,11 +32,20 @@ const LAYER_OF: Partial<Record<AssetType, AssetLayer>> = {
   network_device: "network",
   security_device: "network",
   network_socket: "network",
-  rack: "network",
+  // v1.121: prostory a racky samostatně (budova › místnost › rack), aby síť a lidé zůstali přehlední
+  rack: "premises",
   personnel: "people",
   supplier: "people",
-  facility: "people",
+  facility: "premises",
 };
+/** Hloubka lokality ve stromu umístění (pro řazení v pásu prostor): budova 0, patro 1, místnost 2, rack 3… */
+export function placementDepth(id: string, edges: Pick<AssetGraphEdge, "from" | "to" | "kind">[]): number {
+  const up = new Map(edges.filter((e) => e.kind === "placed").map((e) => [e.from, e.to]));
+  let d = 0;
+  for (let cur = up.get(id), seen = new Set([id]); cur && !seen.has(cur) && d < 20; cur = up.get(cur)) (seen.add(cur), d++);
+  return d;
+}
+
 /** Vrstva aktiva: primární aktiva vždy nahoře, ostatní podle typu. */
 export function assetLayer(type: AssetType, cls: AssetClass): AssetLayer {
   if (cls === "primary") return "primary";
@@ -63,7 +72,8 @@ export interface AssetDependencyDto {
   note: string | null;
 }
 
-export type GraphEdgeKind = "supports" | "depends" | "process";
+/** `placed` = umístění v lokalitě / racku (technická závislost „umístěno v“) – v1.121. */
+export type GraphEdgeKind = "supports" | "depends" | "process" | "placed";
 
 export interface AssetGraphNode {
   id: string;
@@ -157,7 +167,7 @@ export interface GraphLayout {
 export function layoutGraph(
   nodes: Pick<AssetGraphNode, "id" | "layer" | "name">[],
   edges: Pick<AssetGraphEdge, "from" | "to">[],
-  opt: { nodeW?: number; gapX?: number; rowH?: number; bandGap?: number; perRow?: number; layers?: readonly AssetLayer[] } = {},
+  opt: { nodeW?: number; gapX?: number; rowH?: number; bandGap?: number; perRow?: number; layers?: readonly AssetLayer[]; rowGroup?: Map<string, number> } = {},
 ): GraphLayout {
   const nodeW = opt.nodeW ?? 170;
   const gapX = opt.gapX ?? 24;
@@ -198,14 +208,22 @@ export function layoutGraph(
   let y = 30;
   for (const l of layers) {
     const ids = byLayer.get(l)!;
-    const rows = Math.max(1, Math.ceil(ids.length / perRow));
+    // řádky pásu: bez skupin po `perRow`; se skupinami (hloubka umístění, v1.121) každá skupina od nového řádku
+    const grouped = opt.rowGroup && ids.some((id) => opt.rowGroup!.has(id));
+    const rowsOf: string[][] = [];
+    if (grouped) {
+      const g = (id: string) => opt.rowGroup!.get(id) ?? 0;
+      for (const key of [...new Set(ids.map(g))].sort((a, b) => a - b)) {
+        const part = ids.filter((id) => g(id) === key);
+        for (let i = 0; i < part.length; i += perRow) rowsOf.push(part.slice(i, i + perRow));
+      }
+    } else for (let i = 0; i < ids.length; i += perRow) rowsOf.push(ids.slice(i, i + perRow));
+    const rows = Math.max(1, rowsOf.length);
     const h = rows * rowH;
     bands.push({ layer: l, y: y - 22, h: h + 22 });
-    ids.forEach((id, i) => {
-      const r = Math.floor(i / perRow);
-      const inRow = Math.min(perRow, ids.length - r * perRow);
-      const offset = (width - inRow * (nodeW + gapX) + gapX) / 2;
-      pos.set(id, { x: offset + (i % perRow) * (nodeW + gapX), y: y + r * rowH });
+    rowsOf.forEach((row, r) => {
+      const offset = (width - row.length * (nodeW + gapX) + gapX) / 2;
+      row.forEach((id, i) => pos.set(id, { x: offset + i * (nodeW + gapX), y: y + r * rowH }));
     });
     y += h + bandGap;
   }
@@ -219,8 +237,9 @@ export const ASSET_GRAPH_LABELS = {
     application: "Aplikace a data",
     infrastructure: "Infrastruktura a koncová zařízení",
     network: "Síť a bezpečnostní prvky",
-    people: "Lidé, dodavatelé a prostory",
+    people: "Lidé a dodavatelé",
+    premises: "Prostory (budovy, místnosti, racky)",
   } as Record<AssetLayer, string>,
   depKind: { runs_on: "běží na", uses: "využívá", network: "síťově přes", located_in: "umístěno v", backup: "zálohováno na" } as Record<AssetDepKind, string>,
-  edgeKind: { supports: "Primární ← podpůrné", depends: "Technická závislost", process: "Proces využívá" } as Record<GraphEdgeKind, string>,
+  edgeKind: { supports: "Primární ← podpůrné", depends: "Technická závislost", process: "Proces využívá", placed: "Umístěno v" } as Record<GraphEdgeKind, string>,
 };
