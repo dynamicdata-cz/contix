@@ -11646,4 +11646,11 @@ export const EN: Record<keyof typeof CS, string> = {
   "mat.taskOne": "Create task",
   "reg.actionTask": "Task",
   "reg.actionTaskHint": "The item is tracked as a task in the work queue; completion is synchronised both ways.",
+  "srv.cons.alertTitle": "Client {name}: {state}",
+  "srv.cons.alertLate": "No summary from the client for more than 3 days (last {at}). Check that the instance is running and can connect out.",
+  "srv.cons.alertAttention": "Obligations overdue: {overdue}, incident reports overdue: {incidents}.",
+  "cons.history": "Trend over 12 months",
+  "cons.historyEmpty": "The trend is drawn from the second summary on.",
+  "cons.h.overdue": "Overdue",
+  "cons.h.compliance": "Compliance %",
 };

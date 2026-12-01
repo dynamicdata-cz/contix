@@ -72,6 +72,22 @@ export interface ConsultantClientDto {
   totals: { overdue: number; soon: number; incidentsOverdue: number; compliance: number | null };
 }
 
+/** Bod vývoje klienta v čase (denní součet, v1.130). */
+export interface ConsultantHistoryPoint {
+  day: string;
+  overdue: number;
+  soon: number;
+  incidentsOverdue: number;
+  compliance: number | null;
+  maturity: number | null;
+}
+
+/** Průměrná stávající zralost přes společnosti souhrnu. */
+export function consultantMaturity(r: ConsultantReport | null): number | null {
+  const v = (r?.companies ?? []).map((c) => c.maturity?.current).filter((x): x is number => typeof x === "number");
+  return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : null;
+}
+
 /** Součty souhrnu a stav klienta (počítá se při čtení). */
 export function consultantTotals(r: ConsultantReport | null): ConsultantClientDto["totals"] {
   if (!r) return { overdue: 0, soon: 0, incidentsOverdue: 0, compliance: null };

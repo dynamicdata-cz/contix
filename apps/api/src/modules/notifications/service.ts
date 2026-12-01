@@ -315,6 +315,8 @@ export interface SocNotice {
   title: (t: Translate) => string;
   lines: (t: Translate) => string[];
   link: string;
+  /** Předmět e-mailu před názvem (výchozí „[CONTIX SOC]“). */
+  subjectPrefix?: string;
 }
 
 export async function sendSocNotices(d: { db: Db; config: Config; mailer?: Mailer; teams?: TeamsPoster }, notices: SocNotice[]): Promise<{ emails: number; teams: number; errors: string[] }> {
@@ -347,7 +349,7 @@ export async function sendSocNotices(d: { db: Db; config: Config; mailer?: Maile
         const html = `<div style="font-family:Segoe UI,Arial,sans-serif;font-size:14px;color:#1e293b"><h2 style="margin:0 0 8px">${esc(title)}</h2>${lines.map((l) => `<p style="margin:0 0 4px">${esc(l)}</p>`).join("")}<p style="margin:12px 0 0"><a href="${esc(url)}" style="color:#1d4ed8">${esc(t("srv.soc.open"))}</a></p><p style="color:#94a3b8;font-size:12px;margin-top:20px">${esc(t("srv.mail.footer"))}</p></div>`;
         const text = `${title}\n\n${lines.join("\n")}\n\n${url}`;
         try {
-          if (await once(db, n.key, "email", r.email, "soc", () => mailer.send({ to: r.email, subject: `[CONTIX SOC] ${title}`, html, text }))) result.emails++;
+          if (await once(db, n.key, "email", r.email, "soc", () => mailer.send({ to: r.email, subject: `${n.subjectPrefix ?? "[CONTIX SOC]"} ${title}`, html, text }))) result.emails++;
         } catch (e) {
           result.errors.push(`e-mail ${r.email}: ${(e as Error).message}`);
         }
@@ -595,6 +597,8 @@ export function startNotificationScheduler(db: Db, config: Config, intervalMs = 
           .catch((e) => console.error("Žádosti o přístup:", (e as Error).message));
       // souhrn pro konzultanta jednou denně (v1.124, ADR-215) – na pozadí, jen když je zapnuté
       void import("../consultant/routes").then((m) => m.maybePushConsultant(db, config)).catch((e) => console.error("Souhrn konzultantovi:", (e as Error).message));
+      // upozornění konzultanta na klienty bez souhrnu nebo s povinnostmi po termínu (v1.130)
+      void import("../consultant/routes").then((m) => m.checkConsultantAlerts(db, config)).catch((e) => console.error("Upozornění konzultanta:", (e as Error).message));
       // konektor DefectDojo (ADR-097) – jen čtení, podle intervalu, na pozadí
       void processDefectDojo(db, config);
       // offline databáze OSV pro komponenty produktů (CRA, ADR-093) jednou denně – na pozadí

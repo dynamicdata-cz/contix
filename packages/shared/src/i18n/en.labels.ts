@@ -3031,4 +3031,5 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Z hodnocení zralosti lze jedním kliknutím založit úkoly pro oddíly, kde stávající úroveň nedosahuje cíle.": "From a maturity assessment you can create tasks with one click for sections where the current level falls short of the target.",
   "lbl:Jednání Výboru": "Committee meeting",
   "lbl:Body zápisu z jednání Výboru jsou úkoly ve frontě práce; splnění úkolu se propíše do zápisu a naopak.": "Items from committee meeting minutes are tasks in the work queue; completing a task updates the minutes and vice versa.",
+  "lbl:Konzultantský přehled ukazuje vývoj klienta za 12 měsíců a pošle e-mail, když souhrn nepřijde nebo přibydou povinnosti po termínu.": "The consultant overview shows each client's 12-month trend and sends an e-mail when a summary does not arrive or overdue obligations appear.",
 };

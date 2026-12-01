@@ -12613,6 +12613,40 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect((await admin.json(`/api/actions/tasks/${a2[1].taskId}`, { headers: H })).body.status).toBe("cancelled");
   });
 
+  test("konzultant (v1.130): vývoj klienta v čase a upozornění při změně stavu", async () => {
+    const { recordConsultantHistory, checkConsultantAlerts } = await import("../src/modules/consultant/routes");
+    const cr = (await admin.json("/api/admin/consultant/clients", { method: "POST", json: { name: "KH Historie s.r.o." } })).body;
+    const id = cr.client.id as string;
+    const rep = (overdue: number, compliance: number) => ({
+      schema: 1 as const,
+      instance: "KH",
+      version: "1.130.0",
+      generatedAt: new Date().toISOString(),
+      companies: [{ name: "KH", profile: null, framework: null, compliance, maturity: { current: 2, target: 3, assessedOn: "2026-01-01" }, obligations: { overdue, soon: 1, byKind: {} }, risks: null, plan: null, incidents: null, evidence: null, nextDeadlines: [] }],
+    });
+    // příjem zapíše bod dne; tentýž den se přepíše
+    const post = (r: unknown) => app.request("/api/public/consultant/report", { method: "POST", headers: { authorization: `Bearer ${cr.token}`, "content-type": "application/json" }, body: JSON.stringify(r) });
+    await recordConsultantHistory(db, id, rep(9, 10), new Date(Date.now() - 800 * 86_400_000)); // starší než 400 dní – další příjem ho smaže
+    await recordConsultantHistory(db, id, rep(5, 40), new Date(Date.now() - 180 * 86_400_000));
+    expect((await post(rep(3, 60))).status).toBe(201);
+    expect((await post(rep(2, 62))).status).toBe(201);
+    const h = (await admin.json(`/api/admin/consultant/clients/${id}/history`)).body as any[];
+    expect(h.map((x) => [x.overdue, x.compliance, x.maturity])).toEqual([[5, 40, 2], [2, 62, 2]]);
+    const st = async () => (await db.select().from(schema.consultantClients).where(eq(schema.consultantClients.id, id)))[0]!.alertState;
+    // povinnosti po termínu → „vyžaduje pozornost“, upozornění jen jednou
+    await checkConsultantAlerts(db, config);
+    expect(await st()).toBe("attention");
+    // souhrn nepřišel (poslední před 5 dny) → nový stav, nové upozornění
+    await db.update(schema.consultantClients).set({ lastReportAt: new Date(Date.now() - 5 * 86_400_000) }).where(eq(schema.consultantClients.id, id));
+    await checkConsultantAlerts(db, config);
+    expect(await st()).toBe("late");
+    // vše v pořádku → stav upozornění se vynuluje
+    expect((await post(rep(0, 90))).status).toBe(201);
+    await checkConsultantAlerts(db, config);
+    expect(await st()).toBe(null);
+    await admin.req(`/api/admin/consultant/clients/${id}`, { method: "DELETE" });
+  });
+
   test("revize: žádná odpověď API ani auditní záznam neobsahuje hash hesla, tajemství ani hash tokenu", async () => {
     expect(secretLeaks).toEqual([]);
     const rows = await db.execute(sql`select action, details::text as d from audit_log where details::text ~ '(passwordHash|tokenHash|[a-zA-Z]+Enc|_enc)"\s*:\s*"'`);

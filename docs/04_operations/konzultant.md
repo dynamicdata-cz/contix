@@ -17,3 +17,9 @@ Posílají se jen počty a stav (ne názvy rizik, incidentů, aktiv ani osob) �
 
 Instance zákazníka musí mít přístup na adresu konzultanta (HTTPS ven). Dovnitř se nic neotevírá.
 Nový token (např. po reinstalaci) vydá konzultant tlačítkem **Nový token** – starý přestane platit.
+
+## Vývoj a upozornění (v1.130)
+
+Po rozkliknutí klienta je vidět vývoj povinností po termínu a míry shody. Když klient přestane posílat souhrny
+(déle než 3 dny) nebo mu přibydou povinnosti po termínu, dostanou správci konzultantské instance e-mail
+(Administrace → Upozornění musí mít zapnutý e-mail).

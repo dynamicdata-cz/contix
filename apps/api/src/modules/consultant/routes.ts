@@ -5,15 +5,19 @@ import {
   ConsultantClientInput,
   ConsultantPushInput,
   ConsultantReport,
+  consultantMaturity,
   consultantState,
   consultantTotals,
+  CONSULTANT_STATE_LABELS,
+  ROOT_COMPANY_ID,
+  type ConsultantHistoryPoint,
   profileOf,
   type ConsultantClientDto,
   type ConsultantCompanySummary,
   type ConsultantPushDto,
 } from "@contix/shared";
 import { zValidator } from "@hono/zod-validator";
-import { desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, lt } from "drizzle-orm";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { appSecret, type Config } from "../../config";
@@ -22,9 +26,9 @@ import { decrypt, encrypt, randomToken, sha256 } from "../../auth/crypto";
 import { audit, getSettings, type AppEnv } from "../../auth/service";
 import { getCompanies, settingsFor } from "../../auth/scope";
 import type { Db } from "../../db/client";
-import { appSettings, consultantClients } from "../../db/schema";
+import { appSettings, consultantClientHistory, consultantClients } from "../../db/schema";
 import { collectObligations, kindsForModules } from "../notifications/obligations";
-import { getNotificationSettings } from "../notifications/service";
+import { getNotificationSettings, sendSocNotices, type Mailer } from "../notifications/service";
 import { managementReport } from "../reports/routes";
 
 /* ============================================================
@@ -144,6 +148,55 @@ function clientDto(r: ClientRow, now = new Date()): ConsultantClientDto {
   };
 }
 
+/** Denní bod vývoje klienta (přepisuje se v rámci dne); starší než 400 dní se maže. */
+export async function recordConsultantHistory(db: Db, clientId: string, r: ConsultantReport, now = new Date()) {
+  const day = now.toISOString().slice(0, 10);
+  const t = consultantTotals(r);
+  const totals: ConsultantHistoryPoint = { day, overdue: t.overdue, soon: t.soon, incidentsOverdue: t.incidentsOverdue, compliance: t.compliance, maturity: consultantMaturity(r) };
+  await db
+    .insert(consultantClientHistory)
+    .values({ clientId, day, totals })
+    .onConflictDoUpdate({ target: [consultantClientHistory.clientId, consultantClientHistory.day], set: { totals } });
+  const cutoff = new Date(now.getTime() - 400 * DAY).toISOString().slice(0, 10);
+  await db.delete(consultantClientHistory).where(and(eq(consultantClientHistory.clientId, clientId), lt(consultantClientHistory.day, cutoff)));
+}
+
+/**
+ * Upozornění konzultanta (v1.130): klient přešel do stavu „souhrn nepřišel“ nebo „vyžaduje pozornost“ → e-mail
+ * správcům (oprávnění admin:settings) jednou za změnu stavu; návrat do „v pořádku“ stav vynuluje.
+ */
+export async function checkConsultantAlerts(db: Db, config: Config, mailer?: Mailer, now = new Date()): Promise<{ sent: number }> {
+  const rows = await db.select().from(consultantClients);
+  let sent = 0;
+  for (const r of rows) {
+    const d = clientDto(r, now);
+    const alerting = d.state === "late" || d.state === "attention";
+    if (!alerting) {
+      if (r.alertState) await db.update(consultantClients).set({ alertState: null }).where(eq(consultantClients.id, r.id));
+      continue;
+    }
+    if (r.alertState === d.state) continue;
+    const tot = d.totals;
+    const res = await sendSocNotices({ db, config, mailer }, [
+      {
+        key: `consultant:${r.id}:${d.state}:${now.toISOString().slice(0, 10)}`,
+        companyId: ROOT_COMPANY_ID,
+        perm: "admin:settings",
+        subjectPrefix: "[CONTIX]",
+        link: "/admin/consultant",
+        title: (t) => t("srv.cons.alertTitle", { name: r.name, state: t.lbl(CONSULTANT_STATE_LABELS[d.state]) }),
+        lines: (t) =>
+          d.state === "late"
+            ? [t("srv.cons.alertLate", { at: d.lastReportAt ? d.lastReportAt.slice(0, 10) : "—" })]
+            : [t("srv.cons.alertAttention", { overdue: tot.overdue, incidents: tot.incidentsOverdue })],
+      },
+    ]);
+    sent += res.emails;
+    await db.update(consultantClients).set({ alertState: d.state }).where(eq(consultantClients.id, r.id));
+  }
+  return { sent };
+}
+
 export function consultantAdminRoutes(deps: { db: Db; config: Config; fetchImpl?: ConsultantFetch }) {
   const { db, config } = deps;
   const newToken = () => `${CONSULTANT_TOKEN_PREFIX}${randomToken(32)}`;
@@ -173,6 +226,11 @@ export function consultantAdminRoutes(deps: { db: Db; config: Config; fetchImpl?
         if (!r) throw new HTTPException(404, { message: "Klient nenalezen" });
         await audit(db, { c, user: currentUser(c), action: "consultant.client_updated", entityType: "consultant_client", entityId: id, details: input });
         return c.json(clientDto(r));
+      })
+      /** Vývoj klienta v čase (v1.130). */
+      .get("/clients/:id/history", requirePerm("admin:settings"), async (c) => {
+        const rows = await db.select().from(consultantClientHistory).where(eq(consultantClientHistory.clientId, c.req.param("id"))).orderBy(asc(consultantClientHistory.day));
+        return c.json(rows.map((x) => ({ ...x.totals, day: x.day })));
       })
       /** Nový token (starý přestane platit) – např. po reinstalaci u zákazníka. */
       .post("/clients/:id/token", requirePerm("admin:settings"), async (c) => {
@@ -235,6 +293,7 @@ export function publicConsultantRoutes(db: Db) {
     if (!parsed.success) throw new HTTPException(400, { message: "Neplatný souhrn" });
     const ip = (c.req.header("x-forwarded-for") ?? "").split(",")[0]!.trim().slice(0, 64) || null;
     await db.update(consultantClients).set({ report: parsed.data, lastReportAt: new Date(), lastIp: ip, updatedAt: new Date() }).where(eq(consultantClients.id, cl.id));
+    await recordConsultantHistory(db, cl.id, parsed.data);
     await audit(db, { c: c as never, action: "consultant.report_received", entityType: "consultant_client", entityId: cl.id, details: { companies: parsed.data.companies.length, version: parsed.data.version } });
     return c.json({ ok: true }, 201);
   });

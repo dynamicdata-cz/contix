@@ -18,3 +18,8 @@ e2e na GitHubu u čtyř verzí po sobě. Poznámky k vydání na GitHubu se nav�
 ## Důsledky
 
 - Kontrola trvá déle (e2e cca 10 minut), ale chyba UI se nedostane do řady vydaných verzí.
+
+## Doplněk v1.131
+
+Kontrola čitelnosti (e2e) prochází světlý a tmavý režim souběžně ve dvou kontextech prohlížeče se stejným
+přihlášením – zůstává posledním testem nad daty předchozích testů, trvá zhruba polovinu času.

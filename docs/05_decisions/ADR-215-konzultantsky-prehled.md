@@ -29,4 +29,5 @@ s lhůtou hlášení, míru shody, zralost, verzi CONTIXu. Přístup do instanc�
 ## Důsledky
 
 - Rozšíření souhrnu = nové volitelné pole ve `ConsultantCompanySummary`; nekompatibilní změna = nové `schema`.
-- Historie trendů klientů se zatím nevede (jen poslední stav); trend má každý zákazník ve své instanci.
+- Od v1.130 se vede denní vývoj klienta (`consultant_client_history`, součty souhrnu, 400 dní) a při přechodu
+  klienta do stavu „souhrn nepřišel“ / „vyžaduje pozornost“ odejde jednou e-mail správcům (`alert_state`).

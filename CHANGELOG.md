@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.131.0
+
+Konzultantský přehled: vývoj a upozornění.
+
+- **Vývoj za 12 měsíců** u každého klienta (po rozkliknutí): povinnosti po termínu a míra shody po dnech. Každý přijatý souhrn zapíše bod dne; drží se 400 dní.
+- **Upozornění e-mailem** správcům konzultantské instance, když klient přejde do stavu „souhrn nepřišel“ (déle než 3 dny) nebo „vyžaduje pozornost“ (povinnosti nebo hlášení incidentů po termínu) – jednou za změnu stavu; po návratu do pořádku se stav vynuluje. Použije se e-mail z nastavení upozornění.
+- Rychlejší kontrola před vydáním: e2e kontrola čitelnosti všech obrazovek běží ve světlém a tmavém režimu souběžně.
+
 ## 1.130.0
 
 SBOM produktu se stahuje sám.

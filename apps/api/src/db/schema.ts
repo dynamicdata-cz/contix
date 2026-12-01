@@ -1,6 +1,7 @@
 import {
   type MaturityScore,
   type ConsultantReport,
+  type ConsultantHistoryPoint,
   type HarborState,
   type SbomSourceState,
   type SupplierCertRequirement,
@@ -2336,9 +2337,25 @@ export const consultantClients = pgTable("consultant_clients", {
   lastIp: varchar("last_ip", { length: 64 }),
   report: jsonb("report").$type<ConsultantReport>(),
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  /** Stav, o kterém už odešlo upozornění (v1.130) – při návratu do „v pořádku“ se nuluje. */
+  alertState: varchar("alert_state", { length: 20 }),
   createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
   ...timestamps,
 });
+
+/** Denní součty souhrnů klienta pro vývoj v čase (v1.130); drží se 400 dní. */
+export const consultantClientHistory = pgTable(
+  "consultant_client_history",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clientId: uuid("client_id")
+      .notNull()
+      .references(() => consultantClients.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    totals: jsonb("totals").$type<ConsultantHistoryPoint>().notNull(),
+  },
+  (t) => [uniqueIndex("consultant_history_client_day_uq").on(t.clientId, t.day)],
+);
 
 /* ============ Incidenty (§ 14 vyhl. 409, § 15–16 zákona) ============ */
 

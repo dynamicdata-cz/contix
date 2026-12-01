@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.131.0",
+    items: [{ text: "Konzultantský přehled ukazuje vývoj klienta za 12 měsíců a pošle e-mail, když souhrn nepřijde nebo přibydou povinnosti po termínu.", link: "/admin/consultant" }],
+  },
+  {
     version: "1.130.0",
     items: [{ text: "U produktu CRA lze nastavit adresu SBOM: CONTIX si SBOM (např. z Wombatu nebo ze systému výrobce) stáhne sám jednou denně a při změně přepočítá zranitelnosti.", link: "/cra" }],
   },

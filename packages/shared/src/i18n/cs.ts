@@ -11645,4 +11645,11 @@ export const CS = {
   "mat.taskOne": "Založit úkol",
   "reg.actionTask": "Úkol",
   "reg.actionTaskHint": "Bod zápisu se sleduje jako úkol ve frontě práce; splnění se propisuje oběma směry.",
+  "srv.cons.alertTitle": "Klient {name}: {state}",
+  "srv.cons.alertLate": "Souhrn od klienta nepřišel déle než 3 dny (poslední {at}). Zkontrolujte, zda instance běží a má spojení ven.",
+  "srv.cons.alertAttention": "Povinnosti po termínu: {overdue}, hlášení incidentů po lhůtě: {incidents}.",
+  "cons.history": "Vývoj za 12 měsíců",
+  "cons.historyEmpty": "Vývoj se začne kreslit od druhého souhrnu.",
+  "cons.h.overdue": "Po termínu",
+  "cons.h.compliance": "Shoda %",
 } as const;

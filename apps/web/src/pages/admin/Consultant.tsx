@@ -3,7 +3,7 @@ import { askConfirm } from "@/components/ui/overlay";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { fmtDay } from "@/lib/utils";
-import { CONSULTANT_STATE_LABELS, OBLIGATION_LABELS, type ConsultantClientDto, type ConsultantState, type ObligationKind } from "@contix/shared";
+import { CONSULTANT_STATE_LABELS, OBLIGATION_LABELS, type ConsultantClientDto, type ConsultantHistoryPoint, type ConsultantState, type ObligationKind } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -127,6 +127,7 @@ function ClientRow({ c, open, onToggle, onRotate, onRevoke, onRemove }: { c: Con
         <tr>
           <td colSpan={8} className="bg-slate-50 px-5 py-3">
             {c.note && <p className="mb-2 text-xs text-slate-600">{c.note}</p>}
+            <History id={c.id} />
             {!r ? (
               <p className="text-sm text-slate-500">{t("cons.noReport", { prefix: c.tokenPrefix })}</p>
             ) : (
@@ -168,6 +169,39 @@ function ClientRow({ c, open, onToggle, onRotate, onRevoke, onRemove }: { c: Con
         </tr>
       )}
     </>
+  );
+}
+
+/** Vývoj klienta: povinnosti po termínu (sloupce) a míra shody (čára), posledních 12 měsíců (v1.130). */
+function History({ id }: { id: string }) {
+  const t = useT();
+  const q = useQuery({ queryKey: ["consultant", "history", id], queryFn: () => api.consultant.history(id) });
+  const pts = (q.data ?? []).slice(-365);
+  if (q.isLoading) return null;
+  if (pts.length < 2) return <p className="mb-3 text-xs text-slate-500">{t("cons.historyEmpty")}</p>;
+  const W = 560;
+  const H = 110;
+  const maxO = Math.max(1, ...pts.map((p: ConsultantHistoryPoint) => p.overdue));
+  const x = (i: number) => 30 + (i * (W - 40)) / Math.max(1, pts.length - 1);
+  const yO = (v: number) => H - 18 - (v / maxO) * (H - 30);
+  const yC = (v: number) => H - 18 - (v / 100) * (H - 30);
+  const line = pts.map((p, i) => (p.compliance == null ? null : `${x(i).toFixed(1)},${yC(p.compliance).toFixed(1)}`)).filter(Boolean).join(" ");
+  const bw = Math.max(1, Math.min(8, (W - 40) / pts.length - 1));
+  return (
+    <div className="mb-3 text-slate-600" data-testid="consultant-history">
+      <div className="mb-1 flex items-center gap-4 text-xs">
+        <span className="font-medium text-slate-700">{t("cons.history")}</span>
+        <span><span className="mr-1 inline-block h-2 w-3 bg-amber-400 align-middle" />{t("cons.h.overdue")} (max {maxO})</span>
+        <span><span className="mr-1 inline-block h-0.5 w-3 bg-blue-600 align-middle" />{t("cons.h.compliance")}</span>
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full max-w-xl" role="img" aria-label={t("cons.history")}>
+        <line x1="30" y1={H - 18} x2={W - 10} y2={H - 18} stroke="currentColor" strokeOpacity="0.25" />
+        {pts.map((p, i) => (p.overdue ? <rect key={p.day} x={x(i) - bw / 2} y={yO(p.overdue)} width={bw} height={H - 18 - yO(p.overdue)} fill="#fbbf24" /> : null))}
+        {line && <polyline points={line} fill="none" stroke="#2563eb" strokeWidth="2" />}
+        <text x="30" y={H - 4} fontSize="10" fill="currentColor">{fmtDay(pts[0]!.day)}</text>
+        <text x={W - 10} y={H - 4} fontSize="10" fill="currentColor" textAnchor="end">{fmtDay(pts.at(-1)!.day)}</text>
+      </svg>
+    </div>
   );
 }
 
