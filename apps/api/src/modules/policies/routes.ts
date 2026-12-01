@@ -36,6 +36,7 @@ import { withLegalRefs, czDecreeOf, profileOf, ancestorsOf,
   frameworkExists,
   type FrameworkId,
   DocImportOptions,
+  nextImportVersion,
   POLICY_LABELS as LABELS_ALL,
   type DocImportResultDto,
   POLICY_LINK_KINDS,
@@ -1077,20 +1078,55 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
         const ctx = await importContext(companyId);
         // oddíly ISMS v tabulce se párují na českou vyhlášku jen v balíčku CZ
         const decree = czDecreeOf(profileOf(await settingsFor(db, c))) ?? "cz409";
-        const preview = buildPreview(archive, ctx.existing, ctx.positions, decree);
+        const preview = buildPreview(archive, ctx.existing, ctx.positions, decree, opts);
         if (mode === "preview") return c.json(preview);
 
         const user = currentUser(c);
         await checkFolder(opts.folderId, companyId);
         const mapped = (name: string | null) => (name ? (opts.mapping[name] ?? preview.roles.find((r) => r.name === name)?.positionId ?? null) : null);
         await checkPositions(companyId, Object.values(opts.mapping));
-        const result: DocImportResultDto = { created: [], skipped: [], linkedParents: 0, files: 0 };
+        const result: DocImportResultDto = { created: [], updated: [], retired: [], skipped: [], linkedParents: 0, files: 0 };
+        const existingDocs = new Map(
+          (await db.select({ id: policies.id, code: policies.code, title: policies.title }).from(policies).where(eq(policies.companyId, companyId)))
+            .filter((x) => x.code)
+            .map((x) => [x.code!.toLowerCase(), x]),
+        );
+        const putFile = async (r: (typeof preview.rows)[number], code: string, v: typeof policyVersions.$inferSelect) => {
+          if (!r.file) return;
+          const buf = archive.files.get(r.file)!;
+          if (buf.length > FILE_MAX) result.skipped.push({ line: r.line, code, reason: t("srv.pol.importFileTooBig", { file: r.file }) });
+          else {
+            const name = r.file.split("/").pop()!;
+            await storeFile(c, v, { name, mime: mimeFor(name), buf }, null, null, false);
+            result.files++;
+          }
+        };
         const t = await tFor(db, c);
         const idByCode = new Map<string, string>();
         const folderByType = new Map<string, string>();
         for (const r of preview.rows) {
           if (r.errors.length) {
             result.skipped.push({ line: r.line, code: r.code, reason: r.errors.join(" ") });
+            continue;
+          }
+          if (r.exists && opts.updateExisting) {
+            // nová verze existujícího dokumentu (návrh do schvalování) – nic se nemaže ani nepřepisuje
+            const doc = existingDocs.get(r.code!.toLowerCase())!;
+            const versions = await db.select({ version: policyVersions.version, status: policyVersions.status }).from(policyVersions).where(eq(policyVersions.policyId, doc.id));
+            if (versions.some((x) => ["draft", "review", "approval"].includes(x.status))) {
+              result.skipped.push({ line: r.line, code: r.code, reason: t("srv.pol.importOpenVersion") });
+              continue;
+            }
+            const version = nextImportVersion(versions.map((x) => x.version), r.version);
+            const summary = r.replaces.length ? `Import dokumentace – aktualizace; nahrazuje ${r.replaces.join(", ")}` : "Import dokumentace – aktualizace";
+            const [v] = await db.insert(policyVersions).values({ policyId: doc.id, version, changeSummary: summary, createdById: user.id }).returning();
+            const known = new Set((await db.select({ id: policyRequirements.requirementId }).from(policyRequirements).where(eq(policyRequirements.policyId, doc.id))).map((x) => x.id));
+            const add = r.requirementIds.filter((x) => !known.has(x));
+            if (add.length) await db.insert(policyRequirements).values(add.map((requirementId) => ({ policyId: doc.id, requirementId })));
+            await putFile(r, r.code!, v!);
+            idByCode.set(r.code!.toLowerCase(), doc.id);
+            result.updated.push({ id: doc.id, code: r.code, title: doc.title, version });
+            await audit(db, { c, user, action: "policy.import_updated", entityType: "policy", entityId: doc.id, details: { code: r.code, version, file: r.file, title: r.title, replaces: r.replaces, source: preview.metadataFile } });
             continue;
           }
           if (r.exists) {
@@ -1126,15 +1162,7 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
             .returning();
           const [v] = await db.insert(policyVersions).values({ policyId: p!.id, version: r.version, changeSummary: "Import dokumentace", createdById: user.id }).returning();
           if (r.requirementIds.length) await db.insert(policyRequirements).values(r.requirementIds.map((requirementId) => ({ policyId: p!.id, requirementId })));
-          if (r.file) {
-            const buf = archive.files.get(r.file)!;
-            if (buf.length > FILE_MAX) result.skipped.push({ line: r.line, code, reason: t("srv.pol.importFileTooBig", { file: r.file }) });
-            else {
-              const name = r.file.split("/").pop()!;
-              await storeFile(c, v!, { name, mime: mimeFor(name), buf }, null, null, false);
-              result.files++;
-            }
-          }
+          await putFile(r, code, v!);
           idByCode.set(code.toLowerCase(), p!.id);
           result.created.push({ id: p!.id, code, title: p!.title });
           await audit(db, { c, user, action: "policy.imported", entityType: "policy", entityId: p!.id, details: { code, title: p!.title, file: r.file, source: preview.metadataFile } });
@@ -1153,7 +1181,16 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
             }
           }
         }
-        await audit(db, { c, user, action: "policy.import_finished", entityType: "policy", details: { source: preview.metadataFile, created: result.created.length, skipped: result.skipped.length, files: result.files } });
+        // dokumenty nahrazené novou sadou → vyřadit (jen na výslovnou volbu)
+        if (opts.retireReplaced)
+          for (const x of preview.replaced) {
+            const doc = existingDocs.get(x.code.toLowerCase());
+            if (!doc) continue;
+            await db.update(policies).set({ status: "retired", retiredAt: today(), lastReviewNote: `Nahrazeno dokumentem ${x.by}`, updatedAt: new Date() }).where(eq(policies.id, doc.id));
+            result.retired.push({ id: doc.id, code: doc.code, by: x.by });
+            await audit(db, { c, user, action: "policy.retired_by_import", entityType: "policy", entityId: doc.id, details: { code: doc.code, by: x.by, source: preview.metadataFile } });
+          }
+        await audit(db, { c, user, action: "policy.import_finished", entityType: "policy", details: { source: preview.metadataFile, created: result.created.length, updated: result.updated.length, retired: result.retired.length, skipped: result.skipped.length, files: result.files } });
         // text a PDF souborů postupně na pozadí
         if (result.files) void processPendingFiles(db).catch((e) => console.error("Převod importovaných souborů:", (e as Error).message));
         return c.json(result, 201);

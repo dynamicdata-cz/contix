@@ -80,6 +80,7 @@ export function buildPreview(
   existingCodes: Set<string>,
   positions: { id: string; name: string }[],
   decree: "cz409" | "cz410" = "cz409",
+  opts: { updateExisting?: boolean } = {},
 ): DocImportPreviewDto {
   const cols = docImportColumns(archive.table.headers);
   const used = new Set<string>();
@@ -105,6 +106,12 @@ export function buildPreview(
   const counts = new Map<string, number>();
   for (const r of rows) for (const n of [r.owner, r.reviewer, r.approver]) if (n) counts.set(n, (counts.get(n) ?? 0) + 1);
   const roles = [...counts].map(([name, count]) => ({ name, count, positionId: byName.get(normName(name)) ?? null })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "cs"));
+  // dokumenty nahrazené novou sadou: existují ve společnosti a v importu nejsou
+  const inImport = new Set(rows.map((r) => r.code?.toLowerCase()).filter(Boolean));
+  const replaced: { code: string; by: string }[] = [];
+  for (const r of rows)
+    if (!r.errors.length)
+      for (const x of r.replaces) if (existingCodes.has(x.toLowerCase()) && !inImport.has(x.toLowerCase()) && !replaced.some((y) => y.code.toLowerCase() === x.toLowerCase())) replaced.push({ code: x, by: r.code ?? r.title });
   const meta = new Set([archive.metadataFile]);
   const unusedFiles = [...archive.files.keys()].filter((p) => !used.has(p) && !meta.has(p) && !/\.csv$/i.test(p));
   const ok = rows.filter((r) => !r.errors.length);
@@ -116,9 +123,12 @@ export function buildPreview(
     summary: {
       total: rows.length,
       create: ok.filter((r) => !r.exists).length,
-      skip: ok.filter((r) => r.exists).length,
+      skip: opts.updateExisting ? 0 : ok.filter((r) => r.exists).length,
+      update: opts.updateExisting ? ok.filter((r) => r.exists).length : 0,
+      retire: replaced.length,
       errors: rows.length - ok.length,
       withoutFile: ok.filter((r) => !r.exists && !r.file).length,
     },
+    replaced,
   };
 }

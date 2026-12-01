@@ -22,8 +22,13 @@ export function ImportTab() {
   const [folderId, setFolderId] = useState<string | null>(null);
   const [foldersByType, setFoldersByType] = useState(true);
   const [ack, setAck] = useState(true);
+  const [updateExisting, setUpdateExisting] = useState(false);
+  const [retireReplaced, setRetireReplaced] = useState(false);
   const [result, setResult] = useState<DocImportResultDto | null>(null);
-  const options = () => ({ mapping, folderId, foldersByType, requireAcknowledgement: ack });
+  const options = () => ({ mapping, folderId, foldersByType, requireAcknowledgement: ack, updateExisting, retireReplaced });
+  const okRows = (preview?.rows ?? []).filter((r) => !r.errors.length);
+  const toUpdate = updateExisting ? okRows.filter((r) => r.exists).length : 0;
+  const toRetire = retireReplaced ? (preview?.replaced.length ?? 0) : 0;
 
   const load = useMutation({
     mutationFn: () => api.policies.importDocs(file!, "preview"),
@@ -77,6 +82,7 @@ export function ImportTab() {
           <div className="space-y-3 p-5 text-sm">
             <SuccessBox>
               {t("dms.zalozenoDokumentuNahranoSouboruPropojeno", { length: result.created.length, files: result.files, linkedParents: result.linkedParents })}
+              {(result.updated.length > 0 || result.retired.length > 0) && <div>{t("dms.imp.updatedRetired", { updated: result.updated.length, retired: result.retired.length })}</div>}
             </SuccessBox>
             {result.skipped.length > 0 && (
               <div>
@@ -91,7 +97,7 @@ export function ImportTab() {
               </div>
             )}
             <div className="flex flex-wrap gap-1.5">
-              {result.created.slice(0, 200).map((d) => (
+              {[...result.created, ...result.updated].slice(0, 200).map((d) => (
                 <Link key={d.id} to="/policies/$policyId" params={{ policyId: d.id }} className="rounded border border-slate-200 px-1.5 py-0.5 text-xs hover:text-brand-700">
                   {d.code}
                 </Link>
@@ -108,7 +114,8 @@ export function ImportTab() {
             <div className="flex flex-wrap gap-2 px-5 pt-4 text-sm">
               <Badge tone="slate">{t("dms.radku", { total: preview.summary.total })}</Badge>
               <Badge tone="green">{t("dms.zaloziSe", { create: preview.summary.create })}</Badge>
-              {preview.summary.skip > 0 && <Badge tone="blue">{t("dms.existuje", { skip: preview.summary.skip })}</Badge>}
+              {okRows.some((r) => r.exists) &&
+                (updateExisting ? <Badge tone="violet">{t("dms.imp.newVersions", { n: okRows.filter((r) => r.exists).length })}</Badge> : <Badge tone="blue">{t("dms.existuje", { skip: okRows.filter((r) => r.exists).length })}</Badge>)}
               {preview.summary.errors > 0 && <Badge tone="red">{t("dms.chyby", { errors: preview.summary.errors })}</Badge>}
               {preview.summary.withoutFile > 0 && <Badge tone="amber">{t("dms.bezSouboru", { withoutFile: preview.summary.withoutFile })}</Badge>}
             </div>
@@ -134,8 +141,23 @@ export function ImportTab() {
                 </Field>
                 <Checkbox checked={foldersByType} onChange={setFoldersByType} label={t("dms.zalozitPodslozkyPodleDruhuDokumentu")} />
                 <Checkbox checked={ack} onChange={setAck} label={t("dms.vyzadovatProkazatelneSeznameniKromeZazna")} />
-                <Button disabled={!preview.summary.create || run.isPending} onClick={() => run.mutate()}>
-                  {run.isPending ? "Importuji…" : t("dms.importovatDokumentu", { create: preview.summary.create })}
+                {okRows.some((r) => r.exists) && (
+                  <Checkbox checked={updateExisting} onChange={setUpdateExisting} label={t("dms.imp.updateExisting")} hint={t("dms.imp.updateExistingHint")} />
+                )}
+                {preview.replaced.length > 0 && (
+                  <div>
+                    <Checkbox checked={retireReplaced} onChange={setRetireReplaced} label={t("dms.imp.retireReplaced", { n: preview.replaced.length })} hint={t("dms.imp.retireReplacedHint")} />
+                    <div className="mt-1 max-h-28 overflow-y-auto pl-7 text-xs text-slate-500">
+                      {preview.replaced.map((x) => (
+                        <div key={x.code}>
+                          {x.code} → {x.by}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <Button disabled={!(preview.summary.create + toUpdate + toRetire) || run.isPending} onClick={() => run.mutate()}>
+                  {run.isPending ? "Importuji…" : t("dms.imp.run", { create: preview.summary.create, update: toUpdate, retire: toRetire })}
                 </Button>
               </div>
             </div>
@@ -180,7 +202,8 @@ export function ImportTab() {
                         {r.file ? <FileCheck2 size={16} className="text-emerald-600" aria-label={t("dms.souborNalezen")} /> : <FileX2 size={16} className="text-amber-600" aria-label={t("dms.bezSouboru2")} />}
                       </td>
                       <td className="px-3 py-1.5">
-                        {r.errors.length ? <Badge tone="red">{t("dms.chyba")}</Badge> : r.exists ? <Badge tone="blue">{t("dms.existuje2")}</Badge> : <Badge tone="green">{t("dms.novy")}</Badge>}
+                        {r.errors.length ? <Badge tone="red">{t("dms.chyba")}</Badge> : r.exists ? (updateExisting ? <Badge tone="violet">{t("dms.imp.newVersion")}</Badge> : <Badge tone="blue">{t("dms.existuje2")}</Badge>) : <Badge tone="green">{t("dms.novy")}</Badge>}
+                        {r.replaces.length > 0 && <div className="mt-1 text-xs text-slate-400">{t("dms.imp.replaces", { codes: r.replaces.join(", ") })}</div>}
                       </td>
                     </tr>
                   ))}

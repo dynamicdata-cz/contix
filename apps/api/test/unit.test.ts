@@ -4245,3 +4245,15 @@ describe("evidence bez vlastního modulu (v1.116, ADR-207)", () => {
     expect(registerDataSchema("remote_access").safeParse({ recorded: true, method: "vpn" }).success).toBe(true);
   });
 });
+
+describe("import dokumentace jako nová verze (v1.117)", () => {
+  test("nextImportVersion", async () => {
+    const { nextImportVersion } = await import("@contix/shared");
+    expect(nextImportVersion([], "2.0")).toBe("2.0");
+    expect(nextImportVersion(["1.0"], "2.0")).toBe("2.0");
+    expect(nextImportVersion(["1.0"], "1.0")).toBe("2.0");
+    expect(nextImportVersion(["1.0", "2.3"], "2.1")).toBe("3.0");
+    expect(nextImportVersion(["1.9", "1.10"], "")).toBe("2.0");
+    expect(nextImportVersion(["3"], "3.1")).toBe("3.1");
+  });
+});

@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.117.0
+
+Nahrání nové verze dokumentace do společnosti, která už starou sadu má.
+
+- **Import dokumentace – „Existující dokumenty aktualizovat (nahrát jako novou verzi)“**: dokument se stejným označením (např. POL-07) dostane novou verzi jako návrh se souborem z archivu. Projde kontrolou a schválením, do té doby platí stávající verze. Dokument, který už má rozpracovanou verzi, se přeskočí.
+- **Sloupec „Nahrazuje“** v tabulce metadat: náhled ukáže starší dokumenty, které nová sada nahrazuje (např. sloučené směrnice a postupy). Volbou „Vyřadit dokumenty nahrazené novou sadou“ dostanou stav Zrušený – historie a verze zůstávají.
+- Konsolidovaná dokumentace 409 v3 a 410 v2 sloupec „Nahrazuje“ obsahuje.
+
 ## 1.116.0
 
 Evidence, které dosud chyběly – Mapa evidencí v konsolidované dokumentaci 409 je teď celá v CONTIXu.

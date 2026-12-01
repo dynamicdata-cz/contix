@@ -5526,7 +5526,7 @@ describe.skipIf(!url)("API (integrace)", () => {
     const pv = await send("preview");
     expect(pv.status).toBe(200);
     expect(pv.body.metadataFile).toBe("v2-final/CONTIX_metadata_map_v2.csv");
-    expect(pv.body.summary).toEqual({ total: 4, create: 3, skip: 0, errors: 1, withoutFile: 1 });
+    expect(pv.body.summary).toEqual({ total: 4, create: 3, skip: 0, update: 0, retire: 0, errors: 1, withoutFile: 1 });
     const [pol, std, pr, bad] = pv.body.rows;
     expect(pol.title).toBe("Politika řízení identit");
     expect(pol.docType).toBe("policy");
@@ -5572,6 +5572,34 @@ describe.skipIf(!url)("API (integrace)", () => {
     const again = await send("preview");
     expect(again.body.summary.create).toBe(0);
     expect(again.body.summary.skip).toBe(3);
+    // v1.117: nová sada – existující dokument dostane novou verzi, nahrazené dokumenty se vyřadí
+    const csv2 = ["ID;Název;Druh;Právní vazba;Verze;Nahrazuje;Soubor", 'POL-07;Politika řízení identit a přístupů;Bezpečnostní politika;"§ 13; § 19";1.0;PR-08-02, STD-07-01;POL-07/POL-07_Politika.docx', "EVD-00;Mapa evidencí;Záznam / evidence;§ 3;2.0;EVD-07-01;"].join("\n");
+    const zip2 = zipSync({ "m.csv": strToU8(csv2), "POL-07/POL-07_Politika.docx": docx("Politika IAM v3") });
+    const send2 = async (mode: string, options: unknown = {}) => {
+      const fd = new FormData();
+      fd.append("file", new File([zip2], "v3.zip"));
+      fd.append("mode", mode);
+      fd.append("options", JSON.stringify(options));
+      const r = await admin.req("/api/policies/import", { method: "POST", body: fd, headers: H });
+      return { status: r.status, body: (await r.json()) as any };
+    };
+    const pv2 = (await send2("preview", { updateExisting: true })).body;
+    expect([pv2.summary.create, pv2.summary.update, pv2.summary.skip, pv2.summary.retire]).toEqual([1, 1, 0, 2]);
+    expect(pv2.replaced).toEqual([{ code: "PR-08-02", by: "POL-07" }, { code: "STD-07-01", by: "POL-07" }]);
+    expect(pv2.rows[0].replaces).toEqual(["PR-08-02", "STD-07-01"]);
+    // rozpracovaná verze (návrh 1.0 z prvního importu) → přeskočí se
+    const r1 = (await send2("commit", { updateExisting: true })).body;
+    expect([r1.updated.length, r1.skipped[0].code, r1.retired.length]).toEqual([0, "POL-07", 0]);
+    expect(r1.created.map((x: any) => x.code)).toEqual(["EVD-00"]);
+    expect((await admin.json(`/api/policies/${p.id}/versions/${p.versions[0].id}/approve`, { method: "POST", json: {}, headers: H })).status).toBe(200);
+    const r2 = (await send2("commit", { updateExisting: true, retireReplaced: true })).body;
+    expect(r2.updated).toEqual([{ id: p.id, code: "POL-07", title: "Politika řízení identit", version: "2.0" }]);
+    expect(r2.retired.map((x: any) => x.code).sort()).toEqual(["PR-08-02", "STD-07-01"]);
+    const p2 = (await admin.json(`/api/policies/${p.id}`, { headers: H })).body;
+    const v2 = p2.versions.find((x: any) => x.version === "2.0");
+    expect([v2.status, v2.files[0].filename, v2.changeSummary]).toEqual(["draft", "POL-07_Politika.docx", "Import dokumentace – aktualizace; nahrazuje PR-08-02, STD-07-01"]);
+    expect(p2.versions.find((x: any) => x.version === "1.0").status).toBe("approved");
+    expect((await admin.json(`/api/policies/${prd.id}`, { headers: H })).body.status).toBe("retired");
     // ne-ZIP a bez tabulky metadat
     const fd = new FormData();
     fd.append("file", new File(["a;b"], "x.csv"));

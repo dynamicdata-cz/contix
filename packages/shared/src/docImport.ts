@@ -26,6 +26,8 @@ export const DOC_IMPORT_COLUMNS = {
   description: ["Popis", "Účel"],
   system: ["Systém řízení", "Oblast", "Systém"],
   requirements: ["Požadavky", "Požadavky předpisů", "Requirements"],
+  /** Označení dokumentů, které nová verze sady nahrazuje (sloučené dokumenty, v1.117). */
+  replaces: ["Nahrazuje", "Nahrazuje dokumenty", "Replaces"],
 } as const;
 export type DocImportColumn = keyof typeof DOC_IMPORT_COLUMNS;
 export const DOC_IMPORT_MAX_ROWS = 1000;
@@ -149,8 +151,10 @@ export interface DocImportRow {
   description: string | null;
   /** Soubor v archivu (cesta), null = nenalezen. */
   file: string | null;
-  /** Dokument se stejným označením už ve společnosti existuje → přeskočí se. */
+  /** Dokument se stejným označením už ve společnosti existuje → přeskočí se, nebo nová verze (`updateExisting`). */
   exists: boolean;
+  /** Označení dokumentů, které tento dokument nahrazuje (sloupec „Nahrazuje“). */
+  replaces: string[];
   errors: string[];
   warnings: string[];
 }
@@ -197,6 +201,7 @@ export function parseDocImportRow(cols: Partial<Record<DocImportColumn, number>>
     description: get("description") || null,
     file: null,
     exists: false,
+    replaces: [...new Set(get("replaces").split(/[;,\s]+/).map((x) => x.trim()).filter((x) => x && x !== code && x !== "—"))],
     errors,
     warnings,
   };
@@ -210,7 +215,9 @@ export interface DocImportPreviewDto {
   roles: { name: string; count: number; positionId: string | null }[];
   /** Soubory v archivu, které nepatří žádnému řádku. */
   unusedFiles: string[];
-  summary: { total: number; create: number; skip: number; errors: number; withoutFile: number };
+  summary: { total: number; create: number; skip: number; errors: number; withoutFile: number; update: number; retire: number };
+  /** Existující dokumenty, které nová sada nahrazuje (a v importu nejsou) – vyřadí se volbou `retireReplaced`. */
+  replaced: { code: string; by: string }[];
 }
 
 export const DocImportOptions = z.object({
@@ -222,12 +229,35 @@ export const DocImportOptions = z.object({
   foldersByType: z.boolean().default(false),
   /** Vyžadovat seznámení (u politik a směrnic). */
   requireAcknowledgement: z.boolean().default(true),
+  /** Existující dokument (stejné označení) → nová verze do schvalování místo přeskočení (v1.117). */
+  updateExisting: z.boolean().default(false),
+  /** Vyřadit existující dokumenty uvedené ve sloupci „Nahrazuje“ (v1.117). */
+  retireReplaced: z.boolean().default(false),
 });
 export type DocImportOptions = z.input<typeof DocImportOptions>;
 
 export interface DocImportResultDto {
   created: { id: string; code: string | null; title: string }[];
+  /** Existující dokumenty s novou verzí (návrh do schvalování). */
+  updated: { id: string; code: string | null; title: string; version: string }[];
+  /** Vyřazené dokumenty nahrazené novou sadou. */
+  retired: { id: string; code: string | null; by: string }[];
   skipped: { line: number; code: string | null; reason: string }[];
   linkedParents: number;
   files: number;
+}
+
+const verParts = (v: string) => (v.match(/\d+/g) ?? []).map(Number);
+const verCmp = (a: string, b: string) => {
+  const x = verParts(a), y = verParts(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) - (y[i] ?? 0);
+  return 0;
+};
+
+/** Verze pro aktualizaci existujícího dokumentu importem: verze z tabulky, je-li vyšší než všechny existující, jinak další hlavní verze. */
+export function nextImportVersion(existing: string[], wanted: string): string {
+  const max = [...existing].sort(verCmp).at(-1);
+  if (!max) return wanted || "1.0";
+  if (wanted && verCmp(wanted, max) > 0) return wanted;
+  return `${(verParts(max)[0] ?? 0) + 1}.0`;
 }
