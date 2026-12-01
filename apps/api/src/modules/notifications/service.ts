@@ -592,6 +592,8 @@ export function startNotificationScheduler(db: Db, config: Config, intervalMs = 
           .then(() => processAccessLifecycle(db))
           .then(() => verifyByDirectory(db))
           .catch((e) => console.error("Žádosti o přístup:", (e as Error).message));
+      // souhrn pro konzultanta jednou denně (v1.124, ADR-215) – na pozadí, jen když je zapnuté
+      void import("../consultant/routes").then((m) => m.maybePushConsultant(db, config)).catch((e) => console.error("Souhrn konzultantovi:", (e as Error).message));
       // konektor DefectDojo (ADR-097) – jen čtení, podle intervalu, na pozadí
       void processDefectDojo(db, config);
       // offline databáze OSV pro komponenty produktů (CRA, ADR-093) jednou denně – na pozadí

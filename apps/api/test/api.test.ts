@@ -636,6 +636,8 @@ describe.skipIf(!url)("API (integrace)", () => {
     db,
     config,
     mapFetch,
+    // konzultantský přehled: odeslání souhrnu „ven“ míří na tutéž instanci (v1.124)
+    consultantFetch: async (url: string, init: RequestInit) => (url.startsWith("http://konzultant.test/") ? app.request(new URL(url).pathname, init) : new Response("nedostupné", { status: 502 })),
     mailer: { send: async (m) => void sentMails.push(m) },
     teams: { post: async (url, payload) => void teamsPosts.push({ url, payload }) },
     onBackground: (p) => void background.push(p),
@@ -12409,6 +12411,54 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect((await admin.req(`/api/isms/maturity/${a.body.id}`, { method: "DELETE", headers: H })).status).toBe(204);
     expect(((await admin.json("/api/isms/maturity", { headers: H })).body as any[]).length).toBe(1);
   });
+
+  test("konzultantský přehled (v1.124): klient, token, náhled, odeslání a příjem souhrnu", async () => {
+    // konzultant založí klienta – token jen jednou, v DB jen hash
+    const cr = await admin.json("/api/admin/consultant/clients", { method: "POST", json: { name: "KP Zákazník a.s.", note: "smlouva 2026" } });
+    expect(cr.status).toBe(201);
+    const token = cr.body.token as string;
+    expect([token.startsWith("cxc_"), cr.body.client.state, cr.body.client.tokenPrefix]).toEqual([true, "never", token.slice(0, 12)]);
+    const [row] = await db.select().from(schema.consultantClients).where(eq(schema.consultantClients.id, cr.body.client.id));
+    expect(row!.tokenHash).not.toContain(token);
+    // příjem: bez tokenu / se špatným tokenem / neplatný souhrn
+    expect((await app.request("/api/public/consultant/report", { method: "POST", body: "{}" })).status).toBe(401);
+    expect((await app.request("/api/public/consultant/report", { method: "POST", headers: { authorization: "Bearer cxc_spatny" }, body: "{}" })).status).toBe(401);
+    expect((await app.request("/api/public/consultant/report", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ schema: 1, instance: "x" }) })).status).toBe(400);
+    // zákazník: zapnout bez tokenu nejde; náhled obsahuje jen počty
+    expect((await admin.json("/api/admin/consultant/push", { method: "PUT", json: { enabled: true, url: "http://konzultant.test" } })).status).toBe(400);
+    expect((await admin.json("/api/admin/consultant/push", { method: "PUT", json: { enabled: true, url: "ftp://x" , token } })).status).toBe(400);
+    const saved = await admin.json("/api/admin/consultant/push", { method: "PUT", json: { enabled: true, url: "http://konzultant.test/", token } });
+    expect([saved.status, saved.body.hasToken, saved.body.tokenEnc, JSON.stringify(saved.body).includes(token)]).toEqual([200, true, undefined, false]);
+    const pv = (await admin.json("/api/admin/consultant/push/preview")).body;
+    expect([pv.schema, pv.version, pv.companies.length > 0, typeof pv.companies[0].obligations.overdue]).toEqual([1, CONTIX_VERSION, true, "number"]);
+    expect(JSON.stringify(pv)).not.toContain("SRV-01");
+    // odeslání teď → konzultant vidí souhrn
+    const sent = await admin.json("/api/admin/consultant/push/send", { method: "POST" });
+    expect([sent.body.lastStatus, sent.body.lastError]).toEqual(["ok", null]);
+    const list = (await admin.json("/api/admin/consultant/clients")).body as any[];
+    const kp = list.find((x) => x.name === "KP Zákazník a.s.");
+    expect([kp.report.version, kp.report.companies.length, ["ok", "attention"].includes(kp.state), kp.lastReportAt != null]).toEqual([CONTIX_VERSION, pv.companies.length, true, true]);
+    // plánovač: podruhé týž den neposílá
+    const { maybePushConsultant } = await import("../src/modules/consultant/routes");
+    let calls = 0;
+    await maybePushConsultant(db, config, async () => (calls++, new Response(null, { status: 201 })));
+    expect(calls).toBe(0);
+    await maybePushConsultant(db, config, async () => (calls++, new Response(null, { status: 201 })), new Date(Date.now() + 2 * 86_400_000));
+    expect(calls).toBe(1);
+    // nový token: starý přestane platit; odpojení
+    const rot = (await admin.json(`/api/admin/consultant/clients/${kp.id}/token`, { method: "POST" })).body;
+    expect(rot.token).not.toBe(token);
+    const failed = await admin.json("/api/admin/consultant/push/send", { method: "POST" });
+    expect([failed.body.lastStatus, failed.body.lastError]).toEqual(["error", "HTTP 401"]);
+    await admin.json("/api/admin/consultant/push", { method: "PUT", json: { enabled: true, url: "http://konzultant.test", token: rot.token } });
+    expect((await admin.json("/api/admin/consultant/push/send", { method: "POST" })).body.lastStatus).toBe("ok");
+    expect((await admin.json(`/api/admin/consultant/clients/${kp.id}/revoke`, { method: "POST" })).body.state).toBe("revoked");
+    expect((await admin.json("/api/admin/consultant/push/send", { method: "POST" })).body.lastError).toBe("HTTP 401");
+    // nedostupný konzultant: chyba se uloží, nespadne
+    await admin.json("/api/admin/consultant/push", { method: "PUT", json: { enabled: false, url: "http://jinde.test", token: rot.token } });
+    expect((await admin.json("/api/admin/consultant/push/send", { method: "POST" })).body.lastError).toBe("HTTP 502");
+    expect((await admin.req(`/api/admin/consultant/clients/${kp.id}`, { method: "DELETE" })).status).toBe(204);
+  }, 120_000);
 
   test("revize: žádná odpověď API ani auditní záznam neobsahuje hash hesla, tajemství ani hash tokenu", async () => {
     expect(secretLeaks).toEqual([]);

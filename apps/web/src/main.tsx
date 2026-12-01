@@ -74,6 +74,7 @@ const CraProductPage = lazyRouteComponent(() => import("./pages/Cra"), "CraProdu
 const ControlTestPage = lazyRouteComponent(() => import("./pages/ControlTest"), "ControlTestPage");
 const EvidenceDetailPage = lazyRouteComponent(() => import("./pages/EvidenceDetail"), "EvidenceDetailPage");
 const AdminOpsPage = lazyRouteComponent(() => import("./pages/admin/Ops"), "AdminOpsPage");
+const AdminConsultantPage = lazyRouteComponent(() => import("./pages/admin/Consultant"), "AdminConsultantPage");
 const MyPage = lazyRouteComponent(() => import("./pages/My"), "MyPage");
 const RiskQuantPage = lazyRouteComponent(() => import("./pages/RiskQuant"), "RiskQuantPage");
 const RiskScenariosPage = lazyRouteComponent(() => import("./pages/RiskScenarios"), "RiskScenariosPage");
@@ -409,6 +410,7 @@ const routeTree = root.addChildren([
       a("/connectors", AdminConnectorsPage),
       a("/ai", AdminAiPage),
       a("/ops", AdminOpsPage),
+      a("/consultant", AdminConsultantPage),
       a("/languages", AdminLanguagesPage),
     ]),
   ]),

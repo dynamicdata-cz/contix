@@ -1,5 +1,6 @@
 import {
   type MaturityScore,
+  type ConsultantReport,
   type HarborState,
   type SupplierCertRequirement,
   type QuestionnaireStaffCert,
@@ -2319,6 +2320,22 @@ export const maturityAssessments = pgTable(
   },
   (t) => [index("maturity_company_fw_idx").on(t.companyId, t.framework, t.assessedOn)],
 );
+
+/** Konzultantský přehled (v1.124, ADR-215): klientské instance, které posílají souhrn této instanci. */
+export const consultantClients = pgTable("consultant_clients", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: varchar("name", { length: 200 }).notNull(),
+  note: text("note"),
+  /** SHA-256 tokenu klienta (hex); token se zobrazí jen jednou. */
+  tokenHash: varchar("token_hash", { length: 64 }).notNull().unique(),
+  tokenPrefix: varchar("token_prefix", { length: 16 }).notNull(),
+  lastReportAt: timestamp("last_report_at", { withTimezone: true }),
+  lastIp: varchar("last_ip", { length: 64 }),
+  report: jsonb("report").$type<ConsultantReport>(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+  ...timestamps,
+});
 
 /* ============ Incidenty (§ 14 vyhl. 409, § 15–16 zákona) ============ */
 

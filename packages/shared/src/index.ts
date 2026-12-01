@@ -118,4 +118,5 @@ export * from "./locations";
 export * from "./personCerts";
 export * from "./registers";
 export * from "./evidenceMap";
+export * from "./consultant";
 export * from "./maturity";

@@ -3006,4 +3006,12 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Plnění se měří, vyhodnocuje a výsledky se předkládají vedení.": "Performance is measured, evaluated and reported to management.",
   "lbl:Postup se na základě měření a zkušeností soustavně zlepšuje.": "The procedure is continually improved based on measurement and experience.",
   "lbl:Rámec nemá žádné oddíly": "The framework has no sections",
+  "lbl:Vyžaduje pozornost": "Needs attention",
+  "lbl:Souhrn nepřišel": "Summary missing",
+  "lbl:Zatím bez souhrnu": "No summary yet",
+  "lbl:Odpojeno": "Disconnected",
+  "lbl:Klient nenalezen": "Client not found",
+  "lbl:Vyplňte adresu konzultanta a token": "Enter the consultant address and token",
+  "lbl:Souhrn je příliš velký": "Summary is too large",
+  "lbl:Neplatný souhrn": "Invalid summary",
 };

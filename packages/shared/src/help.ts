@@ -1818,6 +1818,26 @@ Na stránce Provoz stáhnete **SBOM** – soupis softwarových komponent CONTIXu
 Wazuh, síťový sken, e-mail a Teams – viz téma **Správce: Wazuh, síťový sken, e-mail a Teams**.
 `,
   },
+  {
+    id: "admin-consultant",
+    title: "Správce: konzultantský přehled",
+    audience: ["admin"],
+    routes: ["/admin/consultant"],
+    summary: "Souhrn stavu zákaznických instancí u konzultanta a odesílání souhrnu ze zákazníka.",
+    body: `
+## K čemu to je
+Konzultant, který vede CONTIX u více zákazníků, vidí v jedné tabulce, kde hoří: povinnosti po termínu, incidenty s lhůtou hlášení, míru shody, zralost a verzi CONTIXu.
+
+## U konzultanta
+**Přidat klienta** → název → zobrazí se **token** (jen jednou). Token předejte správci zákazníka bezpečnou cestou. **Nový token** starý zneplatní, **Odpojit** přestane přijímat souhrny.
+
+## U zákazníka
+V části **Odesílání souhrnu konzultantovi** vyplňte adresu instance konzultanta a token, zkontrolujte **Náhled odesílaných dat**, zapněte odesílání a **Uložit**. Souhrn odchází jednou denně a tlačítkem **Odeslat teď**; spojení navazuje jen instance zákazníka směrem ven.
+
+## Co se posílá
+Jen počty a stav za každou společnost (míra shody, zralost, povinnosti, rizika, plán zvládání, incidenty, evidence, nejbližší termíny – druh a datum). Názvy rizik, incidentů, aktiv ani osob se neposílají.
+`,
+  },
 ];
 
 /** Témata pro obrazovku: nejdřív ta, jejichž cesta odpovídá (nejdelší shoda), pak ostatní pro roli. */

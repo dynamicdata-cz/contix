@@ -2881,6 +2881,20 @@ test("hodnocení zralosti: založení, úroveň, uložení a radar (v1.123)", as
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("konzultant: klient s tokenem, náhled odesílaných dat (v1.124)", async () => {
+  await page.goto("/admin/consultant");
+  await page.getByTestId("consultant-add").click();
+  await page.getByRole("dialog").getByLabel("Název klienta").fill("E2E Zákazník");
+  await page.getByTestId("consultant-create").click();
+  await expect(page.getByTestId("consultant-token")).toHaveValue(/^cxc_/);
+  await page.getByTestId("consultant-token-done").click();
+  const clients = page.getByTestId("consultant-clients");
+  await expect(clients.getByRole("row", { name: /E2E Zákazník/ })).toContainText("Zatím bez souhrnu");
+  await page.getByTestId("consultant-push").getByRole("button", { name: "Náhled odesílaných dat" }).click();
+  await expect(page.getByTestId("consultant-preview")).toContainText('"schema": 1');
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("rychlé založení útvaru z výběru a přehled útvaru (v1.76)", async () => {
   await page.goto("/assets/new");
   await page.getByLabel("Název *").fill("E2E server 176");
@@ -2960,7 +2974,7 @@ test("odhlášení", async () => {
  * z předchozích testů. Práh kontrastu 2,5 : 1 je pojistka proti „bílé na bílé“, ne audit WCAG.
  * ============================================================ */
 const READABILITY_ROUTES =
-  "/ /my /calendar /actions /ask /isms /isms/maturity /compliance-path /quality /management /group /projects /organization /processes /assets /assets/duplicates /assets/graph /assets/resilience /assets/certificates /assets/maps /assets/zones /assets/locations /suppliers /suppliers/dora /tags /risks /risks/catalog /risks/plan /risks/scenarios /risks/modeling /risks/appetite /findings /exceptions /vulnerabilities /security-tests /controls /controls/sca /controls/monitoring /controls/assurance /controls/library /bia /continuity/plans /continuity/exercises /incidents /soc /phishing /audits /identity /access /policies /legislation /infoservice /awareness /docs /knowledge /gdpr /aiact /cra /soc2 /trust /discovery /profile /admin/setup /admin/users /admin/roles /admin/settings /admin/companies /admin/notifications /admin/audit /admin/connectors /admin/ops".split(" ");
+  "/ /my /calendar /actions /ask /isms /isms/maturity /compliance-path /quality /management /group /projects /organization /processes /assets /assets/duplicates /assets/graph /assets/resilience /assets/certificates /assets/maps /assets/zones /assets/locations /suppliers /suppliers/dora /tags /risks /risks/catalog /risks/plan /risks/scenarios /risks/modeling /risks/appetite /findings /exceptions /vulnerabilities /security-tests /controls /controls/sca /controls/monitoring /controls/assurance /controls/library /bia /continuity/plans /continuity/exercises /incidents /soc /phishing /audits /identity /access /policies /legislation /infoservice /awareness /docs /knowledge /gdpr /aiact /cra /soc2 /trust /discovery /profile /admin/setup /admin/users /admin/roles /admin/settings /admin/companies /admin/notifications /admin/audit /admin/connectors /admin/ops /admin/consultant".split(" ");
 
 test("čitelnost a rozvržení všech obrazovek ve světlém i tmavém režimu (v1.102)", async () => {
   test.setTimeout(600_000);

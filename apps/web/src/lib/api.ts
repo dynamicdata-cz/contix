@@ -582,6 +582,11 @@ import type {
   RegisterEntryDto,
   AnnexTopicsDto,
   EvidenceRowDto,
+  ConsultantClientDto,
+  ConsultantClientInput,
+  ConsultantPushDto,
+  ConsultantPushInput,
+  ConsultantReport,
   MaturityDto,
   MaturityInput,
   MaturityPatch,
@@ -1678,6 +1683,18 @@ export const api = {
       return request<PublicQuestionnaireDto>(`/public/questionnaires/${encodeURIComponent(token)}/files`, { method: "POST", body: fd });
     },
     removeFile: (token: string, fileId: string) => request<PublicQuestionnaireDto>(`/public/questionnaires/${encodeURIComponent(token)}/files/${fileId}`, { method: "DELETE" }),
+  },
+
+  consultant: {
+    clients: () => request<ConsultantClientDto[]>("/admin/consultant/clients"),
+    create: (data: ConsultantClientInput) => post<{ client: ConsultantClientDto; token: string }>("/admin/consultant/clients", data),
+    rotate: (id: string) => post<{ client: ConsultantClientDto; token: string }>(`/admin/consultant/clients/${id}/token`, {}),
+    revoke: (id: string) => post<ConsultantClientDto>(`/admin/consultant/clients/${id}/revoke`, {}),
+    remove: (id: string) => del(`/admin/consultant/clients/${id}`),
+    push: () => request<ConsultantPushDto>("/admin/consultant/push"),
+    savePush: (data: ConsultantPushInput) => request<ConsultantPushDto>("/admin/consultant/push", { method: "PUT", body: JSON.stringify(data) }),
+    preview: () => request<ConsultantReport>("/admin/consultant/push/preview"),
+    sendPush: () => post<ConsultantPushDto>("/admin/consultant/push/send", {}),
   },
 
   isms: {

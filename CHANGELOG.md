@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.124.0
+
+Konzultantský přehled přes instance zákazníků.
+
+- **Administrace → Konzultant → Klienti konzultanta**: jedna tabulka všech zákazníků – stav (v pořádku / vyžaduje pozornost / souhrn nepřišel), míra shody, povinnosti po termínu a blížící se, verze CONTIXu, čas posledního souhrnu; po rozkliknutí souhrn za každou společnost (zralost, rizika, plán zvládání, incidenty, evidence, nejbližší termíny).
+- **Odesílání souhrnu konzultantovi** (u zákazníka): jednou denně a tlačítkem Odeslat teď; jen směrem ven, jen počty a stav – žádné názvy rizik, incidentů, aktiv ani osob. **Náhled** ukáže přesně odesílaná data.
+- Token klienta vydává konzultant (zobrazí se jednou), lze ho vyměnit nebo klienta odpojit.
+
 ## 1.123.0
 
 Hodnocení zralosti.

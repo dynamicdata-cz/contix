@@ -1577,4 +1577,21 @@ On the Operations page you can download the **SBOM** – the bill of software co
 Wazuh, network scan, e-mail and Teams – see the topic **Administrator: Wazuh, network scan, e-mail and Teams**.
 `,
   },
+  "admin-consultant": {
+    title: "Administrator: consultant overview",
+    summary: "Status summary of customer instances at the consultant and sending the summary from the customer.",
+    body: `
+## What it is for
+A consultant running CONTIX for several customers sees in one table where action is needed: overdue obligations, incidents with reporting deadlines, compliance, maturity and the CONTIX version.
+
+## At the consultant
+**Add client** → name → a **token** is shown (only once). Hand it to the customer administrator securely. **New token** invalidates the old one, **Disconnect** stops accepting summaries.
+
+## At the customer
+In **Sending summary to the consultant** enter the consultant instance address and the token, check **Preview data to be sent**, enable sending and **Save**. The summary is sent once a day and with **Send now**; only the customer instance connects outwards.
+
+## What is sent
+Only counts and status per company (compliance, maturity, obligations, risks, treatment plan, incidents, records, next deadlines – kind and date). Names of risks, incidents, assets or people are not sent.
+`,
+  },
 };

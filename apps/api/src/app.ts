@@ -123,6 +123,7 @@ import { craRoutes, publicHarborWebhookRoutes } from "./modules/cra/routes";
 import { mcpRoutes, tokenRoutes } from "./modules/mcp/routes";
 import { publicVulnScanRoutes } from "./modules/vulnerabilities/ci";
 import { publicMonitorRoutes } from "./modules/controls/monitors";
+import { consultantAdminRoutes, publicConsultantRoutes, type ConsultantFetch } from "./modules/consultant/routes";
 import { defectDojoRoutes } from "./modules/vulnerabilities/defectdojo";
 import { importRoutes } from "./modules/import/routes";
 import { demoRoutes } from "./modules/demo/routes";
@@ -144,7 +145,7 @@ export const API_CSP = "default-src 'none'; style-src 'self' 'unsafe-inline'; im
 export const MAX_JSON_BYTES = 32 * 1024 * 1024;
 export const MAX_UPLOAD_BYTES = 160 * 1024 * 1024;
 
-export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams?: TeamsPoster; fetchImpl?: FetchLike; onBackground?: (p: Promise<unknown>) => void; esbirkaFetch?: (input: string, init?: RequestInit) => Promise<Response>; aresFetch?: AresFetch; intelFetch?: FetchLike; infoFetch?: FetchLike; pdfText?: (buf: Uint8Array) => Promise<string>; tls?: TlsDeps; netscan?: NetScanDeps; adAuth?: AdAuthenticator; toImage?: MapImageConverter; adWriter?: AdWriterFactory; mapFetch?: FetchLike }) {
+export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams?: TeamsPoster; fetchImpl?: FetchLike; onBackground?: (p: Promise<unknown>) => void; esbirkaFetch?: (input: string, init?: RequestInit) => Promise<Response>; aresFetch?: AresFetch; intelFetch?: FetchLike; infoFetch?: FetchLike; pdfText?: (buf: Uint8Array) => Promise<string>; tls?: TlsDeps; netscan?: NetScanDeps; adAuth?: AdAuthenticator; toImage?: MapImageConverter; adWriter?: AdWriterFactory; mapFetch?: FetchLike; consultantFetch?: ConsultantFetch }) {
   const { db, config } = deps;
   const origins = [...new Set([...config.CORS_ORIGINS, new URL(config.APP_URL).origin])];
 
@@ -187,6 +188,7 @@ export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams
     .route("/admin/login", loginAdminRoutes(deps))
     .route("/admin", userHandoverRoutes(db))
     .route("/admin", adminRoutes(deps))
+    .route("/admin/consultant", consultantAdminRoutes({ db, config, fetchImpl: deps.consultantFetch }))
     .route("/directory", directoryRoutes(db))
     .route("/vulnerabilities/defectdojo", defectDojoRoutes({ db, config, fetchImpl: deps.intelFetch }))
     .route("/vulnerabilities", vulnAdviceRoutes(deps))
@@ -319,6 +321,8 @@ export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams
     /** Výsledky externích kontrol opatření ze skriptů – token monitoru (ADR-109). */
     .route("/public/monitors", publicMonitorRoutes(db))
     .route("/public/harbor", publicHarborWebhookRoutes(db, { config, harborFetch: deps.fetchImpl }))
+    /** Souhrn od klientské instance pro konzultantský přehled – token klienta (ADR-215). */
+    .route("/public/consultant", publicConsultantRoutes(db))
     .route("/", protectedApi);
 
   const app = new Hono<AppEnv>();
@@ -345,7 +349,7 @@ export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams
   // Ochrana proti CSRF: změnové požadavky musí mít Origin naší aplikace (+ SameSite=Lax cookie).
   // výjimka: příjem alertů z jiných nástrojů – autentizace tokenem v hlavičce, bez cookies (ADR-052)
   const csrfMw = csrf({ origin: origins });
-  app.use("/api/*", (c, next) => (c.req.path === "/api/public/soc/ingest" || c.req.path === "/api/public/vulnerabilities/scans" || c.req.path === "/api/public/monitors/result" || c.req.path === "/api/public/harbor/webhook" || c.req.path === "/api/public/hosts/inventory" || c.req.path.startsWith("/api/public/agent/v1/") ? next() : csrfMw(c, next)));
+  app.use("/api/*", (c, next) => (c.req.path === "/api/public/soc/ingest" || c.req.path === "/api/public/vulnerabilities/scans" || c.req.path === "/api/public/monitors/result" || c.req.path === "/api/public/harbor/webhook" || c.req.path === "/api/public/consultant/report" || c.req.path === "/api/public/hosts/inventory" || c.req.path.startsWith("/api/public/agent/v1/") ? next() : csrfMw(c, next)));
   app.use("/api/*", sessionMiddleware(db));
   app.route("/api", api);
   selfRequest = (path, init) => Promise.resolve(app.request(path, init));

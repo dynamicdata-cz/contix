@@ -84,6 +84,7 @@ const PAGES: [string, MsgKey][] = [
   ["/admin/connectors", "adm.tab.connectors"],
   ["/admin/ai", "adm.tab.ai"],
   ["/admin/ops", "adm.tab.ops"],
+  ["/admin/consultant", "adm.tab.consultant"],
   ["/admin/languages", "adm.tab.languages"],
   ["/admin/audit", "adm.tab.audit"],
 ];
