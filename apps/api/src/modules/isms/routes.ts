@@ -23,6 +23,7 @@ import { audit, getSettings, type AppEnv } from "../../auth/service";
 import { profilesByCompany, assertScope, inScope, riskPolicies, scopeOf, settingsFor, targetCompany, visibleIds } from "../../auth/scope";
 import type { Db } from "../../db/client";
 import { evidenceMap, evidenceMapHtml } from "./evidenceMap";
+import { maturityRoutes } from "./maturity";
 import { docxResponse, htmlToDocx } from "../documents/docx";
 import { printPage } from "../documents/render";
 import { tFor } from "../i18n/service";
@@ -264,6 +265,9 @@ export function ismsRoutes(db: Db) {
         };
         return c.json(out);
       })
+
+      /* ---------- hodnocení zralosti (v1.123, ADR-214) ---------- */
+      .route("/maturity", maturityRoutes(db))
 
       /* ---------- mapa evidencí (v1.119, ADR-210) ---------- */
       .get("/evidence-map", requirePerm("isms:read"), async (c) => c.json(await evidenceMap(db, scopeOf(c).ids, (await getSettings(db)).enabledModules)))

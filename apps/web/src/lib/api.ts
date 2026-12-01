@@ -582,6 +582,10 @@ import type {
   RegisterEntryDto,
   AnnexTopicsDto,
   EvidenceRowDto,
+  MaturityDto,
+  MaturityInput,
+  MaturityPatch,
+  MaturitySectionDto,
   RegisterInput,
 } from "@contix/shared";
 import { tt } from "./i18n";
@@ -1680,6 +1684,13 @@ export const api = {
     overview: () => request<IsmsOverviewDto>("/isms/overview"),
     criteria: () => request<string[]>("/isms/criteria"),
     evidenceMap: () => request<EvidenceRowDto[]>("/isms/evidence-map"),
+    maturity: {
+      list: (framework?: string) => request<MaturityDto[]>(`/isms/maturity?${qs({ framework })}`),
+      sections: (framework: string) => request<MaturitySectionDto[]>(`/isms/maturity/sections?${qs({ framework })}`),
+      create: (data: MaturityInput) => post<MaturityDto>("/isms/maturity", data),
+      update: (id: string, data: MaturityPatch) => patch<MaturityDto>(`/isms/maturity/${id}`, data),
+      remove: (id: string) => del(`/isms/maturity/${id}`),
+    },
     changes: (q: { q?: string; status?: "open" | "all" | "significant"; from?: string; to?: string } = {}) => request<ChangeListItem[]>(`/isms/changes?${qs(q)}`),
     change: (id: string) => request<ChangeDetail>(`/isms/changes/${id}`),
     createChange: (data: ChangeInput) => post<ChangeDetail>("/isms/changes", data),

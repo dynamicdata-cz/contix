@@ -1009,6 +1009,13 @@
       "when": 1796115237211,
       "tag": "0143_register_entries",
       "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1796128095879,
+      "tag": "0144_maturity_assessments",
+      "breakpoints": true
     }
   ]
 }

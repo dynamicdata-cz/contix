@@ -1,4 +1,5 @@
 import {
+  type MaturityScore,
   type HarborState,
   type SupplierCertRequirement,
   type QuestionnaireStaffCert,
@@ -2300,6 +2301,23 @@ export const registerEntries = pgTable(
     ...timestamps,
   },
   (t) => [index("register_entries_company_kind_idx").on(t.companyId, t.kind)],
+);
+
+/** Hodnocení zralosti (v1.123, ADR-214): snímek úrovní 0–5 za oddíly rámce k datu. */
+export const maturityAssessments = pgTable(
+  "maturity_assessments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyRef(),
+    framework: varchar("framework", { length: 50 }).notNull(),
+    title: varchar("title", { length: 300 }).notNull(),
+    assessedOn: date("assessed_on").notNull(),
+    note: text("note"),
+    scores: jsonb("scores").$type<MaturityScore[]>().notNull().default([]),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [index("maturity_company_fw_idx").on(t.companyId, t.framework, t.assessedOn)],
 );
 
 /* ============ Incidenty (§ 14 vyhl. 409, § 15–16 zákona) ============ */

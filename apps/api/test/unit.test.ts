@@ -4312,3 +4312,34 @@ describe("graf prostor (v1.121)", () => {
     expect(ys.every((y, i) => i === 0 || y > ys[i - 1]!)).toBe(true);
   });
 });
+
+import { maturityAverages, maturityGap, maturityOverdue, maturityRadarSvg, suggestedLevel } from "@contix/shared";
+import { cleanScores, frameworkSections } from "../src/modules/isms/maturity";
+
+describe("hodnocení zralosti (v1.123)", () => {
+  test("návrh úrovně z míry shody", () => {
+    expect([suggestedLevel(null, 0), suggestedLevel(80, 0), suggestedLevel(0, 3), suggestedLevel(10, 1), suggestedLevel(25, 1), suggestedLevel(50, 1), suggestedLevel(75, 1), suggestedLevel(95, 1)]).toEqual([null, null, 0, 1, 2, 3, 4, 5]);
+  });
+  test("průměry, mezera a cíle po termínu", () => {
+    const s = [
+      { section: "§ 3", current: 1, target: 4, targetDate: "2026-01-01" },
+      { section: "§ 4", current: 4, target: 3, targetDate: "2026-01-01" },
+      { section: "§ 5", current: null, target: 2 },
+    ];
+    expect(maturityAverages(s)).toEqual({ avgCurrent: 2.5, avgTarget: 3 });
+    expect([maturityGap(s[0]!), maturityGap(s[1]!), maturityGap(s[2]!)]).toEqual([3, 0, null]);
+    expect(maturityOverdue(s, "2026-06-01").map((x) => x.section)).toEqual(["§ 3"]);
+  });
+  test("oddíly rámce a čištění skóre", () => {
+    const secs = frameworkSections("cz409").map((x) => x.section);
+    expect(secs.slice(0, 3)).toEqual(["§ 3", "§ 4", "§ 5"]);
+    expect(cleanScores("cz409", [{ section: "§ 5", current: 1, target: null }, { section: "A.5", current: 2, target: null }, { section: "§ 3", current: 3, target: null }]).map((x) => x.section)).toEqual(["§ 3", "§ 5"]);
+  });
+  test("radar: polygony jen od tří os, popisky escapované", () => {
+    const two = maturityRadarSvg(["a", "b"], [{ label: "x", values: [1, 2], color: "#000" }]);
+    const three = maturityRadarSvg(["<a>", "b", "c"], [{ label: "x", values: [1, 2, 3], color: "#000", fill: true }]);
+    expect((two.match(/<polygon/g) ?? []).length).toBe(5);
+    expect((three.match(/<polygon/g) ?? []).length).toBe(6);
+    expect(three.includes("&lt;a&gt;")).toBe(true);
+  });
+});

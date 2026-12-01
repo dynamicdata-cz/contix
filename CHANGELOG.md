@@ -2,6 +2,15 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.123.0
+
+Hodnocení zralosti.
+
+- **Řízení ISMS → Zralost**: úroveň 0–5 za každý oddíl rámce (§ vyhlášky 409/410, kapitoly a témata ISO 27001, DORA …) – stávající a cílová úroveň, termín dosažení cíle a poznámka.
+- **Návrh úrovně z míry shody** v prohlášení o aplikovatelnosti (orientační) a tlačítko pro doplnění návrhů do prázdných řádků.
+- **Radarový graf** stávající stav × cíl × předchozí hodnocení a **vývoj v čase** (každé hodnocení je snímek k datu; nové lze založit převzetím posledního).
+- **Tisk a Word** se srovnáním s předchozím hodnocením a popisem stupnice – podklad pro vedení i výstup GAP analýzy.
+
 ## 1.122.0
 
 - **Detail aktiva → Kde je záznam použit**: kryptografické klíče (termín výměny) a vzdálené přístupy a servisní zásahy (od – do), které se aktiva týkají, s odkazem do evidence.

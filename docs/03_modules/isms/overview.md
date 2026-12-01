@@ -33,3 +33,9 @@ míra shody (rámec dle režimu), stav a účinnost opatření, platné dokument
 dodavatelé s mezerami, 4. audity a zjištění (modul Audity), 5. závěry předchozí schválené zprávy, 6. incidenty (modul Incidenty),
 7. významné změny v období. K bodům se doplní hodnocení, závěry a rozhodnutí o aktualizaci ISMS (§ 3 písm. h).
 Přehled hlídá termín: poslední schválená zpráva + 12 měsíců.
+
+## Hodnocení zralosti (v1.123, ADR-214)
+
+Řízení ISMS → **Zralost**: úroveň 0–5 za každý oddíl zvoleného rámce (stávající, cílová, termín cíle, poznámka).
+Každé hodnocení je snímek k datu; nové se zakládá převzetím posledního, z návrhu podle míry shody nebo prázdné.
+Radar porovnává stávající stav s cílem a předchozím hodnocením; tisk a Word slouží jako podklad pro vedení.

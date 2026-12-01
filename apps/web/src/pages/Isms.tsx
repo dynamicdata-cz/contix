@@ -51,7 +51,7 @@ const changeTone: Record<ChangeStatus, Tone> = {
 };
 const objTone: Record<ObjectiveStatus, Tone> = { not_evaluated: "slate", met: "green", partially_met: "amber", not_met: "red", cancelled: "slate" };
 
-export function IsmsTabs({ active }: { active: "review" | "changes" | "evidence" }) {
+export function IsmsTabs({ active }: { active: "review" | "changes" | "evidence" | "maturity" }) {
   const t = useT();
   const tab = (on: boolean) => cn("-mb-px border-b-2 px-3 py-2 text-sm font-medium", on ? "border-brand-600 text-brand-700" : "border-transparent text-slate-500 hover:text-slate-800");
   return (
@@ -64,6 +64,9 @@ export function IsmsTabs({ active }: { active: "review" | "changes" | "evidence"
       </Link>
       <Link to="/isms/evidence-map" className={tab(active === "evidence")}>
         {t("evm.tab")}
+      </Link>
+      <Link to="/isms/maturity" className={tab(active === "maturity")}>
+        {t("mat.tab")}
       </Link>
     </div>
   );

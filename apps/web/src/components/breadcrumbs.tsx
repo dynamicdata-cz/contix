@@ -29,6 +29,7 @@ const PAGES: [string, MsgKey][] = [
   ["/continuity/plans", "crumb.plans"],
   ["/isms/changes", "crumb.ismsChanges"],
   ["/isms/evidence-map", "evm.title"],
+  ["/isms/maturity", "mat.tab"],
   ["/risks/cycles", "cyc.pravidelneHodnoceniRizik"],
   ["/bia/cycles", "cyc.pravidelnaAnalyzaDopadu"],
   ["/exceptions", "nav.exceptions"],

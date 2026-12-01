@@ -12365,6 +12365,51 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect([e(rack.id, room.id)?.kind, e(srv.id, rack.id)?.kind, e(srv.id, rack.id)?.depKind]).toEqual(["placed", "placed", "located_in"]);
   });
 
+  test("hodnocení zralosti (v1.123): oddíly rámce, návrh z míry shody, historie a export", async () => {
+    const CO = (await admin.json("/api/companies", { method: "POST", json: { name: "MZ Zralost s.r.o." } })).body.id as string;
+    const H = { [COMPANY_HEADER]: CO };
+    // § 3 vyhlášky 409 celý splněn → návrh 5; § 4 zčásti
+    const s3 = (await admin.json(`/api/controls/requirements?framework=cz409&section=${encodeURIComponent("§ 3")}`, { headers: H })).body as any[];
+    for (const r of s3) expect((await admin.json("/api/controls/assessments", { method: "PUT", headers: H, json: { requirementId: r.id, applicable: true, compliance: "compliant" } })).status).toBeLessThan(300);
+    const s4 = (await admin.json(`/api/controls/requirements?framework=cz409&section=${encodeURIComponent("§ 4")}`, { headers: H })).body as any[];
+    await admin.json("/api/controls/assessments", { method: "PUT", headers: H, json: { requirementId: s4[0].id, applicable: true, compliance: "compliant" } });
+    await admin.json("/api/controls/assessments", { method: "PUT", headers: H, json: { requirementId: s4[1].id, applicable: true, compliance: "non_compliant" } });
+    const secs = (await admin.json("/api/isms/maturity/sections?framework=cz409", { headers: H })).body as any[];
+    const sec = (k: string) => secs.find((x) => x.section === k);
+    // § 4: jedno splněno, jedno ne (další požadavky mohou mít skupinová opatření nadřazené společnosti)
+    expect([sec("§ 3").suggested, sec("§ 3").compliance, sec("§ 3").assessed]).toEqual([5, 100, s3.length]);
+    expect(sec("§ 4").assessed).toBeGreaterThanOrEqual(2);
+    expect(sec("§ 4").compliance).toBeLessThanOrEqual(50);
+    expect(sec("§ 4").suggested).toBeLessThanOrEqual(3);
+    // založení: neznámý oddíl se zahodí, duplicitní platí poslední
+    const a = await admin.json("/api/isms/maturity", {
+      method: "POST",
+      headers: H,
+      json: { framework: "cz409", title: "Zralost 2025", assessedOn: "2025-12-01", scores: [{ section: "§ 3", current: 1, target: 3 }, { section: "§ 99", current: 5 }, { section: "§ 3", current: 2, target: 4, targetDate: "2025-12-31" }] },
+    });
+    expect(a.status).toBe(201);
+    expect([a.body.scores, a.body.avgCurrent, a.body.avgTarget]).toEqual([[{ section: "§ 3", current: 2, target: 4, targetDate: "2025-12-31" }], 2, 4]);
+    expect((await admin.json("/api/isms/maturity", { method: "POST", headers: H, json: { framework: "cz409", title: "X", assessedOn: "2025-12-01", scores: [{ section: "§ 3", current: 7 }] } })).status).toBe(400);
+    expect((await admin.json("/api/isms/maturity", { method: "POST", headers: H, json: { framework: "neni", title: "X", assessedOn: "2025-12-01" } })).status).toBe(400);
+    const b = (await admin.json("/api/isms/maturity", { method: "POST", headers: H, json: { framework: "cz409", title: "Zralost 2026", assessedOn: "2026-11-30", scores: [{ section: "§ 3", current: 3, target: 4 }, { section: "§ 4", current: 1, target: 3 }] } })).body;
+    const p = await admin.json(`/api/isms/maturity/${b.id}`, { method: "PATCH", headers: H, json: { note: "Po auditu", scores: [{ section: "§ 3", current: 4, target: 4 }, { section: "§ 4", current: 2, target: 3 }] } });
+    expect([p.body.note, p.body.avgCurrent]).toEqual(["Po auditu", 3]);
+    // seznam: nejnovější první; jiný rámec prázdný
+    expect(((await admin.json("/api/isms/maturity?framework=cz409", { headers: H })).body as any[]).map((x) => x.title)).toEqual(["Zralost 2026", "Zralost 2025"]);
+    expect((await admin.json("/api/isms/maturity?framework=iso27001", { headers: H })).body).toEqual([]);
+    // tisk se srovnáním s předchozím a radarem; Word
+    const html = await admin.req(`/api/isms/maturity/${b.id}/report.html`, { headers: H });
+    const text = await html.text();
+    expect([html.status, text.includes("<svg"), text.includes("Zralost 2025"), text.includes("Po auditu")]).toEqual([200, true, true, true]);
+    const docx = await admin.req(`/api/isms/maturity/${b.id}/report.docx`, { headers: H });
+    expect([docx.status, docx.headers.get("content-type")?.includes("officedocument")]).toEqual([200, true]);
+    // jiná společnost hodnocení nevidí; smazání
+    const OTHER = (await admin.json("/api/companies", { method: "POST", json: { name: "MZ Jiná s.r.o." } })).body.id as string;
+    expect((await admin.json(`/api/isms/maturity/${b.id}`, { headers: { [COMPANY_HEADER]: OTHER } })).status).toBe(404);
+    expect((await admin.req(`/api/isms/maturity/${a.body.id}`, { method: "DELETE", headers: H })).status).toBe(204);
+    expect(((await admin.json("/api/isms/maturity", { headers: H })).body as any[]).length).toBe(1);
+  });
+
   test("revize: žádná odpověď API ani auditní záznam neobsahuje hash hesla, tajemství ani hash tokenu", async () => {
     expect(secretLeaks).toEqual([]);
     const rows = await db.execute(sql`select action, details::text as d from audit_log where details::text ~ '(passwordHash|tokenHash|[a-zA-Z]+Enc|_enc)"\s*:\s*"'`);
