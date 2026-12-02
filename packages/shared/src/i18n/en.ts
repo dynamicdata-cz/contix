@@ -11671,4 +11671,12 @@ export const EN: Record<keyof typeof CS, string> = {
   "cra.self.open": "Open the CONTIX product",
   "cra.self.noNpm": "The OSV database does not download the npm ecosystem – without it CONTIX components cannot be matched. Enable npm in the settings below.",
   "cra.self.badge": "Vulnerability monitoring only",
+  "soc.grp.title": "Alert grouping suggestions",
+  "soc.grp.hint": "Open alerts without a case sharing a host, user, indicator (IOC) or source IP. Nothing is created automatically – confirm by creating a case.",
+  "soc.grp.alerts": "{n} alerts",
+  "soc.grp.show": "Show alerts",
+  "soc.grp.hide": "Hide alerts",
+  "soc.grp.create": "Create case",
+  "soc.grp.addTo": "Add to {code}",
+  "soc.grp.caseDescription": "Case created from a grouping suggestion: {label} {value} ({n} alerts).",
 };

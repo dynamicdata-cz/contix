@@ -29,6 +29,7 @@ import { escalateAlert } from "../alerts/routes";
 import { alertBase, alertDtos, validUntil } from "./routes";
 import { linkedRisks } from "./grc";
 import { caseDtos, getSocSettings, saveSocSettings } from "./service";
+import { groupingSuggestions } from "./grouping";
 
 /* SOC II (ADR-047): případy, potlačení, statistika pravidel, nastavení lhůt. */
 
@@ -131,6 +132,8 @@ export function socCaseRoutes(db: Db) {
         const rank = { critical: 0, high: 1, medium: 2, low: 3 } as const;
         return c.json(list.sort((a, b) => Number(!OPEN_CASE.includes(a.status)) - Number(!OPEN_CASE.includes(b.status)) || rank[a.severity] - rank[b.severity] || (b.lastSeen ?? "").localeCompare(a.lastSeen ?? "")));
       })
+      /** Návrhy seskupení otevřených alertů bez případu (ADR-224). */
+      .get("/cases/groupings", requirePerm("soc:read"), async (c) => c.json(await groupingSuggestions(db, socIds(c))))
       .get("/cases/:id", requirePerm("soc:read"), async (c) => c.json(await caseDetail(c, await loadCase(c, c.req.param("id")))))
       .post("/cases", requirePerm("soc:write"), zValidator("json", SocCaseCreate), async (c) => {
         const input = c.req.valid("json");

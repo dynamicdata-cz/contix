@@ -11670,4 +11670,12 @@ export const CS = {
   "cra.self.open": "Otevřít produkt CONTIX",
   "cra.self.noNpm": "Databáze OSV nestahuje ekosystém npm – bez něj se komponenty CONTIXu nemají s čím porovnat. Zapněte npm v nastavení níže.",
   "cra.self.badge": "Jen sledování zranitelností",
+  "soc.grp.title": "Návrhy seskupení alertů",
+  "soc.grp.hint": "Otevřené alerty bez případu se společným hostitelem, uživatelem, indikátorem (IOC) nebo zdrojovou IP. Nic se nezakládá samo – potvrďte založením případu.",
+  "soc.grp.alerts": "{n} alertů",
+  "soc.grp.show": "Zobrazit alerty",
+  "soc.grp.hide": "Skrýt alerty",
+  "soc.grp.create": "Založit případ",
+  "soc.grp.addTo": "Přidat do {code}",
+  "soc.grp.caseDescription": "Případ založen z návrhu seskupení: {label} {value} ({n} alertů).",
 } as const;

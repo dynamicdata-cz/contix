@@ -7478,6 +7478,47 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect((await admin.json(`/api/soc/hunts/${h.id}`, { method: "DELETE" })).status).toBe(204);
   });
 
+  test("SOC v1.135: návrhy seskupení alertů – hostitel, uživatel, IOC, přidání do otevřeného případu (ADR-224)", async () => {
+    const { ROOT_COMPANY_ID } = await import("@contix/shared");
+    const H = { "x-contix-company": ROOT_COMPANY_ID };
+    const now = new Date();
+    const mk = (g: string, sample: Record<string, unknown>, level = 7, extra: Record<string, unknown> = {}) => ({ companyId: ROOT_COMPANY_ID, source: "manual", groupKey: `grp-${g}`, ruleId: "grp", ruleLevel: level, description: `GRP ${g}`, title: `GRP alert ${g}`, firstSeen: now, lastSeen: now, sample, ...extra });
+    await db.insert(schema.socIocs).values({ companyId: ROOT_COMPANY_ID, type: "domain", value: "zly-grp.example" } as any);
+    await db.insert(schema.alertSuggestions).values([
+      mk("h1", { host: "grp-host-1", srcuser: "SYSTEM" }, 12),
+      mk("h2", { host: "grp-host-1" }),
+      mk("u1", { host: "grp-host-2", srcuser: "jnovak.grp" }),
+      mk("u2", { host: "grp-host-3", srcuser: "JNovak.grp" }),
+      mk("i1", { host: "grp-host-4", url: "http://zly-grp.example/x" }),
+      mk("i2", { host: "grp-host-5", query: "zly-grp.example" }),
+      mk("solo", { host: "grp-host-9" }),
+    ] as never);
+    const list = async () => ((await admin.json("/api/soc/cases/groupings", { headers: H })).body as any[]).filter((g) => g.alerts.some((a: any) => a.title.startsWith("GRP alert")));
+    let g = await list();
+    const by = (kind: string, value: string) => g.find((x) => x.kind === kind && x.value === value);
+    expect(by("host", "grp-host-1")).toMatchObject({ severity: "high", case: null });
+    expect(by("host", "grp-host-1").alerts).toHaveLength(2);
+    expect(by("user", "jnovak.grp").alerts).toHaveLength(2);
+    expect(by("ioc", "zly-grp.example").alerts.map((a: any) => a.title).sort()).toEqual(["GRP alert i1", "GRP alert i2"]);
+    // SYSTEM se jako uživatel neseskupuje, samotný alert netvoří skupinu
+    expect(g.some((x) => x.value === "SYSTEM" || x.value === "grp-host-9")).toBe(false);
+    // auditor návrhy vidí, případ nezaloží
+    const au = browser();
+    await au.login("audit@test.cz", "Auditor-Heslo-2026!");
+    expect((await au.json("/api/soc/cases/groupings", { headers: H })).status).toBe(200);
+    expect((await au.json("/api/soc/cases", { method: "POST", headers: H, json: { title: "X GRP", alertIds: by("host", "grp-host-1").alerts.map((a: any) => a.id) } })).status).toBe(403);
+    // založení případu z návrhu → skupina zmizí
+    const cs = await admin.json("/api/soc/cases", { method: "POST", headers: H, json: { title: by("host", "grp-host-1").title, alertIds: by("host", "grp-host-1").alerts.map((a: any) => a.id) } });
+    expect(cs.status).toBe(201);
+    g = await list();
+    expect(by("host", "grp-host-1")).toBeUndefined();
+    // nový alert na stejném hostiteli → návrh přidat do otevřeného případu
+    await db.insert(schema.alertSuggestions).values(mk("h3", { host: "grp-host-1" }) as never);
+    g = await list();
+    expect(by("host", "grp-host-1")).toMatchObject({ case: { id: cs.body.id, code: cs.body.code } });
+    expect(by("host", "grp-host-1").alerts).toHaveLength(1);
+  });
+
   test("SOC XI: playbooky s úkoly pro tým – vlastní playbook, návrh podle ATT&CK, úkoly z kroků, splnění = hotový krok", async () => {
     const [pos] = (await db.execute(sql`select ou.company_id from positions p join org_units ou on ou.id = p.org_unit_id where p.id = ${ids.posMkb}`)) as any[];
     const H = { "x-contix-company": pos.company_id };

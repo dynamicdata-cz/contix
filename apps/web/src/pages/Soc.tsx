@@ -30,10 +30,12 @@ import {
   type SortState,
   ATTACK_TECHNIQUES,
   SOC_LABELS,
+  SOC_GROUP_LABELS,
   SOC_SETTINGS_DEFAULTS,
   SOC_SEVERITIES,
   SOC_SUPPRESSION_MAX_DAYS,
   type SocCaseStatus,
+  type SocGroupingDto,
   type SocRuleAdvice,
   type SocSettings,
   type SocSeverity,
@@ -126,6 +128,7 @@ export function SocPage() {
           <p className="mt-3 text-xs text-slate-400">{t("soc.attackNote")}</p>
         </>
       )}
+      {tab === "cases" && <GroupingsCard />}
       {tab === "cases" && <CasesTab />}
       {tab === "suppressions" && <SuppressionsTab onNew={() => setSuppressing({ ruleId: "" })} />}
       {tab === "rules" && (
@@ -449,6 +452,84 @@ function QueueTab({ preset, tactic }: { preset: { status?: Status; unassigned?: 
           <ErrorBox error={mkCase.error} />
         </Modal>
       )}
+    </Card>
+  );
+}
+
+/* ---------- návrhy seskupení alertů (v1.135, ADR-224) ---------- */
+
+function GroupingsCard() {
+  const t = useT();
+  const can = useCan();
+  const qc = useQueryClient();
+  const nav = useNavigate();
+  const [open, setOpen] = useState<string | null>(null);
+  const q = useQuery({ queryKey: ["soc", "groupings"], queryFn: api.soc.caseGroupings, refetchInterval: 60_000 });
+  const done = () => {
+    void qc.invalidateQueries({ queryKey: ["soc"] });
+  };
+  const create = useMutation({
+    mutationFn: (g: SocGroupingDto) => api.soc.createCase({ title: g.title, description: t("soc.grp.caseDescription", { label: t.lbl(SOC_GROUP_LABELS[g.kind]), value: g.value, n: g.alerts.length }), alertIds: g.alerts.map((a) => a.id) }),
+    onSuccess: (c) => (done(), nav({ to: "/soc/cases/$caseId", params: { caseId: c.id } })),
+  });
+  const add = useMutation({
+    mutationFn: (g: SocGroupingDto) => api.soc.caseAlerts(g.case!.id, { add: g.alerts.map((a) => a.id) }),
+    onSuccess: (c) => (done(), nav({ to: "/soc/cases/$caseId", params: { caseId: c.id } })),
+  });
+  const items = q.data ?? [];
+  if (!items.length) return null;
+  const w = can("soc:write");
+  return (
+    <Card className="mb-6 overflow-hidden" data-testid="soc-groupings">
+      <div className="border-b border-slate-100 px-4 py-3">
+        <h2 className="font-semibold">{t("soc.grp.title")}</h2>
+        <p className="mt-0.5 text-xs text-slate-500">{t("soc.grp.hint")}</p>
+      </div>
+      <ErrorBox error={create.error ?? add.error} />
+      <ul className="divide-y divide-slate-100">
+        {items.map((g) => (
+          <li key={g.key} className="px-4 py-3 text-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <SeverityBadge s={g.severity} />
+              <span className="font-medium">
+                {t.lbl(SOC_GROUP_LABELS[g.kind])}: {g.value}
+              </span>
+              <span className="text-xs text-slate-500">
+                {t("soc.grp.alerts", { n: g.alerts.length })} · {fmtDate(g.firstSeen)} – {fmtDate(g.lastSeen)}
+              </span>
+              <button className="text-xs text-brand-700 hover:underline" onClick={() => setOpen(open === g.key ? null : g.key)}>
+                {open === g.key ? t("soc.grp.hide") : t("soc.grp.show")}
+              </button>
+              {w && (
+                <span className="ml-auto flex gap-2">
+                  {g.case && (
+                    <Button variant="secondary" disabled={add.isPending} onClick={() => add.mutate(g)}>
+                      {t("soc.grp.addTo", { code: g.case.code })}
+                    </Button>
+                  )}
+                  {g.alerts.length >= 2 && (
+                    <Button variant="secondary" disabled={create.isPending} onClick={() => create.mutate(g)}>
+                      <FolderPlus size={15} /> {t("soc.grp.create")}
+                    </Button>
+                  )}
+                </span>
+              )}
+            </div>
+            {open === g.key && (
+              <ul className="mt-2 space-y-1 pl-2 text-xs text-slate-600">
+                {g.alerts.map((a) => (
+                  <li key={a.id}>
+                    <Link to="/soc/$alertId" params={{ alertId: a.id }} className="hover:text-brand-700">
+                      {a.title}
+                    </Link>
+                    {a.agentName && <span className="text-slate-400"> · {a.agentName}</span>} <span className="text-slate-400">· {fmtDate(a.lastSeen)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }

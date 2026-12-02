@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.135.0",
+    items: [{ text: "SOC nabízí seskupení souvisejících alertů (stejný hostitel, uživatel, IOC nebo IP) a jedním kliknutím z nich založí případ.", link: "/soc?tab=cases" }],
+  },
+  {
     version: "1.134.0",
     items: [{ text: "AI asistent u incidentu navrhne, zda je incident významný, a doplní texty hlášení pro NÚKIB – vždy jen jako návrh ke schválení.", link: "/incidents" }],
   },

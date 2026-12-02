@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.135.0
+
+Návrhy seskupení alertů do případu.
+
+- **SOC → Případy → Návrhy seskupení alertů**: otevřené alerty bez případu, které mají společného **hostitele, uživatele, indikátor (IOC)** nebo **zdrojovou IP**, CONTIX nabídne jako skupinu – se závažností, časovým rozsahem a seznamem alertů.
+- Jedním kliknutím **Založit případ**, případně **Přidat do SOC-n**, když už otevřený případ se stejným hostitelem či uživatelem existuje. Případ lze dál eskalovat na incident jako dosud.
+- Návrhy fungují i s vypnutou automatickou korelací a bez AI; nic se nezakládá samo.
+
 ## 1.134.0
 
 AI pomáhá s významností a hlášením incidentu.

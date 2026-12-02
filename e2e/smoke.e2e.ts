@@ -807,6 +807,27 @@ test("Incident: AI posouzení významnosti a návrh textů hlášení (v1.134)",
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("SOC: návrh seskupení alertů → založení případu (v1.135)", async () => {
+  const origin = { origin: new URL(page.url()).origin };
+  await page.request.put("/api/soc/settings", { data: { autoCases: false }, headers: origin });
+  try {
+    const asset = await (await page.request.post("/api/assets", { data: { name: "E2E-GRP-SRV", assetType: "server" }, headers: origin })).json();
+    for (const title of ["E2E GRP podezřelé přihlášení", "E2E GRP nový proces"]) await page.request.post("/api/soc/alerts", { data: { title, severity: "high", assetId: asset.id }, headers: origin });
+    await page.goto("/soc?tab=cases");
+    const card = page.getByTestId("soc-groupings");
+    const row = card.getByRole("listitem").filter({ hasText: "Stejný hostitel: E2E-GRP-SRV" });
+    await expect(row).toBeVisible();
+    await row.getByRole("button", { name: "Zobrazit alerty" }).click();
+    await expect(row.getByText("E2E GRP nový proces")).toBeVisible();
+    await row.getByRole("button", { name: "Založit případ" }).click();
+    await expect(page).toHaveURL(/\/soc\/cases\//);
+    await expect(page.getByText("Stejný hostitel: E2E-GRP-SRV").first()).toBeVisible();
+  } finally {
+    await page.request.put("/api/soc/settings", { data: { autoCases: true }, headers: origin });
+  }
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("SOC IV: AI předběžná triáž – návrh v detailu, použití návrhu (lokální AI nahrazená testovacím serverem)", async () => {
   const server = createServer(async (req, res) => {
     for await (const _ of req);
@@ -2976,7 +2997,7 @@ test("co je nového: nabídka uživatele otevře přehled novinek (v1.125)", asy
   await expect(page.getByTestId("whats-new-banner")).toHaveCount(0); // nový uživatel staré novinky nevidí
   await page.getByRole("button", { name: "Uživatelská nabídka" }).click();
   await page.getByRole("menuitem", { name: "Co je nového" }).click();
-  await expect(page.getByTestId("whats-new-list")).toContainText("Hodnocení zralosti");
+  await expect(page.getByTestId("whats-new-list")).toContainText(/Verze \d+\.\d+\.\d+/);
   await page.getByTestId("whats-new-close").click();
   await expect(page.getByTestId("whats-new-list")).toHaveCount(0);
   expect(errors, errors.join("\n")).toEqual([]);

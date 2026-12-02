@@ -594,6 +594,26 @@ export const SocCaseCreate = z.object({
   alertIds: z.array(z.string().uuid()).min(1).max(200),
 });
 export type SocCaseCreate = z.input<typeof SocCaseCreate>;
+
+/* ---------- v1.135: návrhy seskupení alertů do případu (ADR-224) ---------- */
+export const SOC_GROUP_KINDS = ["host", "user", "ioc", "ip"] as const;
+export type SocGroupKind = (typeof SOC_GROUP_KINDS)[number];
+export const SOC_GROUP_LABELS: Record<SocGroupKind, string> = { host: "Stejný hostitel", user: "Stejný uživatel", ioc: "Stejný indikátor (IOC)", ip: "Stejná zdrojová IP" };
+/** Návrh: otevřené alerty bez případu se společným hostitelem / uživatelem / IOC / IP v okně korelace. */
+export interface SocGroupingDto {
+  key: string;
+  kind: SocGroupKind;
+  value: string;
+  companyId: string;
+  severity: SocSeverity;
+  firstSeen: string;
+  lastSeen: string;
+  alerts: { id: string; title: string; severity: SocSeverity; lastSeen: string; agentName: string | null }[];
+  /** Otevřený případ se stejným klíčem – alerty lze přidat do něj. */
+  case: { id: string; code: string; title: string } | null;
+  /** Navržený název nového případu. */
+  title: string;
+}
 export const SocCasePatch = z.object({
   title: z.string().trim().min(3).max(300).optional(),
   description: z.string().trim().max(5000).optional(),

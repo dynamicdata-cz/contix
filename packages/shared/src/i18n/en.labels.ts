@@ -3054,4 +3054,9 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Citlivost zasažených informací a dat a možná újma z jejich narušení": "Sensitivity of affected information and data and possible harm from their breach",
   "lbl:Přímá příčina (lidská chyba, technická závada, úmyslné jednání)": "Direct cause (human error, technical failure, intentional act)",
   "lbl:AI asistent u incidentu navrhne, zda je incident významný, a doplní texty hlášení pro NÚKIB – vždy jen jako návrh ke schválení.": "The AI assistant on an incident suggests whether it is significant and fills in the NÚKIB report texts – always only as a proposal for approval.",
+  "lbl:Stejný hostitel": "Same host",
+  "lbl:Stejný uživatel": "Same user",
+  "lbl:Stejný indikátor (IOC)": "Same indicator (IOC)",
+  "lbl:Stejná zdrojová IP": "Same source IP",
+  "lbl:SOC nabízí seskupení souvisejících alertů (stejný hostitel, uživatel, IOC nebo IP) a jedním kliknutím z nich založí případ.": "SOC suggests grouping related alerts (same host, user, IOC or IP) and creates a case from them in one click.",
 };
