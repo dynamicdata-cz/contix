@@ -169,7 +169,7 @@ export function SocHostPage() {
                           <SeverityBadge s={a.severity} />
                         </td>
                         <td className="px-3 py-2.5">
-                          <Link to="/soc/$alertId" params={{ alertId: a.id }} className="font-medium text-slate-900 hover:text-brand-700">
+                          <Link to="/soc/alerts/$alertId" params={{ alertId: a.id }} className="font-medium text-slate-900 hover:text-brand-700">
                             {a.title}
                           </Link>
                           <div className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-slate-500">

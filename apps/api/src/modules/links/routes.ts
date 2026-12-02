@@ -131,7 +131,7 @@ function query(kind: BacklinkKind, target: LinkTarget, id: string): SQL | null {
       return sql`select x.id, x.company_id, x.code, x.title as name, coalesce(to_char(x.due_date, 'YYYY-MM-DD'), x.status) as sub, '/assets/certificates' as link from register_entries x where x.kind = 'crypto_key' and x.asset_id = ${id}::uuid`;
     case "remote_access":
       if (T !== "asset") return null;
-      return sql`select x.id, x.company_id, x.code, x.title as name, concat_ws(' – ', to_char(x.event_date, 'YYYY-MM-DD'), to_char(x.due_date, 'YYYY-MM-DD')) as sub, '/identity?tab=remote' as link from register_entries x where x.kind = 'remote_access' and x.asset_id = ${id}::uuid`;
+      return sql`select x.id, x.company_id, x.code, x.title as name, concat_ws(' – ', to_char(x.event_date, 'YYYY-MM-DD'), to_char(x.due_date, 'YYYY-MM-DD')) as sub, '/identity/remote' as link from register_entries x where x.kind = 'remote_access' and x.asset_id = ${id}::uuid`;
     case "tls_endpoint":
       if (T !== "asset") return null;
       return sql`select x.id, x.company_id, null as code, x.host || ':' || x.port as name, to_char(x.not_after, 'YYYY-MM-DD') as sub, '/assets/certificates' as link from tls_endpoints x where x.asset_id = ${id}::uuid`;
@@ -159,7 +159,7 @@ function query(kind: BacklinkKind, target: LinkTarget, id: string): SQL | null {
       if (T !== "control") return null;
       {
         const lab = sql.raw(`case x.kind::text ${Object.entries(AUTOMATION_LABELS.kind).map(([k, l]) => `when '${k}' then '${l}'`).join(" ")} else x.kind::text end`);
-        return sql`select x.id, x.company_id, null as code, ${lab} as name, x.frequency as sub, case x.kind::text when 'sca' then '/controls/sca' else '/identity?tab=automations' end as link from control_automations x where x.control_id = ${id}::uuid`;
+        return sql`select x.id, x.company_id, null as code, ${lab} as name, x.frequency as sub, case x.kind::text when 'sca' then '/controls/sca' else '/identity/automations' end as link from control_automations x where x.control_id = ${id}::uuid`;
       }
     case "data_location":
       if (T !== "supplier") return null;

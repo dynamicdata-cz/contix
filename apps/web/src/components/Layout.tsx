@@ -267,7 +267,7 @@ export function Layout() {
               </Link>
             )}
             {can("trust:read") && mod("trust") && (
-              <Link to="/trust" className={linkCls} activeProps={activeCls}>
+              <Link to="/trust/{-$tab}" className={linkCls} activeProps={activeCls}>
                 <ShieldCheck size={17} /> {t("nav.trust")}
               </Link>
             )}
@@ -279,7 +279,7 @@ export function Layout() {
           </NavGroup>
           <NavGroup id="operations" title={t("nav.group.operations")} reg={reg} fav={fav}>
             {mod("incidents") && (can("incidents:read") || can("incidents:report")) && (
-              <Link to={can("incidents:read") ? "/incidents" : "/incidents/report"} className={linkCls} activeProps={activeCls}>
+              <Link to={can("incidents:read") ? "/incidents" : "/incidents/new"} className={linkCls} activeProps={activeCls}>
                 <Siren size={17} /> {can("incidents:read") ? t("nav.incidents") : t("nav.reportEvent")}
               </Link>
             )}
@@ -289,12 +289,12 @@ export function Layout() {
               </Link>
             )}
             {can("soc:read") && mod("soc") && (
-              <Link to="/soc" className={linkCls} activeProps={activeCls}>
+              <Link to="/soc/{-$tab}" className={linkCls} activeProps={activeCls}>
                 <Radar size={17} /> {t("nav.soc")}
               </Link>
             )}
             {can("identity:read") && mod("identity") && (
-              <Link to="/identity" className={linkCls} activeProps={activeCls}>
+              <Link to="/identity/{-$tab}" className={linkCls} activeProps={activeCls}>
                 <KeyRound size={17} /> {t("nav.identity")}
               </Link>
             )}

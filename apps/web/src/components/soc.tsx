@@ -308,7 +308,7 @@ export function RiskSocSignalsCard({ riskId, className }: { riskId: string; clas
           <ul className="divide-y divide-slate-100 rounded-md border border-slate-100">
             {s.recent.slice(0, 5).map((a) => (
               <li key={a.id} className="flex items-center justify-between gap-2 px-3 py-1.5">
-                <Link to="/soc/$alertId" params={{ alertId: a.id }} className="min-w-0 truncate hover:text-brand-700">
+                <Link to="/soc/alerts/$alertId" params={{ alertId: a.id }} className="min-w-0 truncate hover:text-brand-700">
                   {a.title}
                 </Link>
                 <span className="flex shrink-0 items-center gap-1.5">

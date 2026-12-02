@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.139.0",
+    items: [{ text: "Záložky v SOC, Identitách, Povědomí a Trust Center mají vlastní adresu – odkaz na ně jde uložit a poslat. Staré odkazy fungují dál.", link: "/soc/cases" }],
+  },
+  {
     version: "1.138.1",
     items: [{ text: "CONTIX hlídá lhůtu 30 dnů od doručení rozhodnutí o registraci pro nahlášení kontaktních a doplňujících údajů NÚKIB (§ 11 odst. 1).", link: "/admin/companies" }],
   },
@@ -26,11 +30,11 @@ export const WHATS_NEW: WhatsNewEntry[] = [
   },
   {
     version: "1.136.0",
-    items: [{ text: "Denní předávka směny SOC: e-mail s přehledem za 24 h, otevřenými případy a doporučenými kroky, se shrnutím od AI.", link: "/soc?tab=response" }],
+    items: [{ text: "Denní předávka směny SOC: e-mail s přehledem za 24 h, otevřenými případy a doporučenými kroky, se shrnutím od AI.", link: "/soc/response" }],
   },
   {
     version: "1.135.0",
-    items: [{ text: "SOC nabízí seskupení souvisejících alertů (stejný hostitel, uživatel, IOC nebo IP) a jedním kliknutím z nich založí případ.", link: "/soc?tab=cases" }],
+    items: [{ text: "SOC nabízí seskupení souvisejících alertů (stejný hostitel, uživatel, IOC nebo IP) a jedním kliknutím z nich založí případ.", link: "/soc/cases" }],
   },
   {
     version: "1.134.0",

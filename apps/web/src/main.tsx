@@ -1,13 +1,13 @@
 import { OverlayHost } from "@/components/ui/overlay";
 import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { type RouteComponent, createRootRoute, createRoute, createRouter, lazyRouteComponent, Navigate, Outlet, RouterProvider, useRouterState } from "@tanstack/react-router";
-import { StrictMode } from "react";
+import { type RouteComponent, createRootRoute, createRoute, createRouter, lazyRouteComponent, Navigate, Outlet, RouterProvider, useRouter, useRouterState } from "@tanstack/react-router";
+import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { Layout } from "./components/Layout";
 import { setUnauthorizedHandler } from "./lib/api";
 import { MeProvider, useMeQuery } from "./lib/auth";
 import { AuditPortalPage } from "./components/auditRequests";
-import { CycleDetailPage, CyclesPage } from "./pages/Cycles";
+import { CycleDetailPage, CycleRedirect, CyclesPage } from "./pages/Cycles";
 import { AssetFormPage } from "./pages/AssetForm";
 import { ForcedMfaSetupScreen, ForcedPasswordChangeScreen, LoginScreen, MfaVerifyScreen } from "./pages/auth/AuthScreens";
 import { SupplierReportPage } from "./components/supplierReports";
@@ -208,6 +208,19 @@ const publicTrust = createRoute({ getParentRoute: () => root, path: "/t/$slug", 
 const app = createRoute({ getParentRoute: () => root, id: "app", component: Layout });
 const r = <P extends string>(path: P, component: RouteComponent) => createRoute({ getParentRoute: () => app, path, component });
 
+/** Přesměrování staré adresy na novou (v1.139, ADR-229); dotaz (`?…`) a kotva zůstanou. Odkazy z e-mailů a záložek dál fungují. */
+function MovedRedirect({ to }: { to: (parts: string[]) => string }) {
+  const router = useRouter();
+  const loc = useRouterState({ select: (s) => s.location });
+  useEffect(() => {
+    router.history.replace(`${to(loc.pathname.split("/").filter(Boolean))}${loc.searchStr ?? ""}${loc.hash ? `#${loc.hash}` : ""}`);
+    // jen jednou při otevření staré adresy
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
+}
+const moved = <P extends string>(path: P, to: (parts: string[]) => string) => createRoute({ getParentRoute: () => app, path, component: () => <MovedRedirect to={to} /> });
+
 const riskNew = createRoute({
   getParentRoute: () => app,
   path: "/risks/new",
@@ -309,7 +322,9 @@ const routeTree = root.addChildren([
     r("/risks/appetite", RiskAppetitePage),
     r("/risks/cycles", () => <CyclesPage kind="risk" />),
     r("/bia/cycles", () => <CyclesPage kind="bia" />),
-    r("/cycles/$cycleId", CycleDetailPage),
+    r("/risks/cycles/$cycleId", CycleDetailPage),
+    r("/bia/cycles/$cycleId", CycleDetailPage),
+    r("/cycles/$cycleId", CycleRedirect),
     r("/controls", ControlsPage),
     soa,
     coverage,
@@ -334,7 +349,8 @@ const routeTree = root.addChildren([
     r("/isms/changes/new", ChangeNewPage),
     r("/isms/changes/$changeId", ChangeDetailPage),
     r("/incidents", IncidentsPage),
-    r("/incidents/report", IncidentReportPage),
+    r("/incidents/new", IncidentReportPage),
+    moved("/incidents/report", () => "/incidents/new"),
     r("/phishing", PhishingReportPage),
     r("/incidents/$incidentId", IncidentDetailPage),
     r("/audits", AuditsPage),
@@ -346,8 +362,8 @@ const routeTree = root.addChildren([
     r("/tags", TagsPage),
     r("/suppliers/new", SupplierNewPage),
     r("/suppliers/reports/$reportId", SupplierReportPage),
-    r("/trust", TrustPage),
-    r("/trust/questionnaires/$qid", CustomerQuestionnairePage),
+    r("/trust/{-$tab}", TrustPage),
+    r("/trust/questionnaires/$questionnaireId", CustomerQuestionnairePage),
     r("/suppliers/$supplierId", SupplierDetailPage),
     riskNew,
     r("/risks/$riskId", RiskDetailPage),
@@ -362,6 +378,9 @@ const routeTree = root.addChildren([
     r("/legislation/acts/$actId", LegalActPage),
     r("/legislation/reviews/$reviewId", LegalReviewPage),
     r("/awareness", AwarenessPage),
+    r("/awareness/log", AwarenessPage),
+    r("/awareness/certs", AwarenessPage),
+    r("/awareness/topics", AwarenessPage),
     r("/awareness/new", CourseNewPage),
     r("/awareness/$courseId", CourseDetailPage),
     r("/group", GroupPage),
@@ -379,7 +398,7 @@ const routeTree = root.addChildren([
     r("/cra/new", CraNewPage),
     r("/cra/$productId", CraProductPage),
     r("/soc2/$engagementId", Soc2DetailPage),
-    r("/identity", IdentityPage),
+    r("/identity/{-$tab}", IdentityPage),
     r("/access", AccessPage),
     r("/projects", ProjectsPage),
     r("/projects/$projectId", ProjectDetailPage),
@@ -387,10 +406,10 @@ const routeTree = root.addChildren([
     r("/findings", FindingsPage),
     r("/quality", QualityPage),
     r("/setup-wizard", SetupWizardPage),
-    r("/soc", SocPage),
+    r("/soc/{-$tab}", SocPage),
     r("/soc/cases/$caseId", SocCasePage),
     r("/soc/hosts/$hostKey", SocHostPage),
-    r("/soc/$alertId", SocAlertPage),
+    r("/soc/alerts/$alertId", SocAlertPage),
     r("/identity/reviews/$reviewId", AccessReviewPage),
     r("/gdpr/new", GdprNewPage),
     r("/gdpr/$activityId", GdprDetailPage),

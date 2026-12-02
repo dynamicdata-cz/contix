@@ -293,7 +293,7 @@ export async function collectRecordDocs(db: Db): Promise<RecordDoc[]> {
         companyId: l.companyId,
         title: l.question.slice(0, 300),
         text: join(`Otázka: ${l.question}`, line("Odpověď", TRUST_LABELS.answer[l.answer as keyof typeof TRUST_LABELS.answer] ?? l.answer), line("Text odpovědi", l.answerText), line("Štítky", l.tags.join(", "))),
-        link: "/trust?tab=library",
+        link: "/trust/library",
         meta: { answer: l.answer },
       });
     }

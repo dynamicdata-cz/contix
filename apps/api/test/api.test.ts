@@ -7175,7 +7175,7 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(n1.emails).toBeGreaterThan(0);
     const mail = sentMails.slice(before).find((m) => m.subject.includes("Ransomware šifruje sdílený disk"));
     expect(mail?.subject).toContain("Nový alert (Kritická)");
-    expect(mail?.html).toContain(`/soc/${crit.id}`);
+    expect(mail?.html).toContain(`/soc/alerts/${crit.id}`);
     expect((await notifyNewAlerts({ db, config, mailer: { send: async (m) => void sentMails.push(m) } })).emails).toBe(0);
     // návrh blokace IP – validace
     expect((await admin.json("/api/soc/actions", { method: "POST", json: { kind: "block_ip", target: "10.0.0.9", agentIds: ["001"], reason: "test", alertId: crit.id } })).status).toBe(400);
@@ -10640,7 +10640,7 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(reg).toMatchObject({ regime: "higher", assessmentRegime: "lower", regimeMismatch: true });
     expect(reg.data.responsiblePositionId).toBe(ids.posHead);
     const pd = (await admin.json(`/api/org/positions/${ids.posHead}/detail`)).body;
-    expect(pd.groups.find((g: any) => g.kind === "nukib_registration").items[0]).toMatchObject({ id: co.id, link: "/admin/companies" });
+    expect(pd.groups.find((g: any) => g.kind === "nukib_registration").items[0]).toMatchObject({ id: co.id, link: `/admin/companies?company=${co.id}#registrace` });
     await admin.json(`/api/companies/${co.id}`, { method: "PATCH", json: { regime: "lower" } });
     expect((await admin.json(`/api/regulation/registration/${co.id}`)).body.regimeMismatch).toBe(false);
     await admin.req(`/api/admin/connections/collector/${conn.body.id}`, { method: "DELETE" });
@@ -12646,7 +12646,7 @@ describe.skipIf(!url)("API (integrace)", () => {
     // v1.122: klíče a vzdálené přístupy v zpětných vazbách aktiva
     const bl = (await admin.json(`/api/links/asset/${asset.body.id}`, { headers: H })).body;
     expect(bl.groups.find((g: any) => g.kind === "crypto_key").items[0]).toMatchObject({ label: "Podpisový klíč faktur", link: "/assets/certificates" });
-    expect(bl.groups.find((g: any) => g.kind === "remote_access").items[0]).toMatchObject({ label: "Servis PLC dodavatelem", sub: "2024-05-01 – 2024-05-02", link: "/identity?tab=remote" });
+    expect(bl.groups.find((g: any) => g.kind === "remote_access").items[0]).toMatchObject({ label: "Servis PLC dodavatelem", sub: "2024-05-01 – 2024-05-02", link: "/identity/remote" });
     const kinds = ((await admin.json("/api/notifications/team", { headers: H })).body as any[]).map((o) => o.kind);
     expect(["rule_review", "key_rotation", "remote_access"].every((x) => kinds.includes(x))).toBe(true);
     // uzavřený záznam nemá termín; jiná společnost záznam nevidí
@@ -12671,7 +12671,7 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(cov.missing).toBe(23);
     expect(cov.topics.filter((x: any) => x.courses.length).map((x: any) => [x.key, x.courses[0].id])).toEqual([["a", c1.body.id], ["k", c1.body.id]]);
     const ob = ((await admin.json("/api/notifications/team", { headers: H })).body as any[]).find((o) => o.key === `awareness_topics:${CO}`);
-    expect([ob.kind, ob.title, ob.link]).toEqual(["awareness_topics", "Plán povědomí nepokrývá 23 témat přílohy vyhlášky", "/awareness?tab=topics"]);
+    expect([ob.kind, ob.title, ob.link]).toEqual(["awareness_topics", "Plán povědomí nepokrývá 23 témat přílohy vyhlášky", "/awareness/topics"]);
     expect(ob.detail).toMatch(/^Chybí témata b\), c\)/);
   });
 

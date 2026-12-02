@@ -42,7 +42,8 @@ import {
   type SocSuppressionState,
 } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, Navigate, useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { usePathTab } from "@/lib/urlState";
 import { BellOff, FolderPlus, Plus, RefreshCw, Settings2, TrendingUp, X } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
 import { GroupRow, GroupSelect, SavedViews, SortTh } from "@/components/listTools";
@@ -56,14 +57,19 @@ const adviceTone: Record<SocRuleAdvice, Tone> = { tune: "red", review: "amber", 
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 const inDays = (n: number) => isoDay(new Date(Date.now() + n * 864e5));
 
+/** Stará adresa alertu `/soc/:id` (do v1.138) → `/soc/alerts/:id` (v1.139, ADR-229). */
 export function SocPage() {
+  const { tab } = useParams({ strict: false }) as { tab?: string };
+  if (tab && !(TABS as readonly string[]).includes(tab) && /^[0-9a-f-]{36}$/i.test(tab)) return <Navigate to="/soc/alerts/$alertId" params={{ alertId: tab }} replace />;
+  return <SocMain />;
+}
+
+function SocMain() {
   const t = useT();
   const can = useCan();
   const nav = useNavigate();
   const qc = useQueryClient();
-  const search = useSearch({ strict: false }) as { tab?: string };
-  const tab: Tab = (TABS as readonly string[]).includes(search.tab ?? "") ? (search.tab as Tab) : "queue";
-  const setTab = (x: Tab) => nav({ to: "/soc", search: (x === "queue" ? {} : { tab: x }) as never, replace: true });
+  const [tab, setTab] = usePathTab("/soc", TABS, "queue");
   const [creating, setCreating] = useState(false);
   const [settings, setSettings] = useState(false);
   const [suppressing, setSuppressing] = useState<{ ruleId: string; description?: string } | null>(null);
@@ -391,7 +397,7 @@ function QueueTab({ preset, tactic }: { preset: { status?: Status; unassigned?: 
                         )}
                       </td>
                       <td className="px-3 py-2.5">
-                        <Link to="/soc/$alertId" params={{ alertId: a.id }} className="font-medium hover:text-brand-700">
+                        <Link to="/soc/alerts/$alertId" params={{ alertId: a.id }} className="font-medium hover:text-brand-700">
                           {a.title}
                         </Link>
                         <div className="mt-0.5 text-xs text-slate-500">
@@ -519,7 +525,7 @@ function GroupingsCard() {
               <ul className="mt-2 space-y-1 pl-2 text-xs text-slate-600">
                 {g.alerts.map((a) => (
                   <li key={a.id}>
-                    <Link to="/soc/$alertId" params={{ alertId: a.id }} className="hover:text-brand-700">
+                    <Link to="/soc/alerts/$alertId" params={{ alertId: a.id }} className="hover:text-brand-700">
                       {a.title}
                     </Link>
                     {a.agentName && <span className="text-slate-400"> · {a.agentName}</span>} <span className="text-slate-400">· {fmtDate(a.lastSeen)}</span>
@@ -946,7 +952,7 @@ function CreateAlertModal({ onClose }: { onClose: () => void }) {
     mutationFn: () => api.soc.create({ title: title.trim(), description: description.trim(), severity, mitreIds: ids }),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["soc"] });
-      nav({ to: "/soc/$alertId", params: { alertId: r.id } });
+      nav({ to: "/soc/alerts/$alertId", params: { alertId: r.id } });
     },
   });
   return (

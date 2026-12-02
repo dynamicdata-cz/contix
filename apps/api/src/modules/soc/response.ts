@@ -83,7 +83,7 @@ export async function notifyNewAlerts(d: Deps, now = new Date()) {
       key: `soc_alert:${a.id}`,
       companyId: a.companyId,
       perm: "soc:write",
-      link: `/soc/${a.id}`,
+      link: `/soc/alerts/${a.id}`,
       title: (t) => t("srv.soc.newAlert", { sev: t.lbl(SOC_LABELS.severity[sev]), title: a.title ?? a.description }),
       lines: (t) =>
         [
@@ -240,7 +240,7 @@ export function socResponseRoutes(deps: Deps) {
     await trail(r, user.id, `Zásah ${SOC_ACTION_LABELS.kind[r.kind as SocActionKind]} (${r.target}): ${status === "done" ? "provedeno" : "SELHALO"} – ${result}`);
     if (status === "failed")
       void sendSocNotices(deps, [
-        { key: `soc_action_failed:${r.id}:${Date.now()}`, companyId: r.companyId, perm: "soc:respond", link: r.alertId ? `/soc/${r.alertId}` : "/soc?tab=response", title: (t) => t("srv.soc.actionFailed", { target: r.target }), lines: () => [result] },
+        { key: `soc_action_failed:${r.id}:${Date.now()}`, companyId: r.companyId, perm: "soc:respond", link: r.alertId ? `/soc/alerts/${r.alertId}` : "/soc/response", title: (t) => t("srv.soc.actionFailed", { target: r.target }), lines: () => [result] },
       ]).catch(() => {});
   }
 
@@ -309,7 +309,7 @@ export function socResponseRoutes(deps: Deps) {
             key: `soc_action:${row!.id}`,
             companyId,
             perm: "soc:respond",
-            link: input.alertId ? `/soc/${input.alertId}` : "/soc?tab=response",
+            link: input.alertId ? `/soc/alerts/${input.alertId}` : "/soc/response",
             title: (t) => t("srv.soc.actionProposed", { kind: t.lbl(SOC_ACTION_LABELS.kind[input.kind]), target }),
             lines: (t) => [input.reason, t("srv.soc.actionApprove")],
           },

@@ -72,7 +72,7 @@ export function IncidentSocCard({ incidentId, edit, onApply }: { incidentId: str
           <ul className="space-y-1.5">
             {ev.alerts.map((a) => (
               <li key={a.id}>
-                <Link to="/soc/$alertId" params={{ alertId: a.id }} className="inline-flex items-center gap-1 font-medium text-brand-700 hover:underline">
+                <Link to="/soc/alerts/$alertId" params={{ alertId: a.id }} className="inline-flex items-center gap-1 font-medium text-brand-700 hover:underline">
                   <Radar size={13} /> {a.title}
                 </Link>
                 <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">

@@ -20,6 +20,7 @@ import {
 } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { usePathTab } from "@/lib/urlState";
 import { CheckCircle2, Download, ExternalLink, Plus, Trash2, Upload } from "lucide-react";
 import { useState } from "react";
 
@@ -28,7 +29,7 @@ type Tab = "questionnaires" | "library" | "center";
 
 export function TrustPage() {
   const t = useT();
-  const [tab, setTab] = useTab(["questionnaires", "library", "center"] as const, "questionnaires");
+  const [tab, setTab] = usePathTab("/trust", ["questionnaires", "library", "center"] as const, "questionnaires");
   return (
     <>
       <PageHeader title={t("tr.title")} subtitle={t("tr.subtitle")} />
@@ -76,7 +77,7 @@ function QuestionnairesTab() {
               return (
                 <tr key={q.id} className="border-b border-slate-100">
                   <td className="px-4 py-2">
-                    <Link to="/trust/questionnaires/$qid" params={{ qid: q.id }} className="font-medium text-brand-700 hover:underline">
+                    <Link to="/trust/questionnaires/$questionnaireId" params={{ questionnaireId: q.id }} className="font-medium text-brand-700 hover:underline">
                       {q.customer}
                     </Link>
                     <div className="text-xs text-slate-500">{q.title}</div>
@@ -126,7 +127,7 @@ function ImportModal({ onClose }: { onClose: () => void }) {
         if (idc === undefined && p.idColumn != null) setIdc(p.idColumn);
         return;
       }
-      nav({ to: "/trust/questionnaires/$qid", params: { qid: (r as CustomerQDetailDto).id } });
+      nav({ to: "/trust/questionnaires/$questionnaireId", params: { questionnaireId: (r as CustomerQDetailDto).id } });
     },
   });
   return (
@@ -220,7 +221,7 @@ export function CustomerQuestionnairePage() {
   const can = useCan();
   const qc = useQueryClient();
   const nav = useNavigate();
-  const { qid } = useParams({ strict: false }) as { qid: string };
+  const { questionnaireId: qid } = useParams({ strict: false }) as { questionnaireId: string };
   const q = useQuery({ queryKey: ["trust", "questionnaire", qid], queryFn: () => api.trust.questionnaire(qid) });
   const set = (d: CustomerQDetailDto) => {
     qc.setQueryData(["trust", "questionnaire", qid], d);
@@ -232,7 +233,7 @@ export function CustomerQuestionnairePage() {
   const approve = useMutation({ mutationFn: () => api.trust.approve(qid), onSuccess: set });
   const reopen = useMutation({ mutationFn: () => api.trust.reopen(qid), onSuccess: set });
   const sent = useMutation({ mutationFn: () => api.trust.sent(qid), onSuccess: set });
-  const remove = useMutation({ mutationFn: () => api.trust.removeQuestionnaire(qid), onSuccess: () => nav({ to: "/trust" }) });
+  const remove = useMutation({ mutationFn: () => api.trust.removeQuestionnaire(qid), onSuccess: () => nav({ to: "/trust/{-$tab}" }) });
   const d = q.data;
   if (!d) return <ErrorBox error={q.error} />;
   const w = can("trust:write") && d.status === "in_progress";

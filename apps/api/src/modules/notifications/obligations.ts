@@ -664,7 +664,7 @@ export async function collectObligations(db: Db, o: CollectOptions): Promise<Obl
             detail: t(cy!.status === "review" ? "srv.obl.cycleAwaiting" : "srv.obl.cycleRunning", { label }),
             companyId: id,
             due: cy!.dueDate,
-            link: `/cycles/${cy!.id}`,
+            link: `/${kind === "bia" ? "bia" : "risks"}/cycles/${cy!.id}`,
             ...owner(cy!.leaderPositionId),
           });
         } else
@@ -842,7 +842,7 @@ export async function collectObligations(db: Db, o: CollectOptions): Promise<Obl
         detail: t("srv.obl.personCert", { holder: [x.holder.name, x.supplier?.name].filter(Boolean).join(", ") }),
         companyId: x.companyId,
         due: x.validUntil,
-        link: "/awareness?tab=certs",
+        link: "/awareness/certs",
         ...owner(null),
       });
   }
@@ -932,7 +932,7 @@ export async function collectObligations(db: Db, o: CollectOptions): Promise<Obl
         detail: t("srv.obl.awrTopicsDetail", { keys: g.missing.map((k) => `${k})`).join(", ") }),
         companyId: g.companyId,
         due: now.toISOString().slice(0, 10),
-        link: "/awareness?tab=topics",
+        link: "/awareness/topics",
         ...owner(null),
       });
 
@@ -947,7 +947,7 @@ export async function collectObligations(db: Db, o: CollectOptions): Promise<Obl
         detail: t("srv.obl.nukibDetail"),
         companyId: n.companyId,
         due: n.due,
-        link: "/admin/companies",
+        link: registrationLink(n.companyId),
         ...owner(n.positionId),
       });
   // hlášení kontaktních a doplňujících údajů do 30 dnů od doručení rozhodnutí (§ 11 odst. 1, v1.138.1)
@@ -960,7 +960,7 @@ export async function collectObligations(db: Db, o: CollectOptions): Promise<Obl
         detail: t("srv.obl.nukibDataReportDetail"),
         companyId: m.companyId,
         due: m.due,
-        link: "/admin/companies",
+        link: registrationLink(m.companyId),
         ...owner(m.positionId),
       });
   // zavedení bezpečnostních opatření do 1 roku od doručení rozhodnutí o registraci (v1.94)
@@ -973,13 +973,16 @@ export async function collectObligations(db: Db, o: CollectOptions): Promise<Obl
         detail: t("srv.obl.nukibMeasuresDetail"),
         companyId: m.companyId,
         due: m.due,
-        link: "/admin/companies",
+        link: registrationLink(m.companyId),
         ...owner(m.positionId),
       });
 
   const order = { overdue: 0, today: 1, soon: 2, later: 3 } as const;
   return out.sort((a, b) => order[a.urgency] - order[b.urgency] || (a.due ?? "9").localeCompare(b.due ?? "9"));
 }
+
+/** Odkaz rovnou na kartu ohlášení NÚKIB vybrané společnosti (v1.139, ADR-229). */
+const registrationLink = (companyId: string) => `/admin/companies?company=${companyId}#registrace`;
 
 const ackDue = (approvedAt: string, days: number) => {
   const d = new Date(approvedAt);
@@ -1144,7 +1147,7 @@ export async function personalObligations(db: Db, userId: string, leadDays: numb
     for (const x of await certDtos(db, mineCerts)) {
       const urgency = urgencyOf(x.validUntil, leadDays, now);
       if (!includeLater && urgency === "later") continue;
-      out.push({ key: `person_cert:${x.id}`, kind: "person_cert", title: x.name, detail: t("srv.obl.personCert", { holder: x.holder.name }), companyId: x.companyId, due: x.validUntil, urgency, link: "/awareness?tab=certs", ownerPositionId: null, ownerName: null });
+      out.push({ key: `person_cert:${x.id}`, kind: "person_cert", title: x.name, detail: t("srv.obl.personCert", { holder: x.holder.name }), companyId: x.companyId, due: x.validUntil, urgency, link: "/awareness/certs", ownerPositionId: null, ownerName: null });
     }
     for (const c of await loadCourses(db, eq(trainingCourses.active, true))) {
       const me = c.people.find((p) => p.userId === userId);

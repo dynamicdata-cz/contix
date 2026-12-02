@@ -142,7 +142,7 @@ export async function maybeSendHandover(d: { db: Db; config: Config; mailer?: Ma
       key: `soc_handover:${co.id}:${day}${force ? `:${now.getTime()}` : ""}`,
       companyId: co.id,
       perm: "soc:read",
-      link: "/soc?tab=cases",
+      link: "/soc/cases",
       subjectPrefix: "[CONTIX SOC]",
       title: (t) => t("srv.handover.title", { company: co.name, day }),
       lines: (t) => handoverLines(r, t),

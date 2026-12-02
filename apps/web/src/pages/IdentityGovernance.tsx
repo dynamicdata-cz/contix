@@ -502,7 +502,7 @@ export function AccessReviewPage() {
         }
       />
       {d?.canDecideAll && (
-        <a href="/identity?tab=reviews" className="mb-3 inline-block text-sm text-brand-700 hover:underline">
+        <a href="/identity/reviews" className="mb-3 inline-block text-sm text-brand-700 hover:underline">
           {t("idg.vsechnyPrezkumy")}
         </a>
       )}

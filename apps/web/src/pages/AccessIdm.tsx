@@ -142,7 +142,7 @@ export function OverviewTab() {
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Tile label={t("idm.risks.unapproved")} value={d.risks.unapproved} tone="red" hint={t("idm.risks.unapprovedHint")} onClick={() => idm.goTab("reconcile")} />
               <Tile label={t("idm.risks.leaversInAd")} value={d.risks.leaversInAd} tone="red" onClick={() => idm.goTab("reconcile")} />
-              <Tile label={t("idm.risks.sodOpen")} value={d.risks.sodOpen} tone="red" onClick={() => (window.location.href = "/identity?tab=sod")} />
+              <Tile label={t("idm.risks.sodOpen")} value={d.risks.sodOpen} tone="red" onClick={() => (window.location.href = "/identity/sod")} />
               <Tile label={t("idm.risks.certOverdue")} value={d.risks.certOverdue} tone="red" onClick={() => idm.goTab("reviews")} />
               <Tile label={t("idm.risks.unknownAccounts")} value={d.risks.unknownAccounts} tone="amber" hint={t("idm.risks.unknownHint")} onClick={() => idm.goTab("reconcile")} />
               <Tile label={t("idm.risks.adMissing")} value={d.risks.adMissing} tone="amber" hint={t("idm.risks.adMissingHint")} onClick={() => idm.goTab("provisioning")} />

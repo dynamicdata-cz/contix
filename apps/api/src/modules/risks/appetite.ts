@@ -39,7 +39,7 @@ const KRI_LINKS: Record<KriKey, string> = {
   edr_coverage: "/assets",
   kev_exposed: "/vulnerabilities",
   vuln_overdue_assets: "/vulnerabilities",
-  restore_untested: "/continuity",
+  restore_untested: "/bia",
   unassessed_threats: "/risks/scenarios?tab=coverage",
   overdue_reassessments: "/risks",
 };

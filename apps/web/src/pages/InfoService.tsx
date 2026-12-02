@@ -638,7 +638,7 @@ function MispCard({ d }: { d: InfoServiceDto }) {
         )}
         <p className="text-xs text-slate-500">{t("ifs.mispHint")}</p>
         {m && (
-          <Link to="/soc" search={{ tab: "sources" } as never} className="text-xs text-brand-700 hover:underline">
+          <Link to="/soc/{-$tab}" params={{ tab: "sources" }} className="text-xs text-brand-700 hover:underline">
             {t("ifs.mispSettings")}
           </Link>
         )}

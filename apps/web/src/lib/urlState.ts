@@ -2,8 +2,8 @@
  * Stav filtrů seznamu v adrese stránky (v1.06, ADR-102): návrat z detailu zachová filtr a odkaz lze sdílet.
  * Prázdná / výchozí hodnota se z adresy odebere; zápis nahrazuje položku historie (Zpět nevrací jednotlivé úhozy).
  */
-import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useCallback } from "react";
+import { useNavigate, useRouterState, useSearch } from "@tanstack/react-router";
+import { useCallback, useEffect } from "react";
 
 export function useUrlParam<T extends string = string>(key: string, def = "" as T): [T, (v: T) => void] {
   const search = useSearch({ strict: false }) as Record<string, unknown>;
@@ -45,4 +45,28 @@ export function useUrlBatch(): (patch: Record<string, string | null | undefined>
     },
     [nav],
   );
+}
+
+/**
+ * Záložka jako část cesty (v1.139, ADR-229): `/soc` = výchozí záložka, `/soc/cases` = záložka „cases“.
+ * Odkaz na záložku jde uložit a drobečková navigace vede na ni. Starý tvar `?tab=` se přesměruje na cestu
+ * (ostatní parametry zůstanou), takže odkazy z dřívějších e-mailů a záložek dál fungují.
+ */
+export function usePathTab<K extends string>(base: string, keys: readonly K[], def: K): [K, (k: K) => void] {
+  const nav = useNavigate();
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const search = useSearch({ strict: false }) as Record<string, unknown>;
+  const is = (x: unknown): x is K => typeof x === "string" && (keys as readonly string[]).includes(x);
+  const seg = path.startsWith(`${base}/`) ? path.slice(base.length + 1).split("/")[0] : "";
+  const legacy = is(search.tab) ? search.tab : null;
+  const to = (k: K) => (k === def ? base : `${base}/${k}`);
+  useEffect(() => {
+    if (search.tab === undefined) return;
+    const { tab: _drop, ...rest } = search;
+    nav({ to: legacy ? to(legacy) : path, search: rest as never, replace: true } as never);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search.tab]);
+  const value: K = legacy ?? (is(seg) ? seg : def);
+  const set = useCallback((k: K) => nav({ to: to(k), search: {} as never } as never), [nav, base, def]);
+  return [value, set];
 }

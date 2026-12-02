@@ -270,9 +270,9 @@ export function openMeetingActions(e: DueEntry): MeetingAction[] {
 /** Kde se evidence v aplikaci zobrazuje. */
 export const REGISTER_LINKS: Record<RegisterKind, string> = {
   committee_meeting: "/isms",
-  rule_review: "/soc?tab=rules",
+  rule_review: "/soc/rules",
   crypto_key: "/assets/certificates",
-  remote_access: "/identity?tab=remote",
+  remote_access: "/identity/remote",
 };
 
 /** Výchozí údaje nového záznamu (v1.120): program a podklady jednání Výboru podle § 4 odst. 2 a § 3 písm. f) vyhl. 409. */

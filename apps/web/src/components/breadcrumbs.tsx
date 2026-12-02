@@ -40,6 +40,31 @@ const PAGES: [string, MsgKey][] = [
   ["/audits", "nav.audits"],
   ["/phishing", "nav.reportPhishing"],
   ["/soc", "nav.soc"],
+  // záložky jako podstránky (v1.139, ADR-229)
+  ["/soc/cases", "soc.tab.cases"],
+  ["/soc/hosts", "soc.tab.hosts"],
+  ["/soc/response", "soc.tab.response"],
+  ["/soc/playbooks", "soc.tab.playbooks"],
+  ["/soc/hunts", "soc.tab.hunts"],
+  ["/soc/iocs", "soc.tab.iocs"],
+  ["/soc/performance", "soc.tab.performance"],
+  ["/soc/suppressions", "soc.tab.suppressions"],
+  ["/soc/rules", "soc.tab.rules"],
+  ["/soc/sources", "soc.tab.sources"],
+  ["/identity/findings", "idn.nalezy"],
+  ["/identity/accounts", "idn.ucty"],
+  ["/identity/computers", "idn.pc.tab"],
+  ["/identity/sod", "idn.toxickeKombinace"],
+  ["/identity/reviews", "idn.prezkumPristupu"],
+  ["/identity/automations", "idn.testyOpatreni"],
+  ["/identity/remote", "idn.remoteTab"],
+  ["/identity/sources", "idg.zdroje"],
+  ["/trust/questionnaires", "tr.tab.questionnaires"],
+  ["/trust/library", "tr.tab.library"],
+  ["/trust/center", "tr.tab.center"],
+  ["/awareness/log", "awr.prehledAbsolvovani10Odst5"],
+  ["/awareness/topics", "awr.tab.topics"],
+  ["/awareness/certs", "pc.title"],
   ["/bia", "nav.continuity"],
   ["/continuity/exercises", "nav.exercises"],
   ["/assets", "nav.assets"],
@@ -94,6 +119,7 @@ const under = (path: string, prefix: string) => path === prefix || path.startsWi
 
 /** Stránky, jejichž nadřazená sekce neodpovídá adrese (detail testu a důkazu patří pod Testy a důkazy). */
 const PARENTS: [RegExp, string][] = [[/^\/controls\/(tests|evidence)\//, "/controls/assurance"]];
+// detail alertu SOC patří pod frontu alertů (/soc), ne pod neexistující /soc/alerts
 
 /** Cesta k aktuální stránce: Přehled › sekce › podstránka › Detail (název stránky doplní `Breadcrumbs`). */
 export function crumbsFor(path: string): { to: string | null; key: MsgKey }[] {

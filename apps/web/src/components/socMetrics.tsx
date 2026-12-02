@@ -122,7 +122,7 @@ export function PerformanceTab() {
                     <ul className="space-y-0.5 text-sm">
                       {m.ai.missed.map((x) => (
                         <li key={x.id}>
-                          <Link to="/soc/$alertId" params={{ alertId: x.id }} className="text-brand-700 hover:underline">
+                          <Link to="/soc/alerts/$alertId" params={{ alertId: x.id }} className="text-brand-700 hover:underline">
                             {x.title}
                           </Link>
                         </li>

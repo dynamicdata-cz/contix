@@ -38,6 +38,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Download, FileText, KeyRound, Plus, RefreshCw, ShieldAlert, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { usePathTab } from "@/lib/urlState";
 import { AutomationsTab, ReviewsTab, SodTab } from "./IdentityGovernance";
 import { Computers } from "./IdentityComputers";
 import { RuleTiles } from "./IdentityRuleTiles";
@@ -47,7 +48,8 @@ import { InventoryCard, type AccountPreset, type ComputerPreset } from "./Identi
  * Identity a přístupy (v0.28) – kontroly účtů v AD a Entra ID.
  * ============================================================ */
 
-type Tab = "overview" | "findings" | "accounts" | "computers" | "sod" | "reviews" | "automations" | "sources" | "remote";
+const IDENTITY_TABS = ["overview", "findings", "accounts", "computers", "sod", "reviews", "automations", "sources", "remote"] as const;
+type Tab = (typeof IDENTITY_TABS)[number];
 const sevSegments = () => IDENTITY_SEVERITIES.map((s) => ({ key: s, label: lbl(IDENTITY_LABELS.severity[s]), color: SEVERITY_COLOR[s] }));
 const ago = (iso: string | null) => {
   if (!iso) return "nikdy";
@@ -58,8 +60,12 @@ const ago = (iso: string | null) => {
 export function IdentityPage() {
   const t = useT();
   const initialRule = typeof window !== "undefined" ? (new URLSearchParams(window.location.search).get("rule") as IdentityRule | null) : null;
-  const initialTab = typeof window !== "undefined" ? (new URLSearchParams(window.location.search).get("tab") as Tab | null) : null;
-  const [tab, setTab] = useState<Tab>(initialRule ? "findings" : (initialTab ?? "overview"));
+  const [tab, setTab] = usePathTab("/identity", IDENTITY_TABS, "overview");
+  // odkaz na pravidlo (`?rule=`) otevře nálezy s filtrem
+  useEffect(() => {
+    if (initialRule && tab !== "findings") setTab("findings");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [findingFilter, setFindingFilter] = useState<{ rule?: IdentityRule; severity?: IdentitySeverity; sourceId?: string; computerId?: string }>(initialRule && IDENTITY_RULES.includes(initialRule) ? { rule: initialRule } : {});
   const [accountId, setAccountId] = useState<string | null>(null);
   // předvolby filtrů z inventáře v přehledu (v1.91); `n` = nové připojení záložky

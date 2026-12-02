@@ -316,7 +316,7 @@ const tools: QueryTool[] = [
         ["Alert", "Závažnost", "Stav", "Taktiky ATT&CK", "Počet", "Naposledy"],
         rows.map((r) => ({
           cells: [`${r.title ?? r.description}${r.agentName ? ` – ${r.agentName}` : ""}`, SOC_LABELS.severity[socSeverity(effectiveLevel(r.ruleLevel, r.exposure))], SOC_LABELS.status[r.status] ?? r.status, r.mitreTactics.map((t) => attackTactic(t)?.cs ?? t).join(", ") || "—", r.count, r.lastSeen.toISOString().slice(0, 10)],
-          link: `/soc/${r.id}`,
+          link: `/soc/alerts/${r.id}`,
         })),
       );
     },
@@ -550,7 +550,7 @@ const tools: QueryTool[] = [
           .map(({ r, rate }) => {
             const ps = props.filter((p) => p.ruleId === r.ruleId);
             const pl = ps.map((p) => `${TUNING_LABELS.status[p.status]}${p.sim ? ` (skryje ${p.sim.matched}/${p.sim.total}${p.sim.protectedAlerts.length ? `, zasáhne ${p.sim.protectedAlerts.length} útoků` : ""})` : ""}`).join("; ");
-            return { cells: [`${r.ruleId} ${r.desc}`, r.alerts, r.events, rate == null ? "—" : `${Math.round(rate * 100)} % z ${r.decided}`, r.tp, pl || "—"], link: "/soc?tab=rules" };
+            return { cells: [`${r.ruleId} ${r.desc}`, r.alerts, r.events, rate == null ? "—" : `${Math.round(rate * 100)} % z ${r.decided}`, r.tp, pl || "—"], link: "/soc/rules" };
           }),
       );
     },

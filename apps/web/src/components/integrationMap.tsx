@@ -551,7 +551,7 @@ export function Coverage({ m, compact }: { m: IntegrationMapDto; compact?: boole
       {!!c.adServers && (
         <p className="mt-2 text-xs text-slate-600" data-testid="map-coverage-ad">
           {t("imap.cov.ad", { n: c.adServers, noAsset: c.adNoAsset ?? 0 })}{" "}
-          <a href="/identity?tab=computers" className="text-brand-700 hover:underline">
+          <a href="/identity/computers" className="text-brand-700 hover:underline">
             {t("imap.cov.adLink")}
           </a>
         </p>

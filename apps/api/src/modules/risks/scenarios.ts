@@ -319,8 +319,8 @@ export async function measureCompany(db: Db, companyId: string, now = new Date()
   const okProc = new Set(tests.filter((x) => x.result === "passed" && (x.rto == null || x.rto <= (rtoBy.get(x.processId) ?? Infinity))).map((x) => x.processId));
   if (procIds.length) {
     const cov = okProc.size / procIds.length;
-    caps.set("backup_recovery", { status: coverageStatus(cov), coverage: cov, metrics: [{ key: "processes_restore_tested", value: okProc.size, total: procIds.length }], links: [{ label: "rsc.link.continuity", path: "/continuity" }] });
-  } else caps.set("backup_recovery", { status: "unknown", coverage: null, metrics: [], links: [{ label: "rsc.link.continuity", path: "/continuity" }] });
+    caps.set("backup_recovery", { status: coverageStatus(cov), coverage: cov, metrics: [{ key: "processes_restore_tested", value: okProc.size, total: procIds.length }], links: [{ label: "rsc.link.continuity", path: "/bia" }] });
+  } else caps.set("backup_recovery", { status: "unknown", coverage: null, metrics: [], links: [{ label: "rsc.link.continuity", path: "/bia" }] });
   const procOfAsset = new Map<string, Set<string>>();
   for (const x of pa) procOfAsset.set(x.assetId, (procOfAsset.get(x.assetId) ?? new Set()).add(x.processId));
 

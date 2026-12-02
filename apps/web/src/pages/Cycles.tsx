@@ -23,7 +23,7 @@ import {
   type CycleStatus,
 } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { Link, Navigate, useNavigate, useParams } from "@tanstack/react-router";
 import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Minus, Plus } from "lucide-react";
 import { useState } from "react";
 
@@ -112,7 +112,7 @@ export function CyclesPage({ kind }: { kind: CycleKind }) {
               {(list.data ?? []).map((c) => (
                 <tr key={c.id} className="hover:bg-slate-50">
                   <td className="px-5 py-2.5">
-                    <Link to="/cycles/$cycleId" params={{ cycleId: c.id }} className="font-medium hover:text-brand-700">
+                    <Link to={cyclePath(kind)} params={{ cycleId: c.id }} className="font-medium hover:text-brand-700">
                       {c.title}
                     </Link>
                     {group && (
@@ -151,7 +151,7 @@ function CreateModal({ kind, onClose }: { kind: CycleKind; onClose: () => void }
     mutationFn: () => api.cycles.create({ kind, ...f, dueDate: f.dueDate || null, team: f.team || null, scope: f.scope || null }),
     onSuccess: (d) => {
       qc.invalidateQueries({ queryKey: ["cycles"] });
-      nav({ to: "/cycles/$cycleId", params: { cycleId: d.id } });
+      nav({ to: cyclePath(kind), params: { cycleId: d.id } });
     },
   });
   return (
@@ -240,6 +240,17 @@ const CHANGE = {
   removed: { label: "Odebráno", icon: Minus, color: STATUS_COLORS.neutral },
   same: { label: "Beze změny", icon: Minus, color: STATUS_COLORS.neutral },
 } as const;
+
+/** Adresa cyklu pod svým modulem (v1.139, ADR-229): `/risks/cycles/…` nebo `/bia/cycles/…`. */
+export const cyclePath = (kind: CycleKind) => (kind === "bia" ? "/bia/cycles/$cycleId" : "/risks/cycles/$cycleId");
+
+/** Stará adresa `/cycles/:id` – přesměruje na adresu podle druhu cyklu. */
+export function CycleRedirect() {
+  const { cycleId } = useParams({ strict: false }) as { cycleId: string };
+  const q = useQuery({ queryKey: ["cycles", "detail", cycleId], queryFn: () => api.cycles.get(cycleId) });
+  if (q.data) return <Navigate to={cyclePath(q.data.kind)} params={{ cycleId }} replace />;
+  return <ErrorBox error={q.error} />;
+}
 
 export function CycleDetailPage() {
   const { cycleId } = useParams({ strict: false }) as { cycleId: string };

@@ -396,7 +396,7 @@ test("identity a přístupy: připojení AD, synchronizace, výjimka (testovací
 
     // automatický test opatření z kontroly účtů
     await page.evaluate(() => fetch("/api/controls", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "E2E řízení přístupu", status: "implemented" }) }));
-    await page.goto("/identity?tab=automations");
+    await page.goto("/identity/automations");
     await page.getByRole("button", { name: "Automatický test opatření" }).click();
     await choose(page.getByRole("dialog").getByRole("combobox").first(), "E2E řízení přístupu");
     await page.getByRole("dialog").getByRole("button", { name: "Uložit" }).click();
@@ -651,7 +651,7 @@ test("automatické důkazy: externí kontrola s tokenem a výsledek ze skriptu (
 });
 
 test("ladění pravidel Wazuh: ruční návrh výjimky, simulace, XML (v1.14)", async () => {
-  await page.goto("/soc?tab=rules");
+  await page.goto("/soc/rules");
   const card = page.getByTestId("tuning");
   await expect(card).toContainText("Návrhy úprav pravidel Wazuh");
   await card.getByRole("button", { name: "Nový návrh úpravy" }).click();
@@ -813,7 +813,9 @@ test("SOC: návrh seskupení alertů → založení případu (v1.135)", async (
   try {
     const asset = await (await page.request.post("/api/assets", { data: { name: "E2E-GRP-SRV", assetType: "server" }, headers: origin })).json();
     for (const title of ["E2E GRP podezřelé přihlášení", "E2E GRP nový proces"]) await page.request.post("/api/soc/alerts", { data: { title, severity: "high", assetId: asset.id }, headers: origin });
+    // stará adresa záložky (?tab=) se přesměruje na podstránku (v1.139)
     await page.goto("/soc?tab=cases");
+    await expect(page).toHaveURL(/\/soc\/cases$/);
     const card = page.getByTestId("soc-groupings");
     const row = card.getByRole("listitem").filter({ hasText: "Stejný hostitel: E2E-GRP-SRV" });
     await expect(row).toBeVisible();
@@ -830,7 +832,7 @@ test("SOC: návrh seskupení alertů → založení případu (v1.135)", async (
 
 test("SOC: denní předávka směny – nastavení a náhled (v1.136)", async () => {
   const origin = { origin: new URL(page.url()).origin };
-  await page.goto("/soc?tab=response");
+  await page.goto("/soc/response");
   await page.getByLabel("Denní předávka směny").selectOption("7");
   await page.getByRole("button", { name: "Uložit" }).click();
   await expect.poll(async () => (await (await page.request.get("/api/soc/response/settings")).json()).handoverHour).toBe(7);
@@ -839,6 +841,24 @@ test("SOC: denní předávka směny – nastavení a náhled (v1.136)", async ()
   await expect(pv).toContainText("Nové alerty za 24 h");
   await expect(pv).toContainText("Doporučené kroky pro další směnu");
   await page.request.put("/api/soc/response/settings", { data: { handoverHour: null }, headers: origin });
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
+test("Odkazy: podstránky záložek, přesměrování starých adres, odkaz na ohlášení NÚKIB (v1.139)", async () => {
+  await page.goto("/soc/cases");
+  await expect(page.getByTestId("breadcrumbs")).toContainText("Případy");
+  await page.getByRole("tab", { name: "Zdroje" }).click();
+  await expect(page).toHaveURL(/\/soc\/sources$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/soc\/cases$/);
+  await page.goto("/incidents/report");
+  await expect(page).toHaveURL(/\/incidents\/new$/);
+  await page.goto("/awareness?tab=certs");
+  await expect(page).toHaveURL(/\/awareness\/certs$/);
+  const cos = (await (await page.request.get("/api/companies")).json()) as { id: string; pack: string }[];
+  const co = cos.find((c) => c.pack === "cz")!;
+  await page.goto(`/admin/companies?company=${co.id}#registrace`);
+  await expect(page.getByTestId("registration-card")).toBeInViewport();
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
@@ -891,7 +911,9 @@ test("SOC IV: AI předběžná triáž – návrh v detailu, použití návrhu (
   try {
     await page.request.patch("/api/ai/settings", { data: { enabled: true, provider: "openai", baseUrl: `http://127.0.0.1:${port}/api`, model: "test" }, headers: origin });
     const a = await (await page.request.post("/api/soc/alerts", { data: { title: "E2E skenování portů", severity: "medium", mitreIds: ["T1046"] }, headers: origin })).json();
+    // stará adresa alertu /soc/:id → /soc/alerts/:id (v1.139)
     await page.goto(`/soc/${a.id}`);
+    await expect(page).toHaveURL(new RegExp(`/soc/alerts/${a.id}$`));
     const card = page.getByTestId("soc-ai-triage");
     await expect(card.getByRole("heading", { name: "Předběžná triáž AI" })).toBeVisible();
     await card.getByRole("button", { name: /osoudit$/ }).click();
@@ -920,7 +942,7 @@ test("SOC IV: AI předběžná triáž – návrh v detailu, použití návrhu (
 });
 
 test("SOC V: zdroj alertů s tokenem a nahlášení phishingu zaměstnancem", async () => {
-  await page.goto("/soc?tab=sources");
+  await page.goto("/soc/sources");
   // veřejné zdroje hrozeb – karta a nastavení (bez stahování)
   await expect(page.getByTestId("threat-intel").getByRole("heading", { name: "Veřejné zdroje hrozeb" })).toBeVisible();
   await page.getByRole("button", { name: "Nastavení zdrojů" }).click();
@@ -965,7 +987,7 @@ test("SOC V: zdroj alertů s tokenem a nahlášení phishingu zaměstnancem", as
   await ic.getByRole("checkbox", { name: "Vybrat firma-helpdesk[.]top" }).check();
   await ic.getByRole("button", { name: "Blokovat vybrané (1)" }).click();
   await expect(ic.getByText("v seznamu")).toBeVisible();
-  await page.goto("/soc?tab=iocs");
+  await page.goto("/soc/iocs");
   await expect(page.getByRole("row", { name: /firma-helpdesk\[\.\]top/ })).toContainText("Blokovat");
   await page.getByLabel("Název feedu (např. FortiGate)").fill("E2E firewall");
   await page.getByRole("button", { name: "Vytvořit feed" }).click();
@@ -981,11 +1003,11 @@ test("SOC V: zdroj alertů s tokenem a nahlášení phishingu zaměstnancem", as
   await pa.getByLabel("Důvod").fill("Uživatel mohl zadat heslo na podvodné stránce");
   await pa.getByRole("button", { name: "Odeslat ke schválení" }).click();
   await expect(page.getByTestId("soc-actions")).toContainText("Čeká na schválení");
-  await page.goto("/soc?tab=response");
+  await page.goto("/soc/response");
   await expect(page.getByTestId("soc-actions")).toContainText("Vynutit změnu hesla");
   await expect(page.getByRole("heading", { name: "Upozornění a zásahy" })).toBeVisible();
   // výkonnost SOC a shoda AI
-  await page.goto("/soc?tab=performance");
+  await page.goto("/soc/performance");
   await expect(page.getByTestId("soc-ai-metrics").getByRole("heading", { name: "AI předběžná triáž – shoda s analytiky" })).toBeVisible();
   await expect(page.getByRole("table", { name: "Návrh AI × rozhodnutí analytika" })).toBeVisible();
   await page.getByRole("combobox", { name: "Období" }).selectOption("30");
@@ -995,7 +1017,7 @@ test("SOC V: zdroj alertů s tokenem a nahlášení phishingu zaměstnancem", as
 
 test("SOC XI: playbook organizace a úkoly týmu z kroků alertu", async () => {
   const headers = { origin: new URL(page.url()).origin };
-  await page.goto("/soc?tab=playbooks");
+  await page.goto("/soc/playbooks");
   await page.getByRole("listitem").filter({ hasText: "Útok hádáním hesel" }).getByRole("button", { name: "Přizpůsobit" }).click();
   const dlg = page.getByRole("dialog", { name: "Nový playbook" });
   await dlg.getByLabel("Název", { exact: true }).fill("E2E hesla – postup organizace");
@@ -1003,7 +1025,7 @@ test("SOC XI: playbook organizace a úkoly týmu z kroků alertu", async () => {
   await dlg.getByRole("button", { name: "Uložit" }).click();
   await expect(page.getByTestId("soc-playbooks")).toContainText("E2E hesla – postup organizace");
   const al = await (await page.request.post("/api/soc/alerts", { data: { title: "E2E playbook hesla", severity: "high", mitreIds: ["T1110"] }, headers })).json();
-  await page.goto(`/soc/${al.id}`);
+  await page.goto(`/soc/alerts/${al.id}`);
   const card = page.getByTestId("soc-playbook");
   await expect(card.getByRole("combobox", { name: "Playbook" })).toHaveValue(/^c:/);
   await card.getByRole("button", { name: "Zadat úkoly týmu" }).click();
@@ -1019,7 +1041,7 @@ test("SOC XII: pohled na hostitele – seznam, aktivita, alerty, odkaz z aktiva"
   const headers = { origin: new URL(page.url()).origin };
   const asset = await (await page.request.post("/api/assets", { data: { name: "E2E-WEB-01", assetType: "server" }, headers })).json();
   await page.request.post("/api/soc/alerts", { data: { title: "E2E podezřelý proces na serveru", severity: "high", mitreIds: ["T1059"], assetId: asset.id }, headers });
-  await page.goto("/soc?tab=hosts");
+  await page.goto("/soc/hosts");
   const list = page.getByTestId("soc-hosts");
   await list.getByRole("link", { name: "E2E-WEB-01" }).click();
   await expect(page.getByRole("heading", { name: "E2E-WEB-01" })).toBeVisible();
@@ -1033,7 +1055,7 @@ test("SOC XII: pohled na hostitele – seznam, aktivita, alerty, odkaz z aktiva"
 });
 
 test("SOC XIII: zdroj Elastic Security se stahováním – nastavení, stažení, chyba spojení", async () => {
-  await page.goto("/soc?tab=sources");
+  await page.goto("/soc/sources");
   await page.getByRole("button", { name: "Nový zdroj" }).click();
   const dlg = page.getByRole("dialog", { name: "Nový zdroj" });
   await dlg.getByLabel("Název", { exact: true }).fill("E2E Elastic");
@@ -1054,7 +1076,7 @@ test("SOC XIII: zdroj Elastic Security se stahováním – nastavení, stažení
 });
 
 test("SOC X: plánované hledání hrozeb – knihovna, úprava, zkušební běh", async () => {
-  await page.goto("/soc?tab=hunts");
+  await page.goto("/soc/hunts");
   const card = page.getByTestId("soc-hunts");
   await expect(card.getByRole("heading", { name: "Plánované hledání hrozeb" })).toBeVisible();
   await page.getByRole("listitem").filter({ hasText: "Mazání bezpečnostních protokolů" }).getByRole("button", { name: "Přidat" }).click();
@@ -1357,7 +1379,7 @@ test("třídění seznamů: pohled incidentů, seskupení fronty SOC, detail CVE
 });
 
 test("Cortex a MISP: nastavení integrací", async () => {
-  await page.goto("/soc?tab=sources");
+  await page.goto("/soc/sources");
   // drobečková navigace (kde se nacházím) a zpět
   await expect(page.getByTestId("breadcrumbs")).toContainText("Přehled");
   await expect(page.getByTestId("breadcrumbs")).toContainText("SOC");
@@ -1843,7 +1865,7 @@ test("dotazník zákazníka a Trust Center: import, ruční odpověď, veřejná
   await first.getByRole("button", { name: "Schválit", exact: true }).click();
   await expect(first).toContainText("Schváleno");
   // Trust Center
-  await page.goto("/trust?tab=center");
+  await page.goto("/trust/center");
   const tc = page.getByTestId("trust-center");
   await tc.getByLabel("Název stránky").fill("E2E Trust");
   await tc.getByLabel("Adresa stránky").fill("e2e-trust");
@@ -2138,7 +2160,7 @@ test("objekt ve formuláři aktiva: druh lokality, nadřazená lokalita, bez IP 
 });
 
 test("certifikáty osob: externí pracovník dodavatele se souborem, filtr platnosti (v1.105)", async () => {
-  await page.goto("/awareness?tab=certs");
+  await page.goto("/awareness/certs");
   await expect(page.getByTestId("pc-card")).toBeVisible();
   await page.getByTestId("pc-new").click();
   await page.getByTestId("pc-mode-external").click();
@@ -3003,7 +3025,7 @@ test("evidence Výboru a vzdálených přístupů (v1.116)", async () => {
   // bod zápisu je úkol ve frontě práce (v1.129)
   await page.goto("/actions");
   await expect(page.getByText("E2E schválit plán").first()).toBeVisible();
-  await page.goto("/identity?tab=remote");
+  await page.goto("/identity/remote");
   const rc = page.getByTestId("register-remote_access");
   await rc.getByRole("button", { name: "Záznam" }).click();
   await page.getByRole("dialog").getByLabel("Název", { exact: true }).fill("E2E servis PLC");

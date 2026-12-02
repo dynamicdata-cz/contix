@@ -97,7 +97,7 @@ export function HuntsTab() {
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums">
                       {h.openAlerts > 0 ? (
-                        <Link to="/soc" search={{ q: `Hledání hrozeb: ${h.name}` } as never} className="font-medium text-red-700 hover:underline">
+                        <Link to="/soc/{-$tab}" search={{ q: `Hledání hrozeb: ${h.name}` } as never} className="font-medium text-red-700 hover:underline">
                           {h.openAlerts}
                         </Link>
                       ) : (

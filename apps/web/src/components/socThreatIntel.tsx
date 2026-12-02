@@ -89,7 +89,7 @@ export function ThreatIntelCard() {
               {s.lastHunt?.error && <span className="text-amber-800"> – {s.lastHunt.error}</span>}
             </div>
             {s.matchedAlerts > 0 && (
-              <Link to="/soc" search={{ intel: "1" } as never} className="font-medium text-red-700 hover:underline">
+              <Link to="/soc/{-$tab}" search={{ intel: "1" } as never} className="font-medium text-red-700 hover:underline">
                 {t("soc.ti.matched", { n: s.matchedAlerts })}
               </Link>
             )}

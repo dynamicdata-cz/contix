@@ -51,7 +51,7 @@ export async function loadExceptions(db: Db, scope: ExceptionScope, today = new 
                 acceptedByName: r.by,
                 acceptedById: r.f.acceptedBy,
                 until: r.f.acceptedUntil,
-                link: "/identity?tab=findings&status=accepted",
+                link: "/identity/findings?status=accepted",
               }),
             );
         }),
@@ -78,7 +78,7 @@ export async function loadExceptions(db: Db, scope: ExceptionScope, today = new 
                 acceptedByName: r.by,
                 acceptedById: r.v.acceptedBy,
                 until: r.v.acceptedUntil,
-                link: "/identity?tab=sod&status=accepted",
+                link: "/identity/sod?status=accepted",
               }),
             );
         }),
@@ -254,7 +254,7 @@ export async function loadExceptions(db: Db, scope: ExceptionScope, today = new 
               acceptedByName: by,
               acceptedById: s.createdById,
               until: s.until,
-              link: "/soc?tab=suppressions",
+              link: "/soc/suppressions",
             }),
           );
       })(),

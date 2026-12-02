@@ -3064,4 +3064,5 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Z poučení incidentu jedním kliknutím založíte úkoly – i k ověření opatření a přehodnocení rizik; AI navrhne další.": "Create tasks from incident lessons learned in one click – including control checks and risk reassessment; AI suggests more.",
   "lbl:Stanovený rozsah podle § 12 zákona: u primárních aktiv vyznačíte rozsah a důvod vyjmutí, přehled vytisknete pro kontrolu NÚKIB.": "Defined scope under Section 12 of the Act: mark the scope and the reason for exclusion on primary assets and print the overview for a NÚKIB inspection.",
   "lbl:CONTIX hlídá lhůtu 30 dnů od doručení rozhodnutí o registraci pro nahlášení kontaktních a doplňujících údajů NÚKIB (§ 11 odst. 1).": "CONTIX tracks the 30-day deadline from delivery of the registration decision for reporting contact and supplementary data to NÚKIB (Section 11(1)).",
+  "lbl:Záložky v SOC, Identitách, Povědomí a Trust Center mají vlastní adresu – odkaz na ně jde uložit a poslat. Staré odkazy fungují dál.": "Tabs in SOC, Identity, Awareness and Trust Center have their own address – links to them can be saved and shared. Old links keep working.",
 };

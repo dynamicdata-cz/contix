@@ -212,3 +212,63 @@ describe("vazby mezi evidencemi", () => {
     expect(off).toEqual([]);
   });
 });
+
+/* v1.139 (ADR-229): každý odkaz do aplikace, který tvoří server (e-maily, Moje práce, vyhledávání, vazby, úkoly),
+ * musí vést na existující stránku – ne na starou adresu, kterou jen přesměrováváme (moved / CycleRedirect). */
+describe("odkazy ze serveru vedou na existující stránky", () => {
+  const ROOT = join(import.meta.dir, "../../..");
+  const main = readFileSync(join(ROOT, "apps/web/src/main.tsx"), "utf8");
+  const routes: string[] = [];
+  for (const m of main.matchAll(/\br\("([^"]+)",\s*([A-Za-z(])/g)) if (!/^CycleRedirect/.test(main.slice(m.index! + m[0].length - 1, m.index! + m[0].length + 20))) routes.push(m[1]!);
+  for (const m of main.matchAll(/\ba\("([^"]+)"/g)) routes.push(m[1] === "/" ? "/admin" : `/admin${m[1]}`);
+  for (const m of main.matchAll(/getParentRoute: \(\) => (app|admin|root),\s*path: "([^"]+)"/g)) routes.push(m[1] === "admin" ? `/admin${m[2]}` : m[2]!);
+  for (const m of main.matchAll(/getParentRoute: \(\) => (app|admin),\n\s*path: "([^"]+)"/g)) routes.push(m[1] === "admin" ? `/admin${m[2]}` : m[2]!);
+  const pats = routes.map((r) => r.split("/").filter(Boolean));
+  const tops = new Set(pats.map((p) => p[0]).filter((x): x is string => !!x && !x.startsWith("$")));
+  const matches = (path: string) => {
+    const segs = path.split("/").filter(Boolean);
+    return pats.some((p) => {
+      const go = (i: number, j: number): boolean => {
+        if (i === p.length) return j === segs.length;
+        const s = p[i]!;
+        // volitelná záložka (`/soc/{-$tab}`) bere jen pevný název, ne ID (stará adresa alertu `/soc/:id`)
+        if (s.startsWith("{-$")) return go(i + 1, j) || (j < segs.length && segs[j] !== "X" && go(i + 1, j + 1));
+        if (j >= segs.length) return false;
+        return (s.startsWith("$") || s === segs[j]) && go(i + 1, j + 1);
+      };
+      return go(0, 0);
+    });
+  };
+  const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : f.endsWith(".ts") && !f.endsWith(".test.ts") ? [join(dir, f)] : []));
+  // volání API, definice rout, prefixy nápovědy (`routes: [...]`) a porovnání prefixů nejsou odkazy na stránku
+  const SKIP_LINE = /\.(get|post|put|patch|delete|route|all|use|on)\(\s*["'`]\/|\b(request|fetch|call|dispatch|req|json)\(|new (Request|URL)\(|basePath|mount\(|routes: \[|startsWith\(/;
+
+  test("routy aplikace se načetly", () => {
+    expect(routes.length).toBeGreaterThan(100);
+    expect(matches("/soc/cases")).toBe(true);
+    expect(matches("/soc/alerts/x")).toBe(true);
+    expect(matches("/cycles/x")).toBe(false);
+    expect(matches("/soc/X")).toBe(false);
+  });
+
+  test("odkazy v kódu serveru a sdílených typů", () => {
+    const bad: string[] = [];
+    for (const f of [...files(join(ROOT, "apps/api/src")), ...files(join(ROOT, "packages/shared/src"))]) {
+      if (f.endsWith("app.ts") || f.includes("/i18n/")) continue;
+      readFileSync(f, "utf8")
+        .split("\n")
+        .forEach((line, i) => {
+          if (SKIP_LINE.test(line)) return;
+          for (const m of line.matchAll(/[`"'](\/[a-z][a-z0-9-]*(?:\/[^`"'\s]*)?)[`"']/g)) {
+            const raw = m[1]!;
+            const top = raw.split("/")[1]!.split(/[?#$]/)[0]!;
+            if (!tops.has(top) || raw.includes("/:")) continue;
+            let p = raw.replace(/\$\{[^}]*\}/g, "X").split(/[?#]/)[0]!;
+            if (p.endsWith("/")) p += "X";
+            if (!matches(p)) bad.push(`${relative(ROOT, f)}:${i + 1} ${raw}`);
+          }
+        });
+    }
+    expect(bad).toEqual([]);
+  });
+});

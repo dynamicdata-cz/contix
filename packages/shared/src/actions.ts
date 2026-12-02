@@ -68,7 +68,7 @@ export function taskSourceLink(kind: TaskSource | null, id: string | null): stri
     audit: `/audits/${id}`,
     processing: `/gdpr/${id}`,
     isms_review: "/isms",
-    soc_alert: `/soc/${id}`,
+    soc_alert: `/soc/alerts/${id}`,
     exercise: `/continuity/exercises/${id}`,
     info_item: "/infoservice",
     ai_system: `/aiact/${id}`,

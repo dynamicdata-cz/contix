@@ -2,6 +2,17 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.139.0
+
+Přehlednější odkazy a adresy.
+
+- **Záložky mají vlastní adresu** v SOC, Identitách a přístupech, Povědomí a Trust Center – např. `/soc/cases`, `/identity/reviews`, `/awareness/certs`. Odkaz na záložku jde uložit a poslat, tlačítko Zpět vrací na předchozí záložku a drobečková navigace ukazuje i záložku (SOC › Případy › detail případu).
+- **Jednotnější adresy**: detail alertu `/soc/alerts/…`, cyklus hodnocení pod svým modulem (`/risks/cycles/…`, `/bia/cycles/…`), nahlášení události `/incidents/new`.
+- **Povinnosti k ohlášení NÚKIB** (ohlášení, změny, hlášení údajů, zavedení opatření) vedou rovnou na kartu ohlášení vybrané společnosti.
+- **Staré odkazy fungují dál** – z e-mailů, záložek i exportů se automaticky přesměrují.
+- Opraven odkaz z modelu scénářů a apetitu rizik na neexistující stránku (vede na Kontinuitu – BIA).
+- Aktualizována knihovna fast-xml-parser (5.12.1) kvůli středně závažné zranitelnosti.
+
 ## 1.138.1
 
 Lhůta pro hlášení údajů podle § 11 odst. 1.

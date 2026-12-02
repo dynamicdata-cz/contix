@@ -40,7 +40,7 @@ export function SocAlertPage() {
 
   return (
     <>
-      <Link to="/soc" className="mb-3 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand-700">
+      <Link to="/soc/{-$tab}" className="mb-3 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand-700">
         <ArrowLeft size={14} /> {t("soc.back")}
       </Link>
       <PageHeader
@@ -492,7 +492,7 @@ function AiTriageCard({ a, canApply, onApply, onDone }: { a: SocAlertDetailDto; 
               <ul className="divide-y divide-slate-100 rounded-md border border-slate-200">
                 {tr.similar.map((x) => (
                   <li key={x.id} className="flex flex-wrap items-center gap-2 px-3 py-1.5 text-xs">
-                    <Link to="/soc/$alertId" params={{ alertId: x.id }} className="font-medium text-brand-700 hover:underline">
+                    <Link to="/soc/alerts/$alertId" params={{ alertId: x.id }} className="font-medium text-brand-700 hover:underline">
                       {x.title}
                     </Link>
                     <span className="text-slate-500">{x.status === "accepted" ? t("soc.aiTriage.escalated") : x.verdict ? t.lbl(SOC_LABELS.verdict[x.verdict]) : "—"}</span>

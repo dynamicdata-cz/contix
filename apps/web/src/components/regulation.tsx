@@ -1,6 +1,7 @@
 import { Badge, Button, Card, CardHeader, Checkbox, ErrorBox, Field, FormSection, Input, Select, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
+import { useUrlParam } from "@/lib/urlState";
 import { cn, fmtDate } from "@/lib/utils";
 import {
   REGULATED_SERVICES,
@@ -40,8 +41,13 @@ const num = (v: string) => (v.trim() === "" ? null : Number(v.replace(",", "."))
 /** Administrace → Společnosti: výběr společnosti a její určení regulace. */
 export function CompanyRegulationCard({ companies }: { companies: CompanyDto[] }) {
   const t = useT();
-  const [id, setId] = useState(companies[0]?.id ?? "");
-  const co = companies.find((c) => c.id === id);
+  // společnost v adrese (`?company=…#registrace`) – odkazy z Moje práce a e-mailů vedou rovnou sem (v1.139, ADR-229)
+  const [urlId, setId] = useUrlParam<string>("company", "");
+  const co = companies.find((c) => c.id === urlId) ?? companies[0];
+  const id = co?.id ?? "";
+  useEffect(() => {
+    if (urlId && window.location.hash === "#registrace") document.getElementById("registrace")?.scrollIntoView({ block: "start" });
+  }, [urlId]);
   if (!co) return null;
   return (
     <div className="mt-6">
@@ -110,7 +116,7 @@ export function RegistrationCard({ companyId }: { companyId: string }) {
     </Field>
   );
   return (
-    <Card className="mt-6" data-testid="registration-card">
+    <Card className="mt-6 scroll-mt-4" id="registrace" data-testid="registration-card">
       <CardHeader
         title={t("rg.reg.title")}
         subtitle={t("rg.reg.sub")}

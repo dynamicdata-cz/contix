@@ -108,7 +108,7 @@ function TuningItem({ p, onChanged }: { p: TuningProposalDto; onChanged: () => v
             <div className="mt-1 flex flex-wrap items-center gap-1.5 font-medium">
               <AlertTriangle size={13} /> {t("soc.tune.protected", { n: s.protectedAlerts.length })}
               {s.protectedAlerts.map((a) => (
-                <Link key={a.id} to="/soc/$alertId" params={{ alertId: a.id }} className="underline">
+                <Link key={a.id} to="/soc/alerts/$alertId" params={{ alertId: a.id }} className="underline">
                   {a.title}
                 </Link>
               ))}

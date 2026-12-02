@@ -40,7 +40,7 @@ export function ActionList({ items, showAlert, onChanged }: { items: SocActionDt
               {showAlert && a.alertId && (
                 <>
                   {" · "}
-                  <Link to="/soc/$alertId" params={{ alertId: a.alertId }} className="text-brand-700 hover:underline">
+                  <Link to="/soc/alerts/$alertId" params={{ alertId: a.alertId }} className="text-brand-700 hover:underline">
                     {a.alertTitle}
                   </Link>
                 </>

@@ -113,7 +113,7 @@ function IocRow({ i, w, open, onToggle, onHunt, hunting, onRevoke, onAction }: {
           <div className="mt-0.5 text-xs text-slate-500">
             {i.note && `${i.note} · `}
             {i.sourceAlertId ? (
-              <Link to="/soc/$alertId" params={{ alertId: i.sourceAlertId }} className="text-brand-700 hover:underline">
+              <Link to="/soc/alerts/$alertId" params={{ alertId: i.sourceAlertId }} className="text-brand-700 hover:underline">
                 {i.sourceAlertTitle}
               </Link>
             ) : (

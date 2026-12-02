@@ -31,7 +31,7 @@ export function PhishingReportPage() {
               {t("phish.another")}
             </Button>
             {can("soc:read") && (
-              <Link to="/soc/$alertId" params={{ alertId: m.data.alertId }}>
+              <Link to="/soc/alerts/$alertId" params={{ alertId: m.data.alertId }}>
                 <Button variant="secondary">{t("phish.openAlert")}</Button>
               </Link>
             )}

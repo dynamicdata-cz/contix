@@ -307,7 +307,7 @@ export async function managementReport(
       `${extra.awareness.covered} / ${extra.awareness.total}`,
       extra.awareness.missing.length > 0 ? "warning" : "ok",
       extra.awareness.missing.length ? t("srv.rep.awarenessMissing", { list: extra.awareness.missing.map((x) => `${x})`).join(" ") }) : t("srv.rep.none"),
-      "/awareness?tab=topics",
+      "/awareness/topics",
     );
   if (extra.committee)
     k(

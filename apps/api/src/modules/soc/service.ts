@@ -257,7 +257,7 @@ export async function socSlaItems(db: Db, companyIds: string[], leadDays: number
     if (urgency === "later") return;
     out.push({ key: `soc_sla:${what}:${id}:${stage}`, kind: "soc_sla", title, detail: t(acked ? "srv.obl.socResolve" : "srv.obl.socAck"), companyId, due, urgency, link, ownerPositionId: null, ownerName: null, assigneeId });
   };
-  for (const a of alerts) push(a.id, "alert", a.title ?? a.description, a.companyId, alertSla(a, s, now)!, !!a.acknowledgedAt, a.assigneeId, `/soc/${a.id}`);
+  for (const a of alerts) push(a.id, "alert", a.title ?? a.description, a.companyId, alertSla(a, s, now)!, !!a.acknowledgedAt, a.assigneeId, `/soc/alerts/${a.id}`);
   for (const c of await caseDtos(db, cases, s, now)) {
     const row = cases.find((x) => x.id === c.id)!;
     push(c.id, "case", `${c.code} ${c.title}`, c.companyId, c.sla, !!row.acknowledgedAt, row.assigneeId, `/soc/cases/${c.id}`);

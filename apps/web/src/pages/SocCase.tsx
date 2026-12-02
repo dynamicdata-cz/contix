@@ -39,7 +39,7 @@ export function SocCasePage() {
 
   return (
     <>
-      <Link to="/soc" search={{ tab: "cases" } as never} className="mb-3 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand-700">
+      <Link to="/soc/{-$tab}" params={{ tab: "cases" }} className="mb-3 inline-flex items-center gap-1 text-sm text-slate-500 hover:text-brand-700">
         <ArrowLeft size={14} /> {t("soc.backCases")}
       </Link>
       <PageHeader
@@ -105,7 +105,7 @@ export function SocCasePage() {
                     <ExposureBadge e={a.exposure} />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <Link to="/soc/$alertId" params={{ alertId: a.id }} className="font-medium hover:text-brand-700">
+                    <Link to="/soc/alerts/$alertId" params={{ alertId: a.id }} className="font-medium hover:text-brand-700">
                       {a.title}
                     </Link>
                     <div className="mt-0.5 text-xs text-slate-500">

@@ -174,7 +174,7 @@ export function IncidentsPage() {
         subtitle={t("inc.14VyhlC4092025")}
         actions={
           can("incidents:report") && (
-            <Link to="/incidents/report">
+            <Link to="/incidents/new">
               <Button>
                 <Siren size={16} /> {t("inc.nahlasitUdalost")}
               </Button>

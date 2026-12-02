@@ -30,6 +30,7 @@ import {
 } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { usePathTab } from "@/lib/urlState";
 import { Download, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 
@@ -56,10 +57,7 @@ export function AwarenessPage() {
   const t = useT();
   const can = useCan();
   const group = useGroupView();
-  const [tab, setTab] = useState<"plan" | "log" | "certs" | "topics">(() => {
-    const q = new URLSearchParams(window.location.search).get("tab");
-    return q === "certs" || q === "topics" ? q : "plan";
-  });
+  const [tab, setTab] = usePathTab("/awareness", ["plan", "log", "certs", "topics"] as const, "plan");
   const list = useQuery({ queryKey: ["awareness"], queryFn: api.awareness.list });
   const year = new Date().getFullYear();
   const [from, setFrom] = useState(`${year}-01-01`);
