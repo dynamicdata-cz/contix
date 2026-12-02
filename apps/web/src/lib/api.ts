@@ -585,6 +585,7 @@ import type {
   AnnexTopicsDto,
   EvidenceRowDto,
   ConsultantClientDto,
+  CraSelfMonitorDto,
   ConsultantHistoryPoint,
   ConsultantClientInput,
   ConsultantPushDto,
@@ -1181,6 +1182,8 @@ export const api = {
     harborSync: (id: string, replaceSbom = false) => post<HarborState & { gone: number; sbomImported: boolean }>(`/cra/${id}/harbor`, { replaceSbom }),
     acceptSuggestions: (id: string, findingIds?: string[]) => post<{ accepted: number }>(`/cra/${id}/vex/suggestions`, { findingIds }),
     osv: () => request<OsvStatusDto>("/cra/osv"),
+    selfMonitor: () => request<CraSelfMonitorDto>("/cra/self-monitor"),
+    setSelfMonitor: (enabled: boolean, refresh = false) => put<CraSelfMonitorDto>("/cra/self-monitor", { enabled, refresh }),
     saveOsv: (data: { ecosystems: string[]; autoRefresh: boolean; baseUrl: string }) => put<OsvStatusDto>("/cra/osv", data),
     refreshOsv: () => post<{ started: boolean; status: OsvStatusDto }>("/cra/osv/refresh"),
     uploadOsv: (file: File) => {

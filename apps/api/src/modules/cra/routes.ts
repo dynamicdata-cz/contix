@@ -76,6 +76,7 @@ import { removeSbomSource, saveSbomSource, sbomSourceDto, syncSbomSource } from 
 import type { Config } from "../../config";
 import { componentRefOf, getOsvSettings, matchProducts, osvRecordsFromUpload, osvStatus, startOsvRefresh, storeOsvRecords, storeOsvSettings } from "./osv";
 import { syncSbomAlerts } from "./sbomAlerts";
+import { ensureSelfProduct, onProductDeleted, selfMonitorDto, setSelfMonitor } from "./selfSbom";
 import { tFor, translatorFor } from "../i18n/service";
 import { docxResponse, htmlToDocx } from "../documents/docx";
 import { renderCraDocument } from "./documents";
@@ -246,6 +247,7 @@ export function craRoutes(db: Db, deps: { fetchImpl?: FetchLike; config?: Config
         cvdPolicyUrl: p.cvdPolicyUrl,
         manufacturerName: p.manufacturerName,
         cpe: p.cpe,
+        monitorOnly: p.monitorOnly,
         harborRef: p.harborRef ?? null,
         harborState: p.harborState ?? {},
         sbomSource: sbomSourceDto(p),
@@ -276,6 +278,7 @@ export function craRoutes(db: Db, deps: { fetchImpl?: FetchLike; config?: Config
           kevVulns: vulns.filter((f) => f.productId === p.id && f.kev).length,
           supplyOpen: supplyChecksOpen(supplyChecks),
           vulnSource: componentCount > 0 || !!p.cpe || advisoryCount > 0,
+          monitorOnly: p.monitorOnly,
         }),
         supplyChecks,
         files: files.filter((f) => !f.checkKey),
@@ -462,6 +465,15 @@ export function craRoutes(db: Db, deps: { fetchImpl?: FetchLike; config?: Config
 
       /* ---------- offline databáze OSV ---------- */
       .get("/osv", requirePerm("cra:read"), async (c) => c.json(await osvStatus(db)))
+      /** CONTIX hlídá vlastní SBOM (v1.133, ADR-222). */
+      .get("/self-monitor", requirePerm("cra:read"), async (c) => c.json(await selfMonitorDto(db)))
+      .put("/self-monitor", requirePerm("admin:settings"), zValidator("json", z.object({ enabled: z.boolean(), refresh: z.boolean().optional() })), async (c) => {
+        const { enabled, refresh } = c.req.valid("json");
+        if (enabled && refresh) await ensureSelfProduct(db, { force: true });
+        else await setSelfMonitor(db, enabled);
+        await audit(db, { c, user: currentUser(c), action: "cra.self_monitor_updated", entityType: "settings", details: { enabled, refresh: !!refresh } });
+        return c.json(await selfMonitorDto(db));
+      })
       .put("/osv", requirePerm("cra:write"), zValidator("json", OsvSettingsInput), async (c) => {
         await storeOsvSettings(db, c.req.valid("json"));
         await audit(db, { c, user: currentUser(c), action: "cra.osv_settings_updated", details: c.req.valid("json") });
@@ -626,6 +638,7 @@ export function craRoutes(db: Db, deps: { fetchImpl?: FetchLike; config?: Config
         const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(craReports).where(eq(craReports.productId, cur.id));
         if (r!.n > 0) throw new HTTPException(409, { message: "Produkt s hlášeními nelze smazat – označte ho jako stažený z trhu." });
         await db.delete(craProducts).where(eq(craProducts.id, cur.id));
+        await onProductDeleted(db, cur.id);
         await audit(db, { c, user: currentUser(c), action: "cra.product_deleted", entityType: "cra_product", entityId: cur.id, details: { name: cur.name } });
         return c.json({ ok: true });
       })

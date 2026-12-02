@@ -2088,6 +2088,17 @@ test("CRA: nastavení Harboru a obraz produktu (v1.107)", async () => {
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("CRA: CONTIX hlídá vlastní komponenty (v1.133)", async () => {
+  await page.goto("/cra?tab=osv");
+  const card = page.getByTestId("cra-self-monitor");
+  await expect(card).toContainText("CONTIX hlídá vlastní komponenty");
+  await card.getByRole("button", { name: "Obnovit SBOM" }).click();
+  await expect(card.getByRole("link", { name: "Otevřít produkt CONTIX" })).toBeVisible();
+  await card.getByRole("link", { name: "Otevřít produkt CONTIX" }).click();
+  await expect(page.getByRole("heading", { name: /^CONTIX/, level: 1 })).toBeVisible();
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("CRA: zdroj SBOM z adresy (v1.130)", async () => {
   await page.goto("/cra");
   const headers = { origin: new URL(page.url()).origin };

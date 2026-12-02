@@ -597,6 +597,8 @@ export function startNotificationScheduler(db: Db, config: Config, intervalMs = 
           .catch((e) => console.error("Žádosti o přístup:", (e as Error).message));
       // souhrn pro konzultanta jednou denně (v1.124, ADR-215) – na pozadí, jen když je zapnuté
       void import("../consultant/routes").then((m) => m.maybePushConsultant(db, config)).catch((e) => console.error("Souhrn konzultantovi:", (e as Error).message));
+      // CONTIX hlídá vlastní SBOM (v1.133): nová verze → obnovit produkt CONTIX a spárovat (levné, když se nic nezměnilo)
+      void import("../cra/selfSbom").then((m) => m.ensureSelfProduct(db)).catch((e) => console.error("SBOM CONTIXu:", (e as Error).message));
       // upozornění konzultanta na klienty bez souhrnu nebo s povinnostmi po termínu (v1.130)
       void import("../consultant/routes").then((m) => m.checkConsultantAlerts(db, config)).catch((e) => console.error("Upozornění konzultanta:", (e as Error).message));
       // konektor DefectDojo (ADR-097) – jen čtení, podle intervalu, na pozadí

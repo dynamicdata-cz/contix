@@ -404,8 +404,11 @@ export function craProductGaps(p: {
   supplyOpen?: number;
   /** Je odkud brát zranitelnosti: SBOM, CPE nebo oznámení výrobce (CSAF). */
   vulnSource?: boolean;
+  /** Jen sledování zranitelností (v1.133): mezery jen ke zranitelnostem. */
+  monitorOnly?: boolean;
 }): CraGap[] {
   if (p.status === "withdrawn") return p.overdueReports ? ["reports_overdue"] : [];
+  if (p.monitorOnly) return [...(p.openVulns ? (["vulns_open"] as CraGap[]) : []), ...(p.kevVulns ? (["vulns_kev"] as CraGap[]) : [])];
   const g: CraGap[] = [];
   const mf = p.role === "manufacturer";
   const ending = !!p.supportUntil && p.status === "on_market" && (new Date(p.supportUntil).getTime() - new Date(p.today).getTime()) / 86400_000 < 180;
@@ -547,9 +550,23 @@ export interface CraReportDto {
   deadlines: CraDeadline[];
   updatedAt: string;
 }
+/** CONTIX hlídá vlastní SBOM (v1.133). */
+export interface CraSelfMonitorDto {
+  enabled: boolean;
+  productId: string | null;
+  version: string | null;
+  lastAt: string | null;
+  components: number;
+  error: string | null;
+  /** Databáze OSV stahuje ekosystém npm (bez něj se komponenty CONTIXu nemají s čím párovat). */
+  osvNpm: boolean;
+}
+
 export interface CraProductDto {
   id: string;
   companyId: string;
+  /** Jen sledování zranitelností (vlastní software CONTIX, v1.133) – bez povinností podle CRA. */
+  monitorOnly: boolean;
   code: string | null;
   name: string;
   version: string | null;

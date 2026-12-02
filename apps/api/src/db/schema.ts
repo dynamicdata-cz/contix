@@ -3841,6 +3841,8 @@ export const craProducts = pgTable(
     /** Zdroj SBOM z adresy (v1.130, ADR-220): adresa, token jen šifrovaně, ověřování TLS / vlastní CA; stav stažení. */
     sbomSource: jsonb("sbom_source").$type<SbomSourceStored>(),
     sbomSourceState: jsonb("sbom_source_state").$type<SbomSourceState>().notNull().default({}),
+    /** Jen sledování zranitelností (v1.133): vlastní software CONTIX – bez povinností podle CRA. */
+    monitorOnly: boolean("monitor_only").notNull().default(false),
     ...timestamps,
   },
   (t) => [index("cra_products_company_idx").on(t.companyId)],

@@ -1,0 +1,1 @@
+ALTER TABLE "cra_products" ADD COLUMN "monitor_only" boolean DEFAULT false NOT NULL;

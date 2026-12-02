@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.133.0
+
+CONTIX hlídá sám sebe.
+
+- V kořenové společnosti se automaticky založí produkt **CONTIX** (označený „Jen sledování zranitelností“ – bez povinností podle CRA) se **SBOM aktuální verze** sestaveným z bun.lock. Po každé aktualizaci CONTIXu se SBOM obnoví a znovu spáruje se zranitelnostmi.
+- Nová zranitelnost komponenty CONTIXu se ohlásí jako **alert v SOC** (v1.132); u aktivně zneužívané nevzniká hlášení CRA, jen alert.
+- **CRA → Databáze OSV → CONTIX hlídá vlastní komponenty**: stav, Obnovit SBOM, Vypnout / Zapnout (správce). Smazání produktu CONTIX sledování vypne. Pokud databáze OSV nestahuje ekosystém npm, karta na to upozorní.
+
 ## 1.132.0
 
 Alert z kontroly SBOM.

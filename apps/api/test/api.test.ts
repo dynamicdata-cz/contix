@@ -12693,6 +12693,34 @@ describe.skipIf(!url)("API (integrace)", () => {
     await db.execute(sql`delete from vuln_intel where cve_id = 'CVE-2099-0101'`);
   });
 
+  test("CONTIX hlídá vlastní SBOM (v1.133): produkt CONTIX, obnova jen při nové verzi, smazání vypne", async () => {
+    const { ensureSelfProduct } = await import("../src/modules/cra/selfSbom");
+    const { ROOT_COMPANY_ID } = await import("@contix/shared");
+    const s0 = (await admin.json("/api/cra/self-monitor")).body;
+    expect([s0.enabled, s0.productId]).toEqual([true, null]);
+    const s1 = (await admin.json("/api/cra/self-monitor", { method: "PUT", json: { enabled: true, refresh: true } })).body;
+    expect([s1.enabled, s1.version, s1.components > 10, s1.error]).toEqual([true, CONTIX_VERSION, true, null]);
+    const p = (await admin.json(`/api/cra/${s1.productId}`)).body;
+    expect([p.name, p.code, p.monitorOnly, p.role, p.companyId, p.componentCount > 10]).toEqual(["CONTIX", "CONTIX", true, "distributor", ROOT_COMPANY_ID, true]);
+    expect(p.gaps.filter((g: string) => !g.startsWith("vulns_"))).toEqual([]);
+    expect(((await admin.json(`/api/cra/${p.id}/components`)).body as any[]).some((c) => c.name === "hono")).toBe(true);
+    // bez nové verze se nic nemění, druhý produkt nevznikne
+    expect(await ensureSelfProduct(db)).toBe(p.id);
+    expect((await db.select().from(schema.craProducts).where(eq(schema.craProducts.code, "CONTIX"))).length).toBe(1);
+    // nová verze (simulace: produkt má starou) → SBOM a verze se obnoví
+    await db.update(schema.craProducts).set({ version: "0.0.1" }).where(eq(schema.craProducts.id, p.id));
+    await ensureSelfProduct(db);
+    expect((await admin.json(`/api/cra/${p.id}`)).body.version).toBe(CONTIX_VERSION);
+    // auditor sledování nevypne
+    const auditor = browser();
+    await auditor.login("audit@test.cz", "Auditor-Heslo-2026!");
+    expect((await auditor.json("/api/cra/self-monitor", { method: "PUT", json: { enabled: false } })).status).toBe(403);
+    // smazání produktu = vypnutí (plánovač ho znovu nezaloží)
+    expect((await admin.req(`/api/cra/${p.id}`, { method: "DELETE" })).status).toBe(200);
+    expect((await admin.json("/api/cra/self-monitor")).body).toMatchObject({ enabled: false, productId: null });
+    expect(await ensureSelfProduct(db)).toBe(null);
+  });
+
   test("revize: žádná odpověď API ani auditní záznam neobsahuje hash hesla, tajemství ani hash tokenu", async () => {
     expect(secretLeaks).toEqual([]);
     const rows = await db.execute(sql`select action, details::text as d from audit_log where details::text ~ '(passwordHash|tokenHash|[a-zA-Z]+Enc|_enc)"\s*:\s*"'`);

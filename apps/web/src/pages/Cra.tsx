@@ -142,7 +142,7 @@ export function CraPage() {
                         </Link>
                         <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                           <Badge tone={statusTone[p.status]}>{t.lbl(CRA_LABELS.status[p.status])}</Badge>
-                          {t.lbl(CRA_LABELS.role[p.role])}
+                          {p.monitorOnly ? <Badge tone="blue">{t("cra.self.badge")}</Badge> : t.lbl(CRA_LABELS.role[p.role])}
                           {p.gaps.length > 0 && <span className="text-amber-800">{t("cra.gapsN", { n: p.gaps.length })}</span>}
                         </div>
                         {group && <CompanyCell id={p.companyId} />}
@@ -167,9 +167,58 @@ export function CraPage() {
       ) : tab === "advisories" ? (
         <AdvisoriesTab />
       ) : (
-        <OsvCard />
+        <>
+          <SelfMonitorCard />
+          <OsvCard />
+        </>
       )}
     </>
+  );
+}
+
+/** CONTIX hlídá vlastní SBOM (v1.133, ADR-222). */
+function SelfMonitorCard() {
+  const t = useT();
+  const can = useCan();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["cra", "self-monitor"], queryFn: api.cra.selfMonitor });
+  const m = useMutation({
+    mutationFn: (v: { enabled: boolean; refresh?: boolean }) => api.cra.setSelfMonitor(v.enabled, v.refresh),
+    onSuccess: () => (qc.invalidateQueries({ queryKey: ["cra"] }), qc.invalidateQueries({ queryKey: ["cra", "self-monitor"] })),
+  });
+  const d = q.data;
+  if (!d) return null;
+  return (
+    <Card className="mb-4 overflow-hidden" data-testid="cra-self-monitor">
+      <CardHeader
+        title={t("cra.self.title")}
+        subtitle={d.enabled ? (d.productId ? t("cra.self.on", { v: d.version ?? "—", n: d.components }) : t("cra.self.pending")) : t("cra.self.off")}
+        action={
+          can("admin:settings") && (
+            <div className="flex gap-2">
+              {d.enabled && (
+                <Button variant="secondary" disabled={m.isPending} onClick={() => m.mutate({ enabled: true, refresh: true })}>
+                  {t("cra.self.refresh")}
+                </Button>
+              )}
+              <Button variant="secondary" disabled={m.isPending} onClick={() => m.mutate({ enabled: !d.enabled })} data-testid="cra-self-toggle">
+                {d.enabled ? t("cra.self.disable") : t("cra.self.enable")}
+              </Button>
+            </div>
+          )
+        }
+      />
+      <ErrorBox error={m.error} />
+      <div className="space-y-1 px-5 py-3 text-sm text-slate-700">
+        {d.productId && (
+          <Link to="/cra/$productId" params={{ productId: d.productId }} className="text-brand-700 hover:underline">
+            {t("cra.self.open")}
+          </Link>
+        )}
+        {d.error && <p className="text-red-700">{d.error}</p>}
+        {d.enabled && !d.osvNpm && <p className="text-amber-800">{t("cra.self.noNpm")}</p>}
+      </div>
+    </Card>
   );
 }
 

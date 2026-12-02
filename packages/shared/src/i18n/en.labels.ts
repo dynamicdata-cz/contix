@@ -3035,4 +3035,6 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Kontrola SBOM": "SBOM check",
   "lbl:Zranitelnost už produkt neovlivňuje (SBOM / VEX).": "The vulnerability no longer affects the product (SBOM / VEX).",
   "lbl:Nová zranitelnost v komponentě produktu (kontrola SBOM) vytvoří alert v SOC; u aktivně zneužívané se rovnou založí hlášení podle CRA.": "A new vulnerability in a product component (SBOM check) creates a SOC alert; for an actively exploited one a CRA report is created right away.",
+  "lbl:bun.lock nenalezen – SBOM CONTIXu nelze sestavit": "bun.lock not found – the CONTIX SBOM cannot be built",
+  "lbl:CONTIX hlídá zranitelnosti vlastních komponent: po každé aktualizaci si obnoví svůj SBOM a nové zranitelnosti ohlásí jako alert v SOC.": "CONTIX monitors vulnerabilities in its own components: after each update it refreshes its SBOM and reports new vulnerabilities as a SOC alert.",
 };
