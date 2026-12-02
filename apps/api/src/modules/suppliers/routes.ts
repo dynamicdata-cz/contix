@@ -1,5 +1,6 @@
 import { withBrandHtml } from "../documents/render";
 import {
+  WombatSourceInput,
   CLAUSE_LABELS,
   CLAUSE_SETS,
   ContractInput,
@@ -27,6 +28,9 @@ import { assertScope, inScope, riskPolicies, scopeOf, settingsFor, targetCompany
 import type { Db } from "../../db/client";
 import { tFor } from "../i18n/service";
 import { qualificationOf } from "./qualification";
+import { ackWombatManifest, removeWombatSource, saveWombatSource, syncWombat, wombatDto } from "./wombat";
+import type { Config } from "../../config";
+import type { FetchLike } from "../discovery/connectors/wazuh";
 import { assets, orgUnits, processes, risks, supplierAssets, supplierContracts, supplierProcesses, supplierRisks, suppliers } from "../../db/schema";
 
 type Ctx = Context<AppEnv>;
@@ -124,7 +128,7 @@ export async function loadSuppliers(db: Db, where?: ReturnType<typeof and>): Pro
 
 
 /** Evidence dodavatelů a smluv – § 9 vyhl. č. 409/2025 Sb., § 3 odst. 5 vyhl. č. 410/2025 Sb. */
-export function supplierRoutes(db: Db) {
+export function supplierRoutes(db: Db, deps: { config?: Config; fetchImpl?: FetchLike } = {}) {
   const list = (where?: ReturnType<typeof and>) => loadSuppliers(db, where);
 
   async function detail(c: Ctx, id: string): Promise<SupplierDetail> {
@@ -151,6 +155,7 @@ export function supplierRoutes(db: Db) {
       reviewIntervalMonths: s.reviewIntervalMonths,
       notes: s.notes,
       dora: s.dora ?? {},
+      wombat: wombatDto(s),
       contracts: _contracts,
       assets: as,
       processes: ps,
@@ -183,6 +188,12 @@ export function supplierRoutes(db: Db) {
     assertScope(c, r?.companyId, "Dodavatel nenalezen");
     return { companyId: r!.companyId };
   }
+  /** Dodavatel v rozsahu uživatele, s plným řádkem (pro úpravy napojení). */
+  async function editableRow(c: Ctx, id: string) {
+    const [r] = await db.select().from(suppliers).where(eq(suppliers.id, id));
+    assertScope(c, r?.companyId, "Dodavatel nenalezen");
+    return r!;
+  }
   const assertUnitOf = (unitId: string | null | undefined, companyId: string) => assertUnitInCompany(db, unitId, companyId, "Útvar nepatří do společnosti dodavatele");
 
   function cleanClauses(set: ClauseSet, clauses: Record<string, string>) {
@@ -213,6 +224,43 @@ export function supplierRoutes(db: Db) {
         return c.json(await detail(c, s!.id), 201);
       })
       .get("/:id", requirePerm("suppliers:read"), async (c) => c.json(await detail(c, c.req.param("id"))))
+      /* ---------- důkazy přístupů z Wombatu (v1.140, ADR-230) ---------- */
+      .put("/:id/wombat", requirePerm("suppliers:write"), zValidator("json", WombatSourceInput), async (c) => {
+        const s = await editableRow(c, c.req.param("id"));
+        if (!deps.config) throw new HTTPException(500, { message: "Chybí konfigurace" });
+        const v = c.req.valid("json");
+        await saveWombatSource(db, deps.config, s, v);
+        await audit(db, { c, user: currentUser(c), action: "supplier.wombat_saved", entityType: "supplier", entityId: s.id, details: { url: v.url, verifyTls: v.verifyTls, autoSync: v.autoSync, days: v.days, tokenChanged: v.token !== undefined, caChanged: v.caPem !== undefined } });
+        return c.json(await detail(c, s.id));
+      })
+      .delete("/:id/wombat", requirePerm("suppliers:write"), async (c) => {
+        const s = await editableRow(c, c.req.param("id"));
+        await removeWombatSource(db, s);
+        await audit(db, { c, user: currentUser(c), action: "supplier.wombat_removed", entityType: "supplier", entityId: s.id });
+        return c.json(await detail(c, s.id));
+      })
+      .post("/:id/wombat/sync", requirePerm("suppliers:write"), async (c) => {
+        const s = await editableRow(c, c.req.param("id"));
+        if (!deps.config) throw new HTTPException(500, { message: "Chybí konfigurace" });
+        try {
+          const r = await syncWombat(db, deps.config, s.id, deps.fetchImpl, new Date(), currentUser(c).id);
+          await audit(db, { c, user: currentUser(c), action: "supplier.wombat_synced", entityType: "supplier", entityId: s.id, details: { created: r.created, checks: r.checks, manifestChanged: r.manifestChanged, undocumented: r.undocumented } });
+          return c.json({ ...r, supplier: await detail(c, s.id) });
+        } catch (e) {
+          throw new HTTPException(502, { message: (e as Error).message });
+        }
+      })
+      /** Otisk manifestu odpovídá příloze smlouvy – upozornění zmizí. */
+      .post("/:id/wombat/ack-manifest", requirePerm("suppliers:write"), async (c) => {
+        const s = await editableRow(c, c.req.param("id"));
+        try {
+          await ackWombatManifest(db, s, currentUser(c).displayName);
+        } catch (e) {
+          throw new HTTPException(400, { message: (e as Error).message });
+        }
+        await audit(db, { c, user: currentUser(c), action: "supplier.wombat_manifest_ack", entityType: "supplier", entityId: s.id, details: { otisk: s.wombatState?.manifest?.otisk } });
+        return c.json(await detail(c, s.id));
+      })
       .patch("/:id", requirePerm("suppliers:write"), zValidator("json", SupplierPatch), async (c) => {
         const id = c.req.param("id");
         const own = await owned(c, id);

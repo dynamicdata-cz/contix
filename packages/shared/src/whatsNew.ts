@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.140.0",
+    items: [{ text: "Napojení na Wombat: CONTIX si u dodavatele denně stahuje důkazy o jeho přístupech a připojí je ke kontrolám vyhl. 410 a ISO 27001.", link: "/suppliers" }],
+  },
+  {
     version: "1.139.0",
     items: [{ text: "Záložky v SOC, Identitách, Povědomí a Trust Center mají vlastní adresu – odkaz na ně jde uložit a poslat. Staré odkazy fungují dál.", link: "/soc/cases" }],
   },

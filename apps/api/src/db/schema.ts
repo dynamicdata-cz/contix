@@ -4,6 +4,7 @@ import {
   type ConsultantHistoryPoint,
   type HarborState,
   type SbomSourceState,
+  type WombatState,
   type SupplierCertRequirement,
   type QuestionnaireStaffCert,
   type NetScanSummary,
@@ -1875,8 +1876,20 @@ export const suppliers = pgTable("suppliers", {
   dora: jsonb("dora").$type<Partial<DoraProvider>>().notNull().default({}),
   /** Útvar odpovědný za vztah s dodavatelem (v1.80, ADR-173). */
   ownerUnitId: uuid("owner_unit_id").references(() => orgUnits.id, { onDelete: "set null" }),
+  /** Důkazy přístupů z Wombatu (v1.140, ADR-230): adresa a token (jen šifrovaně), stav posledního stažení. */
+  wombatSource: jsonb("wombat_source").$type<WombatSourceStored>(),
+  wombatState: jsonb("wombat_state").$type<WombatState>().notNull().default({}),
   ...timestamps,
 });
+
+export interface WombatSourceStored {
+  url: string;
+  tokenEnc: string | null;
+  verifyTls: boolean;
+  caPem: string | null;
+  autoSync: boolean;
+  days: number;
+}
 
 export const supplierContracts = pgTable("supplier_contracts", {
   id: uuid("id").primaryKey().defaultRandom(),

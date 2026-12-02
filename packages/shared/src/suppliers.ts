@@ -206,6 +206,8 @@ export interface SupplierListItem {
 }
 
 export interface SupplierDetail extends SupplierListItem {
+  /** Důkazy přístupů z Wombatu (v1.140, ADR-230). */
+  wombat: import("./wombat").WombatSourceDto | null;
   address: string | null;
   contactName: string | null;
   contactEmail: string | null;

@@ -122,3 +122,4 @@ export * from "./evidenceMap";
 export * from "./consultant";
 export * from "./whatsNew";
 export * from "./maturity";
+export * from "./wombat";

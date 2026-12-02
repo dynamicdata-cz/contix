@@ -219,7 +219,7 @@ export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams
     .route("/trust/questionnaires", trustQuestionnaireRoutes(db))
     .route("/trust/library", answerLibraryRoutes(db))
     .route("/trust/center", trustCenterRoutes({ db, config, mailer: deps.mailer }))
-    .route("/suppliers", supplierRoutes(db))
+    .route("/suppliers", supplierRoutes(db, { config, fetchImpl: deps.fetchImpl }))
     .route("/suppliers", questionnaireRoutes(deps))
     .route("/ares", aresRoutes(deps))
     .route("/trends", trendRoutes(db))

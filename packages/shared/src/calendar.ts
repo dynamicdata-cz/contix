@@ -41,6 +41,7 @@ const BASIS: Partial<Record<CalendarKind, DeadlineBasis>> = {
   supplier_report: "measures",
   supplier_questionnaire: "measures",
   supplier_qualification: "measures",
+  supplier_access: "measures",
   restore_test: "measures",
   processing_review: "gdpr",
   ai_review: "aiact",

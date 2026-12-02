@@ -2,6 +2,16 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.140.0
+
+Napojení na Wombat – důkazy přístupů dodavatele.
+
+- U dodavatele je nová záložka **Důkazy přístupů**: zadáte adresu Wombatu dodavatele a token `wcx_…` (dodavatel ho vystaví ve Wombatu u vaší organizace). Token se ukládá šifrovaně.
+- CONTIX si přehled přístupů stahuje **jednou denně** a na tlačítko **Stáhnout teď** – relace, technici, hodiny, připojení, soubory, rotace hesel, ověření stopy a stav kontrol.
+- Při změně se uloží **důkaz** (souhrn + celá odpověď jako soubor s otiskem SHA-256) a připojí se k požadavkům vyhl. 410/2025 (§ 3 odst. 5, § 7, § 8, § 9, § 11) a ISO/IEC 27001 (A.5.19–A.5.22, A.8.2) i k opatřením, která je pokrývají – jen u kontrol *doloženo* a *částečně*.
+- **Moje práce** upozorní na nový nebo změněný otisk manifestu (= nová příloha smlouvy, potvrdíte, že odpovídá), na kontroly *nedoloženo* a na nefunkční napojení.
+- Stav kontroly z Wombatu je podklad, ne konečné hodnocení dodavatele.
+
 ## 1.139.1
 
 - Oprava testu identit pro novou adresu záložky (`/identity/findings`) – CI hlásila chybu, aplikace se nemění.

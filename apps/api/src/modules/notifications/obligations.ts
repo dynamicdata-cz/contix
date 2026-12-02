@@ -23,6 +23,7 @@ import { infoFeedItems, infoItemReviews, accessReviewItems, accessReviews, legal
 import { certDtos } from "../awareness/certificates";
 import { loadAudits, loadFindings } from "../audits/routes";
 import { cycleStatus } from "../cycles/routes";
+import { wombatObligationItems } from "../suppliers/wombat";
 import { loadCourses } from "../awareness/routes";
 import { loadIncidents } from "../incidents/routes";
 import { loadChanges, reviewStatus } from "../isms/routes";
@@ -81,7 +82,7 @@ export function kindsForModules(enabled: string[]): Set<ObligationKind> {
   if (m.has("policies")) k.add("policy_review").add("doc_approval").add("doc_retention");
   if (m.has("continuity")) k.add("plan_test").add("exercise");
   if (m.has("assets")) k.add("cert_expiry").add("premise_revision");
-  if (m.has("suppliers")) k.add("contract").add("supplier_questionnaire").add("supplier_report").add("supplier_qualification");
+  if (m.has("suppliers")) k.add("contract").add("supplier_questionnaire").add("supplier_report").add("supplier_qualification").add("supplier_access");
   if (m.has("risks") || m.has("continuity")) k.add("assessment_cycle");
   if (m.has("controls")) k.add("control_test").add("evidence_expiry");
   if (m.has("awareness")) k.add("person_cert").add("awareness_topics");
@@ -596,6 +597,20 @@ export async function collectObligations(db: Db, o: CollectOptions): Promise<Obl
         ...owner(null),
       });
   }
+
+  // důkazy přístupů dodavatele z Wombatu (v1.140, ADR-230): nový manifest k ověření, kontroly „nedoloženo“, chyba napojení
+  if (want("supplier_access"))
+    for (const x of await wombatObligationItems(db, ids))
+      push({
+        key: x.key,
+        kind: "supplier_access",
+        title: x.name,
+        detail: x.kind === "manifest" ? t("srv.obl.wombatManifest") : x.kind === "undocumented" ? t("srv.obl.wombatUndocumented", { ids: (x.ids ?? []).join(", ") }) : t("srv.obl.wombatError", { error: x.error ?? "" }),
+        companyId: x.companyId,
+        due: x.due,
+        link: `/suppliers/${x.supplierId}?tab=access`,
+        ...owner(null),
+      });
 
   // lhůty SOC (ADR-047) – převzetí a vyřešení otevřených alertů a případů
   if (want("vuln_remediation"))

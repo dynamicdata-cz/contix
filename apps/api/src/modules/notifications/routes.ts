@@ -60,6 +60,7 @@ export function notificationRoutes(deps: { db: Db; config: Config; mailer?: Mail
           person_cert: "awareness:read",
           premise_revision: "assets:read",
           supplier_qualification: "suppliers:read",
+          supplier_access: "suppliers:read",
           committee_meeting: "isms:read",
           rule_review: "soc:read",
           key_rotation: "assets:read",

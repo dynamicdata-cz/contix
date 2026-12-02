@@ -611,6 +611,8 @@ export function startNotificationScheduler(db: Db, config: Config, intervalMs = 
       if (((await getSettings(db)).enabledModules as string[]).includes("cra")) void autoHarborSync(db, config).catch((e) => console.error("Harbor:", (e as Error).message));
       // SBOM produktů stahovaný z adresy (v1.130, ADR-220) – jednou denně, na pozadí
       if (((await getSettings(db)).enabledModules as string[]).includes("cra")) void autoSbomSourceSync(db, config).catch((e) => console.error("Zdroj SBOM:", (e as Error).message));
+      // důkazy přístupů dodavatelů z Wombatu jednou denně (v1.140, ADR-230)
+      if (((await getSettings(db)).enabledModules as string[]).includes("suppliers")) void import("../suppliers/wombat").then((m) => m.autoWombatSync(db, config)).catch((e) => console.error("Wombat:", (e as Error).message));
       // automatická synchronizace aktiv a zranitelností z Wazuhu (běží na pozadí, nečeká se na ni)
       await autoWazuhSync(db, config).catch((e) => {
         error = `Wazuh synchronizace: ${(e as Error).message}`;

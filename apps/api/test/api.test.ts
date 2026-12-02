@@ -12153,6 +12153,119 @@ describe.skipIf(!url)("API (integrace)", () => {
     await admin.json("/api/cra/harbor", { method: "PUT", json: { url: "", username: "", password: "", verifyTls: true, autoSyncHours: 24 } });
   });
 
+  test("Wombat (v1.140): důkazy přístupů dodavatele – token šifrovaně, důkaz jen při změně, mapování kontrol, manifest, Moje práce", async () => {
+    const CO = (await admin.json("/api/companies", { method: "POST", json: { name: "Wombat zákazník s.r.o.", ico: "27074358" } })).body.id as string;
+    const H = { [COMPANY_HEADER]: CO };
+    const sup = (await admin.json("/api/suppliers", { method: "POST", headers: H, json: { name: "IT servis Kostička s.r.o.", significant: true } })).body;
+    expect(sup.wombat ?? null).toBeNull();
+    const ctl = (await admin.json("/api/controls", { method: "POST", headers: H, json: { name: "Řízení vzdáleného přístupu dodavatelů", status: "implemented", requirementIds: ["cz410:8/4/a", "iso27001:A.5.19"] } })).body;
+    const ctl2 = (await admin.json("/api/controls", { method: "POST", headers: H, json: { name: "Záznamy činností", status: "implemented", requirementIds: ["cz410:11/d"] } })).body;
+    // validace a uložení – token se nevrací
+    expect((await admin.json(`/api/suppliers/${sup.id}/wombat`, { method: "PUT", headers: H, json: { url: "ftp://x" } })).status).toBe(400);
+    expect((await admin.json(`/api/suppliers/${sup.id}/wombat`, { method: "PUT", headers: H, json: { url: "https://w.test", days: 500 } })).status).toBe(400);
+    const save = await admin.json(`/api/suppliers/${sup.id}/wombat`, { method: "PUT", headers: H, json: { url: "https://w.test/", token: "wcx_tajny-token", days: 30 } });
+    expect(save.status).toBe(200);
+    expect(save.body.wombat).toMatchObject({ url: "https://w.test", hasToken: true, verifyTls: true, autoSync: true, days: 30, manifestPending: false, undocumented: [] });
+    expect(JSON.stringify(save.body)).not.toContain("tajny");
+    const au = browser();
+    await au.login("audit@test.cz", "Auditor-Heslo-2026!");
+    expect((await au.json(`/api/suppliers/${sup.id}/wombat/sync`, { method: "POST", headers: H })).status).toBe(403);
+    // náhradní Wombat
+    let otisk = "a".repeat(64);
+    let stav410_11 = "doloženo";
+    let odpoved: "ok" | "401" | "302" | "jiny" = "ok";
+    const calls: { url: string; auth: string | null; redirect: unknown }[] = [];
+    const fake = (async (url: string, init?: RequestInit) => {
+      calls.push({ url, auth: (init?.headers as Record<string, string>)?.authorization ?? null, redirect: init?.redirect });
+      if (odpoved === "401") return new Response("no", { status: 401 });
+      if (odpoved === "302") return new Response(null, { status: 302, headers: { location: "https://jinam.test/" } });
+      if (odpoved === "jiny") return Response.json({ format: "wombat-contix-v2" });
+      return Response.json({
+        format: "wombat-contix-v1",
+        zdroj: { produkt: "Wombat", verze: "0.16.0", url: "https://w.test" },
+        dodavatel: { nazev: "IT servis Kostička" },
+        zakaznik: { nazev: "Wombat zákazník", slug: "zakaznik-a", ico: "27074358" },
+        obdobi: { od: "2026-11-02", do: "2026-12-01" },
+        vygenerovano: new Date().toISOString(),
+        manifest: { verze: "3", otisk, platnostOd: "2026-01-01", platnostDo: "2026-12-31", schvaleni: { jmeno: "Jan Novák", email: "jan@example.cz", cas: "2026-01-02T10:00:00Z" } },
+        souhrn: { relaci: 12, zahajeno: 11, zamitnuto: 1, technici: ["T1", "T2"], hodinCelkem: 9.5, pripojeni: 20, pripojeniUlozenymUctem: 15, zaznamu: 30, zaznamuSifrovanych: 30, soubory: { nahrano: 2, stazeno: 1, odmitnuto: 0 }, blokovanoPaketu: 4, rotaceHesel: { provedeno: 3, selhalo: 0 }, stopa: { kosticek: 12, overeno: 12, neplatnych: 0 } },
+        kontroly: [
+          { id: "410-8-4", ramec: "Vyhláška 410/2025", odkaz: "§ 8 odst. 4", nazev: "Vzdálený přístup", stav: "doloženo", dukazy: [{ relace: "r1" }] },
+          { id: "iso-5-19", ramec: "ISO/IEC 27001:2022", odkaz: "A.5.19", nazev: "Dodavatelé", stav: "částečně", dukazy: [] },
+          { id: "410-11-d", ramec: "Vyhláška 410/2025", odkaz: "§ 11 písm. d)", nazev: "Záznamy", stav: stav410_11, dukazy: [] },
+          { id: "410-99", ramec: "?", odkaz: "?", nazev: "Budoucí kontrola", stav: "netýká se", dukazy: [] },
+        ],
+        relace: [{ id: "r1", technik: "T1" }],
+      });
+    }) as any;
+    const { syncWombat, autoWombatSync } = await import("../src/modules/suppliers/wombat");
+    const t0 = new Date("2026-12-01T10:00:00Z");
+    const r1 = await syncWombat(db, config, sup.id, fake, t0);
+    expect([r1.created, r1.checks, r1.manifestChanged, r1.undocumented]).toEqual([true, 4, false, []]);
+    expect(calls[0]).toEqual({ url: "https://w.test/api/contix/dukazy?od=2026-11-02&do=2026-12-01", auth: "Bearer wcx_tajny-token", redirect: "manual" });
+    let d = (await admin.json(`/api/suppliers/${sup.id}`, { headers: H })).body.wombat;
+    expect(d.state).toMatchObject({ status: "ok", period: { od: "2026-11-02", do: "2026-12-01" }, sessions: 1, customer: { ico: "27074358" }, source: { verze: "0.16.0" } });
+    expect(d.state.checks.find((c: any) => c.id === "410-8-4").requirementIds).toEqual(["cz410:8/4/a", "cz410:8/4/b", "cz410:8/4/d"]);
+    expect(d.state.warnings).toEqual([expect.stringContaining("410-99")]);
+    expect(d.manifestPending).toBe(true);
+    // důkaz: soubor JSON, požadavky jen u doloženo/částečně, opatření pokrývající požadavky
+    const ev = (await admin.json(`/api/assurance/evidence/${d.state.evidenceId}`, { headers: H })).body;
+    expect(ev).toMatchObject({ kind: "record", periodFrom: "2026-11-02", periodTo: "2026-12-01" });
+    expect(ev.description).toContain(otisk);
+    const reqs = (await db.select().from(schema.evidenceRequirements).where(eq(schema.evidenceRequirements.evidenceId, d.state.evidenceId))).map((x) => x.requirementId).sort();
+    expect(reqs).toEqual(["cz410:11/d", "cz410:8/4/a", "cz410:8/4/b", "cz410:8/4/d", "iso27001:A.5.19"]);
+    const ctls = (await db.select().from(schema.evidenceControls).where(eq(schema.evidenceControls.evidenceId, d.state.evidenceId))).map((x) => x.controlId).sort();
+    expect(ctls).toEqual([ctl.id, ctl2.id].sort());
+    const [f] = await db.select().from(schema.evidenceFiles).where(eq(schema.evidenceFiles.evidenceId, d.state.evidenceId));
+    expect([f!.mime, f!.filename]).toEqual(["application/json", "wombat-zakaznik-a-2026-12-01.json"]);
+    // Moje práce: nový manifest k potvrzení
+    const mine = async () => ((await admin.json("/api/notifications/team", { headers: H })).body as any[]).filter((o) => o.kind === "supplier_access");
+    expect((await mine()).map((o) => o.link)).toEqual([`/suppliers/${sup.id}?tab=access`]);
+    // stejný obsah → žádný nový důkaz
+    const r2 = await syncWombat(db, config, sup.id, fake, new Date(t0.getTime() + 3_600_000));
+    expect(r2.created).toBe(false);
+    // potvrzení manifestu, pak změna otisku a nedoloženo → nový důkaz, upozornění
+    expect((await au.json(`/api/suppliers/${sup.id}/wombat/ack-manifest`, { method: "POST", headers: H })).status).toBe(403);
+    const ack = await admin.json(`/api/suppliers/${sup.id}/wombat/ack-manifest`, { method: "POST", headers: H });
+    expect([ack.body.wombat.manifestPending, ack.body.wombat.state.manifestAckBy]).toEqual([false, "Admin"]);
+    expect(await mine()).toEqual([]);
+    otisk = "b".repeat(64);
+    stav410_11 = "nedoloženo";
+    const r3 = await syncWombat(db, config, sup.id, fake, new Date(t0.getTime() + 2 * 3_600_000));
+    expect([r3.created, r3.manifestChanged, r3.undocumented]).toEqual([true, true, ["410-11-d"]]);
+    d = (await admin.json(`/api/suppliers/${sup.id}`, { headers: H })).body.wombat;
+    expect([d.manifestPending, d.state.manifestPrev, d.undocumented]).toEqual([true, "a".repeat(64), ["410-11-d"]]);
+    expect((await db.select().from(schema.evidenceRequirements).where(eq(schema.evidenceRequirements.evidenceId, d.state.evidenceId))).map((x) => x.requirementId)).not.toContain("cz410:11/d");
+    expect((await mine()).map((o) => o.detail).join(" | ")).toContain("410-11-d");
+    // chyby: zneplatněný token, přesměrování (token nesmí jinam), jiný formát
+    odpoved = "401";
+    await expect(syncWombat(db, config, sup.id, fake, t0)).rejects.toThrow("odmítl token");
+    expect((await admin.json(`/api/suppliers/${sup.id}`, { headers: H })).body.wombat.state).toMatchObject({ status: "error", error: expect.stringContaining("HTTP 401") });
+    expect((await mine()).some((o) => o.detail.includes("HTTP 401"))).toBe(true);
+    odpoved = "302";
+    await expect(syncWombat(db, config, sup.id, fake, t0)).rejects.toThrow("přesměrovává");
+    expect(calls.at(-1)!.url.startsWith("https://w.test/")).toBe(true);
+    odpoved = "jiny";
+    await expect(syncWombat(db, config, sup.id, fake, t0)).rejects.toThrow("Nepodporovaný formát");
+    odpoved = "ok";
+    // plánovač: jednou za 24 h
+    const base = new Date(t0.getTime() + 2 * 3_600_000);
+    await syncWombat(db, config, sup.id, fake, base);
+    expect(await autoWombatSync(db, config, fake, new Date(base.getTime() + 3_600_000))).toBe(0);
+    expect(await autoWombatSync(db, config, fake, new Date(base.getTime() + 25 * 3_600_000))).toBeGreaterThanOrEqual(1);
+    // změna bez tokenu token ponechá; jiná adresa stav vynuluje
+    const upd = await admin.json(`/api/suppliers/${sup.id}/wombat`, { method: "PUT", headers: H, json: { url: "https://w.test", autoSync: false } });
+    expect([upd.body.wombat.hasToken, upd.body.wombat.autoSync, upd.body.wombat.state.status]).toEqual([true, false, "ok"]);
+    const jina = await admin.json(`/api/suppliers/${sup.id}/wombat`, { method: "PUT", headers: H, json: { url: "https://w2.test" } });
+    expect([jina.body.wombat.hasToken, jina.body.wombat.state]).toEqual([false, {}]);
+    // audit bez tokenu, odebrání ponechá důkazy
+    const log = await db.execute(sql`select details from audit_log where action like 'supplier.wombat%' and entity_id = ${sup.id}`);
+    expect(JSON.stringify(log)).not.toContain("tajny");
+    const rm = await admin.json(`/api/suppliers/${sup.id}/wombat`, { method: "DELETE", headers: H });
+    expect(rm.body.wombat).toBeNull();
+    expect((await admin.json(`/api/assurance/evidence/${d.state.evidenceId}`, { headers: H })).status).toBe(200);
+  });
+
   test("Zdroj SBOM z adresy (v1.130): stažení s tokenem, jen při změně, ruční SBOM má přednost, plánovač", async () => {
     const CO = (await admin.json("/api/companies", { method: "POST", json: { name: "SBOM zdroj s.r.o." } })).body.id as string;
     const H = { [COMPANY_HEADER]: CO };

@@ -63,6 +63,7 @@ export const NEED: Record<ObligationKind, string> = {
   person_cert: "awareness:read",
   premise_revision: "assets:read",
   supplier_qualification: "suppliers:read",
+  supplier_access: "suppliers:read",
   committee_meeting: "isms:read",
   rule_review: "soc:read",
   key_rotation: "assets:read",

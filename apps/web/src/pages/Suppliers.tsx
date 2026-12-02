@@ -47,6 +47,7 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { AlertTriangle, FileSignature, Mail, Plus, Trash2, Landmark, Globe2 } from "lucide-react";
 import { useState } from "react";
 import { Tabs, useTab } from "@/components/ui/tabs";
+import { WombatCard } from "@/components/supplierWombat";
 import { Chip, Chips, EditActions, Prose, ViewItem, ViewSection } from "@/components/detailView";
 
 const clauseTone: Record<ClauseState, Tone> = { included: "green", partial: "amber", missing: "red", not_relevant: "slate" };
@@ -252,7 +253,7 @@ function SupplierEditor({ s }: { s: SupplierDetail | null }) {
   /** Detail se otevře jako přehled; formulář až po „Upravit“ (v1.84). */
   const [initialForm] = useState(f);
   const [editing, setEditing] = useState(!s);
-  const [tab, setTab] = useTab(["overview", "contracts", "regulation", "links"] as const, "overview");
+  const [tab, setTab] = useTab(["overview", "contracts", "regulation", "access", "links"] as const, "overview");
   const processes = useQuery({ queryKey: ["processes", "", ""], queryFn: () => api.processes.list({}), enabled: mod("processes") && can("processes:read") });
   const risks = useQuery({ queryKey: ["risks", "list", "all"], queryFn: () => api.risks.list({ limit: 500 }), enabled: mod("risks") && can("risks:read") });
   const [contract, setContract] = useState<ContractDto | "new" | null>(null);
@@ -354,6 +355,7 @@ function SupplierEditor({ s }: { s: SupplierDetail | null }) {
             { key: "overview" as const, label: t("detail.tab.overview") },
             { key: "contracts" as const, label: t("sup.tab.contracts"), badge: s.contracts.length ? <Badge>{s.contracts.length}</Badge> : undefined },
             { key: "regulation" as const, label: t("sup.tab.regulation") },
+            { key: "access" as const, label: t("sup.tab.access"), badge: s.wombat && (s.wombat.manifestPending || s.wombat.undocumented.length || s.wombat.state.status === "error") ? <Badge tone="amber">!</Badge> : undefined },
             { key: "links" as const, label: t("detail.tab.links") },
           ]}
         />
@@ -565,6 +567,7 @@ function SupplierEditor({ s }: { s: SupplierDetail | null }) {
           <DoraProviderCard supplierId={s.id} name={s.name} dora={s.dora ?? {}} edit={edit} />
         </>
       )}
+      {s && !editing && tab === "access" && <WombatCard s={s} edit={edit} />}
       {s && !editing && tab === "links" && (
         <>
           <LinkedRecordsCard target="supplier" id={s.id} className="mt-2" />
@@ -578,7 +581,7 @@ function SupplierEditor({ s }: { s: SupplierDetail | null }) {
 }
 
 /** Přehled dodavatele (v1.84): význam, smlouvy a § 9 v dlaždicích, kontakt a povinnosti vlevo, vazby vpravo. */
-function SupplierOverview({ s, onTab }: { s: SupplierDetail; onTab: (k: "overview" | "contracts" | "regulation" | "links") => void }) {
+function SupplierOverview({ s, onTab }: { s: SupplierDetail; onTab: (k: "overview" | "contracts" | "regulation" | "access" | "links") => void }) {
   const t = useT();
   const can = useCan();
   const mod = useModule();

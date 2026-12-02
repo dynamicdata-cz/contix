@@ -862,6 +862,54 @@ test("Odkazy: podstránky záložek, přesměrování starých adres, odkaz na o
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("Dodavatel: důkazy přístupů z Wombatu – napojení, stažení, manifest (v1.140)", async () => {
+  const server = createServer((req, res) => {
+    res.setHeader("content-type", "application/json");
+    if (req.url?.startsWith("/api/contix/dukazy") && req.headers.authorization === "Bearer wcx_e2e") {
+      return res.end(
+        JSON.stringify({
+          format: "wombat-contix-v1",
+          zdroj: { produkt: "Wombat", verze: "0.16.0" },
+          zakaznik: { nazev: "E2E", slug: "e2e" },
+          obdobi: { od: "2026-11-01", do: "2026-11-30" },
+          manifest: { verze: "1", otisk: "c".repeat(64), platnostOd: "2026-01-01", platnostDo: "2026-12-31", schvaleni: { jmeno: "E2E Schvalovatel" } },
+          souhrn: { relaci: 5, zamitnuto: 0, technici: ["T1"], hodinCelkem: 3 },
+          kontroly: [
+            { id: "410-8-4", nazev: "E2E vzdálený přístup", stav: "doloženo", dukazy: [] },
+            { id: "410-11-d", nazev: "E2E záznamy", stav: "nedoloženo", dukazy: [] },
+          ],
+          relace: [],
+        }),
+      );
+    }
+    res.statusCode = 401;
+    res.end("{}");
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+  const port = (server.address() as AddressInfo).port;
+  const origin = { origin: new URL(page.url()).origin };
+  try {
+    const sup = await (await page.request.post("/api/suppliers", { data: { name: "E2E Wombat dodavatel" }, headers: origin })).json();
+    await page.goto(`/suppliers/${sup.id}?tab=access`);
+    const card = page.getByTestId("supplier-wombat");
+    await card.getByTestId("wcx-setup").click();
+    await card.getByLabel("Adresa Wombatu").fill(`http://127.0.0.1:${port}`);
+    await card.getByLabel("Token (wcx_…)").fill("wcx_e2e");
+    await card.getByTestId("wcx-save").click();
+    await card.getByTestId("wcx-sync").click();
+    await expect(card.getByTestId("wcx-checks")).toContainText("E2E vzdálený přístup");
+    await expect(card.getByTestId("wcx-checks")).toContainText("Nedoloženo");
+    await expect(card.getByTestId("wcx-manifest")).toContainText("E2E Schvalovatel");
+    await card.getByTestId("wcx-ack").click();
+    await expect(card.getByTestId("wcx-manifest")).toContainText("Potvrzeno");
+    await card.getByTestId("wcx-evidence").click();
+    await expect(page).toHaveURL(/\/controls\/evidence\//);
+  } finally {
+    server.close();
+  }
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("Incident: úkoly z poučení – výběr a založení (v1.137)", async () => {
   const origin = { origin: new URL(page.url()).origin };
   const inc = await (await page.request.post("/api/incidents", { data: { title: "E2E únik přes sdílený odkaz", kind: "incident", detectedAt: new Date().toISOString(), lessonsLearned: "- E2E zakázat veřejné odkazy na sdílení\n- E2E proškolit uživatele OneDrive" }, headers: origin })).json();
