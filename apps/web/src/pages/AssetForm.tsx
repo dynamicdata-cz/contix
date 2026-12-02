@@ -15,6 +15,7 @@ import {
   LABELS,
   LIFECYCLE_STATUSES,
   FACILITY_KINDS,
+  SCOPE_STATES,
   isNetworkedAsset,
   isTechnicalAsset,
   type AssetDto,
@@ -33,7 +34,7 @@ const EMPTY: FormState = {
   osName: "", osVersion: "", manufacturer: "", model: "", serialNumber: "", location: "", ownerName: "", ownerUnitId: "",
   criticality: "medium", confidentiality: "", integrity: "", availability: "", lifecycleStatus: "active",
   environment: "", tags: "", assetClass: "", ownerUserId: "", technicalOwnerUserId: "", technicalDeputyUserId: "", redundant: "false", internetFacing: "false",
-  facilityKind: "building", address: "", placeId: "",
+  facilityKind: "building", address: "", placeId: "", scopeState: "unassessed", scopeReason: "",
 };
 
 
@@ -83,6 +84,10 @@ function toPayload(f: FormState) {
     internetFacing: f.internetFacing === "true",
     tags: list(f.tags!),
     ...(f.assetType === "facility" ? { facilityKind: (f.facilityKind || "building") as FacilityKind } : {}),
+    // stanovený rozsah (§ 12 zákona, v1.138) – jen u primárních aktiv
+    ...((f.assetClass || defaultAssetClass(f.assetType as AssetType)) === "primary"
+      ? { scopeState: (f.scopeState || "unassessed") as (typeof SCOPE_STATES)[number], scopeReason: f.scopeState === "excluded" ? strOrNull(f.scopeReason ?? "") : null }
+      : {}),
   });
   return payload;
 }
@@ -264,6 +269,26 @@ export function AssetFormPage({ mode }: { mode: "create" | "edit" }) {
                 <Field label={t("ast.dostupnost")}>{ciaSelect("availability")}</Field>
               </div>
             </FormSection>
+            {(f.assetClass || defaultAssetClass(f.assetType as AssetType)) === "primary" && (
+              <FormSection title={t("scope.section")}>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <Field label={t("scope.state")} hint={t("scope.stateHint")}>
+                    <Select {...bind("scopeState")} data-testid="asset-scope-state">
+                      {SCOPE_STATES.map((x) => (
+                        <option key={x} value={x}>
+                          {t(`scope.s.${x}`)}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  {f.scopeState === "excluded" && (
+                    <Field label={t("scope.reason")} hint={t("scope.reasonHint")} className="sm:col-span-2">
+                      <Textarea {...bind("scopeReason")} required data-testid="asset-scope-reason" />
+                    </Field>
+                  )}
+                </div>
+              </FormSection>
+            )}
             <FormSection title={t("ast.sec.operation")}>
               <div className="grid gap-4 sm:grid-cols-3">
                 {!facility && (premises.data?.nodes.length ?? 0) > 0 && (

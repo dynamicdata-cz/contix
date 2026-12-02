@@ -43,6 +43,7 @@ const PAGES: [string, MsgKey][] = [
   ["/bia", "nav.continuity"],
   ["/continuity/exercises", "nav.exercises"],
   ["/assets", "nav.assets"],
+  ["/assets/scope", "scope.nav"],
   ["/assets/maps", "map.title"],
   ["/assets/zones", "zn.title"],
   ["/assets/locations", "prem.title"],

@@ -1,7 +1,7 @@
 import {
   REGISTRATION_FIELD_LABELS,
   RegistrationData,
-  NUKIB_CHANGE_DAYS,
+  registrationChangeDays,
   NUKIB_NOTICE_DAYS,
   NUKIB_MEASURES_MONTHS,
   regulatedService,
@@ -91,7 +91,7 @@ export async function registrationDto(db: Db, companyId: string): Promise<Regist
     if (status === "to_notify" && a) due = addDays(a.assessedAt, NUKIB_NOTICE_DAYS);
   } else if (changes.length) {
     status = "changes_pending";
-    due = addDays(row.changedAt ?? new Date(), NUKIB_CHANGE_DAYS);
+    due = addDays(row.changedAt ?? new Date(), registrationChangeDays(changes.map((x) => x.field)));
   } else status = "notified";
   return {
     companyId,

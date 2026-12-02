@@ -22,6 +22,7 @@ import { AssetMapsCard } from "@/pages/SiteMaps";
 import { useCan, useModule } from "@/lib/auth";
 import { AssetScaCard } from "./Sca";
 import { cn, fmtDate } from "@/lib/utils";
+import { SCOPE_TONE } from "@/components/assetScope";
 import { ASSET_GRAPH_LABELS, hostKeyOfAsset, isNetworkedAsset, isTechnicalAsset, LABELS, recordPath, type HealthStatus, type AssetClass, type LinkedAssetDto, type SourceType } from "@contix/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
@@ -81,6 +82,7 @@ export function AssetDetailPage() {
           (a.ownerUnitName || a.ownerName) && { label: t("ast.ownerUnit"), value: a.ownerUnitName ?? a.ownerName },
           { label: t("fx.criticality"), value: <Badge tone={criticalityTone[a.criticality]}>{t.lbl(LABELS.criticality[a.criticality])}</Badge> },
           { label: "C / I / A", value: `${eff.confidentiality ?? "—"} / ${eff.integrity ?? "—"} / ${eff.availability ?? "—"}` },
+          isPrimary && { label: t("scope.fact"), value: <Badge tone={SCOPE_TONE[a.scopeState ?? "unassessed"]}>{t(`scope.s.${a.scopeState ?? "unassessed"}`)}</Badge> },
           a.location && { label: t("fx.location"), value: a.location },
           a.ipAddresses?.length > 0 && { label: "IP", value: a.ipAddresses.slice(0, 2).join(", ") + (a.ipAddresses.length > 2 ? ` +${a.ipAddresses.length - 2}` : "") },
         ]}
@@ -317,6 +319,15 @@ export function AssetDetailPage() {
               <Item label={t("ast.kriticnost")}>
                 <Badge tone={criticalityTone[a.criticality]}>{t.lbl(LABELS.criticality[a.criticality])}</Badge>
               </Item>
+              {isPrimary && (
+                <Item label={t("scope.section")}>
+                  <span data-testid="asset-scope">
+                    <Badge tone={SCOPE_TONE[a.scopeState ?? "unassessed"]}>{t(`scope.s.${a.scopeState ?? "unassessed"}`)}</Badge>
+                    {a.scopeState === "excluded" && a.scopeReason && <span className="ml-2 text-sm text-slate-600">{a.scopeReason}</span>}
+                    {a.scopeReviewedAt && <span className="ml-2 text-xs text-slate-400">{t("scope.reviewedAt", { d: fmtDate(a.scopeReviewedAt) })}</span>}
+                  </span>
+                </Item>
+              )}
               <div className="grid grid-cols-3 gap-2">
                 <Item label={t("ast.duvernost")}>{cia(a.confidentiality, eff.confidentiality)}</Item>
                 <Item label={t("ast.integrita")}>{cia(a.integrity, eff.integrity)}</Item>

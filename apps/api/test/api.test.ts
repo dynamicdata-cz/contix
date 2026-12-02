@@ -6061,6 +6061,64 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(it2.find((x) => x.title === "Zavést MFA na VPN pro dodavatele")?.description).toContain("AI-LESSON");
   });
 
+  test("v1.138: stanovený rozsah § 12 – posouzení primárních aktiv, důvod vyjmutí, přehled a tisk (ADR-227)", async () => {
+    const { ROOT_COMPANY_ID } = await import("@contix/shared");
+    const H = { "x-contix-company": ROOT_COMPANY_ID };
+    const mk = async (name: string, assetType: string, extra: Record<string, unknown> = {}) => (await admin.json("/api/assets", { method: "POST", headers: H, json: { name, assetType, ...extra } }));
+    const a = await mk("Rozsah – objednávkový systém", "business_service", { scopeState: "in_scope" });
+    expect(a.status).toBe(201);
+    expect(a.body).toMatchObject({ assetClass: "primary", scopeState: "in_scope" });
+    expect(a.body.scopeReviewedAt).toBeTruthy();
+    // vyjmutí bez důvodu odmítne, s důvodem uloží
+    expect((await mk("Rozsah – intranet", "business_service", { scopeState: "excluded" })).status).toBe(400);
+    const b = await mk("Rozsah – intranet", "business_service", { scopeState: "excluded", scopeReason: "Interní zpravodaj bez vazby na regulovanou službu" });
+    expect(b.body).toMatchObject({ scopeState: "excluded", scopeReason: "Interní zpravodaj bez vazby na regulovanou službu" });
+    const nb = await mk("Rozsah – neposouzená evidence", "information_asset");
+    expect(nb.body.scopeState).toBe("unassessed");
+    const s1 = await mk("Rozsah – aplikační server", "server");
+    const s2 = await mk("Rozsah – tiskárna intranetu", "printer");
+    const s3 = await mk("Rozsah – nepřiřazený switch", "network_device");
+    // podpůrné aktivum se samostatně neposuzuje
+    expect((await admin.json(`/api/assets/${s1.body.id}`, { method: "PATCH", headers: H, json: { scopeState: "in_scope" } })).status).toBe(400);
+    expect((await admin.json("/api/assets/links", { method: "POST", headers: H, json: { primaryId: a.body.id, supportingId: s1.body.id } })).status).toBeLessThan(300);
+    expect((await admin.json("/api/assets/links", { method: "POST", headers: H, json: { primaryId: b.body.id, supportingId: s2.body.id } })).status).toBeLessThan(300);
+    // stejný stav → razítko posouzení se nemění; změna důvodu → nové razítko
+    const same = await admin.json(`/api/assets/${a.body.id}`, { method: "PATCH", headers: H, json: { scopeState: "in_scope", scopeReason: null } });
+    expect(same.body.scopeReviewedAt).toBe(a.body.scopeReviewedAt);
+    expect((await admin.json(`/api/assets/${b.body.id}`, { method: "PATCH", headers: H, json: { scopeReason: "  " } })).status).toBe(400);
+    const ov = (await admin.json("/api/assets/scope", { headers: H })).body;
+    const p = (id: string) => ov.primary.find((x: any) => x.id === id);
+    const s = (id: string) => ov.supporting.find((x: any) => x.id === id);
+    expect(p(a.body.id)).toMatchObject({ scopeState: "in_scope", supportingCount: 1 });
+    expect(p(b.body.id)).toMatchObject({ scopeState: "excluded", scopeReason: "Interní zpravodaj bez vazby na regulovanou službu" });
+    expect(p(nb.body.id)).toMatchObject({ scopeState: "unassessed", supportingCount: 0 });
+    expect(s(s1.body.id)).toMatchObject({ state: "in_scope", primaries: ["Rozsah – objednávkový systém"] });
+    expect(s(s2.body.id)).toMatchObject({ state: "outside" });
+    expect(s(s3.body.id)).toMatchObject({ state: "unlinked" });
+    expect(ov.gaps.map((g: any) => g.kind)).toEqual(expect.arrayContaining(["unassessed", "no_supporting", "unlinked_supporting"]));
+    expect(ov.counts.totalInScope).toBe(ov.counts.primaryInScope + ov.counts.primaryUnassessed + ov.counts.supportingInScope + ov.counts.supportingUnlinked);
+    // filtr seznamu
+    const ex = (await admin.json("/api/assets?scope=excluded&limit=500", { headers: H })).body.items.map((x: any) => x.id);
+    expect(ex).toContain(b.body.id);
+    expect(ex).not.toContain(a.body.id);
+    // tisk a Word
+    const pr = await (await admin.req("/api/assets/scope/print.html", { headers: H })).text();
+    expect(pr).toContain("Stanovený rozsah řízení kybernetické bezpečnosti");
+    expect(pr).toContain("Interní zpravodaj bez vazby na regulovanou službu");
+    const dx = await admin.req("/api/assets/scope/print.docx", { headers: H });
+    expect(dx.status).toBe(200);
+    expect(dx.headers.get("content-type")).toContain("wordprocessingml");
+    // změna třídy na podpůrné vrátí posouzení na „neposouzeno“
+    await admin.json("/api/assets/links?" + new URLSearchParams({ primaryId: b.body.id, supportingId: s2.body.id }), { method: "DELETE", headers: H });
+    const moved = await admin.json(`/api/assets/${b.body.id}`, { method: "PATCH", headers: H, json: { assetClass: "supporting" } });
+    expect(moved.body).toMatchObject({ assetClass: "supporting", scopeState: "unassessed", scopeReason: null });
+    // auditor rozsah čte, neupraví
+    const au = browser();
+    await au.login("audit@test.cz", "Auditor-Heslo-2026!");
+    expect((await au.json("/api/assets/scope", { headers: H })).status).toBe(200);
+    expect((await au.json(`/api/assets/${a.body.id}`, { method: "PATCH", headers: H, json: { scopeState: "excluded", scopeReason: "x" } })).status).toBe(403);
+  });
+
   test("import skenů zranitelností: náhled, reimport, uzavření, znovuotevření, deduplikace, triáž, expozice, AI triáž (ADR-095)", async () => {
     const { ROOT_COMPANY_ID } = await import("@contix/shared");
     const H = { "x-contix-company": ROOT_COMPANY_ID };
@@ -10420,11 +10478,11 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(pr).toContain("16.13");
     const n1 = await admin.json(`/api/regulation/registration/${co.id}/notified`, { method: "POST", json: { notifiedAt: "2026-11-12", notifiedRef: "NÚKIB-2026-1" } });
     expect(n1.body).toMatchObject({ status: "notified", notifiedRef: "NÚKIB-2026-1", changes: [] });
-    // změna údajů → změny k ohlášení se lhůtou 30 dní
+    // změna údajů → změny k ohlášení se lhůtou 14 dní (§ 11 odst. 2 zákona, v1.138)
     const n2 = await admin.json(`/api/regulation/registration/${co.id}`, { method: "PUT", json: { ...r1.body.data, kbName: "Tomáš Technik" } });
     expect(n2.body.status).toBe("changes_pending");
     expect(n2.body.changes).toEqual([{ field: "kbName", label: "Pověřená osoba pro KB", before: "Eva Vlastník", after: "Tomáš Technik" }]);
-    expect(n2.body.due).toBe(new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10));
+    expect(n2.body.due).toBe(new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10));
     // vrácení údajů ruší změnu
     expect((await admin.json(`/api/regulation/registration/${co.id}`, { method: "PUT", json: { ...r1.body.data } })).body.status).toBe("notified");
     // v1.94: oprava záznamu – údaje doplněné po ohlášení se vezmou jako ohlášené (bez ohlášení změny), jen oprava data, zrušení

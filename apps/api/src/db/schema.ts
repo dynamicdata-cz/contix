@@ -135,6 +135,7 @@ import {
   LEGAL_TASK_STATUSES,
   type SodConflict,
   type FacilityPhysical,
+  type ScopeState,
 } from "@contix/shared";
 import { sql } from "drizzle-orm";
 import {
@@ -464,6 +465,11 @@ export const assets = pgTable(
     /** Fyzická bezpečnost lokality (přístupový systém, EZS, EPS, klimatizace, UPS…). */
     physical: jsonb("physical").$type<FacilityPhysical>(),
     environment: environmentEnum("environment"),
+    /** Stanovený rozsah (§ 12 zákona, v1.138, ADR-227) – u primárních aktiv; vyjmutí vždy s důvodem. */
+    scopeState: varchar("scope_state", { length: 12 }).$type<ScopeState>().notNull().default("unassessed"),
+    scopeReason: text("scope_reason"),
+    scopeReviewedAt: timestamp("scope_reviewed_at", { withTimezone: true }),
+    scopeReviewedById: uuid("scope_reviewed_by_id").references(() => users.id, { onDelete: "set null" }),
     tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
     attributes: jsonb("attributes").$type<Record<string, unknown>>().notNull().default({}),
     firstSeenAt: timestamp("first_seen_at", { withTimezone: true }),

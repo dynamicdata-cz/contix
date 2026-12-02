@@ -58,6 +58,15 @@ export const isNetworkedAsset = (t: string) => isTechnicalAsset(t) && !PASSIVE_A
 /** Výchozí třída podle typu (lze u aktiva ručně změnit). */
 export const defaultAssetClass = (t: AssetType): AssetClass => (PRIMARY_TYPES.has(t) ? "primary" : "supporting");
 
+/**
+ * Stanovený rozsah řízení kybernetické bezpečnosti (§ 12 zákona č. 264/2025 Sb., v1.138, ADR-227) – posuzuje se
+ * u primárních aktiv: `in_scope` = souvisí s regulovanou službou, `excluded` = vyjmuto (vždy s důvodem),
+ * `unassessed` = dosud neposouzeno – podle § 12 odst. 4 se počítá do rozsahu.
+ */
+export const SCOPE_STATES = ["unassessed", "in_scope", "excluded"] as const;
+export const ScopeState = z.enum(SCOPE_STATES);
+export type ScopeState = z.infer<typeof ScopeState>;
+
 export const CRITICALITIES = ["low", "medium", "high", "critical"] as const;
 export const Criticality = z.enum(CRITICALITIES);
 export type Criticality = z.infer<typeof Criticality>;
@@ -118,6 +127,9 @@ const AssetBase = z.object({
   /** Lokalita (v1.104, ADR-198): druh a fyzická bezpečnost u aktiva typu `facility`. */
   facilityKind: z.enum(FACILITY_KINDS).optional().nullable(),
   physical: FacilityPhysical.optional().nullable(),
+  /** Stanovený rozsah (§ 12 zákona, v1.138) – jen u primárních aktiv; vyjmutí vždy s důvodem. */
+  scopeState: ScopeState.optional(),
+  scopeReason: z.string().trim().max(2000).optional().nullable(),
 });
 
 export const AssetInput = AssetBase.extend({
@@ -155,6 +167,8 @@ export const AssetListQuery = z.object({
   /** Štítek (bez ohledu na velikost písmen, v1.74). */
   tag: z.string().trim().min(1).max(100).optional(),
   health: z.enum(["green", "orange", "red", "unknown"]).optional(),
+  /** Stanovený rozsah primárního aktiva (v1.138). */
+  scope: ScopeState.optional(),
   sort: z.enum(["name", "risk"]).default("name"),
   limit: z.coerce.number().int().min(1).max(500).default(50),
   offset: z.coerce.number().int().min(0).default(0),
@@ -205,6 +219,10 @@ export interface AssetDto {
   physical?: FacilityPhysical | null;
   lifecycleStatus: LifecycleStatus;
   environment: Environment | null;
+  /** Stanovený rozsah (§ 12 zákona, v1.138): stav, důvod vyjmutí a datum posledního posouzení. */
+  scopeState?: ScopeState;
+  scopeReason?: string | null;
+  scopeReviewedAt?: string | null;
   tags: string[];
   attributes: Record<string, unknown>;
   firstSeenAt: string | null;

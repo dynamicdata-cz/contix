@@ -2,6 +2,15 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.138.0
+
+Stanovený rozsah řízení kybernetické bezpečnosti (§ 12 zákona č. 264/2025 Sb.).
+
+- U **primárního aktiva** je nové pole **Stanovený rozsah**: *V rozsahu*, *Vyjmuto* (vždy s **důvodem vyjmutí**) nebo *Neposouzeno*. Neposouzené aktivum se podle § 12 odst. 4 počítá do rozsahu. CONTIX zaznamená, kdo a kdy rozsah posoudil.
+- **Aktiva → Stanovený rozsah**: přehled primárních aktiv v rozsahu, vyjmutých (s důvody) a neposouzených a podpůrných aktiv – v rozsahu, bez vazby na primární aktivum (počítá se do rozsahu) a mimo rozsah. Mezery: neposouzená aktiva, primární aktiva bez podpůrných, podpůrná bez vazby a rozsah nepřezkoumaný déle než 12 měsíců.
+- Přehled je k dispozici k **tisku a ve Wordu** jako doklad pro kontrolu NÚKIB. Seznam aktiv lze filtrovat podle rozsahu (`scope`).
+- **Oprava lhůty ohlášení změn NÚKIB**: změny kontaktních a doplňujících údajů se ohlašují do **14 dnů** (§ 11 odst. 2 zákona, dříve chybně 30 dnů); změna režimu nebo regulovaných služeb do 60 dnů (§ 9 odst. 1).
+
 ## 1.137.0
 
 Úkoly z poučení incidentu.

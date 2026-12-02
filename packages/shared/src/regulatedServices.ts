@@ -645,9 +645,17 @@ export interface RegulationAssessmentDto {
 
 /* ---------- ohlášení regulované služby NÚKIB (v1.63, ADR-157) ---------- */
 
-/** Lhůta pro ohlášení od okamžiku, kdy se na subjekt zákon začne vztahovat (dny) a lhůta pro ohlášení změny údajů. */
+/** Lhůta pro ohlášení od okamžiku, kdy se na subjekt zákon začne vztahovat (dny, § 6 odst. 1 zákona). */
 export const NUKIB_NOTICE_DAYS = 60;
-export const NUKIB_CHANGE_DAYS = 30;
+/** Změny hlášených kontaktních a doplňujících údajů do 14 dnů (§ 11 odst. 2 zákona, v1.138 – dříve chybně 30). */
+export const NUKIB_CHANGE_DAYS = 14;
+/** Změny regulované služby, které mohou vést ke změně režimu, do 60 dnů (§ 9 odst. 1 zákona, v1.138). */
+export const NUKIB_REGIME_CHANGE_DAYS = 60;
+
+/** Lhůta ohlášení změn: údaje do 14 dnů, změna režimu nebo služeb (bez změny údajů) do 60 dnů. */
+export function registrationChangeDays(fields: readonly string[]): number {
+  return fields.some((f) => f !== "regime" && f !== "services") ? NUKIB_CHANGE_DAYS : NUKIB_REGIME_CHANGE_DAYS;
+}
 /** Bezpečnostní opatření zavést nejpozději do 1 roku od doručení rozhodnutí o registraci (v1.94). */
 export const NUKIB_MEASURES_MONTHS = 12;
 
@@ -746,7 +754,7 @@ export interface RegistrationDto {
   notifiedAt: string | null;
   notifiedRef: string | null;
   changes: { field: string; label: string; before: string; after: string }[];
-  /** Termín ohlášení (60 dní od posouzení) nebo ohlášení změny (30 dní od změny). */
+  /** Termín ohlášení (60 dní od posouzení) nebo ohlášení změny (14 dní u údajů, 60 dní u změny režimu či služeb). */
   due: string | null;
   /** Chybějící povinné údaje pro ohlášení. */
   missing: string[];

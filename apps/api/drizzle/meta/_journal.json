@@ -1051,6 +1051,13 @@
       "when": 1796194686853,
       "tag": "0149_cra_monitor_only",
       "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1796212121422,
+      "tag": "0150_asset_scope",
+      "breakpoints": true
     }
   ]
 }

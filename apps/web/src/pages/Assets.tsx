@@ -26,7 +26,7 @@ import { HealthIndicator, VulnCounts } from "@/components/health";
 import { HEALTH_STATUSES, VULN_LABELS, type HealthStatus } from "@contix/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Copy, Map as MapIcon, MapPin, Network, Plus, Search, Share2, ShieldAlert, ShieldCheck , Layers } from "lucide-react";
+import { Copy, Map as MapIcon, MapPin, Network, Plus, Search, Share2, ShieldAlert, ShieldCheck , Layers, Target } from "lucide-react";
 import { useState } from "react";
 
 const PAGE = 50;
@@ -75,6 +75,11 @@ export function AssetsPage() {
         subtitle={t("ast.jednotnyInventarRucniZaznamyWazuh")}
         actions={
           <div className="flex gap-2">
+            <Link to="/assets/scope">
+              <Button variant="secondary">
+                <Target size={16} /> {t("scope.nav")}
+              </Button>
+            </Link>
             <Link to="/assets/resilience">
               <Button variant="secondary">
                 <ShieldAlert size={16} /> {t("res.title")}

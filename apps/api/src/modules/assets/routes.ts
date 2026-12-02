@@ -8,6 +8,7 @@ import {
   AssetShareInput,
   defaultAssetClass,
   effectiveCia,
+  scopeInputProblem,
   type LinkedAssetDto,
 } from "@contix/shared";
 import { zValidator } from "@hono/zod-validator";
@@ -24,7 +25,10 @@ import { dependenciesOf } from "./graph";
 import { recomputeHealth } from "../vulnerabilities/service";
 import { reassignFindingTasks } from "../sectests/tasks";
 import type { Db } from "../../db/client";
-import { assetCompanies, assetDuplicateDismissals, assetLinks, assetSoftware, assetSources, assets, orgUnits, users, type AssetRow } from "../../db/schema";
+import { assetCompanies, assetDuplicateDismissals, assetLinks, assetSoftware, assetSources, assets, companies, orgUnits, users, type AssetRow } from "../../db/schema";
+import { docxResponse, htmlToDocx } from "../documents/docx";
+import { html, printPage } from "../documents/render";
+import { loadScopeOverview, scopeHtml } from "./scope";
 import { locationPathOf, placePaths } from "../premises/service";
 import { canonicalTags } from "../tags/routes";
 import { ApiError } from "../../lib/apiError";
@@ -87,6 +91,29 @@ export function assetRoutes(db: Db) {
     return rows.length === 1 ? rows[0]!.id : undefined;
   }
 
+  /** Přehled stanoveného rozsahu pro tisk / Word za společnosti v rozsahu požadavku. */
+  async function scopeDocument(c: Context<AppEnv>) {
+    const ids = scopeOf(c).ids;
+    const names = ids.length ? (await db.select({ name: companies.name }).from(companies).where(inArray(companies.id, ids))).map((x) => x.name).sort((a, b) => a.localeCompare(b, "cs")) : [];
+    return scopeHtml(await loadScopeOverview(db, ids), names, html.esc);
+  }
+
+  /** Stanovený rozsah (§ 12): kontrola vstupu a razítko posouzení při změně stavu nebo důvodu. */
+  function scopeFields(
+    c: Context<AppEnv>,
+    assetClass: AssetRow["assetClass"],
+    input: { scopeState?: AssetRow["scopeState"]; scopeReason?: string | null },
+    prev?: Pick<AssetRow, "scopeState" | "scopeReason">,
+  ): Partial<Pick<AssetRow, "scopeState" | "scopeReason" | "scopeReviewedAt" | "scopeReviewedById">> {
+    if (input.scopeState === undefined && input.scopeReason === undefined) return {};
+    const state = input.scopeState ?? prev?.scopeState ?? "unassessed";
+    const reason = state === "excluded" ? (input.scopeReason !== undefined ? input.scopeReason : (prev?.scopeReason ?? null))?.trim() || null : null;
+    const problem = scopeInputProblem(assetClass, state, reason);
+    if (problem) throw new HTTPException(400, { message: problem });
+    const changed = !prev || prev.scopeState !== state || (prev.scopeReason ?? null) !== reason;
+    return { scopeState: state, scopeReason: reason, ...(changed ? { scopeReviewedAt: new Date(), scopeReviewedById: currentUser(c).id } : {}) };
+  }
+
   const linkedCols = {
     id: assets.id,
     name: assets.name,
@@ -117,6 +144,7 @@ export function assetRoutes(db: Db) {
         if (q.responsibleUserId)
           where.push(or(eq(assets.ownerUserId, q.responsibleUserId), eq(assets.technicalOwnerUserId, q.responsibleUserId), eq(assets.technicalDeputyUserId, q.responsibleUserId))!);
         if (q.health) where.push(eq(assets.healthStatus, q.health));
+        if (q.scope) where.push(and(eq(assets.assetClass, "primary"), eq(assets.scopeState, q.scope))!);
         // útvar včetně podřízených (v1.74, ADR-167)
         if (q.ownerUnitId)
           where.push(
@@ -187,6 +215,17 @@ export function assetRoutes(db: Db) {
             .where(and(inScope(c, assets.companyId), sql`${assets.ownerUserId} is null and ${assets.ownerName} is null`)),
         ]);
         return c.json({ byType, byCriticality, bySource, byClass, withoutOwner: noOwner?.n ?? 0 });
+      })
+
+      /* ---------- stanovený rozsah (§ 12 zákona, v1.138, ADR-227) ---------- */
+      .get("/scope", requirePerm("assets:read"), async (c) => c.json(await loadScopeOverview(db, scopeOf(c).ids)))
+      .get("/scope/print.html", requirePerm("assets:read"), async (c) => {
+        const r = await scopeDocument(c);
+        return c.html(printPage(r.title, r.body), 200, { "cache-control": "private, no-store" });
+      })
+      .get("/scope/print.docx", requirePerm("assets:read"), async (c) => {
+        const r = await scopeDocument(c);
+        return docxResponse(await htmlToDocx(r.body, { title: r.title }), `${r.title}.docx`);
       })
 
       /* ---------- duplicity (v0.20) ---------- */
@@ -353,10 +392,12 @@ export function assetRoutes(db: Db) {
         await assertUnitOf(input.ownerUnitId, companyId);
         if (input.ownerUnitId === undefined && input.ownerName) input.ownerUnitId = await unitByName(input.ownerName, companyId);
         input.tags = await canonicalTags(db, input.tags ?? []);
+        const assetClass = input.assetClass ?? defaultAssetClass(input.assetType);
+        const scope = scopeFields(c, assetClass, input);
         const created = await db.transaction(async (tx) => {
           const [row] = await tx
             .insert(assets)
-            .values({ ...input, companyId, ownerUserId, assetClass: input.assetClass ?? defaultAssetClass(input.assetType) })
+            .values({ ...input, ...scope, companyId, ownerUserId, assetClass })
             .returning();
           await tx.insert(assetSources).values({ assetId: row!.id, sourceType: "manual", sourceRef: row!.id });
           return row!;
@@ -388,7 +429,17 @@ export function assetRoutes(db: Db) {
         await assertUnitOf(patch.ownerUnitId, existing.companyId);
         if (patch.ownerUnitId === undefined && patch.ownerName && !existing.ownerUnitId) patch.ownerUnitId = await unitByName(patch.ownerName, existing.companyId);
         if (patch.tags) patch.tags = await canonicalTags(db, patch.tags);
-        const [row] = await db.update(assets).set(patch).where(eq(assets.id, existing.id)).returning();
+        const nextClass = patch.assetClass ?? existing.assetClass;
+        // podpůrné aktivum nemá vlastní posouzení rozsahu – při změně třídy na podpůrné se vrátí na „neposouzeno“
+        const scope =
+          nextClass === "supporting" && existing.scopeState !== "unassessed" && patch.scopeState === undefined
+            ? { scopeState: "unassessed" as const, scopeReason: null }
+            : scopeFields(c, nextClass, patch, existing);
+        const [row] = await db
+          .update(assets)
+          .set({ ...patch, ...scope })
+          .where(eq(assets.id, existing.id))
+          .returning();
         // úkoly z nálezů bezpečnostních testů se přesunou na nového garanta / vlastníka (v1.62)
         if (patch.ownerUserId !== undefined || patch.technicalOwnerUserId !== undefined || patch.technicalDeputyUserId !== undefined) await reassignFindingTasks(db, { assetId: existing.id });
         await recomputeHealth(db);

@@ -3062,4 +3062,5 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Denní předávka směny SOC: e-mail s přehledem za 24 h, otevřenými případy a doporučenými kroky, se shrnutím od AI.": "Daily SOC shift handover: an e-mail with the 24-hour overview, open cases and recommended steps, with an AI summary.",
   "lbl:Úkoly z poučení incidentu": "Tasks from incident lessons learned",
   "lbl:Z poučení incidentu jedním kliknutím založíte úkoly – i k ověření opatření a přehodnocení rizik; AI navrhne další.": "Create tasks from incident lessons learned in one click – including control checks and risk reassessment; AI suggests more.",
+  "lbl:Stanovený rozsah podle § 12 zákona: u primárních aktiv vyznačíte rozsah a důvod vyjmutí, přehled vytisknete pro kontrolu NÚKIB.": "Defined scope under Section 12 of the Act: mark the scope and the reason for exclusion on primary assets and print the overview for a NÚKIB inspection.",
 };

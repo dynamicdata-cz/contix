@@ -1,4 +1,7 @@
 import {
+  scopeOverview,
+  scopeInputProblem,
+  registrationChangeDays,
   seriesOf,
   trendsCsv,
   trendsSvg,
@@ -4363,5 +4366,63 @@ describe("co je nového (v1.125)", () => {
     const vs = WHATS_NEW.map((e) => e.version);
     expect(vs).toEqual([...vs].sort((a, b) => b.localeCompare(a, "en", { numeric: true })));
     expect(WHATS_NEW.flatMap((e) => e.items).filter((i) => !EN_LABELS[`lbl:${i.text}`]).map((i) => i.text)).toEqual([]);
+  });
+});
+
+describe("stanovený rozsah § 12 (v1.138, ADR-227)", () => {
+  const base = { criticality: "medium", lifecycleStatus: "active", scopeReason: null, scopeReviewedAt: null } as const;
+  const assets = [
+    { ...base, id: "p1", name: "Objednávky", assetType: "business_service", assetClass: "primary" as const, scopeState: "in_scope" as const, scopeReviewedAt: "2026-06-01T00:00:00.000Z" },
+    { ...base, id: "p2", name: "Intranet", assetType: "business_service", assetClass: "primary" as const, scopeState: "excluded" as const, scopeReason: "Bez vazby na službu" },
+    { ...base, id: "p3", name: "Evidence", assetType: "information_asset", assetClass: "primary" as const, scopeState: "unassessed" as const },
+    { ...base, id: "p4", name: "Vyřazená služba", assetType: "business_service", assetClass: "primary" as const, scopeState: "unassessed" as const, lifecycleStatus: "retired" },
+    { ...base, id: "s1", name: "Server", assetType: "server", assetClass: "supporting" as const, scopeState: "unassessed" as const },
+    { ...base, id: "s2", name: "Tiskárna", assetType: "printer", assetClass: "supporting" as const, scopeState: "unassessed" as const },
+    { ...base, id: "s3", name: "Switch", assetType: "network_device", assetClass: "supporting" as const, scopeState: "unassessed" as const },
+    { ...base, id: "s4", name: "Sdílené úložiště", assetType: "storage", assetClass: "supporting" as const, scopeState: "unassessed" as const },
+  ];
+  const links = [
+    { primaryId: "p1", supportingId: "s1" },
+    { primaryId: "p2", supportingId: "s2" },
+    { primaryId: "p2", supportingId: "s4" },
+    { primaryId: "p3", supportingId: "s4" },
+    { primaryId: "p4", supportingId: "s3" },
+  ];
+  test("neposouzená a neurčená aktiva se počítají do rozsahu (§ 12 odst. 4), vyřazená se nepočítají", () => {
+    const o = scopeOverview(assets, links, new Date("2026-12-02T00:00:00Z"));
+    expect(o.counts).toEqual({ primaryInScope: 1, primaryExcluded: 1, primaryUnassessed: 1, supportingInScope: 2, supportingUnlinked: 1, supportingOutside: 1, totalInScope: 5 });
+    expect(o.primary.map((p) => p.id)).not.toContain("p4");
+    expect(o.supporting.find((s) => s.id === "s4")).toMatchObject({ state: "in_scope", primaries: ["Evidence", "Intranet"] });
+    expect(o.supporting.find((s) => s.id === "s2")!.state).toBe("outside");
+    // s3 podporuje jen vyřazené aktivum → bez platné vazby
+    expect(o.supporting.find((s) => s.id === "s3")!.state).toBe("unlinked");
+    expect(o.gaps).toEqual([
+      { kind: "unassessed", n: 1 },
+      { kind: "unlinked_supporting", n: 1 },
+    ]);
+    expect(o.lastReviewedAt).toBe("2026-06-01T00:00:00.000Z");
+    expect(o.reviewDue).toBe(false);
+  });
+  test("přezkum po 12 měsících, chybějící podpůrná aktiva a důvod vyjmutí", () => {
+    const o = scopeOverview(
+      [{ ...assets[0]!, scopeReviewedAt: "2025-10-01T00:00:00.000Z" }, { ...assets[1]!, scopeReason: " " }],
+      [],
+      new Date("2026-12-02T00:00:00Z"),
+    );
+    expect(o.reviewDue).toBe(true);
+    expect(o.gaps.map((g) => g.kind)).toEqual(["excluded_no_reason", "no_supporting", "review_due"]);
+    expect(scopeOverview([], []).reviewDue).toBe(false);
+  });
+  test("vstup: vyjmutí jen s důvodem, podpůrné aktivum se samostatně neposuzuje", () => {
+    expect(scopeInputProblem("primary", "excluded", "")).toBeTruthy();
+    expect(scopeInputProblem("primary", "excluded", "důvod")).toBeNull();
+    expect(scopeInputProblem("supporting", "in_scope", null)).toBeTruthy();
+    expect(scopeInputProblem("supporting", "unassessed", null)).toBeNull();
+    expect(scopeInputProblem("primary", undefined, null)).toBeNull();
+  });
+  test("lhůty ohlášení změn: údaje 14 dní (§ 11 odst. 2), změna režimu nebo služeb 60 dní (§ 9 odst. 1)", () => {
+    expect(registrationChangeDays(["kbName"])).toBe(14);
+    expect(registrationChangeDays(["regime", "services"])).toBe(60);
+    expect(registrationChangeDays(["services", "dataBox"])).toBe(14);
   });
 });

@@ -159,6 +159,7 @@ const SocCasePage = lazyRouteComponent(() => import("./pages/SocCase"), "SocCase
 const SocHostPage = lazyRouteComponent(() => import("./pages/SocHost"), "SocHostPage");
 const AssetGraphPage = lazyRouteComponent(() => import("./pages/AssetGraph"), "AssetGraphPage");
 const ResiliencePage = lazyRouteComponent(() => import("./pages/Resilience"), "ResiliencePage");
+const AssetScopePage = lazyRouteComponent(() => import("./pages/AssetScope"), "AssetScopePage");
 const ExerciseDetailPage = lazyRouteComponent(() => import("./pages/Exercises"), "ExerciseDetailPage");
 const ExercisesPage = lazyRouteComponent(() => import("./pages/Exercises"), "ExercisesPage");
 const ScaPage = lazyRouteComponent(() => import("./pages/Sca"), "ScaPage");
@@ -274,6 +275,7 @@ const routeTree = root.addChildren([
     r("/assets/duplicates", AssetDuplicatesPage),
     r("/assets/graph", AssetGraphPage),
     r("/assets/resilience", ResiliencePage),
+    r("/assets/scope", AssetScopePage),
     r("/assets/certificates", CertificatesPage),
     r("/assets/maps", SiteMapsPage),
     r("/assets/zones", ZonesPage),

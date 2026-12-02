@@ -857,6 +857,25 @@ test("Incident: úkoly z poučení – výběr a založení (v1.137)", async () 
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("Aktiva: stanovený rozsah § 12 – vyjmutí s důvodem, přehled (v1.138)", async () => {
+  const origin = { origin: new URL(page.url()).origin };
+  const svc = await (await page.request.post("/api/assets", { data: { name: "E2E Rozsah intranet", assetType: "business_service" }, headers: origin })).json();
+  await page.goto(`/assets/${svc.id}/edit`);
+  await page.getByTestId("asset-scope-state").selectOption("excluded");
+  await page.getByTestId("asset-scope-reason").fill("E2E interní zpravodaj bez vazby na regulovanou službu");
+  await page.getByRole("button", { name: "Uložit" }).first().click();
+  await expect(page.getByTestId("asset-scope")).toContainText("Vyjmuto");
+  await expect(page.getByTestId("asset-scope")).toContainText("E2E interní zpravodaj");
+  await page.goto("/assets/scope");
+  const primary = page.getByTestId("scope-primary");
+  await expect(primary.getByText("E2E Rozsah intranet")).toBeVisible();
+  await expect(primary.getByText("E2E interní zpravodaj bez vazby na regulovanou službu")).toBeVisible();
+  await expect(page.getByTestId("scope-kpis")).toBeVisible();
+  const html = await (await page.request.get("/api/assets/scope/print.html")).text();
+  expect(html).toContain("E2E Rozsah intranet");
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("SOC IV: AI předběžná triáž – návrh v detailu, použití návrhu (lokální AI nahrazená testovacím serverem)", async () => {
   const server = createServer(async (req, res) => {
     for await (const _ of req);

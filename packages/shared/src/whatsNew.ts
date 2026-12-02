@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.138.0",
+    items: [{ text: "Stanovený rozsah podle § 12 zákona: u primárních aktiv vyznačíte rozsah a důvod vyjmutí, přehled vytisknete pro kontrolu NÚKIB.", link: "/assets/scope" }],
+  },
+  {
     version: "1.137.0",
     items: [{ text: "Z poučení incidentu jedním kliknutím založíte úkoly – i k ověření opatření a přehodnocení rizik; AI navrhne další.", link: "/incidents" }],
   },
