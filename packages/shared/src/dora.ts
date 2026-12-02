@@ -1,10 +1,12 @@
 import { z } from "zod";
+import { DORA_B9901_TEXTS, DORA_CODES, DORA_COUNTRY_NA, DORA_ENTITY_TYPE_CODES, DORA_HIERARCHY_CODES, DORA_LICENSED_ACTIVITIES, DORA_XBRL_CODES, doraCodeType, doraCodeTypeMember, doraCountry, doraCurrency, doraXbrlColumns, doraYesNo } from "./doraXbrl";
 
 /* ============================================================
  * DORA – registr informací o smluvních ujednáních s poskytovateli služeb IKT (čl. 28 odst. 3 nařízení (EU) 2022/2554,
  * prováděcí nařízení Komise (EU) 2024/2956, šablony B_01–B_07). ADR-069.
  * Registr se skládá z evidence dodavatelů, smluv, procesů (= funkce) a BIA; nic se nepersistuje kromě doplňkových údajů.
- * Export = soubory CSV v rozvržení sloupců šablon (c0010 …); převod do balíčku xBRL-CSV dělá nástroj pro podání.
+ * Šablony se sestavují rovnou v kódech taxonomie EBA 4.0 (sloupce c0010 …, číselníky eba_…); balíček xBRL-CSV
+ * pro podání a kontrolu před exportem dělá `doraXbrl.ts` (ADR-232).
  * ============================================================ */
 
 export const DORA_ENTITY_TYPES = [
@@ -30,6 +32,8 @@ export const DORA_ENTITY_TYPES = [
   "crowdfunding service providers",
   "securitisation repositories",
   "other financial entity",
+  "non-financial entity: ICT intra-group service provider",
+  "non-financial entity: other than ICT intra-group service provider",
 ] as const;
 
 /** Typ subjektu česky (pořadí = číslo možnosti v B_01.01.0040). */
@@ -56,7 +60,11 @@ export const DORA_ENTITY_TYPE_CS = [
   "Poskytovatelé služeb skupinového financování",
   "Registry sekuritizací",
   "Jiný finanční subjekt",
+  "Nefinanční subjekt – poskytovatel IKT v rámci skupiny",
+  "Nefinanční subjekt – jiný",
 ] as const;
+/** Typy nefinančních subjektů skupiny (jen B_01.02, ne vykazující subjekt). */
+export const DORA_NON_FINANCIAL_TYPES = [23, 24] as const;
 
 export const DORA_HIERARCHY_CS = [
   "Nejvyšší mateřský podnik konsolidace",
@@ -136,7 +144,7 @@ const days = z.number().int().min(0).max(3650).optional().nullable();
 export const DoraEntity = z.object({
   lei,
   country: optIso2,
-  entityType: z.number().int().min(1).max(22).optional().nullable(),
+  entityType: z.number().int().min(1).max(24).optional().nullable(),
   hierarchy: z.number().int().min(1).max(5).optional().nullable(),
   parentLei: lei,
   currency,
@@ -155,6 +163,9 @@ export const DoraProvider = z.object({
   latinName: z.string().trim().max(300).optional().nullable(),
   parentCode: z.string().trim().max(40).optional().nullable(),
   parentCodeType: z.string().trim().max(10).optional().nullable(),
+  /** Nejvyšší mateřský podnik se vykazuje i jako poskytovatel (B_05.01) – název a země. */
+  parentName: z.string().trim().max(300).optional().nullable(),
+  parentCountry: optIso2,
   annualCost: money,
   currency,
 });
@@ -166,6 +177,8 @@ export const DoraChainLink = z.object({
   code: z.string().trim().min(1).max(40),
   codeType: z.string().trim().min(1).max(10),
   serviceType: z.enum(DORA_SERVICE_TYPES),
+  /** Země sídla subdodavatele (B_05.01.0080). */
+  country: optIso2,
   /** Komu subdodavatel službu poskytuje (kód); prázdné = přímý poskytovatel. */
   recipientCode: z.string().trim().max(40).optional().nullable(),
   recipientCodeType: z.string().trim().max(10).optional().nullable(),
@@ -259,6 +272,7 @@ export type DoraFindingKind =
   | "provider_code"
   | "provider_lei"
   | "provider_country"
+  | "provider_parent"
   | "contract_cost"
   | "contract_service"
   | "contract_function"
@@ -266,7 +280,9 @@ export type DoraFindingKind =
   | "contract_critical_fields"
   | "contract_exit_plan"
   | "contract_assessment"
+  | "contract_chain"
   | "function_assessment"
+  | "function_activity"
   | "concentration";
 export const DORA_FINDING_LABELS: Record<DoraFindingKind, string> = {
   entity_lei: "Subjekt bez platného LEI",
@@ -274,6 +290,7 @@ export const DORA_FINDING_LABELS: Record<DoraFindingKind, string> = {
   provider_code: "Poskytovatel bez identifikačního kódu",
   provider_lei: "Neplatný LEI poskytovatele",
   provider_country: "Poskytovatel bez země sídla",
+  provider_parent: "Chybí údaje o nejvyšším mateřském podniku poskytovatele",
   contract_cost: "Smlouva bez ročních nákladů",
   contract_service: "Smlouva bez druhu služby IKT",
   contract_function: "Smlouva bez podporované funkce",
@@ -281,7 +298,9 @@ export const DORA_FINDING_LABELS: Record<DoraFindingKind, string> = {
   contract_critical_fields: "Chybí údaje pro kritickou funkci",
   contract_exit_plan: "Kritická funkce bez strategie ukončení",
   contract_assessment: "Chybí posouzení služby (B_07.01)",
+  contract_chain: "Neúplný subdodavatel v řetězci",
   function_assessment: "Funkce bez posouzení (BIA)",
+  function_activity: "Funkce bez licencované činnosti z číselníku EBA",
   concentration: "Koncentrace na poskytovatele",
 };
 export type DoraSeverity = "high" | "medium" | "low";
@@ -305,7 +324,10 @@ export interface DoraFunctionRow {
   rtoHours: number | null;
   rpoHours: number | null;
   impact: (typeof DORA_IMPACT)[number];
+  /** Uložená hodnota (kód člena „x276“ nebo starší volný text). */
   activity: string;
+  /** Člen domény TA pro B_06.01.0020, null = nelze určit. */
+  activityCode: string | null;
 }
 export interface DoraContractRow {
   contractId: string;
@@ -338,6 +360,8 @@ export interface DoraConcentration {
   notSubstitutable: boolean;
 }
 export interface DoraRegister {
+  /** Vykazující společnost (B_01.01). */
+  reportingCompanyId: string;
   entities: { companyId: string; name: string; lei: string | null; valid: boolean }[];
   contracts: DoraContractRow[];
   functions: DoraFunctionRow[];
@@ -349,36 +373,30 @@ export interface DoraRegister {
   templates: Record<string, string[][]>;
 }
 
-/** Primární kód poskytovatele: LEI → EUID → IČO (země_CRN). */
+/** Primární kód poskytovatele: LEI → EUID → IČO (CRN). */
 export function providerCode(p: { ico: string | null; dora: Partial<DoraProvider> }): { code: string; type: string } | null {
   if (p.dora.lei) return { code: p.dora.lei, type: "LEI" };
   if (p.dora.euid) return { code: p.dora.euid, type: "EUID" };
-  if (p.ico) return { code: p.ico, type: `${p.dora.country || "CZ"}_CRN` };
+  if (p.ico) return { code: p.ico, type: "CRN" };
   return null;
 }
 
-const NONE_DATE = "9999-12-31";
-const COLS: Record<string, string[]> = {
-  "b_01.01": ["c0010", "c0020", "c0030", "c0040", "c0050", "c0060"],
-  "b_01.02": ["c0010", "c0020", "c0030", "c0040", "c0050", "c0060", "c0070", "c0080", "c0090", "c0100", "c0110"],
-  "b_01.03": ["c0010", "c0020", "c0030", "c0040"],
-  "b_02.01": ["c0010", "c0020", "c0030", "c0040", "c0050"],
-  "b_02.02": ["c0010", "c0020", "c0030", "c0040", "c0050", "c0060", "c0070", "c0080", "c0090", "c0100", "c0110", "c0120", "c0130", "c0140", "c0150", "c0160", "c0170", "c0180"],
-  "b_02.03": ["c0010", "c0020"],
-  "b_03.01": ["c0010", "c0020"],
-  "b_03.02": ["c0010", "c0020", "c0030"],
-  "b_03.03": ["c0010", "c0020"],
-  "b_04.01": ["c0010", "c0020", "c0030", "c0040"],
-  "b_05.01": ["c0010", "c0020", "c0030", "c0040", "c0050", "c0060", "c0070", "c0080", "c0090", "c0100", "c0110", "c0120"],
-  "b_05.02": ["c0010", "c0020", "c0030", "c0040", "c0050", "c0060", "c0070"],
-  "b_06.01": ["c0010", "c0020", "c0030", "c0040", "c0060", "c0070", "c0080", "c0090", "c0100", "c0110"],
-  "b_07.01": ["c0010", "c0020", "c0030", "c0040", "c0050", "c0060", "c0070", "c0080", "c0090", "c0100", "c0110", "c0120"],
-};
-export const DORA_TEMPLATE_CODES = Object.keys(COLS);
+/** Licencovaná činnost (B_06.01.0020): kód člena („x276“ / „eba_TA:x276“), anglický název z taxonomie, prázdné = podpůrná funkce. */
+export function doraActivityCode(v: string | null | undefined): string | null {
+  const s = (v ?? "").trim();
+  if (!s || s.toLowerCase() === "support functions") return "eba_TA:x276";
+  const code = s.startsWith("eba_TA:") ? s : `eba_TA:${s}`;
+  if (code in DORA_LICENSED_ACTIVITIES) return code;
+  const hit = Object.entries(DORA_LICENSED_ACTIVITIES).find(([, l]) => l.replace(/^"|"$/g, "").trim().toLowerCase() === s.toLowerCase());
+  return hit?.[0] ?? null;
+}
 
-const idx = <T extends readonly string[]>(arr: T, v: string | null | undefined) => (v ? String(arr.indexOf(v as T[number]) + 1) : "");
-const yn = (v: boolean | null | undefined) => (v == null ? "" : v ? "true" : "false");
+const NONE_DATE = "9999-12-31";
+export const DORA_TEMPLATE_CODES = DORA_XBRL_CODES;
+
 const num = (v: number | null | undefined) => (v == null ? "" : String(v));
+const amount = (v: number | null | undefined) => (v == null ? "" : String(Math.round(v)));
+const pick = <K extends string>(m: Record<K, string>, v: K | null | undefined) => (v ? (m[v] ?? "") : "");
 
 export function buildDoraRegister(input: { entities: DoraEntityIn[]; providers: DoraProviderIn[]; contracts: DoraContractIn[]; functions: DoraFunctionIn[]; reportingCompanyId: string; today?: string }): DoraRegister {
   const today = input.today ?? new Date().toISOString().slice(0, 10);
@@ -398,7 +416,9 @@ export function buildDoraRegister(input: { entities: DoraEntityIn[]; providers: 
       const critical: DoraFunctionRow["critical"] = !assessed ? "not_assessed" : f.criticality === "critical" || f.criticality === "high" ? "yes" : "no";
       const impact: DoraFunctionRow["impact"] = !assessed ? "not_assessed" : f.criticality === "critical" || f.criticality === "high" ? "high" : f.criticality === "medium" ? "medium" : "low";
       if (!assessed || f.bia?.rtoHours == null || f.bia?.rpoHours == null)
-        add({ kind: "function_assessment", severity: "medium", ref: { type: "process", id: f.processId }, name: f.name, fields: ["B_06.01.0060", "B_06.01.0090", "B_06.01.0100"].filter((x, i) => (i === 0 ? !assessed : i === 1 ? f.bia?.rtoHours == null : f.bia?.rpoHours == null)) });
+        add({ kind: "function_assessment", severity: "medium", ref: { type: "process", id: f.processId }, name: f.name, fields: ["B_06.01.0050", "B_06.01.0080", "B_06.01.0090"].filter((x, i) => (i === 0 ? !assessed : i === 1 ? f.bia?.rtoHours == null : f.bia?.rpoHours == null)) });
+      const activityCode = doraActivityCode(f.activity);
+      if (!activityCode) add({ kind: "function_activity", severity: "high", ref: { type: "process", id: f.processId }, name: f.name, fields: ["B_06.01.0020"] });
       return {
         processId: f.processId,
         functionId: `F${f.functionNo}`,
@@ -409,7 +429,8 @@ export function buildDoraRegister(input: { entities: DoraEntityIn[]; providers: 
         rtoHours: f.bia?.rtoHours != null ? Math.ceil(f.bia.rtoHours) : null,
         rpoHours: f.bia?.rpoHours != null ? Math.ceil(f.bia.rpoHours) : null,
         impact,
-        activity: f.activity?.trim() || "support functions",
+        activity: f.activity?.trim() ?? "",
+        activityCode,
       };
     });
   const fnRow = new Map(functions.map((f) => [f.processId, f]));
@@ -422,7 +443,16 @@ export function buildDoraRegister(input: { entities: DoraEntityIn[]; providers: 
     .map((e) => {
       const valid = validLei(e.dora.lei);
       if (!valid) add({ kind: "entity_lei", severity: "high", ref: { type: "company", id: e.companyId }, name: e.name, fields: ["B_01.02.0010"] });
-      if (!e.dora.entityType || !e.dora.country) add({ kind: "entity_type", severity: "medium", ref: { type: "company", id: e.companyId }, name: e.name, fields: [!e.dora.entityType && "B_01.02.0040", !e.dora.country && "B_01.02.0030"].filter(Boolean) as string[] });
+      const rep = e.companyId === input.reportingCompanyId;
+      const miss = [
+        !e.dora.entityType && "B_01.02.0040",
+        !e.dora.country && "B_01.02.0030",
+        !e.dora.hierarchy && "B_01.02.0050",
+        rep && !e.dora.competentAuthority?.trim() && "B_01.01.0050",
+        rep && !!e.dora.entityType && (DORA_NON_FINANCIAL_TYPES as readonly number[]).includes(e.dora.entityType) && "B_01.01.0040",
+        !(e.dora.entityType && (DORA_NON_FINANCIAL_TYPES as readonly number[]).includes(e.dora.entityType)) && e.dora.totalAssets == null && "B_01.02.0110",
+      ].filter(Boolean) as string[];
+      if (miss.length) add({ kind: "entity_type", severity: "medium", ref: { type: "company", id: e.companyId }, name: e.name, fields: miss });
       return { companyId: e.companyId, name: e.name, lei: e.dora.lei ?? null, valid };
     });
   const leiOf = (companyId: string) => ent.get(companyId)?.dora.lei ?? "";
@@ -435,6 +465,10 @@ export function buildDoraRegister(input: { entities: DoraEntityIn[]; providers: 
       if (!pc) add({ kind: "provider_code", severity: "high", ref: { type: "supplier", id: p.supplierId }, name: p.name, fields: ["B_05.01.0010"] });
       if (p.dora.lei && !validLei(p.dora.lei)) add({ kind: "provider_lei", severity: "high", ref: { type: "supplier", id: p.supplierId }, name: p.name, fields: ["B_05.01.0010"] });
       if (!p.dora.country) add({ kind: "provider_country", severity: "medium", ref: { type: "supplier", id: p.supplierId }, name: p.name, fields: ["B_05.01.0080"] });
+      if (p.dora.parentCode) {
+        const pm = [!doraCodeType(p.dora.parentCodeType) && "B_05.01.0120", !p.dora.parentName?.trim() && "B_05.01.0050", !p.dora.parentCountry && "B_05.01.0080"].filter(Boolean) as string[];
+        if (pm.length) add({ kind: "provider_parent", severity: "high", ref: { type: "supplier", id: p.supplierId }, name: p.name, fields: pm });
+      }
       return { supplierId: p.supplierId, name: p.name, code: pc?.code ?? null, codeType: pc?.type ?? null, country: p.dora.country ?? null, contracts: contracts.filter((c) => c.supplierId === p.supplierId).length };
     });
   const provRow = new Map(provRows.map((p) => [p.supplierId, p]));
@@ -471,6 +505,8 @@ export function buildDoraRegister(input: { entities: DoraEntityIn[]; providers: 
       const am = [!d.substitutability && "B_07.01.0050", d.substitutability && ["not_substitutable", "highly_complex"].includes(d.substitutability) && !d.nonSubstReason && "B_07.01.0060", !d.reintegration && "B_07.01.0090", !d.discontinuationImpact && "B_07.01.0100", !d.alternatives && "B_07.01.0110"].filter(Boolean) as string[];
       if (am.length) add({ kind: "contract_assessment", severity: "medium", ref, name, fields: am });
     }
+    const chainMiss = [...new Set((d.chain ?? []).flatMap((l) => [!doraCodeType(l.codeType) && "B_05.02.0040", !l.country && "B_05.01.0080", l.recipientCode && !doraCodeType(l.recipientCodeType) && "B_05.02.0070"].filter(Boolean) as string[]))];
+    if (chainMiss.length) add({ kind: "contract_chain", severity: "high", ref, name, fields: chainMiss });
     const missing = findings.slice(before).reduce((n, f) => n + Math.max(1, f.fields.length), 0);
     return {
       contractId: c.contractId,
@@ -513,79 +549,136 @@ export function buildDoraRegister(input: { entities: DoraEntityIn[]; providers: 
     if (g.criticalFunctions >= 2 && (g.share >= 0.5 || g.notSubstitutable))
       add({ kind: "concentration", severity: g.notSubstitutable ? "high" : "medium", ref: g.key.startsWith("supplier:") ? { type: "supplier", id: g.key.slice(9) } : { type: "supplier", id: contractRows.find((c) => provById.get(c.supplierId)?.dora.parentCode === g.code)!.supplierId }, name: g.name, fields: [] });
 
-  // šablony
-  const T: Record<string, string[][]> = Object.fromEntries(Object.entries(COLS).map(([k, cols]) => [k, [cols]]));
+  // šablony – rovnou v kódech taxonomie EBA 4.0 (ADR-232)
+  const T: Record<string, string[][]> = Object.fromEntries(DORA_XBRL_CODES.map((k) => [k, [doraXbrlColumns(k)]]));
+  const push = (code: string, v: Record<string, string>) => T[code]!.push(T[code]![0]!.map((c) => v[c] ?? ""));
+  const typeOf = (n: number | null | undefined) => (n ? (DORA_ENTITY_TYPE_CODES[n - 1] ?? "") : "");
   const rep = ent.get(input.reportingCompanyId);
-  if (rep) T["b_01.01"]!.push([rep.dora.lei ?? "", rep.name, rep.dora.country ?? "", num(rep.dora.entityType), rep.dora.competentAuthority ?? "", today]);
+  if (rep) push("b_01.01", { c0010: rep.dora.lei ?? "", c0020: rep.name, c0030: doraCountry(rep.dora.country), c0040: typeOf(rep.dora.entityType), c0050: rep.dora.competentAuthority ?? "", c0060: today });
   for (const e of entityIds.map((id) => ent.get(id)).filter((x): x is DoraEntityIn => !!x)) {
     const parent = e.parentCompanyId ? ent.get(e.parentCompanyId) : null;
-    T["b_01.02"]!.push([e.dora.lei ?? "", e.name, e.dora.country ?? "", num(e.dora.entityType), num(e.dora.hierarchy), e.dora.parentLei || parent?.dora.lei || e.dora.lei || "", today, today, NONE_DATE, e.dora.totalAssets != null ? (e.dora.currency ?? "EUR") : "", num(e.dora.totalAssets)]);
+    push("b_01.02", {
+      c0010: e.dora.lei ?? "",
+      c0020: e.name,
+      c0030: doraCountry(e.dora.country),
+      c0040: typeOf(e.dora.entityType),
+      c0050: e.dora.hierarchy ? (DORA_HIERARCHY_CODES[e.dora.hierarchy - 1] ?? "") : "",
+      c0060: e.dora.parentLei || parent?.dora.lei || e.dora.lei || "",
+      c0070: today,
+      c0080: today,
+      c0090: NONE_DATE,
+      c0100: e.dora.totalAssets != null ? doraCurrency(e.dora.currency ?? "EUR") : "",
+      c0110: amount(e.dora.totalAssets),
+    });
   }
   for (const c of contracts) {
     const d = c.dora;
     const ref = contractRefById.get(c.contractId)!;
     const p = provById.get(c.supplierId)!;
     const pc = provRow.get(c.supplierId)!;
+    const pcType = doraCodeTypeMember(pc.codeType);
     const entLei = leiOf(p.companyId);
-    T["b_02.01"]!.push([ref, idx(DORA_ARRANGEMENT_TYPES, d.arrangementType ?? "standalone"), d.overarchingContractId ? (contractRefById.get(d.overarchingContractId) ?? "") : "", d.currency ?? "EUR", num(d.annualCost)]);
+    push("b_02.01", { c0010: ref, c0020: pick(DORA_CODES.arrangement, d.arrangementType ?? "standalone"), c0030: d.overarchingContractId ? (contractRefById.get(d.overarchingContractId) ?? "") : "", c0040: doraCurrency(d.currency ?? "EUR"), c0050: amount(d.annualCost) });
     const fns = c.processIds.map((id) => fnRow.get(id)).filter((x): x is DoraFunctionRow => !!x);
+    const services = d.serviceTypes?.length ? d.serviceTypes : [null];
     for (const f of fns.length ? fns : [null])
-      for (const s of d.serviceTypes?.length ? d.serviceTypes : [""]) {
-        const crit = f?.critical === "yes";
-        T["b_02.02"]!.push([
-          ref,
-          entLei,
-          pc.code ?? "",
-          pc.codeType ?? "",
-          f?.functionId ?? "",
-          s,
-          c.validFrom ?? "",
-          c.validTo ?? NONE_DATE,
-          c.validTo && c.validTo < today ? idx(DORA_TERMINATION, d.terminationReason) : "",
-          crit ? num(d.noticeEntityDays) : "",
-          crit ? num(d.noticeProviderDays) : "",
-          crit ? (d.governingLaw ?? "") : "",
-          crit ? (d.serviceCountry ?? "") : "",
-          crit ? yn(d.storesData) : "",
-          d.storesData ? (d.dataLocation ?? "") : "",
-          d.processingLocation ?? "",
-          d.storesData && crit ? idx(DORA_SENSITIVITY, d.dataSensitivity) : "",
-          crit ? idx(DORA_RELIANCE, d.reliance) : "",
-        ]);
-      }
-    T["b_03.01"]!.push([ref, entLei]);
-    T["b_03.02"]!.push([ref, pc.code ?? "", pc.codeType ?? ""]);
-    T["b_04.01"]!.push([ref, entLei, "2", ""]);
-    for (const s of d.serviceTypes?.length ? d.serviceTypes : [""]) T["b_05.02"]!.push([ref, s, pc.code ?? "", pc.codeType ?? "", "1", "", ""]);
-    for (const l of d.chain ?? []) T["b_05.02"]!.push([ref, l.serviceType, l.code, l.codeType, String(l.rank), l.recipientCode || pc.code || "", l.recipientCodeType || pc.codeType || ""]);
+      for (const s of services)
+        push("b_02.02", {
+          c0010: ref,
+          c0020: entLei,
+          c0030: pc.code ?? "",
+          c0040: pcType,
+          c0050: f?.functionId ?? "",
+          c0060: s ? `eba_TA:${s}` : "",
+          c0070: c.validFrom ?? "",
+          c0080: c.validTo ?? NONE_DATE,
+          c0090: c.validTo && c.validTo < today ? pick(DORA_CODES.termination, d.terminationReason) : "",
+          c0100: num(d.noticeEntityDays),
+          c0110: num(d.noticeProviderDays),
+          c0120: doraCountry(d.governingLaw),
+          c0130: doraCountry(d.serviceCountry) || DORA_COUNTRY_NA,
+          c0140: doraYesNo(d.storesData),
+          c0150: (d.storesData && doraCountry(d.dataLocation)) || DORA_COUNTRY_NA,
+          c0160: doraCountry(d.processingLocation) || DORA_COUNTRY_NA,
+          c0170: d.storesData ? pick(DORA_CODES.sensitivity, d.dataSensitivity) : "",
+          c0180: pick(DORA_CODES.reliance, d.reliance),
+        });
+    push("b_03.01", { c0010: ref, c0020: entLei, c0030: "true" });
+    push("b_03.02", { c0010: ref, c0020: pc.code ?? "", c0030: pcType });
+    push("b_04.01", { c0010: ref, c0020: entLei, c0030: DORA_CODES.branch.no, c0040: "" });
+    for (const s of services) push("b_05.02", { c0010: ref, c0020: s ? `eba_TA:${s}` : "", c0030: pc.code ?? "", c0040: pcType, c0050: "1" });
+    for (const l of d.chain ?? [])
+      push("b_05.02", { c0010: ref, c0020: `eba_TA:${l.serviceType}`, c0030: l.code, c0040: doraCodeTypeMember(l.codeType), c0050: String(l.rank), c0060: l.recipientCode || pc.code || "", c0070: l.recipientCode ? doraCodeTypeMember(l.recipientCodeType) : pcType });
     if (fns.some((f) => f.critical === "yes"))
-      for (const s of d.serviceTypes?.length ? d.serviceTypes : [""])
-        T["b_07.01"]!.push([
-          ref,
-          pc.code ?? "",
-          pc.codeType ?? "",
-          s,
-          idx(DORA_SUBSTITUTABILITY, d.substitutability),
-          d.substitutability === "not_substitutable" || d.substitutability === "highly_complex" ? idx(DORA_NON_SUBST_REASON, d.nonSubstReason) : "",
-          d.lastAuditAt ?? NONE_DATE,
-          yn(d.exitPlan ?? !!c.exitStrategy?.trim()),
-          idx(DORA_REINTEGRATION, d.reintegration),
-          idx(DORA_IMPACT, d.discontinuationImpact),
-          idx(DORA_ALTERNATIVES, d.alternatives),
-          d.alternativeProvider ?? "",
-        ]);
+      for (const s of services)
+        push("b_07.01", {
+          c0010: ref,
+          c0020: pc.code ?? "",
+          c0030: pcType,
+          c0040: s ? `eba_TA:${s}` : "",
+          c0050: pick(DORA_CODES.substitutability, d.substitutability),
+          c0060: d.substitutability === "not_substitutable" || d.substitutability === "highly_complex" ? pick(DORA_CODES.nonSubst, d.nonSubstReason) : "",
+          c0070: d.lastAuditAt ?? NONE_DATE,
+          c0080: doraYesNo(d.exitPlan ?? !!c.exitStrategy?.trim()),
+          c0090: pick(DORA_CODES.reintegration, d.reintegration),
+          c0100: pick(DORA_CODES.impact, d.discontinuationImpact),
+          c0110: pick(DORA_CODES.assessed, d.alternatives),
+          c0120: d.alternativeProvider ?? "",
+        });
   }
+  const b0501 = new Set<string>();
+  const provider = (v: Record<string, string>) => {
+    if (!v.c0010 || b0501.has(v.c0010)) return;
+    b0501.add(v.c0010);
+    push("b_05.01", v);
+  };
   for (const p of providers.filter((x) => provRow.has(x.supplierId))) {
     const pc = provRow.get(p.supplierId)!;
-    const extra = p.dora.lei && p.ico ? { code: p.ico, type: `${p.dora.country || "CZ"}_CRN` } : null;
-    T["b_05.01"]!.push([pc.code ?? "", pc.codeType ?? "", extra?.code ?? "", extra?.type ?? "", p.name, p.dora.latinName || p.name, p.dora.personType === "individual" ? "2" : "1", p.dora.country ?? "", p.dora.annualCost != null ? (p.dora.currency ?? "EUR") : "", num(p.dora.annualCost), p.dora.parentCode ?? "", p.dora.parentCode ? (p.dora.parentCodeType ?? "") : ""]);
+    const pcType = doraCodeTypeMember(pc.codeType);
+    const extra = p.dora.lei && p.ico ? p.ico : "";
+    const parentType = p.dora.parentCode ? doraCodeTypeMember(p.dora.parentCodeType) : pcType;
+    provider({
+      c0010: pc.code ?? "",
+      c0020: pcType,
+      c0030: extra,
+      c0040: extra ? doraCodeTypeMember("CRN") : "",
+      c0050: p.name,
+      c0060: p.dora.latinName || p.name,
+      c0070: pick(DORA_CODES.personType, p.dora.personType ?? "legal"),
+      c0080: doraCountry(p.dora.country),
+      c0090: p.dora.annualCost != null ? doraCurrency(p.dora.currency ?? "EUR") : "",
+      c0100: amount(p.dora.annualCost),
+      c0110: p.dora.parentCode || pc.code || "",
+      c0120: parentType,
+    });
+  }
+  // nejvyšší mateřské podniky a subdodavatelé jsou také poskytovatelé (B_05.01 písm. c) a d))
+  for (const p of providers.filter((x) => provRow.has(x.supplierId) && x.dora.parentCode)) {
+    const t = doraCodeTypeMember(p.dora.parentCodeType);
+    provider({ c0010: p.dora.parentCode!, c0020: t, c0050: p.dora.parentName ?? "", c0060: p.dora.parentName ?? "", c0070: DORA_CODES.personType.legal, c0080: doraCountry(p.dora.parentCountry), c0110: p.dora.parentCode!, c0120: t });
   }
   for (const c of contracts)
-    for (const l of c.dora.chain ?? []) if (!T["b_05.01"]!.some((r) => r[0] === l.code)) T["b_05.01"]!.push([l.code, l.codeType, "", "", l.name, l.name, "1", "", "", "", "", ""]);
-  for (const f of functions) T["b_06.01"]!.push([f.functionId, f.activity, f.name, leiOf(f.companyId), f.critical === "yes" ? "true" : f.critical === "no" ? "false" : "not_assessed", "", f.assessedAt ?? NONE_DATE, num(f.rtoHours ?? 0), num(f.rpoHours ?? 0), idx(DORA_IMPACT, f.impact)]);
+    for (const l of c.dora.chain ?? []) {
+      const t = doraCodeTypeMember(l.codeType);
+      provider({ c0010: l.code, c0020: t, c0050: l.name, c0060: l.name, c0070: DORA_CODES.personType.legal, c0080: doraCountry(l.country), c0110: l.code, c0120: t });
+    }
+  for (const f of functions)
+    push("b_06.01", {
+      c0010: f.functionId,
+      c0020: f.activityCode ?? "",
+      c0030: f.name,
+      c0040: leiOf(f.companyId),
+      c0050: DORA_CODES.assessed[f.critical],
+      c0070: f.assessedAt ?? NONE_DATE,
+      c0080: num(f.rtoHours ?? 0),
+      c0090: num(f.rpoHours ?? 0),
+      c0100: DORA_CODES.impact[f.impact],
+    });
+  push("b_99.01", DORA_B9901_TEXTS);
 
   const flagged = new Set(findings.filter((f) => f.ref.type === "contract").map((f) => f.ref.id));
   return {
+    reportingCompanyId: input.reportingCompanyId,
     entities,
     contracts: contractRows,
     functions,
@@ -602,11 +695,6 @@ export function buildDoraRegister(input: { entities: DoraEntityIn[]; providers: 
     },
     templates: T,
   };
-}
-
-/** CSV jedné šablony (oddělovač čárka, uvozovky dle RFC 4180). */
-export function doraCsv(rows: string[][]): string {
-  return rows.map((r) => r.map((v) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v)).join(",")).join("\r\n") + "\r\n";
 }
 
 export type DoraRegisterDto = Omit<DoraRegister, "templates"> & { companies: { id: string; name: string; dora: Partial<DoraEntity> }[]; others: { id: string; name: string; significant: boolean }[] };

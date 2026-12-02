@@ -3070,4 +3070,11 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Důkazy přístupů dodavatele (Wombat)": "Supplier access evidence (Wombat)",
   "lbl:Napojení na Wombat: CONTIX si u dodavatele denně stahuje důkazy o jeho přístupech a připojí je ke kontrolám vyhl. 410 a ISO 27001.": "Wombat connection: CONTIX downloads evidence of a supplier's access daily and links it to Decree 410 and ISO 27001 controls.",
   "lbl:DORA: incidenty se klasifikují podle nařízení 2024/1772, lhůta prvotního oznámení běží 4 h od klasifikace a CONTIX hlídá opakující se incidenty.": "DORA: incidents are classified under Regulation 2024/1772, the initial notification deadline runs 4 hours from classification and CONTIX tracks recurring incidents.",
+  "lbl:Nefinanční subjekt – poskytovatel IKT v rámci skupiny": "Non-financial entity – ICT intra-group service provider",
+  "lbl:Nefinanční subjekt – jiný": "Non-financial entity – other",
+  "lbl:Chybí údaje o nejvyšším mateřském podniku poskytovatele": "Ultimate parent of the provider incomplete",
+  "lbl:Neúplný subdodavatel v řetězci": "Incomplete subcontractor in the chain",
+  "lbl:Funkce bez licencované činnosti z číselníku EBA": "Function without a licensed activity from the EBA code list",
+  "lbl:Registr neprošel kontrolou před exportem": "The register failed the pre-export check",
+  "lbl:DORA: registr informací vytvoří balíček xBRL-CSV pro podání do SDAT ČNB – s kontrolou povinných údajů, číselníků a vazeb mezi šablonami.": "DORA: the register of information builds an xBRL-CSV package for submission to the CNB SDAT – with checks of mandatory data, code lists and links between templates.",
 };

@@ -1,4 +1,14 @@
 import {
+  buildDoraRegister,
+  buildDoraPackage,
+  validateDoraTables,
+  doraCodeType,
+  doraActivityCode,
+  doraDefaultRefDate,
+  doraPackageName,
+  doraXbrlColumns,
+  DORA_XBRL_CODES,
+  DORA_XBRL_TABLES,
   scopeOverview,
   scopeInputProblem,
   doraClassify,
@@ -4495,5 +4505,99 @@ describe("DORA – klasifikace incidentů a lhůty (v1.141, ADR-231)", () => {
       now,
     );
     expect(g.map((x) => [x.cause, x.incidents.map((i) => i.id), x.classification.met])).toEqual([["technical_failure", ["A", "B"], ["clients", "economic"]]]);
+  });
+});
+
+describe("DORA – balíček xBRL-CSV registru informací (v1.142, ADR-232)", () => {
+  const LEI_FE = "CONTIXTESTENTITY0136";
+  const LEI_PR = "CONTIXTESTPROVID0195";
+  const LEI_PA = "CONTIXTESTPARENT0153";
+  const input = (over: { entity?: object; provider?: object; contract?: object; activity?: string | null } = {}) => ({
+    reportingCompanyId: "co1",
+    today: "2026-12-02",
+    entities: [{ companyId: "co1", name: "Banka a.s.", ico: "12345678", parentCompanyId: null, dora: { lei: LEI_FE, country: "CZ", entityType: 1, hierarchy: 4, currency: "EUR", totalAssets: 5_000_000, competentAuthority: "CZ_CNB", ...over.entity } }],
+    providers: [{ supplierId: "s1", companyId: "co1", name: "Cloud s.r.o.", ico: "27074358", dora: { ict: true, lei: LEI_PR, country: "IE", personType: "legal" as const, parentCode: LEI_PA, parentCodeType: "LEI", parentName: "Cloud Holding Inc.", parentCountry: "US", ...over.provider } }],
+    contracts: [
+      {
+        contractId: "k1",
+        supplierId: "s1",
+        title: "Hosting",
+        number: "SML-1",
+        validFrom: "2025-01-01",
+        validTo: null,
+        exitStrategy: "Plán ukončení",
+        processIds: ["p1"],
+        dora: { serviceTypes: ["S17" as const], annualCost: 120000.4, currency: "EUR", noticeEntityDays: 90, noticeProviderDays: 180, governingLaw: "CZ", serviceCountry: "IE", storesData: true, dataLocation: "IE", processingLocation: "IE", dataSensitivity: "high" as const, reliance: "full" as const, substitutability: "highly_complex" as const, nonSubstReason: "migration" as const, reintegration: "difficult" as const, discontinuationImpact: "high" as const, alternatives: "yes" as const, chain: [{ rank: 2, name: "DC Ltd", code: "IE1234567X", codeType: "IE_VAT", serviceType: "S07" as const, country: "IE" }], ...over.contract },
+      },
+    ],
+    functions: [{ processId: "p1", companyId: "co1", functionNo: 7, name: "Platební styk", criticality: "critical" as const, activity: over.activity === undefined ? "x28" : over.activity, bia: { assessedAt: "2026-06-30", rtoHours: 3.5, rpoHours: 0.5, approved: true } }],
+  });
+  const col = (t: string[][], c: string) => t.slice(1).map((r) => r[t[0]!.indexOf(c)]);
+
+  test("šablony v kódech taxonomie, sloupce podle taxonomie, úplný registr projde kontrolou", () => {
+    const r = buildDoraRegister(input());
+    expect(Object.keys(r.templates).sort()).toEqual(DORA_XBRL_CODES);
+    for (const k of DORA_XBRL_CODES) expect(r.templates[k]![0]).toEqual(Object.keys(DORA_XBRL_TABLES[k]!.columns).sort());
+    expect(r.templates["b_06.01"]![0]).toEqual(["c0010", "c0020", "c0030", "c0040", "c0050", "c0060", "c0070", "c0080", "c0090", "c0100"]);
+    expect(r.templates["b_03.03"]![0]).toEqual(["c0010", "c0020", "c0031"]);
+    const t = r.templates;
+    expect(col(t["b_01.01"]!, "c0040")).toEqual(["eba_CT:x12"]);
+    expect(col(t["b_01.02"]!, "c0050")).toEqual(["eba_RP:x21"]);
+    expect(col(t["b_02.01"]!, "c0050")).toEqual(["120000"]);
+    expect(t["b_02.02"]![1]).toEqual(["SML-1", LEI_FE, LEI_PR, "eba_qCO:qx2000", "F7", "eba_TA:S17", "2025-01-01", "9999-12-31", "", "90", "180", "eba_GA:CZ", "eba_GA:IE", "eba_BT:x28", "eba_GA:IE", "eba_GA:IE", "eba_ZZ:x793", "eba_ZZ:x797"]);
+    expect(t["b_05.01"]!.slice(1).map((x) => [x[0], x[1], x[10], x[11]])).toEqual([
+      [LEI_PR, "eba_qCO:qx2000", LEI_PA, "eba_qCO:qx2000"],
+      [LEI_PA, "eba_qCO:qx2000", LEI_PA, "eba_qCO:qx2000"],
+      ["IE1234567X", "eba_qCO:qx2004", "IE1234567X", "eba_qCO:qx2004"],
+    ]);
+    expect(t["b_05.02"]!.slice(1).map((x) => x.join(","))).toEqual([`SML-1,eba_TA:S17,${LEI_PR},eba_qCO:qx2000,1,,`, `SML-1,eba_TA:S07,IE1234567X,eba_qCO:qx2004,2,${LEI_PR},eba_qCO:qx2000`]);
+    expect(t["b_06.01"]![1]).toEqual(["F7", "eba_TA:x28", "Platební styk", LEI_FE, "eba_BT:x28", "", "2026-06-30", "4", "1", "eba_ZZ:x793"]);
+    expect(t["b_07.01"]![1]).toEqual(["SML-1", LEI_PR, "eba_qCO:qx2000", "eba_TA:S17", "eba_ZZ:x960", "eba_ZZ:x964", "9999-12-31", "eba_BT:x28", "eba_ZZ:x966", "eba_ZZ:x793", "eba_BT:x28", ""]);
+    expect(r.findings).toEqual([]);
+    expect(validateDoraTables(t, { baseCurrency: "EUR" })).toEqual([]);
+  });
+
+  test("kontrola: povinná pole, číselník, vazby mezi šablonami, podmínky EBA, měna", () => {
+    const r = buildDoraRegister(input({ entity: { competentAuthority: null, currency: "CZK" }, provider: { parentName: null, parentCodeType: "XYZ" }, activity: "Platební služby (PSD2)" }));
+    expect(r.findings.map((f) => f.kind).sort()).toEqual(["entity_type", "function_activity", "provider_parent"]);
+    const issues = validateDoraTables(r.templates, { baseCurrency: "EUR" });
+    const keys = issues.map((i) => `${i.table}:${i.column}:${i.rule}`);
+    expect(keys).toEqual(expect.arrayContaining(["B_01.01:c0050:required", "B_06.01:c0020:required", "B_05.01:c0050:required", "B_05.01:c0120:required", "B_01.02:c0100:currency"]));
+    // neexistující subdodavatel v řetězci → vazba B_05.02 → B_05.01; nezastřešené navazující ujednání → podmínka v8805
+    const t = buildDoraRegister(input({ contract: { arrangementType: "subsequent" } })).templates;
+    t["b_05.02"]!.push(["SML-1", "eba_TA:S07", "XX", "eba_qCO:qx2003", "2", "YY", "eba_qCO:qx2003"]);
+    t["b_02.02"]![1]![11] = "eba_GA:CZE";
+    const i2 = validateDoraTables(t, { baseCurrency: "EUR" });
+    expect(i2.map((i) => `${i.table}:${i.column}:${i.rule}`)).toEqual(expect.arrayContaining(["B_02.01:c0030:condition", "B_05.02:c0030:reference", "B_05.02:c0060:reference", "B_02.02:c0120:allowed"]));
+    expect(i2.find((i) => i.rule === "reference")!.ref).toContain("B_05.01");
+    // duplicitní klíč a vypnuté pravidlo B_07.01 jen jako upozornění
+    const t3 = buildDoraRegister(input({ contract: { alternatives: null } })).templates;
+    t3["b_02.01"]!.push([...t3["b_02.01"]![1]!]);
+    const i3 = validateDoraTables(t3, { baseCurrency: "EUR" });
+    expect(i3.find((i) => i.rule === "primary")).toMatchObject({ table: "B_02.01", severity: "error" });
+    expect(i3.find((i) => i.table === "B_07.01" && i.column === "c0110")).toMatchObject({ rule: "required", severity: "warning" });
+  });
+
+  test("balíček: název, parametry, filing indicators, report.json, všechny šablony", () => {
+    const r = buildDoraRegister(input());
+    const now = new Date("2027-01-15T08:09:10.123Z");
+    const o = { lei: LEI_FE, level: "IND" as const, country: "cz", refDate: "2026-12-31", baseCurrency: "EUR", now };
+    expect(doraPackageName(o)).toBe(`${LEI_FE}.IND_CZ_DORA010100_DORA_2026-12-31_20270115080910123`);
+    const { name, files } = buildDoraPackage(r.templates, o);
+    expect(Object.keys(files).sort()).toEqual([`${name}/META-INF/reportPackage.json`, `${name}/reports/FilingIndicators.csv`, ...DORA_XBRL_CODES.map((c) => `${name}/reports/${c}.csv`), `${name}/reports/parameters.csv`, `${name}/reports/report.json`].sort());
+    expect(JSON.parse(files[`${name}/reports/report.json`]!).documentInfo).toEqual({ documentType: "https://xbrl.org/2021/xbrl-csv", extends: ["http://www.eba.europa.eu/eu/fr/xbrl/crr/fws/dora/4.0/mod/dora.json"] });
+    expect(JSON.parse(files[`${name}/META-INF/reportPackage.json`]!)).toEqual({ documentInfo: { documentType: "https://xbrl.org/report-package/2023" } });
+    expect(files[`${name}/reports/parameters.csv`]).toBe(`name,value\r\nentityID,rs:${LEI_FE}.IND\r\nrefPeriod,2026-12-31\r\nbaseCurrency,iso4217:EUR\r\ndecimalsInteger,0\r\ndecimalsMonetary,-3\r\n`);
+    const fi = files[`${name}/reports/FilingIndicators.csv`]!.trim().split("\r\n");
+    expect(fi[0]).toBe("templateID,reported");
+    expect(fi.slice(1)).toEqual(DORA_XBRL_CODES.map((c) => `${c.toUpperCase()},true`));
+    expect(files[`${name}/reports/b_01.03.csv`]).toBe(doraXbrlColumns("b_01.03").join(",") + "\r\n");
+  });
+
+  test("pomocné převody: druh kódu, licencovaná činnost, referenční datum", () => {
+    expect(["LEI", "CZ_CRN", "ie_vat", "EUID", "IČO", "nesmysl", ""].map(doraCodeType)).toEqual(["LEI", "CRN", "VAT", "EUID", "CRN", null, null]);
+    expect([null, "", "support functions", "x28", "eba_TA:x252", "Providing IT services", "Platební služby"].map(doraActivityCode)).toEqual(["eba_TA:x276", "eba_TA:x276", "eba_TA:x276", "eba_TA:x28", "eba_TA:x252", "eba_TA:x252", null]);
+    expect(doraDefaultRefDate(new Date("2026-12-02T10:00:00Z"))).toBe("2026-12-31");
+    expect(doraDefaultRefDate(new Date("2027-03-01T10:00:00Z"))).toBe("2026-12-31");
   });
 });

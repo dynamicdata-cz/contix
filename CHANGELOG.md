@@ -2,6 +2,17 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.142.0
+
+Registr informací DORA jako balíček xBRL-CSV pro podání do SDAT ČNB (taxonomie EBA 4.0, modul DORA 1.1.0).
+
+- Tlačítko **Balíček pro ČNB (xBRL-CSV)** v registru informací: zvolíte **referenční datum** (výchozí 31. 12.) a **úroveň** (individuální / konsolidovaný). Vznikne ZIP `{LEI}.IND|CON_{země}_DORA010100_DORA_{datum}_{razítko}.zip` s `META-INF/reportPackage.json`, `reports/report.json`, `parameters.csv`, `FilingIndicators.csv` a soubory všech 15 šablon (B_01.01 až B_07.01 a B_99.01).
+- **Kontrola před exportem**: povinná pole podle validačních pravidel EBA, hodnoty číselníků, formáty, jedinečnost klíčů řádků, **vazby mezi šablonami** (např. funkce v B_02.02 musí být v B_06.01, poskytovatel v B_05.01), podmínky (navazující ujednání musí mít zastřešující, obtížná nahraditelnost důvod) a měna částek. Při chybě se balíček nevydá a seznam ukáže šablonu, řádek a sloupec.
+- Šablony se sestavují rovnou v **kódech taxonomie** (`eba_CT:x12`, `eba_GA:CZ`, `eba_qCO:qx2000` …), sloupce podle taxonomie – opraven posun sloupců v B_06.01 a doplněny sloupce „Link“ v B_02.03, B_03.01 a B_03.03.
+- **Licencovaná činnost** funkce (B_06.01) se vybírá z číselníku EBA (131 činností, výchozí „supporting function“); dříve zadaný volný text se ukáže jako nález.
+- Poskytovatel: u **nejvyššího mateřského podniku** se doplňuje název a země (vykazuje se i jako poskytovatel v B_05.01), druh kódu z číselníku (LEI, EUID, IČO, DIČ …); subdodavatel v řetězci má zemi sídla. Nové typy subjektů skupiny **nefinanční subjekt** (jen B_01.02).
+- Původní export CSV v pořadových číslech možností ITS (`/suppliers/dora/export.zip`) byl nahrazen balíčkem. Nic se neodesílá – balíček nahrajete do SDAT sami.
+
 ## 1.141.0
 
 Klasifikace incidentů podle DORA (nařízení v přenesené pravomoci (EU) 2024/1772) a lhůty podle nařízení (EU) 2025/301.

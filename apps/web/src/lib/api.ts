@@ -399,6 +399,7 @@ import type {
   TlsEndpointInput,
   TlsEndpointDto,
   DoraRegisterDto,
+  DoraXbrlIssue,
   DoraContractInput,
   DoraProvider,
   DoraEntity,
@@ -1467,7 +1468,8 @@ export const api = {
     saveDoraProvider: (id: string, data: Partial<DoraProvider>) => request<{ ok: true }>(`/suppliers/dora/providers/${id}`, { method: "PUT", body: JSON.stringify(data) }),
     saveDoraEntity: (companyId: string, data: Partial<DoraEntity>) => request<{ ok: true }>(`/suppliers/dora/entities/${companyId}`, { method: "PUT", body: JSON.stringify(data) }),
     saveDoraFunction: (processId: string, activity: string) => request<{ ok: true }>(`/suppliers/dora/functions/${processId}`, { method: "PUT", body: JSON.stringify({ activity }) }),
-    doraExportUrl: () => withCompany("/api/suppliers/dora/export.zip"),
+    doraPackage: (q: { refDate: string; level: "IND" | "CON" }) => request<DoraPackageCheck>(`/suppliers/dora/package?${qs(q)}`),
+    doraPackageUrl: (q: { refDate: string; level: "IND" | "CON" }) => withCompany(`/api/suppliers/dora/package.zip?${qs(q)}`),
     get: (id: string) => request<SupplierDetail>(`/suppliers/${id}`),
     saveWombat: (id: string, data: WombatSourceInput) => put<SupplierDetail>(`/suppliers/${id}/wombat`, data),
     removeWombat: (id: string) => del<SupplierDetail>(`/suppliers/${id}/wombat`),
@@ -2376,3 +2378,11 @@ export const api = {
     deleteSso: (id: string) => del(`/admin/login/sso/${id}`),
   },
 };
+
+export interface DoraPackageCheck {
+  name: string;
+  refDate: string;
+  level: "IND" | "CON";
+  baseCurrency: string;
+  issues: DoraXbrlIssue[];
+}

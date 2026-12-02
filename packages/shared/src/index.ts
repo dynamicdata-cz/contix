@@ -88,6 +88,7 @@ export * from "./resilience";
 export * from "./exercises";
 export * from "./incidentReport";
 export * from "./dora";
+export * from "./doraXbrl";
 export * from "./certificates";
 export * from "./auditRequests";
 export * from "./netscan";

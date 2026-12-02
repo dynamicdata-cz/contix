@@ -1,17 +1,21 @@
-/** DORA – registr informací (ADR-069): sestavení z dodavatelů, smluv, procesů a BIA; doplňkové údaje; export CSV šablon. */
+/** DORA – registr informací (ADR-069): sestavení z dodavatelů, smluv, procesů a BIA; doplňkové údaje; balíček xBRL-CSV pro podání (ADR-232). */
 import {
   buildDoraRegister,
   DoraContractInput,
   DoraEntity,
   DoraFunctionInput,
   DoraProvider,
-  doraCsv,
+  buildDoraPackage,
+  doraDefaultRefDate,
+  validateDoraTables,
+  type DoraXbrlIssue,
   type DoraContractIn,
   type DoraFunctionIn,
   type DoraProviderIn,
   type DoraRegister,
 } from "@contix/shared";
 import { zValidator } from "@hono/zod-validator";
+import { z } from "zod";
 import { and, eq, inArray } from "drizzle-orm";
 import { strToU8, zipSync, type Zippable } from "fflate";
 import { Hono, type Context } from "hono";
@@ -24,12 +28,31 @@ import { biaAssessments, companies, processes, supplierContractProcesses, suppli
 
 type Ctx = Context<AppEnv>;
 
-/** Vstupy registru pro společnosti v rozsahu uživatele. */
+/** Vstupy registru pro společnosti v rozsahu uživatele; vykazující = aktivní, jinak domovská v rozsahu, jinak první. */
 export async function doraRegisterFor(db: Db, c: Ctx): Promise<DoraRegister> {
   const s = scopeOf(c);
   const all = await getCompanies(db);
   const reporting = s.active ?? (s.ids.includes(s.home) ? s.home : (s.ids[0] ?? all[0]!.id));
   return doraRegisterOf(db, s.ids, reporting);
+}
+
+const PackageQuery = z.object({
+  refDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  level: z.enum(["IND", "CON"]).default("IND"),
+});
+
+/** Balíček xBRL-CSV (ADR-232): tabulky z registru, kontrola před exportem, název a soubory; nic se neodesílá. */
+async function doraPackageFor(db: Db, c: Ctx, q: z.infer<typeof PackageQuery>) {
+  const r = await doraRegisterFor(db, c);
+  const rep = (await getCompanies(db)).find((x) => x.id === r.reportingCompanyId);
+  const lei = rep?.dora?.lei ?? "";
+  const country = rep?.dora?.country ?? "";
+  const baseCurrency = rep?.dora?.currency ?? "EUR";
+  const refDate = q.refDate ?? doraDefaultRefDate();
+  const issues: DoraXbrlIssue[] = validateDoraTables(r.templates, { baseCurrency });
+  if (!lei || !country) issues.unshift({ table: "B_01.01", row: null, column: !lei ? "c0010" : "c0030", rule: "required", severity: "error" });
+  const pkg = buildDoraPackage(r.templates, { lei: lei || "LEI", level: q.level, country: country || "XX", refDate, baseCurrency });
+  return { r, pkg, issues, refDate, level: q.level, baseCurrency };
 }
 
 /** Registr za zadané společnosti (zpráva pro vedení – KPI třetích stran IKT, ADR-086). */
@@ -99,16 +122,17 @@ export function doraRoutes(db: Db) {
         .map(({ id, name, significant }) => ({ id, name, significant }));
       return c.json({ ...r, others, companies: all.filter((x) => scope.includes(x.id)).map((x) => ({ id: x.id, name: x.name, dora: x.dora ?? {} })) });
     })
-    .get("/export.zip", requirePerm("suppliers:read"), async (c) => {
-      const r = await doraRegisterFor(db, c);
+    .get("/package", requirePerm("suppliers:read"), zValidator("query", PackageQuery), async (c) => {
+      const { pkg, issues, refDate, level, baseCurrency } = await doraPackageFor(db, c, c.req.valid("query"));
+      return c.json({ name: `${pkg.name}.zip`, refDate, level, baseCurrency, issues });
+    })
+    .get("/package.zip", requirePerm("suppliers:read"), zValidator("query", PackageQuery), async (c) => {
+      const { r, pkg, issues, refDate, level } = await doraPackageFor(db, c, c.req.valid("query"));
+      if (issues.some((i) => i.severity === "error")) return c.json({ error: "Registr neprošel kontrolou před exportem", issues }, 422);
       const files: Zippable = {};
-      for (const [code, rows] of Object.entries(r.templates)) files[`${code}.csv`] = strToU8(doraCsv(rows));
-      files["README.txt"] = strToU8(
-        "Registr informaci DORA (prováděcí nařízení Komise (EU) 2024/2956) - soubory CSV v rozvržení sloupcu šablon B_01-B_07.\r\n" +
-          "Ciselniky jsou uvedeny poradovym cislem moznosti podle ITS (ano/ne = true/false). Prevod do balicku xBRL-CSV pro podani provede nastroj pro vykaznictvi.\r\n",
-      );
-      await audit(db, { c, user: currentUser(c), action: "dora.exported", entityType: "supplier", details: { contracts: r.summary.contracts, findings: r.summary.findings } });
-      return new Response(zipSync(files), { headers: { "content-type": "application/zip", "content-disposition": `attachment; filename="dora-registr-informaci.zip"` } });
+      for (const [path, body] of Object.entries(pkg.files)) files[path] = strToU8(body);
+      await audit(db, { c, user: currentUser(c), action: "dora.exported", entityType: "supplier", details: { name: pkg.name, refDate, level, contracts: r.summary.contracts, warnings: issues.length } });
+      return new Response(zipSync(files), { headers: { "content-type": "application/zip", "content-disposition": `attachment; filename="${pkg.name}.zip"` } });
     })
     .put("/entities/:companyId", requirePerm("suppliers:write"), zValidator("json", DoraEntity), async (c) => {
       const companyId = c.req.param("companyId");

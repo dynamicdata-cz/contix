@@ -1312,7 +1312,7 @@ test("hlášení incidentu NÚKIB: předvyplnění, chybějící údaje, zazname
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
-test("DORA registr informací: poskytovatel IKT, údaje smlouvy, kontrola úplnosti, export", async () => {
+test("DORA registr informací: poskytovatel IKT, údaje smlouvy, kontrola úplnosti, balíček xBRL-CSV", async () => {
   const headers = { origin: new URL(page.url()).origin };
   const sup = await (await page.request.post("/api/suppliers", { data: { name: "E2E Cloud DORA s.r.o.", ico: "27074358" }, headers })).json();
   await page.request.post(`/api/suppliers/${sup.id}/contracts`, { data: { title: "E2E SaaS", number: "E2E-DORA-1", validFrom: "2025-01-01" }, headers });
@@ -1336,8 +1336,16 @@ test("DORA registr informací: poskytovatel IKT, údaje smlouvy, kontrola úplno
   await dlg.getByLabel("S19 Cloud: SaaS").check();
   await dlg.getByRole("button", { name: "Uložit" }).click();
   await expect(row).toContainText("S19");
-  const z = await page.request.get(await page.getByRole("link", { name: /Export šablon/ }).getAttribute("href") ?? "");
-  expect(z.headers()["content-type"]).toBe("application/zip");
+  // balíček xBRL-CSV: kontrola před exportem (neúplný registr → chyby, stažení nedostupné)
+  await page.getByRole("button", { name: "Balíček pro ČNB (xBRL-CSV)" }).click();
+  const pkg = page.getByRole("dialog", { name: "Balíček xBRL-CSV pro podání (ČNB SDAT)" });
+  await pkg.getByLabel("Referenční datum").fill("2026-12-31");
+  const check = pkg.getByTestId("dora-package-check");
+  await expect(check).toContainText("_DORA010100_DORA_2026-12-31_");
+  await expect(check).toContainText("brání vydání balíčku");
+  await expect(check).toContainText("Povinný údaj chybí");
+  await expect(pkg.getByRole("button", { name: "Stáhnout balíček" })).toBeDisabled();
+  await pkg.getByRole("button", { name: "Zrušit" }).click();
   expect(errors, errors.join("\n")).toEqual([]);
 });
 

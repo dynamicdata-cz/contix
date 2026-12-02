@@ -8067,12 +8067,12 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect((await admin.json(`/api/incidents/${inc.id}/report?type=nesmysl`)).status).toBe(400);
   });
 
-  test("DORA registr informací: subjekt, poskytovatel IKT, smlouva s funkcí, kontrola úplnosti, koncentrace, export", async () => {
+  test("DORA registr informací: subjekt, poskytovatel IKT, smlouva s funkcí, kontrola úplnosti, koncentrace, balíček xBRL-CSV", async () => {
     const proc = (await admin.json("/api/processes", { method: "POST", json: { name: "DORA platební styk", criticality: "critical" } })).body;
     expect((await admin.json("/api/bia", { method: "POST", json: { processId: proc.id, rtoHours: 3.5, rpoHours: 0.5, assessedAt: new Date().toISOString().slice(0, 10) } })).status).toBe(201);
     const sup = (await admin.json("/api/suppliers", { method: "POST", json: { name: "DORA Cloud s.r.o.", ico: "27074358" } })).body;
     const root = { id: sup.companyId };
-    expect((await admin.json(`/api/suppliers/dora/entities/${root.id}`, { method: "PUT", json: { lei: "315700CONTIXTEST0156", country: "cz", entityType: 1, hierarchy: 4, currency: "CZK", competentAuthority: "CZ_CNB" } })).status).toBe(200);
+    expect((await admin.json(`/api/suppliers/dora/entities/${root.id}`, { method: "PUT", json: { lei: "315700CONTIXTEST0156", country: "cz", entityType: 1, hierarchy: 4, currency: "CZK", totalAssets: 250000000, competentAuthority: "CZ_CNB" } })).status).toBe(200);
     await admin.json(`/api/suppliers/${sup.id}/contracts`, { method: "POST", json: { title: "Hosting core", number: "SML-DORA-1", validFrom: "2025-01-01" } });
     const contractId = (await admin.json(`/api/suppliers/${sup.id}`)).body.contracts[0].id;
     // dodavatel není poskytovatel IKT → mimo registr, nabídne se v seznamu ostatních
@@ -8084,33 +8084,55 @@ describe.skipIf(!url)("API (integrace)", () => {
     let r = (await admin.json("/api/suppliers/dora")).body;
     expect(r.findings.map((f: any) => f.kind)).toEqual(expect.arrayContaining(["provider_lei", "contract_service", "contract_function", "contract_cost"]));
     await admin.json(`/api/suppliers/dora/providers/${sup.id}`, { method: "PUT", json: { ict: true, country: "CZ", lei: "315700PROVIDERX00138", parentCode: "315700CLOUDPARENT150", parentCodeType: "LEI" } });
+    expect((await admin.json("/api/suppliers/dora")).body.findings.find((f: any) => f.kind === "provider_parent")).toMatchObject({ fields: ["B_05.01.0050", "B_05.01.0080"] });
+    await admin.json(`/api/suppliers/dora/providers/${sup.id}`, { method: "PUT", json: { ict: true, country: "CZ", lei: "315700PROVIDERX00138", parentCode: "315700CLOUDPARENT150", parentCodeType: "LEI", parentName: "Cloud Parent Inc.", parentCountry: "US" } });
     // smlouva podporuje kritickou funkci → chybí údaje pro kritickou funkci a posouzení
     expect((await admin.json(`/api/suppliers/dora/contracts/${contractId}`, { method: "PUT", json: { serviceTypes: ["S19", "S17"], processIds: [proc.id], annualCost: 1200000, currency: "CZK" } })).status).toBe(200);
     r = (await admin.json("/api/suppliers/dora")).body;
     const row = r.contracts.find((x: any) => x.contractId === contractId);
     expect(row).toMatchObject({ critical: true, reference: "SML-DORA-1", providerCode: "315700PROVIDERX00138", providerCodeType: "LEI" });
-    expect(r.functions[0]).toMatchObject({ critical: "yes", rtoHours: 4, rpoHours: 1, activity: "support functions" });
+    expect(r.functions[0]).toMatchObject({ critical: "yes", rtoHours: 4, rpoHours: 1, activity: "", activityCode: "eba_TA:x276" });
     const fid = r.functions[0].functionId;
     expect(fid).toMatch(/^F\d+$/);
     expect(r.findings.filter((f: any) => f.ref.id === contractId).map((f: any) => f.kind).sort()).toEqual(["contract_assessment", "contract_critical_fields", "contract_exit_plan"]);
     // doplnění → smlouva úplná
-    const full = { serviceTypes: ["S19", "S17"], processIds: [proc.id], annualCost: 1200000, currency: "CZK", noticeEntityDays: 90, noticeProviderDays: 180, governingLaw: "CZ", serviceCountry: "IE", storesData: true, dataLocation: "IE", processingLocation: "IE", dataSensitivity: "high", reliance: "full", substitutability: "highly_complex", nonSubstReason: "migration", exitPlan: true, reintegration: "difficult", discontinuationImpact: "high", alternatives: "yes", alternativeProvider: "Jiný cloud", chain: [{ rank: 2, name: "Datacentrum IE Ltd", code: "IE1234567X", codeType: "IE_VAT", serviceType: "S07" }] };
+    const full = { serviceTypes: ["S19", "S17"], processIds: [proc.id], annualCost: 1200000, currency: "CZK", noticeEntityDays: 90, noticeProviderDays: 180, governingLaw: "CZ", serviceCountry: "IE", storesData: true, dataLocation: "IE", processingLocation: "IE", dataSensitivity: "high", reliance: "full", substitutability: "highly_complex", nonSubstReason: "migration", exitPlan: true, reintegration: "difficult", discontinuationImpact: "high", alternatives: "yes", alternativeProvider: "Jiný cloud", chain: [{ rank: 2, name: "Datacentrum IE Ltd", code: "IE1234567X", codeType: "VAT", serviceType: "S07", country: "IE" }] };
     await admin.json(`/api/suppliers/dora/contracts/${contractId}`, { method: "PUT", json: full });
     r = (await admin.json("/api/suppliers/dora")).body;
     expect(r.findings.filter((f: any) => f.ref.id === contractId)).toEqual([]);
     expect(r.concentration[0]).toMatchObject({ code: "315700CLOUDPARENT150", criticalFunctions: 1, notSubstitutable: true });
     expect((await admin.json(`/api/suppliers/dora/contracts/${contractId}`)).body).toMatchObject({ reliance: "full", processIds: [proc.id] });
+    // licencovaná činnost z číselníku EBA; volný text se nedá určit → nález
     await admin.json(`/api/suppliers/dora/functions/${proc.id}`, { method: "PUT", json: { activity: "Platební služby (PSD2)" } });
-    // export CSV šablon
-    const z = await admin.req("/api/suppliers/dora/export.zip");
+    expect((await admin.json("/api/suppliers/dora")).body.findings.find((f: any) => f.kind === "function_activity")).toMatchObject({ fields: ["B_06.01.0020"] });
+    const blocked = await admin.json("/api/suppliers/dora/package?refDate=2026-12-31");
+    expect(blocked.body.issues).toEqual(expect.arrayContaining([expect.objectContaining({ table: "B_06.01", column: "c0020", rule: "required", severity: "error" })]));
+    expect((await admin.json("/api/suppliers/dora/package.zip?refDate=2026-12-31")).status).toBe(422);
+    await admin.json(`/api/suppliers/dora/functions/${proc.id}`, { method: "PUT", json: { activity: "x28" } });
+    // balíček xBRL-CSV: kontrola projde, název podle EBA, soubory v kódech taxonomie
+    const chk = (await admin.json("/api/suppliers/dora/package?refDate=2026-12-31&level=IND")).body;
+    expect(chk).toMatchObject({ refDate: "2026-12-31", level: "IND", baseCurrency: "CZK" });
+    expect(chk.issues.filter((i: any) => i.severity === "error")).toEqual([]);
+    expect(chk.name).toMatch(/^315700CONTIXTEST0156\.IND_CZ_DORA010100_DORA_2026-12-31_\d{17}\.zip$/);
+    expect((await admin.json("/api/suppliers/dora/package?refDate=31.12.2026")).status).toBe(400);
+    const z = await admin.req("/api/suppliers/dora/package.zip?refDate=2026-12-31&level=IND");
+    expect(z.status).toBe(200);
     expect(z.headers.get("content-type")).toBe("application/zip");
+    expect(z.headers.get("content-disposition")).toContain("_DORA010100_DORA_2026-12-31_");
     const files = unzipSync(new Uint8Array(await z.arrayBuffer()));
-    const b0202 = strFromU8(files["b_02.02.csv"]!);
+    const root0 = Object.keys(files)[0]!.split("/")[0]!;
+    const f = (n: string) => strFromU8(files[`${root0}/reports/${n}`]!);
+    expect(Object.keys(files)).toContain(`${root0}/META-INF/reportPackage.json`);
+    expect(f("parameters.csv")).toContain("entityID,rs:315700CONTIXTEST0156.IND");
+    expect(f("parameters.csv")).toContain("baseCurrency,iso4217:CZK");
+    expect(f("FilingIndicators.csv")).toContain("B_99.01,true");
+    const b0202 = f("b_02.02.csv");
     expect(b0202.split("\r\n")[0]).toBe("c0010,c0020,c0030,c0040,c0050,c0060,c0070,c0080,c0090,c0100,c0110,c0120,c0130,c0140,c0150,c0160,c0170,c0180");
-    expect(b0202).toContain(`SML-DORA-1,315700CONTIXTEST0156,315700PROVIDERX00138,LEI,${fid},S19,2025-01-01,9999-12-31,,90,180,CZ,IE,true,IE,IE,3,4`);
-    expect(strFromU8(files["b_05.02.csv"]!)).toContain("SML-DORA-1,S07,IE1234567X,IE_VAT,2,315700PROVIDERX00138,LEI");
-    expect(strFromU8(files["b_06.01.csv"]!)).toContain(`${fid},Platební služby (PSD2),DORA platební styk,315700CONTIXTEST0156,true`);
-    expect(strFromU8(files["b_07.01.csv"]!)).toContain("SML-DORA-1,315700PROVIDERX00138,LEI,S19,2,2,9999-12-31,true,2,3,1,Jiný cloud");
+    expect(b0202).toContain(`SML-DORA-1,315700CONTIXTEST0156,315700PROVIDERX00138,eba_qCO:qx2000,${fid},eba_TA:S19,2025-01-01,9999-12-31,,90,180,eba_GA:CZ,eba_GA:IE,eba_BT:x28,eba_GA:IE,eba_GA:IE,eba_ZZ:x793,eba_ZZ:x797`);
+    expect(f("b_05.02.csv")).toContain("SML-DORA-1,eba_TA:S07,IE1234567X,eba_qCO:qx2004,2,315700PROVIDERX00138,eba_qCO:qx2000");
+    expect(f("b_05.01.csv")).toContain("315700CLOUDPARENT150,eba_qCO:qx2000,,,Cloud Parent Inc.,Cloud Parent Inc.,eba_CT:x212,eba_GA:US");
+    expect(f("b_06.01.csv")).toContain(`${fid},eba_TA:x28,DORA platební styk,315700CONTIXTEST0156,eba_BT:x28`);
+    expect(f("b_07.01.csv")).toContain("SML-DORA-1,315700PROVIDERX00138,eba_qCO:qx2000,eba_TA:S19,eba_ZZ:x960,eba_ZZ:x964,9999-12-31,eba_BT:x28,eba_ZZ:x966,eba_ZZ:x793,eba_BT:x28,Jiný cloud");
     // validace
     expect((await admin.json(`/api/suppliers/dora/contracts/${contractId}`, { method: "PUT", json: { ...full, overarchingContractId: contractId } })).status).toBe(400);
     expect((await admin.json(`/api/suppliers/dora/entities/${root.id}`, { method: "PUT", json: { country: "Czechia" } })).status).toBe(400);

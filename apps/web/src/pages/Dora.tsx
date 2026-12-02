@@ -1,4 +1,4 @@
-/** DORA – registr informací (ADR-069): smluvní ujednání s poskytovateli IKT, funkce, subjekty, koncentrace, export šablon. */
+/** DORA – registr informací (ADR-069): smluvní ujednání s poskytovateli IKT, funkce, subjekty, koncentrace, balíček xBRL-CSV pro podání (ADR-232). */
 import { ProcessGuide } from "@/components/processGuide";
 import { IdMultiSelect } from "@/components/pickers";
 import { Badge, Button, Card, CardHeader, Checkbox, EmptyState, ErrorBox, Field, Input, Modal, PageHeader, Select, type Tone, Kpi as UiKpi } from "@/components/ui";
@@ -9,6 +9,9 @@ import { cn } from "@/lib/utils";
 import {
   DORA_ALTERNATIVES,
   DORA_ARRANGEMENT_TYPES,
+  DORA_CODE_TYPES,
+  DORA_LICENSED_ACTIVITIES,
+  doraDefaultRefDate,
   DORA_ENTITY_TYPE_CS,
   DORA_FINDING_LABELS,
   DORA_HIERARCHY_CS,
@@ -29,13 +32,18 @@ import {
   type DoraProvider,
   type DoraRegisterDto,
   type DoraSeverity,
+  type DoraXbrlIssue,
 } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Download, Pencil, Plus, Trash2 } from "lucide-react";
+import { CheckCircle2, Download, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 const TABS = ["overview", "contracts", "functions", "entities", "concentration"] as const;
+/** Licencované činnosti z taxonomie EBA (anglicky) – „podpůrná funkce“ první, ostatní abecedně. */
+const ACTIVITY_OPTIONS = Object.entries(DORA_LICENSED_ACTIVITIES)
+  .map(([code, label]) => [code.slice(7), label.replace(/^"\s*|\s*"$/g, "")] as const)
+  .sort((a, b) => (a[0] === "x276" ? -1 : b[0] === "x276" ? 1 : a[1].localeCompare(b[1])));
 type Tab = (typeof TABS)[number];
 const sevTone: Record<DoraSeverity, Tone> = { high: "red", medium: "amber", low: "blue" };
 const pct = (v: number) => `${Math.round(v * 100)} %`;
@@ -48,6 +56,7 @@ export function DoraPage() {
   const q = useQuery({ queryKey: ["suppliers", "dora"], queryFn: api.suppliers.dora });
   const [tab, setTab] = useState<Tab>("overview");
   const [edit, setEdit] = useState<EditTarget>(null);
+  const [pkg, setPkg] = useState(false);
   const d = q.data;
   const write = can("suppliers:write");
   const tabLabel: Record<Tab, string> = { overview: t("dora.tab.overview"), contracts: t("dora.tab.contracts"), functions: t("dora.tab.functions"), entities: t("dora.tab.entities"), concentration: t("dora.tab.concentration") };
@@ -63,11 +72,9 @@ export function DoraPage() {
         title={t("dora.title")}
         subtitle={t("dora.subtitle")}
         actions={
-          <a href={api.suppliers.doraExportUrl()}>
-            <Button variant="secondary">
-              <Download size={15} /> {t("dora.export")}
-            </Button>
-          </a>
+          <Button variant="secondary" onClick={() => setPkg(true)}>
+            <Download size={15} /> {t("dora.export")}
+          </Button>
         }
       />
       <ProcessGuide id="dora" />
@@ -95,6 +102,7 @@ export function DoraPage() {
           {tab === "concentration" && <Concentration d={d} />}
         </>
       )}
+      {pkg && <PackageModal onClose={() => setPkg(false)} />}
       {edit?.kind === "contract" && <ContractModal id={edit.id} title={edit.title} d={d!} onClose={() => setEdit(null)} />}
       {edit?.kind === "provider" && <ProviderModal id={edit.id} name={edit.name} onClose={() => setEdit(null)} />}
       {edit?.kind === "entity" && <EntityModal id={edit.id} name={edit.name} current={d?.companies.find((c) => c.id === edit.id)?.dora ?? {}} onClose={() => setEdit(null)} />}
@@ -224,7 +232,6 @@ function Contracts({ d, write, onEdit }: { d: DoraRegisterDto; write: boolean; o
 function Functions({ d, canEdit }: { d: DoraRegisterDto; canEdit: boolean }) {
   const t = useT();
   const qc = useQueryClient();
-  const [act, setAct] = useState<Record<string, string>>({});
   const save = useMutation({ mutationFn: ({ id, v }: { id: string; v: string }) => api.suppliers.saveDoraFunction(id, v), onSuccess: () => qc.invalidateQueries({ queryKey: ["suppliers", "dora"] }) });
   return (
     <Card className="overflow-hidden" data-testid="dora-functions">
@@ -258,16 +265,21 @@ function Functions({ d, canEdit }: { d: DoraRegisterDto; canEdit: boolean }) {
                   <td className="px-3 py-2 tabular-nums">{f.rtoHours != null ? `${f.rtoHours} h / ${f.rpoHours ?? "—"} h` : "—"}</td>
                   <td className="px-3 py-2">
                     {canEdit ? (
-                      <Input
+                      <Select
                         aria-label={t("dora.col.activity")}
-                        className="h-8 text-xs"
-                        value={act[f.processId] ?? (f.activity === "support functions" ? "" : f.activity)}
-                        placeholder="support functions"
-                        onChange={(e) => setAct({ ...act, [f.processId]: e.target.value })}
-                        onBlur={(e) => e.target.value !== (f.activity === "support functions" ? "" : f.activity) && save.mutate({ id: f.processId, v: e.target.value })}
-                      />
+                        className="h-8 max-w-72 text-xs"
+                        value={f.activityCode ? f.activityCode.slice(7) : "?"}
+                        onChange={(e) => save.mutate({ id: f.processId, v: e.target.value })}
+                      >
+                        {!f.activityCode && <option value="?">{t("dora.activityUnknown", { v: f.activity })}</option>}
+                        {ACTIVITY_OPTIONS.map(([code, label]) => (
+                          <option key={code} value={code}>
+                            {label}
+                          </option>
+                        ))}
+                      </Select>
                     ) : (
-                      <span className="text-xs">{f.activity}</span>
+                      <span className="text-xs">{f.activityCode ? (DORA_LICENSED_ACTIVITIES[f.activityCode] ?? f.activity) : f.activity}</span>
                     )}
                   </td>
                 </tr>
@@ -496,7 +508,7 @@ function ContractModal({ id, title, d, onClose }: { id: string; title: string; d
       </div>
       <h3 className="pt-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("dora.h.chain")}</h3>
       {chain.map((l, i) => (
-        <div key={i} className="grid items-end gap-2 sm:grid-cols-[4rem_1fr_9rem_6rem_6rem_auto]">
+        <div key={i} className="grid items-end gap-2 sm:grid-cols-[4rem_1fr_9rem_6rem_4rem_6rem_auto]">
           <Field label={t("dora.f.rank")}>
             <Input type="number" min={2} value={l.rank} onChange={(e) => setChain(i, { rank: Number(e.target.value) || 2 })} />
           </Field>
@@ -507,7 +519,10 @@ function ContractModal({ id, title, d, onClose }: { id: string; title: string; d
             <Input value={l.code} onChange={(e) => setChain(i, { code: e.target.value })} />
           </Field>
           <Field label={t("dora.f.codeType")}>
-            <Input value={l.codeType} placeholder="LEI" onChange={(e) => setChain(i, { codeType: e.target.value })} />
+            <CodeTypeSelect value={l.codeType} onChange={(x) => setChain(i, { codeType: x })} />
+          </Field>
+          <Field label={t("dora.f.country")}>
+            <Input value={l.country ?? ""} maxLength={2} placeholder="IE" onChange={(e) => setChain(i, { country: e.target.value.toUpperCase() })} />
           </Field>
           <Field label={t("dora.f.service")}>
             <Select value={l.serviceType} onChange={(e) => setChain(i, { serviceType: e.target.value as DoraChainLink["serviceType"] })}>
@@ -596,8 +611,18 @@ export function ProviderFields({ v, set, ico }: { v: Partial<DoraProvider>; set:
           <Input value={v.parentCode ?? ""} onChange={(e) => set({ parentCode: e.target.value })} />
         </Field>
         <Field label={t("dora.f.codeType")}>
-          <Input value={v.parentCodeType ?? ""} placeholder="LEI" onChange={(e) => set({ parentCodeType: e.target.value })} />
+          <CodeTypeSelect value={v.parentCodeType ?? ""} onChange={(x) => set({ parentCodeType: x })} empty />
         </Field>
+        {!!v.parentCode?.trim() && (
+          <>
+            <Field label={t("dora.f.parentName")}>
+              <Input value={v.parentName ?? ""} onChange={(e) => set({ parentName: e.target.value })} />
+            </Field>
+            <Field label={t("dora.f.parentCountry")}>
+              <Input value={v.parentCountry ?? ""} maxLength={2} placeholder="US" onChange={(e) => set({ parentCountry: e.target.value.toUpperCase() })} />
+            </Field>
+          </>
+        )}
         <Field label={t("dora.f.providerCost")}>
           <Input type="number" min={0} value={v.annualCost ?? ""} onChange={(e) => set({ annualCost: numOrNull(e.target.value) })} />
         </Field>
@@ -711,5 +736,109 @@ export function DoraProviderCard({ supplierId, name, dora, edit }: { supplierId:
       />
       {open && <ProviderModal id={supplierId} name={name} onClose={() => setOpen(false)} />}
     </Card>
+  );
+}
+
+/** Druh identifikačního kódu (doména qCO taxonomie EBA); starší zápis („CZ_CRN“) se zobrazí jako odpovídající druh. */
+function CodeTypeSelect({ value, onChange, empty }: { value: string; onChange: (v: string) => void; empty?: boolean }) {
+  const t = useT();
+  const cur = value.includes("_") ? value.slice(value.lastIndexOf("_") + 1) : value;
+  return (
+    <Select value={(DORA_CODE_TYPES as readonly string[]).includes(cur) ? cur : value} onChange={(e) => onChange(e.target.value)} aria-label={t("dora.f.codeType")}>
+      {(empty || !value) && <option value="">—</option>}
+      {value && !(DORA_CODE_TYPES as readonly string[]).includes(cur) && <option value={value}>{value}</option>}
+      {DORA_CODE_TYPES.map((x) => (
+        <option key={x} value={x}>
+          {t(`dora.codeType.${x}`)}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
+const RULE_KEYS = {
+  required: "dora.pkg.rule.required",
+  allowed: "dora.pkg.rule.allowed",
+  format: "dora.pkg.rule.format",
+  primary: "dora.pkg.rule.primary",
+  reference: "dora.pkg.rule.reference",
+  condition: "dora.pkg.rule.condition",
+  currency: "dora.pkg.rule.currency",
+} as const satisfies Record<DoraXbrlIssue["rule"], string>;
+
+/** Balíček xBRL-CSV pro podání (ČNB SDAT): referenční datum, úroveň, kontrola před exportem, stažení. */
+function PackageModal({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  const [refDate, setRefDate] = useState(doraDefaultRefDate());
+  const [level, setLevel] = useState<"IND" | "CON">("IND");
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(refDate);
+  const q = useQuery({ queryKey: ["suppliers", "dora", "package", refDate, level], queryFn: () => api.suppliers.doraPackage({ refDate, level }), enabled: valid });
+  const errors = q.data?.issues.filter((i) => i.severity === "error") ?? [];
+  const warnings = q.data?.issues.filter((i) => i.severity === "warning") ?? [];
+  return (
+    <Modal
+      open
+      wide
+      onClose={onClose}
+      title={t("dora.pkg.title")}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            {t("common.cancelAction")}
+          </Button>
+          {q.data && !errors.length ? (
+            <a href={api.suppliers.doraPackageUrl({ refDate, level })} data-testid="dora-package-download">
+              <Button>
+                <Download size={15} /> {t("dora.pkg.download")}
+              </Button>
+            </a>
+          ) : (
+            <Button disabled>
+              <Download size={15} /> {t("dora.pkg.download")}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <p className="text-sm text-slate-600">{t("dora.pkg.hint")}</p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label={t("dora.pkg.refDate")}>
+          <Input type="date" value={refDate} onChange={(e) => setRefDate(e.target.value)} />
+        </Field>
+        <Field label={t("dora.pkg.level")}>
+          <Select value={level} onChange={(e) => setLevel(e.target.value as "IND" | "CON")} aria-label={t("dora.pkg.level")}>
+            <option value="IND">{t("dora.pkg.levelInd")}</option>
+            <option value="CON">{t("dora.pkg.levelCon")}</option>
+          </Select>
+        </Field>
+      </div>
+      <ErrorBox error={q.error} />
+      {q.data && (
+        <div data-testid="dora-package-check" className="space-y-2 text-sm">
+          <p className="break-all font-mono text-xs text-slate-500">{q.data.name}</p>
+          {errors.length === 0 ? (
+            <p className="flex items-center gap-2 text-green-700">
+              <CheckCircle2 size={16} /> {t("dora.pkg.ok", { cur: q.data.baseCurrency })}
+            </p>
+          ) : (
+            <p className="font-medium text-red-700">{t("dora.pkg.errors", { n: errors.length })}</p>
+          )}
+          {warnings.length > 0 && <p className="text-amber-700">{t("dora.pkg.warnings", { n: warnings.length })}</p>}
+          {q.data.issues.length > 0 && (
+            <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto rounded border border-slate-200">
+              {q.data.issues.slice(0, 200).map((i, k) => (
+                <li key={k} className="flex flex-wrap gap-2 px-3 py-1.5 text-xs">
+                  <Badge tone={i.severity === "error" ? "red" : "amber"}>{i.table}</Badge>
+                  <span className="font-mono text-slate-600">{[i.row != null && t("dora.pkg.row", { n: i.row }), i.column].filter(Boolean).join(" · ")}</span>
+                  <span>{t(RULE_KEYS[i.rule], { cur: q.data!.baseCurrency })}</span>
+                  {i.value && <span className="break-all font-mono text-slate-500">{i.value}</span>}
+                  {i.ref && <span className="text-slate-500">{i.ref}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </Modal>
   );
 }

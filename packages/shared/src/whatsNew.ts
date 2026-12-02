@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.142.0",
+    items: [{ text: "DORA: registr informací vytvoří balíček xBRL-CSV pro podání do SDAT ČNB – s kontrolou povinných údajů, číselníků a vazeb mezi šablonami.", link: "/suppliers/dora" }],
+  },
+  {
     version: "1.141.0",
     items: [{ text: "DORA: incidenty se klasifikují podle nařízení 2024/1772, lhůta prvotního oznámení běží 4 h od klasifikace a CONTIX hlídá opakující se incidenty.", link: "/incidents" }],
   },
