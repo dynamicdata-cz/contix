@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.132.0",
+    items: [{ text: "Nová zranitelnost v komponentě produktu (kontrola SBOM) vytvoří alert v SOC; u aktivně zneužívané se rovnou založí hlášení podle CRA.", link: "/soc" }],
+  },
+  {
     version: "1.131.0",
     items: [{ text: "Konzultantský přehled ukazuje vývoj klienta za 12 měsíců a pošle e-mail, když souhrn nepřijde nebo přibydou povinnosti po termínu.", link: "/admin/consultant" }],
   },

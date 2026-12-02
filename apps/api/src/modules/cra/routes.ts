@@ -75,6 +75,7 @@ import { harborSettings, harborWebhookProducts, saveHarborSettings, setHarborWeb
 import { removeSbomSource, saveSbomSource, sbomSourceDto, syncSbomSource } from "./sbomSource";
 import type { Config } from "../../config";
 import { componentRefOf, getOsvSettings, matchProducts, osvRecordsFromUpload, osvStatus, startOsvRefresh, storeOsvRecords, storeOsvSettings } from "./osv";
+import { syncSbomAlerts } from "./sbomAlerts";
 import { tFor, translatorFor } from "../i18n/service";
 import { docxResponse, htmlToDocx } from "../documents/docx";
 import { renderCraDocument } from "./documents";
@@ -454,6 +455,7 @@ export function craRoutes(db: Db, deps: { fetchImpl?: FetchLike; config?: Config
         if ((set.status ?? f.status) === "not_affected" && !(set.justification ?? f.justification)) throw new HTTPException(400, { message: "Stav „Nezasaženo“ vyžaduje zdůvodnění." });
         if (set.status && set.status !== "not_affected") set.justification = null;
         await db.update(craFindings).set({ ...set, updatedAt: new Date() }).where(eq(craFindings.id, f.id));
+        if (set.status) await syncSbomAlerts(db, [f.productId]);
         await audit(db, { c, user: currentUser(c), action: "cra.vex_updated", entityType: "cra_product", entityId: f.productId, details: { vulnId: f.vulnId, componentRef: f.componentRef, ...set } });
         return c.json((await findingsOf(eq(craFindings.id, f.id)))[0]);
       })
@@ -615,6 +617,7 @@ export function craRoutes(db: Db, deps: { fetchImpl?: FetchLike; config?: Config
         const ids = c.req.valid("json").findingIds;
         const list = (await findingsOf(and(eq(craFindings.productId, p.id), ids ? inArray(craFindings.id, ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]) : undefined))).filter((f) => f.suggestion);
         for (const f of list) await db.update(craFindings).set({ status: f.suggestion!.status, actionStatement: f.suggestion!.actionStatement, justification: null, updatedAt: new Date() }).where(eq(craFindings.id, f.id));
+        if (list.length) await syncSbomAlerts(db, [p.id]);
         await audit(db, { c, user: currentUser(c), action: "cra.vex_suggestions_accepted", entityType: "cra_product", entityId: p.id, details: { count: list.length } });
         return c.json({ accepted: list.length });
       })

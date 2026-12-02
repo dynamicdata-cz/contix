@@ -11652,4 +11652,12 @@ export const CS = {
   "cons.historyEmpty": "Vývoj se začne kreslit od druhého souhrnu.",
   "cons.h.overdue": "Po termínu",
   "cons.h.compliance": "Shoda %",
+  "sbomAlert.title": "Zranitelnost z kontroly SBOM",
+  "sbomAlert.open": "Otevřít produkt v CRA",
+  "sbomAlert.product": "Produkt",
+  "sbomAlert.component": "Komponenta",
+  "sbomAlert.vuln": "Zranitelnost",
+  "sbomAlert.fixed": "Opraveno ve verzi",
+  "sbomAlert.noFix": "zatím neznámá",
+  "sbomAlert.kev": "Aktivně zneužívaná (KEV): {cves} – hlášení podle čl. 14 CRA bylo založeno u výrobce",
 } as const;

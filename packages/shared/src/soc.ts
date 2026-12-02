@@ -735,7 +735,7 @@ export const SOC_LABELS = {
   status: { new: "Nový", in_progress: "V řešení", accepted: "Eskalováno", dismissed: "Uzavřeno" } as Record<string, string>,
   severity: { low: "Nízká", medium: "Střední", high: "Vysoká", critical: "Kritická" } as Record<SocSeverity, string>,
   verdict: { true_positive: "Skutečný útok", false_positive: "Falešný poplach", benign: "Neškodná aktivita", undetermined: "Nelze určit" } as Record<SocVerdict, string>,
-  source: { wazuh: "Wazuh", manual: "Ruční", webhook: "Webhook", suricata: "Suricata", defender: "Microsoft Defender", phishing: "Hlášení phishingu", threatintel: "Zdroje hrozeb", hunt: "Hledání hrozeb", netscan: "Síťový sken", sentinel: "Microsoft Sentinel", elastic: "Elastic Security" } as Record<string, string>,
+  source: { wazuh: "Wazuh", manual: "Ruční", webhook: "Webhook", suricata: "Suricata", defender: "Microsoft Defender", phishing: "Hlášení phishingu", threatintel: "Zdroje hrozeb", hunt: "Hledání hrozeb", netscan: "Síťový sken", sbom: "Kontrola SBOM", sentinel: "Microsoft Sentinel", elastic: "Elastic Security" } as Record<string, string>,
   caseStatus: { open: "Otevřený", in_progress: "V řešení", escalated: "Eskalováno", closed: "Uzavřeno" } as Record<SocCaseStatus, string>,
   sla: { met: "Splněno včas", late: "Splněno po lhůtě", ok: "Běží", soon: "Brzy vyprší", breached: "Po lhůtě" } as Record<SlaState, string>,
   chain: { credential_then_access: "Řetězec útoku: přihlašovací údaje a následný přístup", impact: "Řetězec útoku končící dopadem nebo exfiltrací", multi_tactic: "Alerty ze tří a více fází útoku (taktik ATT&CK)" } as Record<SocChainReason, string>,

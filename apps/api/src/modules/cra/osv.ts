@@ -2,6 +2,7 @@ import { OSV_DEFAULTS, OSV_ECOSYSTEMS, osvAffects, osvFixedVersion, parseOsvReco
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { Unzip, UnzipInflate, strFromU8 } from "fflate";
 import type { Db } from "../../db/client";
+import { syncSbomAlerts } from "./sbomAlerts";
 import { appSettings, craComponents, craFindings, craProducts, osvPackages, osvRecords } from "../../db/schema";
 import type { FetchLike } from "../discovery/connectors/wazuh";
 import { acquireLease, leaseHolder, releaseLease } from "../ops/lease";
@@ -147,7 +148,9 @@ export async function matchProducts(db: Db, productIds?: string[]) {
     if (goneIds.length) await db.update(craFindings).set({ gone: true, updatedAt: now }).where(inArray(craFindings.id, goneIds));
     found += matches.size;
   }
-  return { products: products.length, matches: found };
+  // alerty SOC k novým nálezům a zavření těch, které produkt už neovlivňují (v1.132, ADR-221)
+  const alerts = await syncSbomAlerts(db, productIds);
+  return { products: products.length, matches: found, alerts };
 }
 
 /** Stažení zvolených ekosystémů z bucketu OSV (jen GET) a nové párování. */

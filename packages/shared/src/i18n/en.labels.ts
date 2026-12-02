@@ -3032,4 +3032,7 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Jednání Výboru": "Committee meeting",
   "lbl:Body zápisu z jednání Výboru jsou úkoly ve frontě práce; splnění úkolu se propíše do zápisu a naopak.": "Items from committee meeting minutes are tasks in the work queue; completing a task updates the minutes and vice versa.",
   "lbl:Konzultantský přehled ukazuje vývoj klienta za 12 měsíců a pošle e-mail, když souhrn nepřijde nebo přibydou povinnosti po termínu.": "The consultant overview shows each client's 12-month trend and sends an e-mail when a summary does not arrive or overdue obligations appear.",
+  "lbl:Kontrola SBOM": "SBOM check",
+  "lbl:Zranitelnost už produkt neovlivňuje (SBOM / VEX).": "The vulnerability no longer affects the product (SBOM / VEX).",
+  "lbl:Nová zranitelnost v komponentě produktu (kontrola SBOM) vytvoří alert v SOC; u aktivně zneužívané se rovnou založí hlášení podle CRA.": "A new vulnerability in a product component (SBOM check) creates a SOC alert; for an actively exploited one a CRA report is created right away.",
 };

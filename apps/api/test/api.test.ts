@@ -12647,6 +12647,52 @@ describe.skipIf(!url)("API (integrace)", () => {
     await admin.req(`/api/admin/consultant/clients/${id}`, { method: "DELETE" });
   });
 
+  test("alert z kontroly SBOM (v1.132): nová zranitelnost → alert SOC, KEV → hlášení CRA, VEX zavře alert", async () => {
+    const CO = (await admin.json("/api/companies", { method: "POST", json: { name: "SA SBOM alerty s.r.o." } })).body.id as string;
+    const H = { [COMPANY_HEADER]: CO };
+    const p = (await admin.json("/api/cra", { method: "POST", headers: H, json: { name: "SA Brána", version: "2.0", role: "manufacturer", category: "default" } })).body;
+    const dist = (await admin.json("/api/cra", { method: "POST", headers: H, json: { name: "SA Cizí zařízení", version: "1.0", role: "distributor", category: "default" } })).body;
+    const sbom = { bomFormat: "CycloneDX", components: [{ name: "sa-parser", version: "1.0.0", purl: "pkg:npm/sa-parser@1.0.0" }, { name: "sa-utils", version: "2.0.0", purl: "pkg:npm/sa-utils@2.0.0" }] };
+    for (const x of [p, dist]) await admin.json(`/api/cra/${x.id}/sbom`, { method: "POST", headers: H, json: { text: JSON.stringify(sbom) } });
+    await db.execute(sql`insert into vuln_intel (cve_id, kev, kev_name) values ('CVE-2099-0101', true, 'sa-parser') on conflict (cve_id) do update set kev = true`);
+    const fd = new FormData();
+    fd.append(
+      "file",
+      new File(
+        [
+          JSON.stringify([
+            { id: "GHSA-sa00-0000-0001", aliases: ["CVE-2099-0101"], summary: "RCE v sa-parser", severity: [{ type: "CVSS_V3", score: "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H" }], affected: [{ package: { ecosystem: "npm", name: "sa-parser" }, ranges: [{ type: "SEMVER", events: [{ introduced: "0" }, { fixed: "1.0.1" }] }] }] },
+            { id: "GHSA-sa00-0000-0002", aliases: ["CVE-2099-0102"], summary: "DoS v sa-utils", affected: [{ package: { ecosystem: "npm", name: "sa-utils" }, versions: ["2.0.0"] }] },
+          ]),
+        ],
+        "osv.json",
+      ),
+    );
+    expect((await admin.json("/api/cra/osv/upload", { method: "POST", headers: H, body: fd })).status).toBeLessThan(300);
+    const rows = (await db.select().from(schema.alertSuggestions).where(eq(schema.alertSuggestions.companyId, CO))).filter((a) => a.source === "sbom");
+    expect(rows.length).toBe(4); // 2 nálezy × 2 produkty
+    const kevAlert = rows.find((a) => a.title!.includes("GHSA-sa00-0000-0001") && a.title!.includes("SA Brána"))!;
+    expect([kevAlert.ruleLevel, kevAlert.status, (kevAlert.sample as any).kev, (kevAlert.sample as any).fixedVersion]).toEqual([13, "new", ["CVE-2099-0101"], "1.0.1"]);
+    expect(rows.find((a) => a.title!.includes("GHSA-sa00-0000-0002") && a.title!.includes("SA Brána"))!.ruleLevel).toBe(7);
+    // KEV → hlášení podle čl. 14 jen u výrobce, jedno
+    const reps = (await db.select().from(schema.craReports).where(eq(schema.craReports.companyId, CO)));
+    expect(reps.map((r) => [r.productId, r.kind, r.cveIds])).toEqual([[p.id, "vulnerability", ["CVE-2099-0101"]]]);
+    // nové párování nic nezdvojí
+    await admin.json(`/api/cra/${p.id}/sbom`, { method: "POST", headers: H, json: { text: JSON.stringify(sbom) } });
+    expect((await db.select().from(schema.alertSuggestions).where(eq(schema.alertSuggestions.companyId, CO))).filter((a) => a.source === "sbom").length).toBe(4);
+    expect((await db.select().from(schema.craReports).where(eq(schema.craReports.companyId, CO))).length).toBe(1);
+    // detail alertu přes API
+    const det = (await admin.json(`/api/soc/alerts/${kevAlert.id}`, { headers: H })).body;
+    expect([det.source, det.sample.productId]).toEqual(["sbom", p.id]);
+    // VEX „nezasaženo“ → alert zavřen; oprava komponenty v SBOM → alert druhého nálezu zavřen
+    const f = ((await admin.json(`/api/cra/${p.id}/findings`, { headers: H })).body as any[]).find((x) => x.vulnId === "GHSA-sa00-0000-0002");
+    await admin.json(`/api/cra/findings/${f.id}`, { method: "PATCH", headers: H, json: { status: "not_affected", justification: "vulnerable_code_not_in_execute_path" } });
+    await admin.json(`/api/cra/${p.id}/sbom`, { method: "POST", headers: H, json: { text: JSON.stringify({ ...sbom, components: [{ name: "sa-parser", version: "1.0.1", purl: "pkg:npm/sa-parser@1.0.1" }, sbom.components[1]] }) } });
+    const after = (await db.select().from(schema.alertSuggestions).where(eq(schema.alertSuggestions.companyId, CO))).filter((a) => a.source === "sbom" && a.title!.includes("SA Brána"));
+    expect(after.map((a) => [a.status, a.verdict])).toEqual([["dismissed", "benign"], ["dismissed", "benign"]]);
+    await db.execute(sql`delete from vuln_intel where cve_id = 'CVE-2099-0101'`);
+  });
+
   test("revize: žádná odpověď API ani auditní záznam neobsahuje hash hesla, tajemství ani hash tokenu", async () => {
     expect(secretLeaks).toEqual([]);
     const rows = await db.execute(sql`select action, details::text as d from audit_log where details::text ~ '(passwordHash|tokenHash|[a-zA-Z]+Enc|_enc)"\s*:\s*"'`);

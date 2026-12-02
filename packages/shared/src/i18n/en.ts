@@ -11653,4 +11653,12 @@ export const EN: Record<keyof typeof CS, string> = {
   "cons.historyEmpty": "The trend is drawn from the second summary on.",
   "cons.h.overdue": "Overdue",
   "cons.h.compliance": "Compliance %",
+  "sbomAlert.title": "Vulnerability from SBOM check",
+  "sbomAlert.open": "Open product in CRA",
+  "sbomAlert.product": "Product",
+  "sbomAlert.component": "Component",
+  "sbomAlert.vuln": "Vulnerability",
+  "sbomAlert.fixed": "Fixed in version",
+  "sbomAlert.noFix": "not yet known",
+  "sbomAlert.kev": "Actively exploited (KEV): {cves} – a CRA Art. 14 report was created for the manufacturer",
 };

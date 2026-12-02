@@ -144,6 +144,7 @@ export function SocAlertPage() {
             </dl>
           </Card>
           {a.source === "phishing" && <PhishingCard a={a} />}
+          {a.source === "sbom" && <SbomCard a={a} />}
           <MitreCard a={a} onSave={(ids) => update.mutate({ mitreIds: ids })} saving={update.isPending} />
           <AlertPlaybookCard a={a} onChange={(d) => update.mutate(d)} onUpdated={done} />
           <NotesCard a={a} onSaved={done} />
@@ -509,6 +510,37 @@ function AiTriageCard({ a, canApply, onApply, onDone }: { a: SocAlertDetailDto; 
           </p>
         )}
       </div>
+    </Card>
+  );
+}
+
+/** Alert z kontroly SBOM (v1.132): produkt, komponenta, zranitelnost, KEV a odkaz na nález v CRA. */
+function SbomCard({ a }: { a: SocAlertDetailDto }) {
+  const t = useT();
+  const x = (a.sample ?? {}) as { productId?: string; product?: string; component?: string; vulnId?: string; cves?: string[]; kev?: string[]; fixedVersion?: string | null };
+  return (
+    <Card className="overflow-hidden" data-testid="soc-sbom">
+      <CardHeader
+        title={t("sbomAlert.title")}
+        action={
+          x.productId ? (
+            <Link to="/cra/$productId" params={{ productId: x.productId }} className="text-sm text-brand-700 hover:underline">
+              {t("sbomAlert.open")}
+            </Link>
+          ) : undefined
+        }
+      />
+      <dl className="grid gap-x-6 gap-y-3 p-5 text-sm sm:grid-cols-2">
+        <Item label={t("sbomAlert.product")} value={x.product ?? "—"} />
+        <Item label={t("sbomAlert.component")} value={x.component ?? "—"} />
+        <Item label={t("sbomAlert.vuln")} value={[x.vulnId, ...(x.cves ?? []).filter((c) => c !== x.vulnId)].filter(Boolean).join(", ") || "—"} />
+        <Item label={t("sbomAlert.fixed")} value={x.fixedVersion ?? t("sbomAlert.noFix")} />
+        {!!x.kev?.length && (
+          <div className="sm:col-span-2">
+            <Badge tone="red">{t("sbomAlert.kev", { cves: x.kev.join(", ") })}</Badge>
+          </div>
+        )}
+      </dl>
     </Card>
   );
 }

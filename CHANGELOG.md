@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.132.0
+
+Alert z kontroly SBOM.
+
+- Když po stažení či nahrání SBOM nebo po aktualizaci databáze OSV přibude **zranitelnost komponenty produktu** (OSV, CSAF, Harbor), vznikne **alert v SOC** se zdrojem „Kontrola SBOM“ – produkt, komponenta, CVE, závažnost, opravená verze a odkaz na produkt v CRA. Upozornění odešle běžné upozornění na nové alerty SOC.
+- **Aktivně zneužívaná zranitelnost (KEV)** → alert s nejvyšší závažností a u produktu, kde je společnost výrobcem, rovnou **hlášení podle čl. 14 CRA** (lhůty hlídá kalendář povinností).
+- Stejná zranitelnost alert znovu nevytvoří; když ji VEX označí jako „nezasaženo“ / „opraveno“ nebo komponenta ze SBOM zmizí, alert se sám zavře. Nálezy starší než tato verze alerty nevytvoří.
+
 ## 1.131.0
 
 Konzultantský přehled: vývoj a upozornění.
