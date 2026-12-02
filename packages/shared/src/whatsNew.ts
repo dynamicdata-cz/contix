@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.138.1",
+    items: [{ text: "CONTIX hlídá lhůtu 30 dnů od doručení rozhodnutí o registraci pro nahlášení kontaktních a doplňujících údajů NÚKIB (§ 11 odst. 1).", link: "/admin/companies" }],
+  },
+  {
     version: "1.138.0",
     items: [{ text: "Stanovený rozsah podle § 12 zákona: u primárních aktiv vyznačíte rozsah a důvod vyjmutí, přehled vytisknete pro kontrolu NÚKIB.", link: "/assets/scope" }],
   },

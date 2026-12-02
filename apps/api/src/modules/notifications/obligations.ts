@@ -11,7 +11,7 @@ import { locationsOf } from "../premises/service";
 import { qualificationOf, suppliersWithRequirements } from "../suppliers/qualification";
 import { vulnRemediationItems } from "../vulnerabilities/remediation";
 import { escalationChain, escalationLevel, orgSnapshot, positionOfUser } from "../org/hierarchy";
-import { nukibMeasuresItems, nukibNoticeItems } from "../regulation/registration";
+import { nukibDataReportItems, nukibMeasuresItems, nukibNoticeItems } from "../regulation/registration";
 import { and, eq, inArray, isNotNull, isNull, ne, notInArray, sql } from "drizzle-orm";
 import { getCompanies, riskPolicies } from "../../auth/scope";
 import { activityNextReview } from "../gdpr/routes";
@@ -949,6 +949,19 @@ export async function collectObligations(db: Db, o: CollectOptions): Promise<Obl
         due: n.due,
         link: "/admin/companies",
         ...owner(n.positionId),
+      });
+  // hlášení kontaktních a doplňujících údajů do 30 dnů od doručení rozhodnutí (§ 11 odst. 1, v1.138.1)
+  if (want("nukib_notice"))
+    for (const m of await nukibDataReportItems(db, o.companyIds))
+      push({
+        key: `nukib_data_report:${m.companyId}`,
+        kind: "nukib_notice",
+        title: t("srv.obl.nukibDataReport"),
+        detail: t("srv.obl.nukibDataReportDetail"),
+        companyId: m.companyId,
+        due: m.due,
+        link: "/admin/companies",
+        ...owner(m.positionId),
       });
   // zavedení bezpečnostních opatření do 1 roku od doručení rozhodnutí o registraci (v1.94)
   if (want("nukib_notice"))

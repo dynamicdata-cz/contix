@@ -658,6 +658,8 @@ export function registrationChangeDays(fields: readonly string[]): number {
 }
 /** Bezpečnostní opatření zavést nejpozději do 1 roku od doručení rozhodnutí o registraci (v1.94). */
 export const NUKIB_MEASURES_MONTHS = 12;
+/** Kontaktní a doplňující údaje hlásit nejpozději do 30 dnů od doručení rozhodnutí o registraci (§ 11 odst. 1, v1.138.1). */
+export const NUKIB_DATA_REPORT_DAYS = 30;
 
 export const RegistrationData = z.object({
   /** Statutární orgán (jména, funkce). */
@@ -695,6 +697,15 @@ export const RegistrationDecisionInput = z.object({
   ref: z.string().trim().max(200).default(""),
 });
 export type RegistrationDecisionInput = z.infer<typeof RegistrationDecisionInput>;
+/** Záznam o hlášení údajů podle § 11 odst. 1 (datum podání a číslo podání); null = zrušit záznam (v1.138.1). */
+export const RegistrationDataReportInput = z.object({
+  reportedAt: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable(),
+  ref: z.string().trim().max(200).default(""),
+});
+export type RegistrationDataReportInput = z.infer<typeof RegistrationDataReportInput>;
 
 export interface RegistrationSnapshot {
   data: Omit<RegistrationData, "note" | "responsiblePositionId">;
@@ -765,6 +776,10 @@ export interface RegistrationDto {
     file: { name: string; size: number } | null;
     /** Termín zavedení bezpečnostních opatření (doručení + 12 měsíců). */
     measuresDue: string | null;
+    /** Hlášení kontaktních a doplňujících údajů (§ 11 odst. 1): termín doručení + 30 dní a záznam o podání (v1.138.1). */
+    dataReportDue: string | null;
+    dataReportedAt: string | null;
+    dataReportedRef: string | null;
   };
 }
 

@@ -98,6 +98,8 @@ export function RegistrationCard({ companyId }: { companyId: string }) {
   const notified = useMutation({ mutationFn: () => api.regulation.notified(companyId, { notifiedAt, notifiedRef, rebase: mark !== "fix" || rebase }), onSuccess: (x) => { done(x); setMark(null); } });
   const clear = useMutation({ mutationFn: () => api.regulation.clearNotified(companyId), onSuccess: (x) => { done(x); setMark(null); } });
   const saveDec = useMutation({ mutationFn: () => api.regulation.saveDecision(companyId, { deliveredAt: dec.deliveredAt || null, ref: dec.ref }), onSuccess: done });
+  const [rep, setRep] = useState<{ reportedAt: string; ref: string } | null>(null);
+  const saveRep = useMutation({ mutationFn: (x: { reportedAt: string | null; ref: string }) => api.regulation.saveDataReport(companyId, x), onSuccess: (x) => { done(x); setRep(null); } });
   const upload = useMutation({ mutationFn: (file: File) => api.regulation.uploadDecision(companyId, file), onSuccess: done });
   const removeFile = useMutation({ mutationFn: () => api.regulation.removeDecisionFile(companyId), onSuccess: done });
   if (!d || !f) return null;
@@ -270,6 +272,45 @@ export function RegistrationCard({ companyId }: { companyId: string }) {
                 : t("rg.dec.due", { date: d.decision.measuresDue, days: Math.ceil((Date.parse(d.decision.measuresDue) - Date.now()) / 86_400_000) })}
             </p>
           )}
+          {d.decision.dataReportDue && (
+            <div className="mt-3 rounded-md bg-slate-50 p-3 text-sm" data-testid="rg-data-report">
+              <div className="font-medium text-slate-800">{t("rg.dr.title")}</div>
+              {d.decision.dataReportedAt ? (
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-slate-700">
+                  <span data-testid="rg-dr-done">{t("rg.dr.done", { date: d.decision.dataReportedAt, ref: d.decision.dataReportedRef ?? "—" })}</span>
+                  <Button variant="secondary" className="px-2 py-1 text-xs" onClick={() => window.confirm(t("rg.dr.clearConfirm")) && saveRep.mutate({ reportedAt: null, ref: "" })} disabled={saveRep.isPending}>
+                    {t("rg.dr.clear")}
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <p className={cn("mt-1", d.decision.dataReportDue < new Date().toISOString().slice(0, 10) ? "font-medium text-red-700" : "text-slate-700")} data-testid="rg-dr-due">
+                    {d.decision.dataReportDue < new Date().toISOString().slice(0, 10) ? t("rg.dr.overdue", { date: d.decision.dataReportDue }) : t("rg.dr.due", { date: d.decision.dataReportDue })}
+                  </p>
+                  {rep ? (
+                    <div className="mt-2 flex flex-wrap items-end gap-2">
+                      <Field label={t("rg.dr.reportedAt")}>
+                        <Input type="date" value={rep.reportedAt} onChange={(e) => setRep({ ...rep, reportedAt: e.target.value })} data-testid="rg-dr-date" />
+                      </Field>
+                      <Field label={t("rg.dr.ref")}>
+                        <Input value={rep.ref} onChange={(e) => setRep({ ...rep, ref: e.target.value })} />
+                      </Field>
+                      <Button onClick={() => saveRep.mutate({ reportedAt: rep.reportedAt || null, ref: rep.ref })} disabled={!rep.reportedAt || saveRep.isPending} data-testid="rg-dr-save">
+                        {t("rg.dr.save")}
+                      </Button>
+                      <Button variant="secondary" onClick={() => setRep(null)}>
+                        {t("common.cancelAction")}
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button variant="secondary" className="mt-2" onClick={() => setRep({ reportedAt: new Date().toISOString().slice(0, 10), ref: "" })} data-testid="rg-dr-mark">
+                      {t("rg.dr.mark")}
+                    </Button>
+                  )}
+                </>
+              )}
+            </div>
+          )}
           <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
             {d.decision.file ? (
               <>
@@ -298,7 +339,7 @@ export function RegistrationCard({ companyId }: { companyId: string }) {
               </label>
             )}
           </div>
-          <ErrorBox error={saveDec.error ?? upload.error ?? removeFile.error} />
+          <ErrorBox error={saveDec.error ?? saveRep.error ?? upload.error ?? removeFile.error} />
         </div>
         <p className="text-xs text-slate-500">{t("rg.reg.hint")}</p>
       </div>

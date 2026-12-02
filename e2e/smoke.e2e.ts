@@ -2733,6 +2733,14 @@ test("cesta k souladu a panel Jak postupovat v modulech (v1.42)", async () => {
   await expect(rg.getByTestId("rg-summary")).toContainText("16.13");
   // ohlášení NÚKIB (v1.63): karta pod určením regulace
   await expect(page.getByTestId("registration-card").getByTestId("rg-reg-status")).toBeVisible();
+  // v1.138.1: rozhodnutí o registraci → lhůta 30 dnů pro hlášení údajů (§ 11 odst. 1), záznam podání
+  const regc = page.getByTestId("registration-card");
+  await regc.getByTestId("rg-dec-date").fill(new Date().toISOString().slice(0, 10));
+  await regc.getByTestId("rg-dec-save").click();
+  await expect(regc.getByTestId("rg-dr-due")).toContainText("nahlaste NÚKIB nejpozději do");
+  await regc.getByTestId("rg-dr-mark").click();
+  await regc.getByTestId("rg-dr-save").click();
+  await expect(regc.getByTestId("rg-dr-done")).toContainText("Nahlášeno");
   // pravidelné testy (v1.63): plán sady
   await page.goto("/security-tests?tab=schedules");
   await page.getByTestId("st-sch-new").click();

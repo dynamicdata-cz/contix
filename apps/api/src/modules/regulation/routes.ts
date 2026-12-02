@@ -4,6 +4,7 @@ import {
   RegistrationData,
   RegistrationNotifiedInput,
   RegistrationDecisionInput,
+  RegistrationDataReportInput,
   evaluateRegulation,
   regulatedService,
   sizeFromInput,
@@ -24,7 +25,7 @@ import type { Db } from "../../db/client";
 import { companies, orgUnits, positions, regulationAssessments, regulationRegistrations, suppliers, users } from "../../db/schema";
 import { docxResponse, htmlToDocx } from "../documents/docx";
 import { html, printPage } from "../documents/render";
-import { clearNotified, markNotified, registrationDto, registrationHtml, saveDecision, saveRegistration, touchRegistration } from "./registration";
+import { clearNotified, markNotified, registrationDto, registrationHtml, saveDataReport, saveDecision, saveRegistration, touchRegistration } from "./registration";
 import { EVIDENCE_MAX_BYTES } from "@contix/shared";
 import { createHash } from "node:crypto";
 import { safeFilename } from "../assurance/routes";
@@ -174,6 +175,14 @@ export function regulationRoutes(db: Db) {
       const i = c.req.valid("json");
       const d = await saveDecision(db, co.id, i.deliveredAt, i.ref);
       await audit(db, { c, user: currentUser(c), action: "regulation.decision_saved", entityType: "company", entityId: co.id, details: { name: co.name, deliveredAt: i.deliveredAt, ref: i.ref } });
+      return c.json(d);
+    })
+    /** Hlášení kontaktních a doplňujících údajů podle § 11 odst. 1 (v1.138.1). */
+    .put("/registration/:companyId/data-report", requirePerm("admin:settings"), zValidator("json", RegistrationDataReportInput), async (c) => {
+      const co = await ownCompany(c, c.req.param("companyId"));
+      const i = c.req.valid("json");
+      const d = await saveDataReport(db, co.id, i.reportedAt, i.ref);
+      await audit(db, { c, user: currentUser(c), action: "regulation.data_reported", entityType: "company", entityId: co.id, details: { name: co.name, reportedAt: i.reportedAt, ref: i.ref } });
       return c.json(d);
     })
     .post("/registration/:companyId/decision/file", requirePerm("admin:settings"), async (c) => {

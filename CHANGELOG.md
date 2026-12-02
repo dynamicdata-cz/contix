@@ -2,6 +2,13 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.138.1
+
+Lhůta pro hlášení údajů podle § 11 odst. 1.
+
+- Po zápisu **data doručení rozhodnutí o registraci** CONTIX hlídá lhůtu **30 dnů** pro nahlášení **kontaktních a doplňujících údajů** NÚKIB (§ 11 odst. 1 zákona č. 264/2025 Sb.). Termín je u rozhodnutí a jako povinnost v **Moje práce** pro odpovědné funkční místo.
+- Podání se zaznamená tlačítkem **Zaznamenat hlášení údajů** (datum a číslo podání); povinnost tím zmizí. Záznam lze zrušit.
+
 ## 1.138.0
 
 Stanovený rozsah řízení kybernetické bezpečnosti (§ 12 zákona č. 264/2025 Sb.).

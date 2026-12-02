@@ -10514,6 +10514,21 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect((await dl.text()).startsWith("%PDF-1.4")).toBe(true);
     expect(((await eva.json("/api/notifications/mine")).body as any[]).find((o) => o.key === `nukib_measures:${co.id}`)).toMatchObject({ kind: "nukib_notice", due: dueM.toISOString().slice(0, 10) });
     expect((await admin.json(`/api/regulation/registration/${co.id}/decision/file`, { method: "DELETE" })).body.decision.file).toBeNull();
+    // v1.138.1: hlášení kontaktních a doplňujících údajů do 30 dnů od doručení rozhodnutí (§ 11 odst. 1)
+    const dueD = new Date(Date.parse(`${deliv}T00:00:00Z`) + 30 * 86_400_000).toISOString().slice(0, 10);
+    expect(dec.body.decision).toMatchObject({ dataReportDue: dueD, dataReportedAt: null, dataReportedRef: null });
+    expect(((await eva.json("/api/notifications/mine")).body as any[]).find((o) => o.key === `nukib_data_report:${co.id}`)).toMatchObject({ kind: "nukib_notice", due: dueD });
+    expect((await admin.json(`/api/regulation/registration/${co.id}/data-report`, { method: "PUT", json: { reportedAt: "31.12.2026", ref: "" } })).status).toBe(400);
+    const repD = await admin.json(`/api/regulation/registration/${co.id}/data-report`, { method: "PUT", json: { reportedAt: dueD, ref: "NÚKIB-P-77" } });
+    expect(repD.body.decision).toMatchObject({ dataReportedAt: dueD, dataReportedRef: "NÚKIB-P-77" });
+    expect(((await eva.json("/api/notifications/mine")).body as any[]).some((o) => o.key === `nukib_data_report:${co.id}`)).toBe(false);
+    const repClr = await admin.json(`/api/regulation/registration/${co.id}/data-report`, { method: "PUT", json: { reportedAt: null, ref: "x" } });
+    expect(repClr.body.decision).toMatchObject({ dataReportedAt: null, dataReportedRef: null });
+    // bez rozhodnutí lhůta neběží
+    const noDec = await admin.json(`/api/regulation/registration/${co.id}/decision`, { method: "PUT", json: { deliveredAt: null, ref: "" } });
+    expect(noDec.body.decision.dataReportDue).toBeNull();
+    expect(((await eva.json("/api/notifications/mine")).body as any[]).some((o) => o.key === `nukib_data_report:${co.id}`)).toBe(false);
+    await admin.json(`/api/regulation/registration/${co.id}/decision`, { method: "PUT", json: { deliveredAt: deliv, ref: "NÚKIB-12345/2026" } });
     // v1.64: přijatý nález testu je ve Výjimkách a přijatých rizicích; po termínu ho další test znovu otevře
     expect((await admin.json(`/api/security-tests/findings/${redis.id}`, { method: "PATCH", json: { status: "accepted", note: "x" } })).status).toBe(400);
     const acc = await admin.json(`/api/security-tests/findings/${redis.id}`, { method: "PATCH", json: { status: "accepted", note: "Jen interní síť, obnova 2027", until: "2099-12-31" } });

@@ -743,6 +743,9 @@ export const regulationRegistrations = pgTable("regulation_registrations", {
   decisionFileSize: integer("decision_file_size"),
   decisionFileSha256: varchar("decision_file_sha256", { length: 64 }),
   decisionFile: bytea("decision_file"),
+  /** Hlášení kontaktních a doplňujících údajů do 30 dnů od doručení rozhodnutí (§ 11 odst. 1, v1.138.1). */
+  dataReportedAt: date("data_reported_at"),
+  dataReportedRef: varchar("data_reported_ref", { length: 200 }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

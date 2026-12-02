@@ -1652,6 +1652,7 @@ export const api = {
     notified: (companyId: string, d: { notifiedAt: string; notifiedRef: string; rebase?: boolean }) => post<RegistrationDto>(`/regulation/registration/${companyId}/notified`, d),
     clearNotified: (companyId: string) => del<RegistrationDto>(`/regulation/registration/${companyId}/notified`),
     saveDecision: (companyId: string, d: { deliveredAt: string | null; ref: string }) => put<RegistrationDto>(`/regulation/registration/${companyId}/decision`, d),
+    saveDataReport: (companyId: string, d: { reportedAt: string | null; ref: string }) => put<RegistrationDto>(`/regulation/registration/${companyId}/data-report`, d),
     uploadDecision: (companyId: string, file: File) => {
       const fd = new FormData();
       fd.append("file", file);

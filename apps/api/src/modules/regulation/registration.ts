@@ -4,6 +4,7 @@ import {
   registrationChangeDays,
   NUKIB_NOTICE_DAYS,
   NUKIB_MEASURES_MONTHS,
+  NUKIB_DATA_REPORT_DAYS,
   regulatedService,
   registrationChanges,
   registrationMissing,
@@ -43,6 +44,8 @@ async function regRow(db: Db, companyId: string) {
       decisionRef: r.decisionRef,
       decisionFileName: r.decisionFileName,
       decisionFileSize: r.decisionFileSize,
+      dataReportedAt: r.dataReportedAt,
+      dataReportedRef: r.dataReportedRef,
     })
     .from(r)
     .where(eq(r.companyId, companyId));
@@ -115,6 +118,9 @@ export async function registrationDto(db: Db, companyId: string): Promise<Regist
       ref: row?.decisionRef ?? null,
       file: row?.decisionFileName ? { name: row.decisionFileName, size: row.decisionFileSize ?? 0 } : null,
       measuresDue: row?.decisionDeliveredAt ? addMonths(row.decisionDeliveredAt, NUKIB_MEASURES_MONTHS) : null,
+      dataReportDue: row?.decisionDeliveredAt ? addDays(`${row.decisionDeliveredAt}T00:00:00Z`, NUKIB_DATA_REPORT_DAYS) : null,
+      dataReportedAt: row?.dataReportedAt ?? null,
+      dataReportedRef: row?.dataReportedRef ?? null,
     },
   };
 }
@@ -170,6 +176,25 @@ export async function saveDecision(db: Db, companyId: string, deliveredAt: strin
     .values({ companyId, decisionDeliveredAt: deliveredAt, decisionRef: ref || null, updatedAt: now })
     .onConflictDoUpdate({ target: regulationRegistrations.companyId, set: { decisionDeliveredAt: deliveredAt, decisionRef: ref || null, updatedAt: now } });
   return registrationDto(db, companyId);
+}
+
+/** Záznam o hlášení kontaktních a doplňujících údajů (§ 11 odst. 1, v1.138.1); null = zrušit. */
+export async function saveDataReport(db: Db, companyId: string, reportedAt: string | null, ref: string, now = new Date()) {
+  await db
+    .insert(regulationRegistrations)
+    .values({ companyId, dataReportedAt: reportedAt, dataReportedRef: reportedAt ? ref || null : null, updatedAt: now })
+    .onConflictDoUpdate({ target: regulationRegistrations.companyId, set: { dataReportedAt: reportedAt, dataReportedRef: reportedAt ? ref || null : null, updatedAt: now } });
+  return registrationDto(db, companyId);
+}
+
+/** Hlášení údajů do 30 dnů od doručení rozhodnutí (§ 11 odst. 1) – do Moje práce, dokud není zaznamenáno podání. */
+export async function nukibDataReportItems(db: Db, companyIds: string[]) {
+  if (!companyIds.length) return [];
+  const rows = await db
+    .select({ companyId: regulationRegistrations.companyId, at: regulationRegistrations.decisionDeliveredAt, reported: regulationRegistrations.dataReportedAt, pos: regulationRegistrations.responsiblePositionId })
+    .from(regulationRegistrations)
+    .where(inArray(regulationRegistrations.companyId, companyIds));
+  return rows.filter((r) => r.at && !r.reported).map((r) => ({ companyId: r.companyId, due: addDays(`${r.at}T00:00:00Z`, NUKIB_DATA_REPORT_DAYS), positionId: r.pos }));
 }
 
 /** Termíny zavedení bezpečnostních opatření (1 rok od doručení rozhodnutí) – do Moje práce, dokud neuplynou. */
