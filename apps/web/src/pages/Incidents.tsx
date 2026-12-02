@@ -16,6 +16,7 @@ import { CompanyCell, useGroupView } from "@/components/company";
 import { STATUS_COLORS } from "@/components/health";
 import { AssetPicker, IdMultiSelect, PositionSelect, type PickedAsset } from "@/components/pickers";
 import { IncidentReportWizard } from "@/components/incidentReport";
+import { DoraClassificationPanel } from "@/components/incidentDora";
 import { IncidentRecordButtons, IncidentSocCard, type SocDraftPick } from "@/components/incidentSoc";
 import { RiskLevelBadge } from "@/components/risk";
 import { Badge, Button, Card, CardHeader, Checkbox, EmptyState, ErrorBox, Field, Input, Modal, PageHeader, Select, SuccessBox, Textarea, type Tone } from "@/components/ui";
@@ -30,6 +31,8 @@ import {
   INCIDENT_LABELS,
   INCIDENT_STATUSES,
   isReportable,
+  doraClassify,
+  type DoraCriteria,
   isSignificant,
   REPORT_CHANNELS,
   REPORT_RECIPIENTS,
@@ -242,6 +245,8 @@ type Form = {
   rootCause: string;
   lessonsLearned: string;
   timeline: TimelineEntry[];
+  doraCriteria: Partial<DoraCriteria>;
+  doraClassifiedAt: string;
   assets: PickedAsset[];
   processIds: string[];
   riskIds: string[];
@@ -282,6 +287,8 @@ const formOf = (d: IncidentDetail): Form => ({
   rootCause: d.rootCause ?? "",
   lessonsLearned: d.lessonsLearned ?? "",
   timeline: d.timeline,
+  doraCriteria: d.doraCriteria ?? {},
+  doraClassifiedAt: toLocal(d.doraClassifiedAt),
   assets: d.assets,
   processIds: d.processes.map((x) => x.id),
   riskIds: d.risks.map((x) => x.id),
@@ -314,9 +321,10 @@ function IncidentEditor({ inc }: { inc: IncidentDetail }) {
   const nz = (v: string) => (v ? v : null);
   const num = (v: string) => (v === "" ? null : Number(v));
   const body = (): Partial<IncidentInput> => {
-    const { assets, detectedAt, occurredAt, resolvedAt, affectedUsers, downtimeHours, financialLoss, ...r } = f;
+    const { assets, detectedAt, occurredAt, resolvedAt, affectedUsers, downtimeHours, financialLoss, doraClassifiedAt, ...r } = f;
     return {
       ...r,
+      ...(inc.regime === "dora" && doraClassifiedAt !== toLocal(inc.doraClassifiedAt) ? { doraClassifiedAt: fromLocal(doraClassifiedAt) } : {}),
       code: nz(r.code),
       description: nz(r.description),
       reportedBy: nz(r.reportedBy),
@@ -355,8 +363,17 @@ function IncidentEditor({ inc }: { inc: IncidentDetail }) {
   const label = (x: { code: string | null; name: string }) => `${x.code ? `${x.code} ` : ""}${x.name}`;
 
   // živý náhled povinnosti hlásit podle rozpracovaného formuláře
-  const reportable = isReportable(f, inc.regime);
-  const significant = isSignificant(f);
+  const live = {
+    ...f,
+    detectedAt: fromLocal(f.detectedAt),
+    occurredAt: fromLocal(f.occurredAt),
+    resolvedAt: fromLocal(f.resolvedAt),
+    affectedUsers: num(f.affectedUsers),
+    downtimeHours: num(f.downtimeHours),
+  };
+  const doraLive = inc.regime === "dora" ? doraClassify(f.doraCriteria, live) : null;
+  const reportable = isReportable(live, inc.regime);
+  const significant = doraLive ? doraLive.major : isSignificant(f);
   /** Převzetí návrhu ze SOC do formuláře – uloží se až tlačítkem Uložit. */
   const applySoc = (p: SocDraftPick) =>
     setF((x) => ({
@@ -591,6 +608,17 @@ function IncidentEditor({ inc }: { inc: IncidentDetail }) {
         <Card>
           <CardHeader title={t("inc.posouzeniPovinnostiHlasit")} subtitle={t("inc.15ZakonaC2642025")} />
           <div className="space-y-3 p-5">
+            {doraLive ? (
+              <DoraClassificationPanel
+                value={f.doraCriteria}
+                onChange={(v) => set("doraCriteria", v)}
+                classification={doraLive}
+                classifiedAt={f.doraClassifiedAt}
+                onClassifiedAt={(v) => set("doraClassifiedAt", v)}
+                disabled={!edit || !admin}
+              />
+            ) : (
+              <>
             <Checkbox checked={f.inScope} disabled={!admin} onChange={(v) => set("inScope", v)} label={t("inc.projevilSeVeStanovenemRozsahu")} />
             <Checkbox checked={f.cyberOrigin} disabled={!admin} onChange={(v) => set("cyberOrigin", v)} label={t("inc.maPuvodVKybernetickemProstoru")} />
             <Checkbox
@@ -634,6 +662,8 @@ function IncidentEditor({ inc }: { inc: IncidentDetail }) {
               <div className={cn("mt-2 text-sm", significant ? "font-medium text-red-700" : "text-slate-600")}>{significant ? t("inc.dopadJeVyznamny") : t("inc.dopadNeniVyhodnocenJakoVyznamny")}</div>
               <Textarea className="mt-2" rows={2} placeholder={t("inc.oduvodneni")} value={f.significanceNote} disabled={!edit} onChange={(e) => set("significanceNote", e.target.value)} />
             </div>
+              </>
+            )}
             <Checkbox checked={f.suspectedUnlawful} disabled={!edit} onChange={(v) => set("suspectedUnlawful", v)} label={t("inc.domnenkaNezakonnehoZasahuUdajPrvotniho")} />
             <Checkbox checked={f.crossBorder} disabled={!edit} onChange={(v) => set("crossBorder", v)} label={t("inc.moznyPreshranicniDopadUdajPrvotniho")} />
             <Checkbox

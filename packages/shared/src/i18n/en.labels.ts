@@ -3069,4 +3069,5 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Nedoloženo": "Not documented",
   "lbl:Důkazy přístupů dodavatele (Wombat)": "Supplier access evidence (Wombat)",
   "lbl:Napojení na Wombat: CONTIX si u dodavatele denně stahuje důkazy o jeho přístupech a připojí je ke kontrolám vyhl. 410 a ISO 27001.": "Wombat connection: CONTIX downloads evidence of a supplier's access daily and links it to Decree 410 and ISO 27001 controls.",
+  "lbl:DORA: incidenty se klasifikují podle nařízení 2024/1772, lhůta prvotního oznámení běží 4 h od klasifikace a CONTIX hlídá opakující se incidenty.": "DORA: incidents are classified under Regulation 2024/1772, the initial notification deadline runs 4 hours from classification and CONTIX tracks recurring incidents.",
 };

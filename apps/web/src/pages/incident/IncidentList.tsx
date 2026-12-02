@@ -99,6 +99,7 @@ export function IncidentList({ group: groupView }: { group: boolean }) {
           <AlertTriangle size={15} color={STATUS_COLORS.critical} /> {overdue} {overdue === 1 ? t("inc.incidentMa") : t("inc.incidentyMaji")} {t("inc.lhutuHlaseniPoTerminu")}
         </div>
       )}
+      <DoraRecurringCard />
       <Card className="mb-4 space-y-3 p-4" data-testid="incident-filters">
         <div className="flex flex-wrap items-center gap-3">
           <Input className="max-w-xs" placeholder={t("inc.hledatNazevNeboKod")} value={s.q} onChange={(e) => set({ q: e.target.value })} aria-label={t("inc.hledatNazevNeboKod")} />
@@ -255,5 +256,38 @@ export function IncidentList({ group: groupView }: { group: boolean }) {
         )}
       </Card>
     </>
+  );
+}
+
+/** DORA – opakující se incidenty (čl. 8 odst. 2 nař. 2024/1772, v1.141): zobrazí se jen v režimu DORA. */
+function DoraRecurringCard() {
+  const t = useT();
+  const q = useQuery({ queryKey: ["incidents", "dora", "recurring"], queryFn: api.incidents.doraRecurring, staleTime: 300_000 });
+  if (!q.data?.applicable) return null;
+  return (
+    <Card className="mb-4 p-4" data-testid="dora-recurring">
+      <div className="text-sm font-medium text-slate-800">{t("dora.rec.title")}</div>
+      <p className="mb-2 text-xs text-slate-500">{t("dora.rec.sub")}</p>
+      {q.data.groups.length === 0 ? (
+        <div className="text-sm text-slate-600">{t("dora.rec.none")}</div>
+      ) : (
+        <ul className="space-y-2 text-sm">
+          {q.data.groups.map((g) => (
+            <li key={`${g.companyId}-${g.cause}`} className="rounded-md border border-red-200 bg-red-50 px-3 py-2">
+              <div className="font-medium text-red-800">
+                {t("dora.rec.cause")}: {t.lbl(INCIDENT_LABELS.cause[g.cause as keyof typeof INCIDENT_LABELS.cause] ?? g.cause)} · {g.classification.met.map((k) => t(`dora.th.${k}`)).join(", ")}
+              </div>
+              <div className="mt-1 flex flex-wrap gap-2">
+                {g.incidents.map((i) => (
+                  <Link key={i.id} to="/incidents/$incidentId" params={{ incidentId: i.id }} className="text-brand-700 hover:underline">
+                    {i.code ?? i.title} ({fmtDate(i.detectedAt)})
+                  </Link>
+                ))}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }

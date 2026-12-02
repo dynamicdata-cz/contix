@@ -2522,8 +2522,44 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect((await admin.json(`/api/companies/${co.body.id}`, { method: "PATCH", json: { doraEntity: true } })).body.doraEntity).toBe(true);
     scope = ((await admin.json("/api/controls/frameworks", { headers: H })).body as any[]).filter((f) => f.inScope).map((f) => f.id);
     expect(scope).toEqual(expect.arrayContaining(["zkb", "cz410", "dora"]));
-    const incF = await admin.json("/api/incidents", { method: "POST", headers: H, json: { title: "Výpadek platebního systému", kind: "incident", category: "dos", detectedAt: new Date().toISOString(), toleranceExceeded: true, significanceAreas: { operational: true } } });
-    expect(incF.body).toMatchObject({ regime: "dora", reportable: true });
+    // DORA (v1.141, ADR-231): závažnost podle nař. 2024/1772, ne podle únosné míry újmy ZKB; nezáleží na kybernetickém původu
+    const incZ = await admin.json("/api/incidents", { method: "POST", headers: H, json: { title: "Výpadek – jen kritéria ZKB", kind: "incident", category: "dos", detectedAt: new Date().toISOString(), toleranceExceeded: true, significanceAreas: { operational: true } } });
+    expect(incZ.body).toMatchObject({ regime: "dora", reportable: false, deadlines: [], doraClassifiedAt: null });
+    expect(incZ.body.dora).toMatchObject({ major: false, significantServices: false });
+    expect((await admin.req(`/api/incidents/${incZ.body.id}`, { method: "DELETE", headers: H })).status).toBe(204);
+    const det = new Date(Date.now() - 2 * 3600_000).toISOString();
+    const incF = await admin.json("/api/incidents", {
+      method: "POST",
+      headers: H,
+      json: { title: "Výpadek platebního systému", kind: "incident", category: "dos", cyberOrigin: false, detectedAt: det, downtimeHours: 3, doraCriteria: { significantServices: true, clientsAffected: 150000 } },
+    });
+    expect(incF.body).toMatchObject({ regime: "dora", reportable: true, significant: true });
+    expect(incF.body.dora).toMatchObject({ major: true, met: ["clients", "duration"] });
+    // okamžik klasifikace se zapíše sám → lhůta 4 h od klasifikace (dříve než 24 h od zjištění)
+    expect(incF.body.doraClassifiedAt).toBeTruthy();
+    const initialDue = new Date(incF.body.deadlines[0].due).getTime();
+    // subjekt v režimu ZKB (NIS2) nemá víkendovou úlevu u prvotního oznámení (čl. 5 odst. 5 nař. 2025/301)
+    expect(initialDue).toBe(new Date(incF.body.doraClassifiedAt).getTime() + 4 * 3600_000);
+    // ručně zadaný okamžik klasifikace má přednost; incident přestane být závažný → okamžik se zruší
+    const earlier = new Date(Date.now() - 3600_000).toISOString();
+    const man = await admin.json(`/api/incidents/${incF.body.id}`, { method: "PATCH", headers: H, json: { doraClassifiedAt: earlier } });
+    expect(man.body.doraClassifiedAt).toBe(earlier);
+    const off = await admin.json(`/api/incidents/${incF.body.id}`, { method: "PATCH", headers: H, json: { doraCriteria: { significantServices: false, clientsAffected: 150000 } } });
+    expect(off.body).toMatchObject({ reportable: false, doraClassifiedAt: null });
+    const on = await admin.json(`/api/incidents/${incF.body.id}`, { method: "PATCH", headers: H, json: { doraCriteria: { significantServices: true, clientsAffected: 150000 } } });
+    expect(on.body.doraClassifiedAt).toBeTruthy();
+    // opakující se incidenty: dva nezávažné se stejnou příčinou společně splní kritéria
+    const recInc = (title: string) =>
+      admin.json("/api/incidents", { method: "POST", headers: H, json: { title, kind: "incident", category: "dos", cause: "technical_failure", detectedAt: new Date(Date.now() - 86_400_000).toISOString(), resolvedAt: new Date(Date.now() - 82_800_000).toISOString(), doraCriteria: { significantServices: true, clientsAffected: 60000, economicEur: 60000 } } });
+    const r1 = await recInc("Opakovaný výpadek 1");
+    const r2 = await recInc("Opakovaný výpadek 2");
+    expect(r1.body.reportable).toBe(false);
+    const recurring = (await admin.json("/api/incidents/dora/recurring", { headers: H })).body;
+    expect(recurring.applicable).toBe(true);
+    const grp = recurring.groups.find((g: any) => g.cause === "technical_failure");
+    expect(grp.incidents.map((i: any) => i.id).sort()).toEqual([r1.body.id, r2.body.id].sort());
+    expect(grp.classification).toMatchObject({ major: true, met: ["clients", "economic"] });
+    for (const x of [r1, r2]) await admin.req(`/api/incidents/${x.body.id}`, { method: "DELETE", headers: H });
     expect(incF.body.deadlines.map((d: any) => d.type)).toEqual(["initial", "interim", "final"]);
     expect(incF.body.deadlines[0].legal).toContain("DORA");
     // výstupy podle rámce (ADR-086): hlášení DORA, dokumenty a zpráva pro vedení

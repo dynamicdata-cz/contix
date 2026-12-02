@@ -137,6 +137,7 @@ import {
   type SodConflict,
   type FacilityPhysical,
   type ScopeState,
+  type DoraCriteria,
 } from "@contix/shared";
 import { sql } from "drizzle-orm";
 import {
@@ -2427,6 +2428,9 @@ export const incidents = pgTable(
     rootCause: text("root_cause"),
     lessonsLearned: text("lessons_learned"),
     timeline: jsonb("timeline").$type<TimelineEntry[]>().notNull().default([]),
+    /** DORA (v1.141, ADR-231): kritéria klasifikace podle nař. 2024/1772 a okamžik klasifikace jako závažného. */
+    doraCriteria: jsonb("dora_criteria").$type<Partial<DoraCriteria>>().notNull().default({}),
+    doraClassifiedAt: timestamp("dora_classified_at", { withTimezone: true }),
     createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
     ...timestamps,
   },

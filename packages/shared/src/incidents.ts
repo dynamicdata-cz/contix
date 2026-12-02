@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DoraCriteria, doraClassify, doraInitialDue, doraWeekendShift, type DoraClassification } from "./doraIncident";
 import { patchOf } from "./zutil";
 
 /* ============================================================
@@ -145,6 +146,9 @@ export const IncidentInput = z.object({
   /** § 14 odst. 1 písm. n) – vyhodnocení účinnosti řešení a opatření proti opakování. */
   lessonsLearned: text(),
   timeline: z.array(TimelineEntry).max(500).default([]),
+  /** DORA – kritéria klasifikace (nař. 2024/1772) a okamžik klasifikace jako závažného (v1.141, ADR-231). */
+  doraCriteria: DoraCriteria.optional(),
+  doraClassifiedAt: ts,
   assetIds: ids,
   processIds: ids,
   riskIds: ids,
@@ -236,6 +240,10 @@ export interface IncidentDetail extends IncidentListItem {
   rootCause: string | null;
   lessonsLearned: string | null;
   timeline: TimelineEntry[];
+  /** DORA (v1.141): kritéria, okamžik klasifikace jako závažného a vypočtená klasifikace (jen v režimu DORA). */
+  doraCriteria: Partial<DoraCriteria>;
+  doraClassifiedAt: string | null;
+  dora: DoraClassification | null;
   reports: IncidentReportDto[];
   deadlines: IncidentDeadline[];
   /** Kroky § 14 vyhl. 409, které u incidentu chybějí. */
@@ -264,9 +272,26 @@ export function isSignificant(i: { toleranceExceeded: boolean; significanceAreas
   return i.toleranceExceeded && Object.values(i.significanceAreas).some(Boolean);
 }
 
-/** Povinnost hlásit podle § 15 zákona. */
-export function isReportable(i: { kind: IncidentKind; inScope: boolean; cyberOrigin: boolean; intentExcluded: boolean; toleranceExceeded: boolean; significanceAreas: Record<string, boolean> }, regime: Regime) {
+type ReportableInput = {
+  kind: IncidentKind;
+  inScope: boolean;
+  cyberOrigin: boolean;
+  intentExcluded: boolean;
+  toleranceExceeded: boolean;
+  significanceAreas: Record<string, boolean>;
+  /** DORA: kritéria a časy pro klasifikaci podle nař. 2024/1772. */
+  doraCriteria?: Partial<DoraCriteria> | null;
+  detectedAt?: string | null;
+  occurredAt?: string | null;
+  resolvedAt?: string | null;
+  downtimeHours?: number | null;
+  affectedUsers?: number | null;
+};
+
+/** Povinnost hlásit podle § 15 zákona; v režimu DORA závažný incident podle čl. 8 nař. 2024/1772 (bez podmínky kybernetického původu a úmyslu). */
+export function isReportable(i: ReportableInput, regime: Regime) {
   if (regime === "none" || i.kind !== "incident") return false;
+  if (regime === "dora") return doraClassify(i.doraCriteria, i).major;
   const base = i.inScope && i.cyberOrigin && !i.intentExcluded;
   // NIS2 čl. 23 / DORA čl. 19: hlásí se jen významný (závažný) incident – stejně jako nižší povinnosti v CZ
   return regime === "higher" ? base : base && isSignificant(i);
@@ -298,10 +323,19 @@ export function incidentDeadlines(
     personalDataBreach: boolean;
     detectedAt: string;
     resolvedAt: string | null;
+    occurredAt?: string | null;
+    downtimeHours?: number | null;
+    affectedUsers?: number | null;
+    doraCriteria?: Partial<DoraCriteria> | null;
+    doraClassifiedAt?: string | null;
   },
   reports: { reportType: ReportType; submittedAt: string }[],
   regime: Regime,
-  opts: { trustService?: boolean; now?: Date; legalRef?: string | null } = {},
+  /**
+   * `doraWeekend` – čl. 5 odst. 4–5 nař. 2025/301: lhůta o víkendu / svátku → poledne dalšího pracovního dne;
+   * `all` = všechna hlášení, `final` = jen závěrečná zpráva (úvěrové instituce, ústřední protistrany, obchodní systémy, subjekty NIS2).
+   */
+  opts: { trustService?: boolean; now?: Date; legalRef?: string | null; doraWeekend?: "all" | "final" } = {},
 ): IncidentDeadline[] {
   const now = (opts.now ?? new Date()).getTime();
   const det = new Date(i.detectedAt).getTime();
@@ -318,17 +352,23 @@ export function incidentDeadlines(
   const out: IncidentDeadline[] = [];
   if (regime === "dora" && isReportable(i, regime)) {
     // DORA čl. 19 + nařízení v přenesené pravomoci (EU) 2025/301 čl. 5: závažný incident související s IKT
+    const relief = (t: number, final = false) => (opts.doraWeekend === "all" || (final && opts.doraWeekend === "final") ? doraWeekendShift(t) : t);
+    const cl = i.doraClassifiedAt ?? null;
     out.push(
-      mk("initial", "Prvotní oznámení závažného incidentu IKT", "čl. 19 odst. 4 písm. a) DORA, čl. 5 nař. 2025/301 – do 4 h od klasifikace jako závažného, nejpozději do 24 h od zjištění", det + 24 * H, {
-        note: "Lhůta 4 h běží od klasifikace incidentu jako závažného (kritéria nař. 2024/1772); zde je uvedena nejzazší lhůta 24 h od zjištění.",
-      }),
+      mk(
+        "initial",
+        "Prvotní oznámení závažného incidentu IKT",
+        "čl. 19 odst. 4 písm. a) DORA, čl. 5 odst. 1 písm. a) a odst. 2 nař. 2025/301 – do 4 h od klasifikace jako závažného, nejpozději do 24 h od zjištění (při pozdější klasifikaci do 4 h od ní)",
+        relief(doraInitialDue(i.detectedAt, cl)),
+        cl ? {} : { note: "Okamžik klasifikace jako závažného není zaznamenán – uvedena je nejzazší lhůta 24 h od zjištění." },
+      ),
     );
     const initial = first("initial");
     if (!initial) out.push(mk("interim", "Průběžná zpráva", "čl. 5 odst. 1 písm. b) nař. 2025/301 – do 72 h od prvotního oznámení", null, { note: "Lhůta poběží od podání prvotního oznámení." }));
-    else out.push(mk("interim", "Průběžná zpráva", "čl. 5 odst. 1 písm. b) nař. 2025/301 – do 72 h od prvotního oznámení (a aktualizace po obnovení běžné činnosti)", new Date(initial).getTime() + 72 * H));
+    else out.push(mk("interim", "Průběžná zpráva", "čl. 5 odst. 1 písm. b) nař. 2025/301 – do 72 h od prvotního oznámení (a aktualizace po obnovení běžné činnosti)", relief(new Date(initial).getTime() + 72 * H)));
     const interim = reports.filter((r) => r.reportType === "interim").map((r) => r.submittedAt).sort().at(-1) ?? null;
     out.push(
-      mk("final", "Závěrečná zpráva", "čl. 5 odst. 1 písm. c) nař. 2025/301 – do 1 měsíce od poslední průběžné zprávy", interim ? addMonth(new Date(interim).getTime()) : null,
+      mk("final", "Závěrečná zpráva", "čl. 5 odst. 1 písm. c) nař. 2025/301 – do 1 měsíce od poslední průběžné zprávy", interim ? relief(addMonth(new Date(interim).getTime()), true) : null,
         interim ? {} : { note: "Lhůta poběží od poslední průběžné zprávy." }),
     );
   }

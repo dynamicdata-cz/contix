@@ -1,5 +1,5 @@
 import { secTestPackageExtras } from "../sectests/report";
-import { GuideConfig, ThreatProfileInput, type GuideConfigImportResult, STARTER_ITEMS, StarterInput, type StarterItem, type StarterResult, AUDIT_FRAMEWORKS, COVERAGE_LABELS, FRAMEWORKS, GUIDES, GUIDE_FACT_KEYS, GuideOwnerInput, auditSectionState, onboardingState, stepRefs, stepRequirements, type AuditFramework, type AuditReadinessDto, type AuditSectionDto, compliancePathSummary, evaluateGuide, guideById, guideWritePerm, type GuideDef, type ObligationItem, type Translate, incidentDeadlines, isAcceptable, profileOf, riskScore, type GroupGuideRow, type GuideDto, type GuideFacts } from "@contix/shared";
+import { GuideConfig, ThreatProfileInput, type GuideConfigImportResult, STARTER_ITEMS, StarterInput, type StarterItem, type StarterResult, AUDIT_FRAMEWORKS, COVERAGE_LABELS, FRAMEWORKS, GUIDES, GUIDE_FACT_KEYS, GuideOwnerInput, auditSectionState, onboardingState, stepRefs, stepRequirements, type AuditFramework, type AuditReadinessDto, type AuditSectionDto, compliancePathSummary, evaluateGuide, guideById, guideWritePerm, type GuideDef, type ObligationItem, type Translate, incidentDeadlines, doraWeekendOf, isAcceptable, profileOf, riskScore, type GroupGuideRow, type GuideDto, type GuideFacts } from "@contix/shared";
 import { and, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
@@ -9,7 +9,7 @@ import { currentUser, requirePerm } from "../../auth/middleware";
 import { getCompanies, hasPermIn, scopeOf, settingsFor, targetCompany } from "../../auth/scope";
 import { audit, getSettings, type AppEnv } from "../../auth/service";
 import type { Db } from "../../db/client";
-import { assetVulnerabilities, assets, guideOwners, incidentReports, incidents, ismsObjectives, orgUnits, policies, policyFiles, policyFolders, policyVersions, positions, risks, suppliers, threatProfiles, trainingCourses, vulnIntel } from "../../db/schema";
+import { assetVulnerabilities, assets, companies, guideOwners, incidentReports, incidents, ismsObjectives, orgUnits, policies, policyFiles, policyFolders, policyVersions, positions, risks, suppliers, threatProfiles, trainingCourses, vulnIntel } from "../../db/schema";
 import { loadCourses } from "../awareness/routes";
 import { riskBaseline } from "../risks/triggers";
 import { detectionFor } from "../risks/scenarios";
@@ -214,13 +214,15 @@ export async function guideFacts(db: Db, companyId: string, wanted?: Set<string>
     const inc = await db.select().from(incidents).where(and(eq(incidents.companyId, companyId), gte(incidents.detectedAt, new Date(now.getTime() - 365 * 86_400_000))));
     const reps = inc.length ? await db.select().from(incidentReports).where(inArray(incidentReports.incidentId, inc.map((x) => x.id))) : [];
     const prof = profileOf(settings);
+    const [co] = prof.incidentRegime === "dora" ? await db.select({ dora: companies.dora }).from(companies).where(eq(companies.id, companyId)) : [];
+    const doraWeekend = doraWeekendOf(settings, co);
     f.incidentsReportOverdue = inc.filter(
       (i) =>
         incidentDeadlines(
-          { ...i, detectedAt: i.detectedAt.toISOString(), resolvedAt: i.resolvedAt?.toISOString() ?? null },
+          { ...i, detectedAt: i.detectedAt.toISOString(), occurredAt: i.occurredAt?.toISOString() ?? null, resolvedAt: i.resolvedAt?.toISOString() ?? null, doraClassifiedAt: i.doraClassifiedAt?.toISOString() ?? null },
           reps.filter((x) => x.incidentId === i.id).map((x) => ({ reportType: x.reportType, submittedAt: x.submittedAt.toISOString() })),
           prof.incidentRegime,
-          { trustService: settings.trustServiceProvider, legalRef: prof.incidentLegalRef, now },
+          { trustService: settings.trustServiceProvider, legalRef: prof.incidentLegalRef, now, doraWeekend },
         ).some((d) => d.state === "overdue"),
     ).length;
   }

@@ -1,6 +1,12 @@
 import {
   scopeOverview,
   scopeInputProblem,
+  doraClassify,
+  doraInitialDue,
+  doraWeekendShift,
+  doraWeekendOf,
+  doraRecurring,
+  czHolidays,
   registrationChangeDays,
   seriesOf,
   trendsCsv,
@@ -1920,13 +1926,16 @@ test("regulatorní profil: balíčky, hlavní rámec, rozsah a metodika rizik (A
   expect(fin.incidentRecipient).toBe("financial_supervisor");
   expect(sh.profileOf({ pack: "generic", doraEntity: true })).toMatchObject({ primary: "dora", sector: "dora", incidentRegime: "dora", defaultFramework: "dora" });
   expect(sh.profileOf({ pack: "de", regime: "higher", doraEntity: true })).toMatchObject({ primary: "dora", sector: "dora", incidentRegime: "dora", incidentLegalRef: null });
-  const dlD = sh.incidentDeadlines(inc, [{ reportType: "initial", submittedAt: "2026-03-01T13:00:00.000Z" }, { reportType: "interim", submittedAt: "2026-03-03T10:00:00.000Z" }], "dora", { now: new Date("2026-03-01T12:00:00Z") });
+  const incD = { ...inc, doraCriteria: { maliciousAccess: true } };
+  const dlD = sh.incidentDeadlines(incD, [{ reportType: "initial", submittedAt: "2026-03-01T13:00:00.000Z" }, { reportType: "interim", submittedAt: "2026-03-03T10:00:00.000Z" }], "dora", { now: new Date("2026-03-01T12:00:00Z") });
   expect(dlD.map((d) => [d.type, d.due, d.state])).toEqual([
     ["initial", "2026-03-02T10:00:00.000Z", "done"],
     ["interim", "2026-03-04T13:00:00.000Z", "done"],
     ["final", "2026-04-03T10:00:00.000Z", "pending"],
   ]);
-  expect(sh.incidentDeadlines(inc, [], "dora").map((d) => d.due === null)).toEqual([false, true, true]);
+  expect(sh.incidentDeadlines(incD, [], "dora").map((d) => d.due === null)).toEqual([false, true, true]);
+  // bez kritérií nař. 2024/1772 není incident v režimu DORA závažný (únosná míra újmy ZKB nerozhoduje)
+  expect(sh.incidentDeadlines(inc, [], "dora")).toEqual([]);
   // základ výstupů podle rámce (ADR-086)
   expect(sh.reportBasisOf(fin).id).toBe("dora");
   expect(sh.reportBasisOf(fin).label).toContain("ČNB");
@@ -4424,5 +4433,67 @@ describe("stanovený rozsah § 12 (v1.138, ADR-227)", () => {
     expect(registrationChangeDays(["kbName"])).toBe(14);
     expect(registrationChangeDays(["regime", "services"])).toBe(60);
     expect(registrationChangeDays(["services", "dataBox"])).toBe(14);
+  });
+});
+
+describe("DORA – klasifikace incidentů a lhůty (v1.141, ADR-231)", () => {
+  const t0 = { detectedAt: "2026-03-02T08:00:00.000Z", occurredAt: null, resolvedAt: "2026-03-02T09:00:00.000Z", downtimeHours: null, affectedUsers: null };
+  test("závažný = významné služby a (zlovolný přístup nebo 2 prahy) – čl. 8 a 9 nař. 2024/1772", () => {
+    expect(doraClassify({ clientsAffected: 200000, economicEur: 200000 }, t0).major).toBe(false); // bez významných služeb
+    expect(doraClassify({ significantServices: true, clientsAffected: 200000 }, t0)).toMatchObject({ major: false, met: ["clients"] });
+    expect(doraClassify({ significantServices: true, clientsAffected: 200000, economicEur: 100001 }, t0)).toMatchObject({ major: true, met: ["clients", "economic"] });
+    expect(doraClassify({ maliciousAccess: true }, t0)).toMatchObject({ major: true, significantServices: true, met: ["data"] });
+    // prahy klientů: > 10 % klientů služby, > 30 % protistran, > 10 % transakcí, významní klienti
+    expect(doraClassify({ clientsAffected: 11, clientsTotal: 100 }, t0).met).toEqual(["clients"]);
+    expect(doraClassify({ clientsAffected: 10, clientsTotal: 100 }, t0).met).toEqual([]);
+    expect(doraClassify({ counterpartiesAffected: 31, counterpartiesTotal: 100 }, t0).met).toEqual(["clients"]);
+    expect(doraClassify({ counterpartiesAffected: 30, counterpartiesTotal: 100 }, t0).met).toEqual([]);
+    expect(doraClassify({ transactionsValuePct: 10.5 }, t0).met).toEqual(["clients"]);
+    expect(doraClassify({ significantClients: true, reputation: ["media"], memberStates: 2 }, t0).met).toEqual(["clients", "reputation", "geography"]);
+    expect(doraClassify({}, { ...t0, affectedUsers: 100001 }).met).toEqual(["clients"]);
+    // trvání > 24 h od výskytu; odstávka > 2 h jen u významných služeb
+    expect(doraClassify({}, { ...t0, occurredAt: "2026-03-01T08:00:00.000Z", resolvedAt: "2026-03-02T08:30:00.000Z" })).toMatchObject({ met: ["duration"], durationHours: 24.5 });
+    expect(doraClassify({}, { ...t0, downtimeHours: 3 }).met).toEqual([]);
+    expect(doraClassify({ significantServices: true }, { ...t0, downtimeHours: 3 }).met).toEqual(["duration"]);
+    expect(doraClassify({ economicEur: 100000 }, t0).met).toEqual([]);
+  });
+  test("prvotní oznámení: 4 h od klasifikace, nejpozději 24 h od zjištění; pozdější klasifikace → 4 h od ní (čl. 5 odst. 1 a 2 nař. 2025/301)", () => {
+    const det = "2026-03-02T08:00:00.000Z";
+    const iso = (t: number) => new Date(t).toISOString();
+    expect(iso(doraInitialDue(det, null))).toBe("2026-03-03T08:00:00.000Z");
+    expect(iso(doraInitialDue(det, "2026-03-02T09:00:00.000Z"))).toBe("2026-03-02T13:00:00.000Z");
+    expect(iso(doraInitialDue(det, "2026-03-03T06:00:00.000Z"))).toBe("2026-03-03T08:00:00.000Z");
+    expect(iso(doraInitialDue(det, "2026-03-04T10:00:00.000Z"))).toBe("2026-03-04T14:00:00.000Z");
+  });
+  test("víkend a svátky ČR → poledne dalšího pracovního dne (čl. 5 odst. 4 nař. 2025/301)", () => {
+    const iso = (s: string) => new Date(doraWeekendShift(new Date(s).getTime())).toISOString();
+    expect(iso("2026-03-04T10:00:00.000Z")).toBe("2026-03-04T10:00:00.000Z"); // středa beze změny
+    expect(iso("2026-03-07T10:00:00.000Z")).toBe("2026-03-09T11:00:00.000Z"); // sobota → pondělí 12:00 SEČ
+    expect(iso("2026-04-05T09:00:00.000Z")).toBe("2026-04-07T10:00:00.000Z"); // Velikonoční neděle + pondělí → úterý 12:00 SELČ
+    expect(iso("2026-12-24T09:00:00.000Z")).toBe("2026-12-28T11:00:00.000Z"); // Štědrý den až sv. Štěpán + víkend
+    expect(czHolidays(2026).has("2026-04-03")).toBe(true); // Velký pátek
+    expect(doraWeekendOf({ pack: "cz", regime: "lower" }, null)).toBe("final");
+    expect(doraWeekendOf({ pack: "cz", regime: "none" }, null)).toBe("all");
+    expect(doraWeekendOf({ pack: "cz", regime: "none" }, { dora: { entityType: 1 } })).toBe("final");
+    // úleva u prvotního oznámení jen pro „all“, u závěrečné zprávy i pro „final“
+    const inc = { kind: "incident" as const, inScope: true, cyberOrigin: true, intentExcluded: false, toleranceExceeded: false, significanceAreas: {}, authorityDecision: "pending" as const, personalDataBreach: false, detectedAt: "2026-03-06T10:00:00.000Z", resolvedAt: null, doraCriteria: { maliciousAccess: true } };
+    const due = (w: "all" | "final") => incidentDeadlines(inc, [], "dora", { doraWeekend: w })[0]!.due;
+    expect(due("final")).toBe("2026-03-07T10:00:00.000Z");
+    expect(due("all")).toBe("2026-03-09T11:00:00.000Z");
+  });
+  test("opakující se incidenty: stejná příčina, 2× za 6 měsíců, společně závažné (čl. 8 odst. 2)", () => {
+    const now = new Date("2026-06-30T00:00:00Z");
+    const mk = (id: string, cause: string, detectedAt: string, criteria: object) => ({ id, code: id, title: id, cause, detectedAt, occurredAt: null, resolvedAt: detectedAt, downtimeHours: null, affectedUsers: null, criteria });
+    const g = doraRecurring(
+      [
+        mk("A", "technical_failure", "2026-02-01T00:00:00Z", { significantServices: true, clientsAffected: 60000, economicEur: 60000 }),
+        mk("B", "technical_failure", "2026-05-01T00:00:00Z", { significantServices: true, clientsAffected: 50000, economicEur: 50000 }),
+        mk("C", "technical_failure", "2025-11-01T00:00:00Z", { significantServices: true, clientsAffected: 90000 }), // starší než 6 měsíců
+        mk("D", "human_error", "2026-05-01T00:00:00Z", { significantServices: true, clientsAffected: 200000 }),
+        mk("E", "unknown", "2026-05-02T00:00:00Z", { significantServices: true, clientsAffected: 200000 }),
+      ],
+      now,
+    );
+    expect(g.map((x) => [x.cause, x.incidents.map((i) => i.id), x.classification.met])).toEqual([["technical_failure", ["A", "B"], ["clients", "economic"]]]);
   });
 });

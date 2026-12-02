@@ -2,6 +2,17 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.141.0
+
+Klasifikace incidentů podle DORA (nařízení v přenesené pravomoci (EU) 2024/1772) a lhůty podle nařízení (EU) 2025/301.
+
+- U finančního subjektu se **závažný incident související s IKT** určuje podle čl. 8 a 9 nařízení 2024/1772: dotčeny **významné služby** a zároveň **zlovolný neoprávněný přístup**, nebo alespoň **dva prahy** (klienti, protistrany a transakce; dobrá pověst; trvání > 24 h nebo odstávka > 2 h; 2 a více členských států; ztráty údajů; ekonomický dopad > 100 000 EUR). Dříve se v režimu DORA chybně používala kritéria českého zákona (kybernetický původ, úmysl, únosná míra újmy), takže výpadek bez útoku mohl vyjít jako nehlášený.
+- Detail incidentu má v režimu DORA vlastní panel **Klasifikace podle DORA** s živým výsledkem a dosaženými prahy.
+- **Okamžik klasifikace jako závažného** se zapíše sám (lze opravit). Prvotní oznámení má lhůtu **4 h od klasifikace**, nejpozději 24 h od zjištění; při pozdější klasifikaci 4 h od ní (čl. 5 odst. 2).
+- **Víkendy a svátky ČR** (čl. 5 odst. 4–5): lhůta se posune na poledne dalšího pracovního dne; u prvotního oznámení a průběžné zprávy ne pro úvěrové instituce, ústřední protistrany, obchodní systémy a subjekty regulované podle NIS2.
+- **Opakující se incidenty** (čl. 8 odst. 2): seznam incidentů ukazuje nezávažné incidenty se stejnou příčinou za 6 měsíců, které společně splňují kritéria závažného incidentu.
+- Podklad hlášení DORA obsahuje okamžik klasifikace a dosažené prahy.
+
 ## 1.140.0
 
 Napojení na Wombat – důkazy přístupů dodavatele.

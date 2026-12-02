@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.141.0",
+    items: [{ text: "DORA: incidenty se klasifikují podle nařízení 2024/1772, lhůta prvotního oznámení běží 4 h od klasifikace a CONTIX hlídá opakující se incidenty.", link: "/incidents" }],
+  },
+  {
     version: "1.140.0",
     items: [{ text: "Napojení na Wombat: CONTIX si u dodavatele denně stahuje důkazy o jeho přístupech a připojí je ke kontrolám vyhl. 410 a ISO 27001.", link: "/suppliers" }],
   },

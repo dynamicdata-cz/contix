@@ -910,6 +910,31 @@ test("Dodavatel: důkazy přístupů z Wombatu – napojení, stažení, manifes
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("DORA: klasifikace incidentu podle nař. 2024/1772 a okamžik klasifikace (v1.141)", async () => {
+  const origin = { origin: new URL(page.url()).origin };
+  const co = await (await page.request.post("/api/companies", { data: { name: "E2E Platební instituce a.s.", regime: "none" }, headers: origin })).json();
+  await page.request.patch(`/api/companies/${co.id}`, { data: { doraEntity: true }, headers: origin });
+  const inc = await (await page.request.post("/api/incidents", { data: { companyId: co.id, title: "E2E výpadek platební brány", kind: "incident", category: "dos", detectedAt: new Date().toISOString() }, headers: origin })).json();
+  await page.goto(`/incidents/${inc.id}`);
+  const panel = page.getByTestId("dora-classification");
+  await expect(panel.getByTestId("dora-result")).toContainText("Není závažný");
+  await page.getByRole("button", { name: "Upravit" }).first().click();
+  await panel.getByText("Dotčeny významné služby", { exact: true }).click();
+  await panel.getByTestId("dora-clientsAffected").fill("150000");
+  await panel.getByTestId("dora-economicEur").fill("250000");
+  await expect(panel.getByTestId("dora-result")).toContainText("Závažný incident");
+  await page.getByRole("button", { name: "Uložit" }).first().click();
+  await expect(panel.getByTestId("dora-classifiedAt")).not.toHaveValue("");
+  const fresh = await (await page.request.get(`/api/incidents/${inc.id}`)).json();
+  expect(fresh).toMatchObject({ regime: "dora", reportable: true });
+  expect(fresh.dora.met).toEqual(["clients", "economic"]);
+  // úklid: druhá společnost by přepnula aplikaci do souhrnu skupiny a ovlivnila další testy
+  expect((await page.request.delete(`/api/incidents/${inc.id}`, { headers: origin })).status()).toBe(204);
+  expect((await page.request.delete(`/api/companies/${co.id}`, { headers: origin })).status()).toBe(204);
+  await page.goto("/");
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("Incident: úkoly z poučení – výběr a založení (v1.137)", async () => {
   const origin = { origin: new URL(page.url()).origin };
   const inc = await (await page.request.post("/api/incidents", { data: { title: "E2E únik přes sdílený odkaz", kind: "incident", detectedAt: new Date().toISOString(), lessonsLearned: "- E2E zakázat veřejné odkazy na sdílení\n- E2E proškolit uživatele OneDrive" }, headers: origin })).json();

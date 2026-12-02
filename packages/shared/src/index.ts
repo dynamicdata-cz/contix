@@ -15,6 +15,7 @@ export * from "./bcm";
 export * from "./suppliers";
 export * from "./isms";
 export * from "./scope";
+export * from "./doraIncident";
 export * from "./incidents";
 export * from "./audits";
 export * from "./companies";

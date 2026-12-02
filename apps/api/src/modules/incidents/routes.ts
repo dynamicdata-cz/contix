@@ -7,6 +7,9 @@ import { profileOf, buildIncidentReport, LessonTasksInput,
   incidentGaps,
   isReportable,
   isSignificant,
+  doraClassify,
+  doraWeekendOf,
+  doraRecurring,
   riskScore,
   SIGNIFICANCE_AREAS,
   type IncidentDetail,
@@ -23,7 +26,7 @@ import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { currentUser, hasPerm, requireModule, requirePerm } from "../../auth/middleware";
 import { audit, getSettings, type AppEnv } from "../../auth/service";
-import { assertScope, companySettings, getCompanies, hasPermIn, inScope, riskPolicies, scopeOf, settingsFor, targetCompany } from "../../auth/scope";
+import { assertScope, companySettings, getCompanies, hasPermIn, inScope, riskPolicies, scopeOf, settingsFor, targetCompany, type CompanyRow } from "../../auth/scope";
 import { docxResponse, htmlToDocx } from "../documents/docx";
 import { printPage, withBrandHtml } from "../documents/render";
 import { socDraftFor, socEvidenceFor } from "../soc/incident";
@@ -78,18 +81,27 @@ function reportDto(r: ReportRow, names: Map<string, string>): IncidentReportDto 
   };
 }
 
-function compute(i: IncidentRow, reports: ReportRow[], s: Settings) {
-  const base = { ...i, detectedAt: i.detectedAt.toISOString(), resolvedAt: i.resolvedAt?.toISOString() ?? null };
+function compute(i: IncidentRow, reports: ReportRow[], s: Settings, co?: CompanyRow | null) {
+  const base = {
+    ...i,
+    detectedAt: i.detectedAt.toISOString(),
+    occurredAt: i.occurredAt?.toISOString() ?? null,
+    resolvedAt: i.resolvedAt?.toISOString() ?? null,
+    doraClassifiedAt: i.doraClassifiedAt?.toISOString() ?? null,
+  };
+  const regime = profileOf(s).incidentRegime;
   const deadlines = incidentDeadlines(
     base,
     reports.map((r) => ({ reportType: r.reportType, submittedAt: r.submittedAt.toISOString() })),
-    profileOf(s).incidentRegime,
-    { trustService: s.trustServiceProvider, legalRef: profileOf(s).incidentLegalRef },
+    regime,
+    { trustService: s.trustServiceProvider, legalRef: profileOf(s).incidentLegalRef, doraWeekend: doraWeekendOf(s, co) },
   );
   const open = deadlines.filter((d) => d.state === "pending" || d.state === "overdue").sort((a, b) => (a.due ?? "").localeCompare(b.due ?? ""));
+  const dora = regime === "dora" ? doraClassify(i.doraCriteria, base) : null;
   return {
-    reportable: isReportable(i, profileOf(s).incidentRegime),
-    significant: isSignificant(i),
+    dora,
+    reportable: isReportable(base, regime),
+    significant: dora ? dora.major : isSignificant(i),
     deadlines,
     nextDeadline: open[0] ?? null,
     overdueReports: deadlines.filter((d) => d.state === "overdue").length,
@@ -117,7 +129,7 @@ export async function loadIncidents(db: Db, where?: SQL) {
   ]);
   return rows.map(({ i, owner }) => {
     const r = reps.filter((x) => x.incidentId === i.id);
-    const c = compute(i, r, sOf(i.companyId));
+    const c = compute(i, r, sOf(i.companyId), all.find((x) => x.id === i.companyId));
     const item: IncidentListItem = {
       id: i.id,
       companyId: i.companyId,
@@ -139,7 +151,7 @@ export async function loadIncidents(db: Db, where?: SQL) {
       cause: i.cause,
       updatedAt: i.updatedAt.toISOString(),
     };
-    return { ...item, _row: i, _reports: r, _deadlines: c.deadlines };
+    return { ...item, _row: i, _reports: r, _deadlines: c.deadlines, _dora: c.dora };
   });
 }
 
@@ -191,7 +203,7 @@ export function incidentRoutes(db: Db) {
     const [item] = await loadIncidents(db, eq(incidents.id, id));
     if (!item) throw new HTTPException(404, { message: "Záznam nenalezen" });
     assertScope(c, item.companyId, "Záznam nenalezen");
-    const { _row: r, _reports, _deadlines, ...rest } = item;
+    const { _row: r, _reports, _deadlines, _dora, ...rest } = item;
     const s = await settingsFor(db, null, r.companyId);
     const policies = await riskPolicies(db, await getSettings(db));
     const userIds = [...new Set([r.createdById, ..._reports.map((x) => x.createdById)].filter((x): x is string => !!x))];
@@ -230,6 +242,9 @@ export function incidentRoutes(db: Db) {
       rootCause: r.rootCause,
       lessonsLearned: r.lessonsLearned,
       timeline: r.timeline,
+      doraCriteria: r.doraCriteria,
+      doraClassifiedAt: r.doraClassifiedAt?.toISOString() ?? null,
+      dora: _dora,
       reports: _reports.map((x) => reportDto(x, nameMap)),
       deadlines: _deadlines,
       gaps: incidentGaps({ ...r, significant: rest.significant, reports: _reports }),
@@ -258,9 +273,30 @@ export function incidentRoutes(db: Db) {
     }
   }
 
+  /**
+   * DORA (ADR-231): okamžik klasifikace jako závažného – zapíše se sám, když kritéria poprvé vyjdou jako závažný incident,
+   * a zruší se, když incident přestane být závažný. Ručně zadaný okamžik (klasifikace mimo CONTIX) má přednost.
+   */
+  async function doraStamp(companyId: string, row: Partial<IncidentRow> & { kind: IncidentRow["kind"] }, prev: Date | null, explicit: boolean): Promise<{ doraClassifiedAt?: Date | null }> {
+    const s = await settingsFor(db, null, companyId);
+    if (profileOf(s).incidentRegime !== "dora") return {};
+    const major =
+      row.kind === "incident" &&
+      doraClassify(row.doraCriteria ?? {}, {
+        detectedAt: row.detectedAt ? new Date(row.detectedAt).toISOString() : null,
+        occurredAt: row.occurredAt ? new Date(row.occurredAt).toISOString() : null,
+        resolvedAt: row.resolvedAt ? new Date(row.resolvedAt).toISOString() : null,
+        downtimeHours: row.downtimeHours ?? null,
+        affectedUsers: row.affectedUsers ?? null,
+      }).major;
+    if (!major) return prev || explicit ? { doraClassifiedAt: null } : {};
+    if (explicit && row.doraClassifiedAt) return {};
+    return prev ? {} : { doraClassifiedAt: new Date() };
+  }
+
   const toRow = (v: Record<string, unknown>) => {
     const out: Record<string, unknown> = { ...v };
-    for (const k of ["detectedAt", "occurredAt", "resolvedAt"]) if (typeof out[k] === "string") out[k] = new Date(out[k] as string);
+    for (const k of ["detectedAt", "occurredAt", "resolvedAt", "doraClassifiedAt"]) if (typeof out[k] === "string") out[k] = new Date(out[k] as string);
     if (out.significanceAreas) {
       const keys = new Set<string>(SIGNIFICANCE_AREAS.map((a) => a.key));
       out.significanceAreas = Object.fromEntries(Object.entries(out.significanceAreas as Record<string, boolean>).filter(([k]) => keys.has(k)));
@@ -328,7 +364,30 @@ ${body}${timeline}</body></html>`);
         );
         let rows = await loadIncidents(db, where);
         if (view === "reportable") rows = rows.filter((r) => r.reportable || r.personalDataBreach);
-        return c.json(rows.map(({ _row, _reports, _deadlines, ...x }) => x));
+        return c.json(rows.map(({ _row, _reports, _deadlines, _dora, ...x }) => x));
+      })
+      /* DORA – opakující se incidenty (čl. 8 odst. 2 nař. 2024/1772, v1.141, ADR-231) */
+      .get("/dora/recurring", requirePerm("incidents:read"), async (c) => {
+        const since = new Date();
+        since.setMonth(since.getMonth() - 6);
+        const ids = scopeOf(c).ids;
+        const base = await getSettings(db);
+        const all = await getCompanies(db);
+        const doraIds = ids.filter((id) => profileOf(companySettings(base, all, id)).incidentRegime === "dora");
+        if (!doraIds.length) return c.json({ applicable: false, groups: [] });
+        const rows = await db
+          .select()
+          .from(incidents)
+          .where(and(inArray(incidents.companyId, doraIds), eq(incidents.kind, "incident"), gte(incidents.detectedAt, since)));
+        const iso = (d: Date | null) => d?.toISOString() ?? null;
+        const groups = doraIds.flatMap((companyId) =>
+          doraRecurring(
+            rows
+              .filter((r) => r.companyId === companyId)
+              .map((r) => ({ id: r.id, code: r.code, title: r.title, cause: r.cause, detectedAt: r.detectedAt.toISOString(), occurredAt: iso(r.occurredAt), resolvedAt: iso(r.resolvedAt), downtimeHours: r.downtimeHours, affectedUsers: r.affectedUsers, criteria: r.doraCriteria })),
+          ).map((g) => ({ companyId, ...g })),
+        );
+        return c.json({ applicable: true, groups });
       })
       .get("/summary", requirePerm("incidents:read"), zValidator("query", z.object({ from: z.string().date().optional(), to: z.string().date().optional() })), async (c) => {
         const { from, to } = c.req.valid("query");
@@ -342,6 +401,7 @@ ${body}${timeline}</body></html>`);
         const admin = hasPerm(c, "incidents:write");
         const companyId = targetCompany(c, requested);
         const values = toRow(admin ? input : { title: input.title, description: input.description, category: input.category, detectedAt: input.detectedAt, occurredAt: input.occurredAt, reportedBy: input.reportedBy ?? currentUser(c).displayName });
+        Object.assign(values, await doraStamp(companyId, { ...(values as Partial<IncidentRow>), kind: (values.kind as IncidentRow["kind"]) ?? "unassessed" }, null, input.doraClassifiedAt !== undefined));
         const [row] = await db
           .insert(incidents)
           .values({ ...(values as typeof incidents.$inferInsert), companyId, createdById: currentUser(c).id })
@@ -364,7 +424,9 @@ ${body}${timeline}</body></html>`);
           // odpovědná osoba neklasifikuje (incident / událost) ani nemění posouzení povinnosti hlásit
           for (const k of ["kind", "ownerPositionId", "inScope", "cyberOrigin", "intentExcluded", "authorityDecision"]) delete input[k];
         }
+        if (!hasPerm(c, "incidents:write")) for (const k of ["doraCriteria", "doraClassifiedAt"]) delete input[k];
         if (input.status === "resolved" && !cur.resolvedAt && !input.resolvedAt) input.resolvedAt = new Date();
+        Object.assign(input, await doraStamp(cur.companyId, { ...cur, ...(input as Partial<IncidentRow>) }, cur.doraClassifiedAt, "doraClassifiedAt" in input));
         if (Object.keys(input).length) await db.update(incidents).set({ ...input, updatedAt: new Date() }).where(eq(incidents.id, id));
         await setLinks(id, { assetIds, processIds, riskIds, controlIds, supplierIds });
         await audit(db, { c, user: currentUser(c), action: "incident.updated", entityType: "incident", entityId: id, details: { ...rest, timeline: undefined } });

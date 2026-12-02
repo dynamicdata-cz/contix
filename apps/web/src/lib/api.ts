@@ -62,6 +62,7 @@ import type {
   ExerciseLogInput,
   ExerciseCompleteInput,
   ResilienceDto,
+  DoraRecurringGroup,
   ScopeOverview,
   ScaOverviewDto,
   ScaAssetDto,
@@ -1762,6 +1763,8 @@ export const api = {
 
   incidents: {
     list: (q: { q?: string; view?: "open" | "all" | "incidents" | "reportable"; from?: string; to?: string } = {}) => request<IncidentListItem[]>(`/incidents?${qs(q)}`),
+    /** DORA – opakující se incidenty (v1.141). */
+    doraRecurring: () => request<{ applicable: boolean; groups: (DoraRecurringGroup & { companyId: string })[] }>("/incidents/dora/recurring"),
     get: (id: string) => request<IncidentDetail>(`/incidents/${id}`),
     soc: (id: string) => request<IncidentSocEvidence | null>(`/incidents/${id}/soc`),
     socDraft: (id: string) => request<IncidentSocDraft>(`/incidents/${id}/soc-draft`),

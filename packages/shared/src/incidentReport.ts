@@ -139,12 +139,14 @@ export function buildIncidentReport(
       key: "dora",
       title: t("srv.rep.hDora"),
       fields: [
-        f("doraClients", t("srv.rep.doraClients"), d.affectedUsers == null ? "" : String(d.affectedUsers)),
+        f("doraClassifiedAt", t("srv.rep.doraClassifiedAt"), dt(d.doraClassifiedAt)),
+        f("doraMet", t("srv.rep.doraMet"), d.dora ? d.dora.met.map((k) => t(`dora.th.${k}`)).join(", ") : ""),
+        f("doraClients", t("srv.rep.doraClients"), String(d.doraCriteria?.clientsAffected ?? d.affectedUsers ?? "")),
         f("doraCritical", t("srv.rep.doraCritical"), d.processes.map((p) => `${p.code ? `${p.code} ` : ""}${p.name}`).join(", ") || d.assets.map((a) => a.name).join(", ")),
-        f("doraDuration", t("srv.rep.doraDuration"), d.downtimeHours == null ? "" : String(d.downtimeHours)),
-        f("doraData", t("srv.rep.doraData"), yn(d.personalDataBreach)),
-        f("doraSpread", t("srv.rep.doraSpread"), yn(d.crossBorder)),
-        f("doraEconomic", t("srv.rep.doraEconomic"), d.financialLoss == null ? "" : String(d.financialLoss)),
+        f("doraDuration", t("srv.rep.doraDuration"), d.dora?.durationHours == null ? (d.downtimeHours == null ? "" : String(d.downtimeHours)) : `${d.dora.durationHours} h${d.downtimeHours == null ? "" : ` / ${d.downtimeHours} h`}`),
+        f("doraData", t("srv.rep.doraData"), yn(!!(d.doraCriteria?.dataImpact || d.doraCriteria?.maliciousAccess))),
+        f("doraSpread", t("srv.rep.doraSpread"), d.doraCriteria?.memberStates != null ? String(d.doraCriteria.memberStates) : yn(d.crossBorder)),
+        f("doraEconomic", t("srv.rep.doraEconomic"), d.doraCriteria?.economicEur != null ? `${d.doraCriteria.economicEur} EUR` : d.financialLoss == null ? "" : String(d.financialLoss)),
       ],
     });
   if (soc && soc.alerts > 0)
