@@ -626,7 +626,7 @@ function IncidentEditor({ inc }: { inc: IncidentDetail }) {
                     checked={!!f.significanceAreas[a.key]}
                     disabled={!edit}
                     onChange={(v) => set("significanceAreas", { ...f.significanceAreas, [a.key]: v })}
-                    label={a.label}
+                    label={t.lbl(a.label)}
                   />
                 ))}
               </div>
@@ -722,6 +722,31 @@ function IncidentEditor({ inc }: { inc: IncidentDetail }) {
             const fresh = await api.incidents.get(inc.id);
             qc.setQueryData(["incidents", "detail", inc.id], fresh);
             setF((x) => ({ ...x, kind: fresh.kind, category: fresh.category, cause: fresh.cause, suspectedUnlawful: fresh.suspectedUnlawful, personalDataBreach: fresh.personalDataBreach }));
+          }}
+        />
+      </div>
+
+      <div className="mt-6 empty:hidden">
+        <AiSuggestPanel
+          useCase="incident_significance"
+          entityId={inc.id}
+          canApply={canEdit}
+          onApplied={async () => {
+            const fresh = await api.incidents.get(inc.id);
+            qc.setQueryData(["incidents", "detail", inc.id], fresh);
+            setF((x) => ({ ...x, inScope: fresh.inScope, cyberOrigin: fresh.cyberOrigin, intentExcluded: fresh.intentExcluded, toleranceExceeded: fresh.toleranceExceeded, significanceAreas: fresh.significanceAreas }));
+          }}
+        />
+      </div>
+      <div className="mt-6 empty:hidden">
+        <AiSuggestPanel
+          useCase="incident_report_draft"
+          entityId={inc.id}
+          canApply={canEdit}
+          onApplied={async () => {
+            const fresh = await api.incidents.get(inc.id);
+            qc.setQueryData(["incidents", "detail", inc.id], fresh);
+            setF((x) => ({ ...x, description: fresh.description ?? "", impactDescription: fresh.impactDescription ?? "", containment: fresh.containment ?? "", indicators: fresh.indicators ?? "", rootCause: fresh.rootCause ?? "", lessonsLearned: fresh.lessonsLearned ?? "" }));
           }}
         />
       </div>

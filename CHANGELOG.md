@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.134.0
+
+AI pomáhá s významností a hlášením incidentu.
+
+- **AI asistent – posouzení významnosti incidentu**: z popisu, doby výpadku, dotčených aktiv a únosné míry újmy navrhne, zda je incident významný (překročení tolerance, oblasti významnosti, regulovaná služba, kybernetická příčina) a zdůvodní to. Rozhodnutí zůstává na manažerovi KB.
+- **AI asistent – návrh textů hlášení NÚKIB**: doplní jen prázdná pole hlášení (popis, dopad, přijatá opatření, indikátory, příčina, poučení) a vypíše, které údaje ještě chybí.
+- Bez AI se nic nemění: kontrolní seznam významnosti a předvyplněná šablona hlášení fungují jako dosud. Oblasti významnosti se nově překládají do angličtiny.
+
 ## 1.133.0
 
 CONTIX hlídá sám sebe.

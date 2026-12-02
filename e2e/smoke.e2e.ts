@@ -767,6 +767,46 @@ test("SOC II: případ z vybraných alertů, lhůty, potlačení, ladění pravi
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("Incident: AI posouzení významnosti a návrh textů hlášení (v1.134)", async () => {
+  const server = createServer(async (req, res) => {
+    let body = "";
+    for await (const ch of req) body += ch;
+    res.setHeader("content-type", "application/json");
+    if (req.url === "/api/chat/completions") {
+      const content = body.includes('\\"significance\\": {\\"inScope\\"')
+        ? '{"summary":"E2E výpadek nad tolerancí.","significance":{"toleranceExceeded":true,"significanceAreas":["operational"]}}'
+        : '{"summary":"E2E chybí údaje o dopadu.","containment":"E2E izolace serveru a obnova ze zálohy."}';
+      return res.end(JSON.stringify({ model: "test", choices: [{ message: { content } }] }));
+    }
+    res.statusCode = 404;
+    res.end("{}");
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+  const port = (server.address() as AddressInfo).port;
+  const origin = { origin: new URL(page.url()).origin };
+  try {
+    await page.request.patch("/api/ai/settings", { data: { enabled: true, provider: "openai", baseUrl: `http://127.0.0.1:${port}/api`, model: "test" }, headers: origin });
+    const inc = await (await page.request.post("/api/incidents", { data: { title: "E2E výpadek portálu", description: "Portál nedostupný 10 hodin.", kind: "incident", downtimeHours: 10, detectedAt: new Date().toISOString() }, headers: origin })).json();
+    await page.goto(`/incidents/${inc.id}`);
+    const sig = page.getByTestId("ai-panel-incident_significance");
+    await sig.getByRole("button", { name: "Navrhnout" }).click();
+    await expect(sig.getByText("E2E výpadek nad tolerancí.")).toBeVisible();
+    await sig.getByRole("button", { name: /Přijmout vybrané/ }).click();
+    await expect(sig.getByText("Přijato").first()).toBeVisible();
+    const rep = page.getByTestId("ai-panel-incident_report_draft");
+    await rep.getByRole("button", { name: "Navrhnout" }).click();
+    await expect(rep.getByText("E2E izolace serveru a obnova ze zálohy.")).toBeVisible();
+    await rep.getByRole("button", { name: /Přijmout vybrané/ }).click();
+    await expect(rep.getByText("Přijato").first()).toBeVisible();
+    const fresh = await (await page.request.get(`/api/incidents/${inc.id}`)).json();
+    expect(fresh).toMatchObject({ toleranceExceeded: true, significant: true, containment: "E2E izolace serveru a obnova ze zálohy." });
+  } finally {
+    await page.request.patch("/api/ai/settings", { data: { enabled: false }, headers: origin });
+    server.close();
+  }
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("SOC IV: AI předběžná triáž – návrh v detailu, použití návrhu (lokální AI nahrazená testovacím serverem)", async () => {
   const server = createServer(async (req, res) => {
     for await (const _ of req);

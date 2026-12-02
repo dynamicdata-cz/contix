@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.134.0",
+    items: [{ text: "AI asistent u incidentu navrhne, zda je incident významný, a doplní texty hlášení pro NÚKIB – vždy jen jako návrh ke schválení.", link: "/incidents" }],
+  },
+  {
     version: "1.133.0",
     items: [{ text: "CONTIX hlídá zranitelnosti vlastních komponent: po každé aktualizaci si obnoví svůj SBOM a nové zranitelnosti ohlásí jako alert v SOC.", link: "/cra?tab=osv" }],
   },

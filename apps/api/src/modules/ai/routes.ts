@@ -42,6 +42,8 @@ const READ_PERM: Record<AiUseCase, Permission> = {
   vuln_scan_triage: "assets:read",
   supplier_report_extract: "suppliers:read",
   questionnaire_answer: "trust:read",
+  incident_significance: "incidents:read",
+  incident_report_draft: "incidents:read",
 };
 
 /** AI asistent – nastavení (admin), vyžádání návrhu, rozhodnutí člověka, auditní přehled. */
@@ -109,7 +111,7 @@ export function aiRoutes(deps: { db: Db; config: Config; fetchImpl?: FetchLike; 
     const uc = row.useCase as AiUseCase;
     if (uc === "control_mapping") return hasPermIn(c, "controls:write", row.companyId);
     if (uc === "finding_remediation") return hasPermIn(c, "audits:write", row.companyId);
-    if (uc === "incident_summary" || uc === "incident_triage") return hasPermIn(c, "incidents:write", row.companyId);
+    if (uc === "incident_summary" || uc === "incident_triage" || uc === "incident_significance" || uc === "incident_report_draft") return hasPermIn(c, "incidents:write", row.companyId);
     if (uc === "vuln_scan_triage") return hasPermIn(c, "assets:write", row.companyId);
     if (uc === "supplier_report_extract") return hasPermIn(c, "suppliers:write", row.companyId);
     if (uc === "questionnaire_answer") return hasPermIn(c, "trust:write", row.companyId);
@@ -200,6 +202,8 @@ export function aiRoutes(deps: { db: Db; config: Config; fetchImpl?: FetchLike; 
         return (await db.select({ companyId: vulnScans.companyId }).from(vulnScans).where(eq(vulnScans.id, entityId)))[0]?.companyId;
       case "incident_triage":
       case "incident_summary":
+      case "incident_significance":
+      case "incident_report_draft":
         return (await db.select({ companyId: incidents.companyId }).from(incidents).where(eq(incidents.id, entityId)))[0]?.companyId;
       case "policy_review":
         return (await db.select({ companyId: policies.companyId }).from(policies).where(eq(policies.id, entityId)))[0]?.companyId;

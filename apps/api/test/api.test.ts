@@ -419,6 +419,13 @@ const aiServer = Bun.serve({
         const f = data.findings as any[];
         return reply(JSON.stringify({ summary: "Jedna zranitelnost produkt nezasahuje.", findings: [{ findingId: f[0].findingId, status: "not_affected", justification: "vulnerable_code_not_in_execute_path", impactStatement: "Funkce template se nevolá.", reason: "účel produktu" }, { findingId: f[0].findingId, status: "affected" }, { findingId: "00000000-0000-0000-0000-000000000000", status: "fixed" }, ...(f[1] ? [{ findingId: f[1].findingId, status: "not_affected" }] : [])] }));
       }
+      if (prompt.includes('"significance": {"inScope"')) {
+        return reply(JSON.stringify({ summary: "Výpadek 12 h překročil toleranci; chybí počet zasažených uživatelů.", significance: { inScope: true, cyberOrigin: true, intentExcluded: false, toleranceExceeded: true, significanceAreas: ["operational", "recovery", "neznama"] }, reasons: { toleranceExceeded: "výpadek nad 4 h" } }));
+      }
+      if (prompt.includes('"summary": "co chybí"')) {
+        const data = JSON.parse(prompt.split("Incident (JSON):\n")[1]!.split("\n")[0]!);
+        return reply(JSON.stringify({ summary: `Chybí: ${data.missingFields.join(", ")}`, description: "Nepovolené pole – už vyplněno.", impactDescription: "Nedostupnost e-shopu 12 hodin.", containment: "Izolace serveru, obnova ze zálohy.", title: "ignorovat" }));
+      }
       if (prompt.includes('"triage": {"kind"')) {
         const data = JSON.parse(prompt.split("Incident (JSON):\n")[1]!.split("\n")[0]!);
         const ref = data.similarRecords.length ? ` Podobný případ [1] ${data.similarRecords[0].title}.` : "";
@@ -5956,6 +5963,44 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(tk.status).toBe(201);
     expect(tk.body).toMatchObject({ sourceLabel: "Třídič uchazečů AI", sourceLink: `/aiact/${sys.id}` });
     expect((await admin.json("/api/actions/tasks", { method: "POST", headers: H, json: { title: "Opravit lodash", sourceKind: "cra_product", sourceId: prod.id } })).status).toBe(201);
+  });
+
+  test("AI v1.134: posouzení významnosti incidentu a návrh textů hlášení NÚKIB (ADR-223)", async () => {
+    const { ROOT_COMPANY_ID } = await import("@contix/shared");
+    const H = { "x-contix-company": ROOT_COMPANY_ID };
+    await admin.json("/api/ai/settings", { method: "PATCH", json: { enabled: true, provider: "openai", baseUrl: AI_URL, model: "gpt-oss:20b", apiKey: "owui-key" } });
+    expect((await admin.json("/api/ai/status")).body.useCases).toEqual(expect.arrayContaining(["incident_significance", "incident_report_draft"]));
+    const ask = async (useCase: string, entityId: string) => {
+      const r = await admin.json("/api/ai/suggestions", { method: "POST", headers: H, json: { useCase, entityId } });
+      expect(r.status).toBe(202);
+      await Promise.all(background);
+      return (await admin.json(`/api/ai/suggestions/${r.body.id}`, { headers: H })).body;
+    };
+    const inc = (await admin.json("/api/incidents", { method: "POST", headers: H, json: { title: "Výpadek e-shopu po útoku", description: "Server e-shopu nedostupný po útoku DDoS.", kind: "incident", category: "dos", downtimeHours: 12, inScope: true, cyberOrigin: true, detectedAt: new Date().toISOString() } })).body;
+    // 1) významnost – jen známé oblasti a jen změny oproti současnosti (inScope / cyberOrigin / intentExcluded už platí)
+    const s1 = await ask("incident_significance", inc.id);
+    expect(s1.status).toBe("proposed");
+    expect(s1.items.map((i: any) => i.field).sort()).toEqual(["significanceAreas", "toleranceExceeded"]);
+    expect(s1.items.find((i: any) => i.field === "significanceAreas").value).toEqual(["operational", "recovery"]);
+    expect(aiCalls.at(-1).messages.at(-1).content).toContain("Server e-shopu");
+    const auditor = browser();
+    await auditor.login("audit@test.cz", "Auditor-Heslo-2026!");
+    expect((await auditor.json(`/api/ai/suggestions/${s1.id}/decide`, { method: "POST", headers: H, json: { accept: [0, 1] } })).status).toBe(403);
+    await admin.json(`/api/ai/suggestions/${s1.id}/decide`, { method: "POST", headers: H, json: { accept: [0, 1] } });
+    const after = (await admin.json(`/api/incidents/${inc.id}`, { headers: H })).body;
+    expect(after.toleranceExceeded).toBe(true);
+    expect(after.significanceAreas).toMatchObject({ operational: true, recovery: true, users: false });
+    expect(after.significant).toBe(true);
+    // 2) texty hlášení – jen prázdná pole (popis už je vyplněný, jiná pole se zahodí)
+    const s2 = await ask("incident_report_draft", inc.id);
+    expect(s2.summary).toContain("containment");
+    expect(s2.items.map((i: any) => i.field).sort()).toEqual(["containment", "impactDescription"]);
+    await admin.json(`/api/ai/suggestions/${s2.id}/decide`, { method: "POST", headers: H, json: { accept: [0, 1] } });
+    const after2 = (await admin.json(`/api/incidents/${inc.id}`, { headers: H })).body;
+    expect(after2).toMatchObject({ description: "Server e-shopu nedostupný po útoku DDoS.", impactDescription: "Nedostupnost e-shopu 12 hodin.", containment: "Izolace serveru, obnova ze zálohy." });
+    // bez AI zůstává šablona hlášení – návrh se stále sestaví
+    const draft = (await admin.json(`/api/incidents/${inc.id}/report?type=interim`, { headers: H })).body;
+    expect(draft.missing.some((m: any) => m.key === "containment")).toBe(false);
   });
 
   test("import skenů zranitelností: náhled, reimport, uzavření, znovuotevření, deduplikace, triáž, expozice, AI triáž (ADR-095)", async () => {

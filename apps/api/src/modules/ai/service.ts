@@ -1,4 +1,5 @@
 import { COMPLIANCE_USE_CASES, applyCompliance, prepareCompliance } from "./usecasesCompliance";
+import { INCIDENT_USE_CASES, applyIncident, prepareIncident } from "./usecasesIncident";
 import { applyVulnScanTriage, prepareVulnScanTriage } from "./usecasesVuln";
 import { applySupplierReport, prepareSupplierReport } from "./usecasesSupplier";
 import { applyQuestionnaire, prepareQuestionnaire, type QaDocs, type QaSemantic } from "./usecasesTrust";
@@ -189,6 +190,7 @@ export async function prepareRequest(db: Db, useCase: AiUseCase, entityId: strin
   const system = opts.instructions ? `${SYSTEM}\nPokyny organizace: ${opts.instructions}` : SYSTEM;
   const note = opts.note ? `\nUpřesnění od uživatele: ${opts.note}` : "";
   if (COMPLIANCE_USE_CASES.includes(useCase)) return prepareCompliance(db, useCase, entityId, system, note, opts);
+  if (INCIDENT_USE_CASES.includes(useCase)) return prepareIncident(db, useCase, entityId, system, note, opts);
   if (useCase === "vuln_scan_triage") return prepareVulnScanTriage(db, entityId, system, note, opts);
   if (useCase === "supplier_report_extract") return prepareSupplierReport(db, entityId, system, note, opts);
   if (useCase === "questionnaire_answer") return prepareQuestionnaire(db, entityId, system, note, opts);
@@ -317,6 +319,7 @@ export async function applyItems(db: Db, row: typeof aiSuggestions.$inferSelect,
   const items = row.items as AiItem[];
   const chosen = accepted.map((i) => items[i]).filter((x): x is AiItem => !!x);
   if (COMPLIANCE_USE_CASES.includes(row.useCase as AiUseCase)) return applyCompliance(db, row.useCase as AiUseCase, row.entityId, chosen);
+  if (INCIDENT_USE_CASES.includes(row.useCase as AiUseCase)) return applyIncident(db, row.useCase as AiUseCase, row.entityId, chosen);
   if (row.useCase === "supplier_report_extract") return applySupplierReport(db, row.entityId, chosen);
   if (row.useCase === "questionnaire_answer") return applyQuestionnaire(db, row.entityId, chosen);
   if (row.useCase === "vuln_scan_triage") {

@@ -32,7 +32,7 @@ export const AI_PRESETS: { key: string; label: string; provider: AiProvider; bas
   },
 ];
 
-export const AI_USE_CASES = ["risk_treatment", "control_mapping", "asset_classification", "finding_remediation", "incident_summary", "policy_review", "legal_change", "ai_act_screening", "vex_triage", "incident_triage", "vuln_scan_triage", "supplier_report_extract", "questionnaire_answer"] as const;
+export const AI_USE_CASES = ["risk_treatment", "control_mapping", "asset_classification", "finding_remediation", "incident_summary", "policy_review", "legal_change", "ai_act_screening", "vex_triage", "incident_triage", "vuln_scan_triage", "supplier_report_extract", "questionnaire_answer", "incident_significance", "incident_report_draft"] as const;
 export type AiUseCase = (typeof AI_USE_CASES)[number];
 export const AI_USE_CASE_LABELS: Record<AiUseCase, string> = {
   risk_treatment: "Návrh opatření pro zvládání rizika",
@@ -48,6 +48,8 @@ export const AI_USE_CASE_LABELS: Record<AiUseCase, string> = {
   vuln_scan_triage: "Triáž nálezů ze skenu (duplicity, falešně pozitivní)",
   supplier_report_extract: "Vytěžení zprávy dodavatele (CUEC, výjimky, subdodavatelé)",
   questionnaire_answer: "Návrh odpovědí na bezpečnostní dotazník zákazníka",
+  incident_significance: "Posouzení významnosti incidentu (§ 15, NIS2 čl. 23)",
+  incident_report_draft: "Návrh textů hlášení incidentu (NÚKIB)",
 };
 /** Typ záznamu, ke kterému úloha patří. */
 export const AI_USE_CASE_ENTITY: Record<AiUseCase, "risk" | "control" | "asset" | "finding" | "incident" | "policy" | "legal_review" | "ai_system" | "cra_product" | "vuln_scan" | "supplier_report" | "customer_questionnaire"> = {
@@ -64,6 +66,8 @@ export const AI_USE_CASE_ENTITY: Record<AiUseCase, "risk" | "control" | "asset" 
   vuln_scan_triage: "vuln_scan",
   supplier_report_extract: "supplier_report",
   questionnaire_answer: "customer_questionnaire",
+  incident_significance: "incident",
+  incident_report_draft: "incident",
 };
 /** Modul, který musí být zapnutý. */
 export const AI_USE_CASE_MODULE: Record<AiUseCase, string> = {
@@ -80,6 +84,8 @@ export const AI_USE_CASE_MODULE: Record<AiUseCase, string> = {
   vuln_scan_triage: "vulnerabilities",
   supplier_report_extract: "suppliers",
   questionnaire_answer: "trust",
+  incident_significance: "incidents",
+  incident_report_draft: "incidents",
 };
 
 /** Pole aktiva, která smí AI navrhnout. */
@@ -88,7 +94,10 @@ export type AiAssetField = (typeof AI_ASSET_FIELDS)[number];
 /** Pole incidentu, která smí AI vyplnit. */
 export const AI_INCIDENT_FIELDS = ["impactDescription", "rootCause", "lessonsLearned"] as const;
 export type AiIncidentField = (typeof AI_INCIDENT_FIELDS)[number];
-export const AI_FIELD_LABELS: Record<AiAssetField | AiIncidentField | "summary", string> = {
+/** Pole incidentu, která AI navrhuje pro hlášení (texty z podkladů, jen prázdná pole). */
+export const AI_REPORT_FIELDS = ["description", "impactDescription", "containment", "indicators", "rootCause", "lessonsLearned"] as const;
+export type AiReportField = (typeof AI_REPORT_FIELDS)[number];
+export const AI_FIELD_LABELS: Record<AiAssetField | AiReportField | "summary", string> = {
   criticality: "Kritičnost",
   confidentiality: "Důvěrnost",
   integrity: "Integrita",
@@ -96,6 +105,9 @@ export const AI_FIELD_LABELS: Record<AiAssetField | AiIncidentField | "summary",
   impactDescription: "Popis dopadu",
   rootCause: "Příčina",
   lessonsLearned: "Poučení a doporučení",
+  description: "Popis události",
+  containment: "Přijatá opatření",
+  indicators: "Indikátory kompromitace",
   summary: "Shrnutí pro vedení",
 };
 
@@ -243,7 +255,7 @@ export interface FieldItem {
 }
 /** Návrh textu pole (incident) nebo samostatného textu (shrnutí). */
 export interface TextItem {
-  field: AiIncidentField | "summary";
+  field: AiReportField | "summary";
   text: string;
   /** Pole už má hodnotu – přijetím se text připojí. */
   hasValue: boolean;
@@ -668,4 +680,9 @@ export const AI_SET_FIELD_LABELS: Record<string, string> = {
   cause: "Příčina",
   suspectedUnlawful: "Podezření na protiprávní jednání",
   personalDataBreach: "Porušení zabezpečení osobních údajů",
+  inScope: "Týká se regulované služby",
+  cyberOrigin: "Kybernetická příčina",
+  intentExcluded: "Vyloučeno úmyslné jednání oprávněné osoby",
+  toleranceExceeded: "Překročena únosná míra újmy",
+  significanceAreas: "Oblasti významnosti",
 };

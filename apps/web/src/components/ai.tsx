@@ -16,6 +16,7 @@ import { useCan } from "@/lib/auth";
 import {
   AIACT_LABELS,
   AI_SET_FIELD_LABELS,
+  SIGNIFICANCE_AREAS,
   INCIDENT_LABELS,
   VEX_LABELS,
   actionableItems,
@@ -44,6 +45,7 @@ function setValueLabel(field: string, v: string): string {
     kind: INCIDENT_LABELS.kind,
     category: INCIDENT_LABELS.category,
     cause: INCIDENT_LABELS.cause,
+    significanceAreas: Object.fromEntries(SIGNIFICANCE_AREAS.map((a) => [a.key, a.label])),
   };
   return m[field]?.[v] ?? v;
 }
@@ -123,7 +125,7 @@ export function AiSuggestPanel({
   const latest = items[0];
   const running = latest?.status === "running";
   return (
-    <Card className="border-violet-200 bg-violet-50/30">
+    <Card className="border-violet-200 bg-violet-50/30" data-testid={`ai-panel-${useCase}`}>
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-violet-100 px-5 py-4">
         <div>
           <h2 className="flex items-center gap-2 font-semibold">
