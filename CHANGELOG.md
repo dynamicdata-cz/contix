@@ -2,6 +2,10 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.139.1
+
+- Oprava testu identit pro novou adresu záložky (`/identity/findings`) – CI hlásila chybu, aplikace se nemění.
+
 ## 1.139.0
 
 Přehlednější odkazy a adresy.

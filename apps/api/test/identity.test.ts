@@ -328,7 +328,7 @@ describe.skipIf(!url)("Identity a přístupy (AD / Entra ID)", () => {
     expect(((await admin.json("/api/identity/findings?status=accepted")).body as any[]).length).toBe(1);
     // přehled výjimek – druh, odůvodnění, kdo, platnost
     const exc = (await admin.json("/api/exceptions")).body;
-    expect(exc.items.find((e: any) => e.kind === "identity_finding")).toMatchObject({ reason: "Servisní účet SQL, heslo 30 znaků", acceptedByName: "Admin", until, state: "valid", link: "/identity?tab=findings&status=accepted" });
+    expect(exc.items.find((e: any) => e.kind === "identity_finding")).toMatchObject({ reason: "Servisní účet SQL, heslo 30 znaků", acceptedByName: "Admin", until, state: "valid", link: "/identity/findings?status=accepted" });
     const csv = await admin.json("/api/identity/findings.csv");
     expect(csv.headers.get("content-disposition")).toContain("attachment");
     expect(String(csv.body)).toContain("Neaktivní účet");
