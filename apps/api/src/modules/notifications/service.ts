@@ -562,6 +562,8 @@ export function startNotificationScheduler(db: Db, config: Config, intervalMs = 
         await processPullSources({ db, config }).catch((e) => console.error("Stahování ze SIEM:", (e as Error).message));
         // okamžité upozornění na nové závažné alerty (ADR-055)
         await notifyNewAlerts({ db, config }).catch((e) => console.error("Upozornění SOC:", (e as Error).message));
+        // denní předávka směny SOC (v1.136, ADR-225) – v nastavenou hodinu jednou denně; AI shrnutí může trvat
+        void import("../soc/handover").then((m) => m.maybeSendHandover({ db, config })).catch((e) => console.error("Předávka SOC:", (e as Error).message));
         // AI předběžná triáž nových alertů (ADR-051) – na pozadí, lokální model může odpovídat desítky sekund
         void processPreTriage(db, config).catch((e) => console.error("AI triáž SOC:", (e as Error).message));
       }

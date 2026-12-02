@@ -260,6 +260,17 @@ export function socResponseRoutes(deps: Deps) {
         await audit(db, { c, user: currentUser(c), action: "soc.response_settings_updated", details: { ...rest, wazuhPassword: wazuhPassword === undefined ? "beze změny" : wazuhPassword ? "nastaveno" : "smazáno" } });
         return c.json(await getResponseSettings(db));
       })
+      /* ---------- denní předávka směny (v1.136, ADR-225) ---------- */
+      .get("/handover", requirePerm("soc:read"), async (c) => {
+        const companyId = targetCompany(c, undefined, "soc:read");
+        return c.json(await (await import("./handover")).buildHandover(db, companyId));
+      })
+      .post("/handover/send", requirePerm("admin:settings"), async (c) => {
+        const companyId = targetCompany(c, undefined, "soc:read");
+        const r = await (await import("./handover")).maybeSendHandover(deps, new Date(), true, companyId);
+        await audit(db, { c, user: currentUser(c), action: "soc.handover_sent", details: { sent: r.sent, emails: r.emails, teams: r.teams } });
+        return c.json(r);
+      })
       .get("/actions", requirePerm("soc:read"), zValidator("query", z.object({ status: z.enum(["open", "all"]).default("open"), alertId: z.string().uuid().optional() })), async (c) => {
         const q = c.req.valid("query");
         const l = ids(c);

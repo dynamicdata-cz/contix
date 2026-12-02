@@ -29,12 +29,18 @@ export interface SocResponseSettings {
   hasWazuhPassword: boolean;
   /** Příkaz Active Response; „!“ = skript na agentovi bez definice v ossec.conf. */
   blockCommand: string;
+  /** Denní předávka směny (v1.136): hodina odeslání (Europe/Prague), null = vypnuto. */
+  handoverHour: number | null;
+  /** Přidat do předávky shrnutí od AI (jen když je AI zapnuté). */
+  handoverAi: boolean;
 }
-export const SOC_RESPONSE_DEFAULTS: SocResponseSettings = { notifyMinSeverity: "critical", fourEyes: true, activeResponseEnabled: false, wazuhUser: "", hasWazuhPassword: false, blockCommand: "!firewall-drop" };
+export const SOC_RESPONSE_DEFAULTS: SocResponseSettings = { notifyMinSeverity: "critical", fourEyes: true, activeResponseEnabled: false, wazuhUser: "", hasWazuhPassword: false, blockCommand: "!firewall-drop", handoverHour: null, handoverAi: true };
 
 export const SocResponseSettingsInput = z.object({
   notifyMinSeverity: z.enum(SOC_NOTIFY_LEVELS).optional(),
   fourEyes: z.boolean().optional(),
+  handoverHour: z.number().int().min(0).max(23).nullable().optional(),
+  handoverAi: z.boolean().optional(),
   activeResponseEnabled: z.boolean().optional(),
   wazuhUser: z.string().trim().max(120).optional(),
   /** Prázdný řetězec = smazat, vynechat = ponechat. */
@@ -100,3 +106,26 @@ export const SOC_ACTION_LABELS = {
   status: { proposed: "Čeká na schválení", approved: "Schváleno – provést", done: "Provedeno", failed: "Selhalo", rejected: "Zamítnuto", cancelled: "Zrušeno" } as Record<SocActionStatus, string>,
   notify: { off: "Vypnuto", high: "Vysoká a kritická", critical: "Jen kritická" } as Record<SocNotifyLevel, string>,
 };
+
+/* ---------- denní předávka směny (v1.136, ADR-225) ---------- */
+export interface SocHandoverDto {
+  companyId: string;
+  from: string;
+  to: string;
+  newAlerts: number;
+  newBySeverity: Record<"critical" | "high" | "medium" | "low", number>;
+  escalated: number;
+  closedTruePositive: number;
+  closedFalsePositive: number;
+  openAlerts: number;
+  openAlertsUnassigned: number;
+  openAlertsBreached: number;
+  openCases: number;
+  openCasesUnassigned: number;
+  openCasesBreached: number;
+  cases: { id: string; code: string; title: string; severity: "critical" | "high" | "medium" | "low"; assigneeName: string | null; breached: boolean }[];
+  top: { id: string; title: string; severity: "critical" | "high" | "medium" | "low"; host: string | null; assigned: boolean }[];
+  /** Doporučené kroky (klíče i18n). */
+  steps: { key: string; params?: Record<string, string | number> }[];
+  aiSummary: string | null;
+}

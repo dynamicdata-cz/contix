@@ -1,5 +1,5 @@
 import { SOC_CASE_OPEN, SOC_GROUP_LABELS, SOC_OPEN_STATUSES, effectiveLevel, socSeverity, type SocGroupKind, type SocGroupingDto } from "@contix/shared";
-import { and, gte, inArray, isNull, or } from "drizzle-orm";
+import { and, desc, gte, inArray, isNull, or } from "drizzle-orm";
 import type { Db } from "../../db/client";
 import { alertSuggestions, assets, socCases, socIocs } from "../../db/schema";
 import { caseCode, getSocSettings } from "./service";
@@ -39,6 +39,7 @@ export async function groupingSuggestions(db: Db, companyIds: string[], now = ne
     .select()
     .from(alertSuggestions)
     .where(and(inArray(alertSuggestions.companyId, companyIds), inArray(alertSuggestions.status, [...SOC_OPEN_STATUSES]), isNull(alertSuggestions.caseId), gte(alertSuggestions.lastSeen, since)))
+    .orderBy(desc(alertSuggestions.lastSeen))
     .limit(2000);
   if (loose.length < 2) return [];
   const today = now.toISOString().slice(0, 10);
@@ -100,5 +101,5 @@ export async function groupingSuggestions(db: Db, companyIds: string[], now = ne
     });
   }
   const rank = { critical: 0, high: 1, medium: 2, low: 3 } as const;
-  return out.sort((a, b) => rank[a.severity] - rank[b.severity] || b.alerts.length - a.alerts.length).slice(0, 30);
+  return out.sort((a, b) => rank[a.severity] - rank[b.severity] || b.lastSeen.localeCompare(a.lastSeen) || b.alerts.length - a.alerts.length).slice(0, 30);
 }

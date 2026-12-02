@@ -419,6 +419,9 @@ const aiServer = Bun.serve({
         const f = data.findings as any[];
         return reply(JSON.stringify({ summary: "Jedna zranitelnost produkt nezasahuje.", findings: [{ findingId: f[0].findingId, status: "not_affected", justification: "vulnerable_code_not_in_execute_path", impactStatement: "Funkce template se nevolá.", reason: "účel produktu" }, { findingId: f[0].findingId, status: "affected" }, { findingId: "00000000-0000-0000-0000-000000000000", status: "fixed" }, ...(f[1] ? [{ findingId: f[1].findingId, status: "not_affected" }] : [])] }));
       }
+      if (prompt.includes("Napiš předávku směny SOC")) {
+        return reply(JSON.stringify({ summary: "AI-PREDAVKA: klidná noc, prověřit případ na grp-host-1." }));
+      }
       if (prompt.includes('"significance": {"inScope"')) {
         return reply(JSON.stringify({ summary: "Výpadek 12 h překročil toleranci; chybí počet zasažených uživatelů.", significance: { inScope: true, cyberOrigin: true, intentExcluded: false, toleranceExceeded: true, significanceAreas: ["operational", "recovery", "neznama"] }, reasons: { toleranceExceeded: "výpadek nad 4 h" } }));
       }
@@ -7487,9 +7490,9 @@ describe.skipIf(!url)("API (integrace)", () => {
     await db.insert(schema.alertSuggestions).values([
       mk("h1", { host: "grp-host-1", srcuser: "SYSTEM" }, 12),
       mk("h2", { host: "grp-host-1" }),
-      mk("u1", { host: "grp-host-2", srcuser: "jnovak.grp" }),
+      mk("u1", { host: "grp-host-2", srcuser: "jnovak.grp" }, 12),
       mk("u2", { host: "grp-host-3", srcuser: "JNovak.grp" }),
-      mk("i1", { host: "grp-host-4", url: "http://zly-grp.example/x" }),
+      mk("i1", { host: "grp-host-4", url: "http://zly-grp.example/x" }, 12),
       mk("i2", { host: "grp-host-5", query: "zly-grp.example" }),
       mk("solo", { host: "grp-host-9" }),
     ] as never);
@@ -7517,6 +7520,52 @@ describe.skipIf(!url)("API (integrace)", () => {
     g = await list();
     expect(by("host", "grp-host-1")).toMatchObject({ case: { id: cs.body.id, code: cs.body.code } });
     expect(by("host", "grp-host-1").alerts).toHaveLength(1);
+  });
+
+  test("SOC v1.136: denní předávka směny – přehled, kroky, e-mail jednou denně, AI shrnutí (ADR-225)", async () => {
+    const { ROOT_COMPANY_ID } = await import("@contix/shared");
+    const H = { "x-contix-company": ROOT_COMPANY_ID };
+    const { maybeSendHandover } = await import("../src/modules/soc/handover");
+    // náhled pro analytika
+    const pv = await admin.json("/api/soc/handover", { headers: H });
+    expect(pv.status).toBe(200);
+    expect(pv.body.openAlerts).toBeGreaterThan(0);
+    expect(pv.body.openCases).toBeGreaterThan(0);
+    expect(pv.body.steps.length).toBeGreaterThan(0);
+    expect(pv.body.steps.map((x: any) => x.key)).toContain("srv.handover.step.casesUnassigned");
+    // vypnuto (výchozí) → plánovač nic nepošle
+    const mails = () => sentMails.filter((m) => m.subject.includes("Předávka směny SOC"));
+    expect((await maybeSendHandover({ db, config, mailer: { send: async (m) => void sentMails.push(m) } })).sent).toBe(0);
+    // auditor nastavení nezmění ani ruční odeslání nespustí
+    const au = browser();
+    await au.login("audit@test.cz", "Auditor-Heslo-2026!");
+    expect((await au.json("/api/soc/response/settings", { method: "PUT", json: { handoverHour: 7 } })).status).toBe(403);
+    expect((await au.json("/api/soc/handover/send", { method: "POST", headers: H })).status).toBe(403);
+    // zapnuto v 7:00 bez AI → po 7. hodině jednou denně
+    const set = await admin.json("/api/soc/response/settings", { method: "PUT", json: { handoverHour: 7, handoverAi: false } });
+    expect(set.body).toMatchObject({ handoverHour: 7, handoverAi: false });
+    const deps = { db, config, mailer: { send: async (m: any) => void sentMails.push(m) } };
+    const before = mails().length;
+    expect((await maybeSendHandover(deps, new Date("2026-12-01T04:00:00Z"))).sent).toBe(0); // 5:00 v Praze
+    const r1 = await maybeSendHandover(deps, new Date("2026-12-01T06:30:00Z"));
+    expect(r1.sent).toBeGreaterThan(0);
+    expect(r1.emails).toBeGreaterThan(0);
+    expect(mails().length).toBeGreaterThan(before);
+    const m = mails().at(-1)!;
+    expect(m.subject).toContain("2026-12-01");
+    expect(m.html).toContain("Doporučené kroky");
+    expect(m.html).not.toContain("AI-PREDAVKA");
+    const n1 = mails().length;
+    await maybeSendHandover(deps, new Date("2026-12-01T10:00:00Z")); // stejný den znovu – nic
+    expect(mails().length).toBe(n1);
+    // s AI: shrnutí v e-mailu (ruční odeslání z rozhraní)
+    await admin.json("/api/ai/settings", { method: "PATCH", json: { enabled: true, provider: "openai", baseUrl: AI_URL, model: "gpt-oss:20b", apiKey: "owui-key" } });
+    await admin.json("/api/soc/response/settings", { method: "PUT", json: { handoverAi: true } });
+    const sent = await admin.json("/api/soc/handover/send", { method: "POST", headers: H });
+    expect(sent.status).toBe(200);
+    expect(sent.body.emails).toBeGreaterThan(0);
+    expect(mails().at(-1)!.html).toContain("AI-PREDAVKA");
+    await admin.json("/api/soc/response/settings", { method: "PUT", json: { handoverHour: null } });
   });
 
   test("SOC XI: playbooky s úkoly pro tým – vlastní playbook, návrh podle ATT&CK, úkoly z kroků, splnění = hotový krok", async () => {

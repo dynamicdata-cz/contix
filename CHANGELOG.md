@@ -2,6 +2,15 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.136.0
+
+Denní předávka směny SOC.
+
+- **SOC → Reakce → Denní předávka směny**: v nastavenou hodinu přijde týmu SOC e-mail (a zpráva do Teams) s přehledem za 24 h – nové alerty podle závažnosti, eskalace na incident, uzavřené alerty, otevřené případy bez analytika či po lhůtě, nejzávažnější otevřené alerty a **doporučené kroky** pro další směnu.
+- Se zapnutým AI asistentem je na začátku krátké **shrnutí od AI**; bez AI se pošle přehled a kroky podle pravidel.
+- **Náhled předávky** a **Odeslat teď** přímo v nastavení. Výchozí stav je vypnuto.
+- Návrhy seskupení alertů (v1.135) řadí skupiny stejné závažnosti od nejnovější.
+
 ## 1.135.0
 
 Návrhy seskupení alertů do případu.

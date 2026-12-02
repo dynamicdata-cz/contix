@@ -828,6 +828,20 @@ test("SOC: návrh seskupení alertů → založení případu (v1.135)", async (
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("SOC: denní předávka směny – nastavení a náhled (v1.136)", async () => {
+  const origin = { origin: new URL(page.url()).origin };
+  await page.goto("/soc?tab=response");
+  await page.getByLabel("Denní předávka směny").selectOption("7");
+  await page.getByRole("button", { name: "Uložit" }).click();
+  await expect.poll(async () => (await (await page.request.get("/api/soc/response/settings")).json()).handoverHour).toBe(7);
+  await page.getByRole("button", { name: "Náhled předávky" }).click();
+  const pv = page.getByTestId("soc-handover-preview");
+  await expect(pv).toContainText("Nové alerty za 24 h");
+  await expect(pv).toContainText("Doporučené kroky pro další směnu");
+  await page.request.put("/api/soc/response/settings", { data: { handoverHour: null }, headers: origin });
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("SOC IV: AI předběžná triáž – návrh v detailu, použití návrhu (lokální AI nahrazená testovacím serverem)", async () => {
   const server = createServer(async (req, res) => {
     for await (const _ of req);

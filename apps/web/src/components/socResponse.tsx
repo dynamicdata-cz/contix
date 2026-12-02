@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { fmtDate } from "@/lib/utils";
-import { SOC_ACTION_KINDS, SOC_ACTION_LABELS, SOC_NOTIFY_LEVELS, type SocActionDto, type SocActionKind, type SocActionStatus, type SocResponseSettings } from "@contix/shared";
+import { SOC_ACTION_KINDS, SOC_ACTION_LABELS, SOC_NOTIFY_LEVELS, type SocActionDto, type SocActionKind, type SocActionStatus, type SocResponseSettings, SOC_LABELS } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Check, ShieldBan, X } from "lucide-react";
@@ -230,7 +230,7 @@ function ResponseSettingsCard() {
   const [pw, setPw] = useState("");
   const cur = v ?? q.data;
   const save = useMutation({
-    mutationFn: () => api.soc.saveResponseSettings({ notifyMinSeverity: cur!.notifyMinSeverity, fourEyes: cur!.fourEyes, activeResponseEnabled: cur!.activeResponseEnabled, wazuhUser: cur!.wazuhUser, blockCommand: cur!.blockCommand, ...(pw ? { wazuhPassword: pw } : {}) }),
+    mutationFn: () => api.soc.saveResponseSettings({ notifyMinSeverity: cur!.notifyMinSeverity, fourEyes: cur!.fourEyes, handoverHour: cur!.handoverHour, handoverAi: cur!.handoverAi, activeResponseEnabled: cur!.activeResponseEnabled, wazuhUser: cur!.wazuhUser, blockCommand: cur!.blockCommand, ...(pw ? { wazuhPassword: pw } : {}) }),
     onSuccess: (r) => (qc.setQueryData(["soc", "response-settings"], r), setV(null), setPw("")),
   });
   if (!cur) return <ErrorBox error={q.error} />;
@@ -249,6 +249,18 @@ function ResponseSettingsCard() {
             </Select>
           </Field>
           <Checkbox checked={cur.fourEyes} onChange={(x) => setV({ ...cur, fourEyes: x })} label={t("soc.act.fourEyes")} hint={t("soc.act.fourEyesHint")} />
+          <Field label={t("soc.act.handover")} hint={t("soc.act.handoverHint")}>
+            <Select value={cur.handoverHour === null ? "" : String(cur.handoverHour)} onChange={(e) => setV({ ...cur, handoverHour: e.target.value === "" ? null : Number(e.target.value) })}>
+              <option value="">{t("soc.act.handoverOff")}</option>
+              {Array.from({ length: 24 }, (_, h) => (
+                <option key={h} value={h}>
+                  {t("soc.act.handoverAt", { h })}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Checkbox checked={cur.handoverAi} onChange={(x) => setV({ ...cur, handoverAi: x })} label={t("soc.act.handoverAi")} />
+          <HandoverPreview />
         </div>
         <div className="space-y-3">
           <Checkbox checked={cur.activeResponseEnabled} onChange={(x) => setV({ ...cur, activeResponseEnabled: x })} label={t("soc.act.arEnabled")} hint={t("soc.act.arHint")} />
@@ -272,5 +284,53 @@ function ResponseSettingsCard() {
         <ErrorBox error={save.error} />
       </div>
     </Card>
+  );
+}
+
+/** Náhled denní předávky směny a ruční odeslání (v1.136, ADR-225). */
+function HandoverPreview() {
+  const t = useT();
+  const [show, setShow] = useState(false);
+  const q = useQuery({ queryKey: ["soc", "handover"], queryFn: api.soc.handover, enabled: show });
+  const send = useMutation({ mutationFn: api.soc.sendHandover });
+  const r = q.data;
+  const n = r?.newBySeverity;
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" onClick={() => setShow(!show)}>
+          {t("soc.act.handoverPreview")}
+        </Button>
+        <Button variant="secondary" disabled={send.isPending} onClick={() => send.mutate()}>
+          {t("soc.act.handoverSend")}
+        </Button>
+        {send.data && <span className="self-center text-xs text-slate-600">{t("soc.act.handoverSent", { emails: send.data.emails, teams: send.data.teams })}</span>}
+      </div>
+      <ErrorBox error={q.error ?? send.error} />
+      {show && r && n && (
+        <div className="space-y-1 rounded-md border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700" data-testid="soc-handover-preview">
+          <div>{t.dyn("srv.handover.new", "", { n: r.newAlerts, c: n.critical, h: n.high, m: n.medium, l: n.low })}</div>
+          <div>{t.dyn("srv.handover.decided", "", { esc: r.escalated, tp: r.closedTruePositive, fp: r.closedFalsePositive })}</div>
+          <div>{t.dyn("srv.handover.openAlerts", "", { n: r.openAlerts, un: r.openAlertsUnassigned, br: r.openAlertsBreached })}</div>
+          <div>{t.dyn("srv.handover.openCases", "", { n: r.openCases, un: r.openCasesUnassigned, br: r.openCasesBreached })}</div>
+          {r.cases.length > 0 && (
+            <ul className="list-inside list-disc">
+              {r.cases.map((c) => (
+                <li key={c.id}>
+                  {c.code} {c.title} – {t.lbl(SOC_LABELS.severity[c.severity])}
+                  {c.breached && ` – ${t.dyn("srv.handover.breached", "")}`}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="pt-1 font-medium">{t.dyn("srv.handover.stepsHead", "")}</div>
+          <ul className="list-inside list-disc">
+            {r.steps.map((s) => (
+              <li key={s.key}>{t.dyn(s.key, s.key, s.params)}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
