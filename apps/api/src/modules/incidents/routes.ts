@@ -1,4 +1,4 @@
-import { profileOf, buildIncidentReport,
+import { profileOf, buildIncidentReport, LessonTasksInput,
   IncidentInput,
   IncidentPatch,
   IncidentReportInput,
@@ -421,6 +421,21 @@ ${body}${timeline}</body></html>`);
         const r = await recordOf(c, c.req.param("id"));
         await audit(db, { c, user: currentUser(c), action: "incident.record_exported", entityType: "incident", entityId: c.req.param("id"), details: { format: "docx" } });
         return docxResponse(await htmlToDocx(r.html, { title: r.title, headerLine: r.org }), `${r.title}.docx`);
+      })
+      /* ---------- úkoly z poučení (v1.137, ADR-226) ---------- */
+      .get("/:id/lesson-tasks", requirePerm("incidents:read"), async (c) => {
+        const d = await detail(c, c.req.param("id"));
+        const { lessonDrafts } = await import("./lessons");
+        return c.json({ items: await lessonDrafts(db, d.id), canCreate: hasPermIn(c, "incidents:write", d.companyId) && hasPermIn(c, "actions:write", d.companyId) });
+      })
+      .post("/:id/lesson-tasks", requirePerm("incidents:write"), zValidator("json", LessonTasksInput), async (c) => {
+        const d = await detail(c, c.req.param("id"));
+        if (!hasPermIn(c, "incidents:write", d.companyId) || !hasPermIn(c, "actions:write", d.companyId)) throw new HTTPException(403, { message: "Nedostatečná oprávnění" });
+        const input = c.req.valid("json");
+        const { createLessonTasks } = await import("./lessons");
+        const created = await createLessonTasks(db, d.id, input.items, currentUser(c).id, input.dueDate ?? null);
+        await audit(db, { c, user: currentUser(c), action: "incident.lesson_tasks", entityType: "incident", entityId: d.id, details: { created } });
+        return c.json({ created }, 201);
       })
       .get("/:id/report", requirePerm("incidents:read"), zValidator("query", ReportTypeQuery), async (c) => c.json(await reportDraftOf(c, c.req.param("id"), c.req.valid("query").type)))
       .get("/:id/report.txt", requirePerm("incidents:read"), zValidator("query", ReportTypeQuery), async (c) => {

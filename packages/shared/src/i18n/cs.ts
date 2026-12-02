@@ -11704,4 +11704,8 @@ export const CS = {
   "soc.act.handoverPreview": "Náhled předávky",
   "soc.act.handoverSend": "Odeslat teď",
   "soc.act.handoverSent": "Odesláno: {emails} e-mailů, {teams} do Teams.",
+  "inc.lessons.title": "Úkoly z poučení",
+  "inc.lessons.hint": "Návrh z bodů poučení a z navázaných opatření a rizik. Vyberte, které úkoly založit – objeví se ve frontě práce.",
+  "inc.lessons.create": "Založit vybrané úkoly ({n})",
+  "inc.lessons.created": "Založeno úkolů: {n}",
 } as const;

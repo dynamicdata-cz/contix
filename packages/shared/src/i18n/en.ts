@@ -11705,4 +11705,8 @@ export const EN: Record<keyof typeof CS, string> = {
   "soc.act.handoverPreview": "Handover preview",
   "soc.act.handoverSend": "Send now",
   "soc.act.handoverSent": "Sent: {emails} e-mails, {teams} to Teams.",
+  "inc.lessons.title": "Tasks from lessons learned",
+  "inc.lessons.hint": "Suggested from the lessons learned and from linked controls and risks. Choose which tasks to create – they will appear in the work queue.",
+  "inc.lessons.create": "Create selected tasks ({n})",
+  "inc.lessons.created": "Tasks created: {n}",
 };

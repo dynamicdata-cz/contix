@@ -3060,4 +3060,6 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Stejná zdrojová IP": "Same source IP",
   "lbl:SOC nabízí seskupení souvisejících alertů (stejný hostitel, uživatel, IOC nebo IP) a jedním kliknutím z nich založí případ.": "SOC suggests grouping related alerts (same host, user, IOC or IP) and creates a case from them in one click.",
   "lbl:Denní předávka směny SOC: e-mail s přehledem za 24 h, otevřenými případy a doporučenými kroky, se shrnutím od AI.": "Daily SOC shift handover: an e-mail with the 24-hour overview, open cases and recommended steps, with an AI summary.",
+  "lbl:Úkoly z poučení incidentu": "Tasks from incident lessons learned",
+  "lbl:Z poučení incidentu jedním kliknutím založíte úkoly – i k ověření opatření a přehodnocení rizik; AI navrhne další.": "Create tasks from incident lessons learned in one click – including control checks and risk reassessment; AI suggests more.",
 };

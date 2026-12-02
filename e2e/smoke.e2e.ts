@@ -842,6 +842,21 @@ test("SOC: denní předávka směny – nastavení a náhled (v1.136)", async ()
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("Incident: úkoly z poučení – výběr a založení (v1.137)", async () => {
+  const origin = { origin: new URL(page.url()).origin };
+  const inc = await (await page.request.post("/api/incidents", { data: { title: "E2E únik přes sdílený odkaz", kind: "incident", detectedAt: new Date().toISOString(), lessonsLearned: "- E2E zakázat veřejné odkazy na sdílení\n- E2E proškolit uživatele OneDrive" }, headers: origin })).json();
+  await page.goto(`/incidents/${inc.id}`);
+  const card = page.getByTestId("incident-lesson-tasks");
+  await expect(card.getByText("E2E zakázat veřejné odkazy na sdílení")).toBeVisible();
+  await card.getByRole("checkbox", { name: "E2E proškolit uživatele OneDrive" }).uncheck();
+  await card.getByRole("button", { name: "Založit vybrané úkoly (1)" }).click();
+  await expect(page.getByText("Založeno úkolů: 1")).toBeVisible();
+  const tasks = await (await page.request.get(`/api/actions/tasks?sourceKind=incident&sourceId=${inc.id}`)).json();
+  expect(tasks.map((x: { title: string }) => x.title)).toEqual(["E2E zakázat veřejné odkazy na sdílení"]);
+  await expect(card.getByText("E2E zakázat veřejné odkazy na sdílení")).toHaveCount(0);
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("SOC IV: AI předběžná triáž – návrh v detailu, použití návrhu (lokální AI nahrazená testovacím serverem)", async () => {
   const server = createServer(async (req, res) => {
     for await (const _ of req);

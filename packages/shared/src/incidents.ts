@@ -410,3 +410,57 @@ export function incidentGaps(i: {
   if (i.status === "closed" && !i.lessonsLearned) g.push("Chybí vyhodnocení účinnosti řešení a opatření proti opakování (§ 14 odst. 1 písm. n).");
   return g;
 }
+
+/* ---------- v1.137: úkoly z poučení (ADR-226) – návrh podle pravidel, funguje bez AI ---------- */
+export interface LessonTaskDraft {
+  title: string;
+  description: string;
+  targetKind: "incident" | "control" | "risk";
+  targetId: string;
+  targetLabel: string | null;
+  priority: "low" | "medium" | "high";
+}
+/** Body poučení (řádky / odrážky / věty oddělené středníkem) → úkoly; navázaná opatření → ověřit účinnost; rizika → přehodnotit. */
+export function lessonTaskDrafts(i: {
+  id: string;
+  code: string | null;
+  title: string;
+  lessonsLearned: string | null;
+  rootCause: string | null;
+  controls: { id: string; code: string | null; name: string }[];
+  risks: { id: string; code: string | null; name: string }[];
+}): LessonTaskDraft[] {
+  const ref = i.code ?? i.title;
+  const out: LessonTaskDraft[] = [];
+  const points = (i.lessonsLearned ?? "")
+    .split(/\r?\n|;|(?<=[.!?])\s+(?=[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ])/)
+    .map((x) => x.replace(/^\s*(?:[-*•–]|\d+[.)])\s*/, "").trim())
+    .filter((x) => x.length >= 8);
+  for (const p of points.slice(0, 10))
+    out.push({ title: p.length > 200 ? `${p.slice(0, 197)}…` : p.replace(/\.$/, ""), description: `Opatření z poučení incidentu ${ref}.${i.rootCause ? ` Příčina: ${i.rootCause}` : ""}`.slice(0, 3000), targetKind: "incident", targetId: i.id, targetLabel: null, priority: "medium" });
+  for (const c of i.controls) {
+    const label = `${c.code ? `${c.code} ` : ""}${c.name}`;
+    out.push({ title: `Ověřit účinnost opatření ${label} po incidentu ${ref}`.slice(0, 300), description: `Opatření je navázané na incident ${ref}. Ověřte, zda fungovalo, a případně upravte jeho popis nebo hodnocení účinnosti.`, targetKind: "control", targetId: c.id, targetLabel: label, priority: "medium" });
+  }
+  for (const r of i.risks) {
+    const label = `${r.code ? `${r.code} ` : ""}${r.name}`;
+    out.push({ title: `Přehodnotit riziko ${label} po incidentu ${ref}`.slice(0, 300), description: `Riziko je navázané na incident ${ref}. Přehodnoťte pravděpodobnost a dopad s ohledem na skutečný průběh incidentu.`, targetKind: "risk", targetId: r.id, targetLabel: label, priority: "high" });
+  }
+  return out;
+}
+export const LessonTasksInput = z.object({
+  items: z
+    .array(
+      z.object({
+        title: z.string().trim().min(3).max(300),
+        description: z.string().trim().max(3000).default(""),
+        targetKind: z.enum(["incident", "control", "risk"]),
+        targetId: z.string().uuid(),
+        priority: z.enum(["low", "medium", "high"]).default("medium"),
+      }),
+    )
+    .min(1)
+    .max(30),
+  dueDate: z.string().date().nullable().optional(),
+});
+export type LessonTasksInput = z.input<typeof LessonTasksInput>;

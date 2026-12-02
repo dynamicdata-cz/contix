@@ -455,6 +455,8 @@ import type {
   SocActionInput,
   SocResponseSettings,
   SocHandoverDto,
+  LessonTaskDraft,
+  LessonTasksInput,
   SocResponseSettingsInput,
   SocIocInput,
   SocIocPatch,
@@ -1761,6 +1763,8 @@ export const api = {
     deleteReport: (id: string, reportId: string) => request<IncidentDetail>(`/incidents/${id}/reports/${reportId}`, { method: "DELETE" }),
     reportUrl: (id: string, type: string) => withCompany(`/api/incidents/${id}/report.html?type=${type}`),
     report: (id: string, type: ReportType) => request<IncidentReportDraft>(`/incidents/${id}/report?type=${type}`),
+    lessonTasks: (id: string) => request<{ items: LessonTaskDraft[]; canCreate: boolean }>(`/incidents/${id}/lesson-tasks`),
+    createLessonTasks: (id: string, data: LessonTasksInput) => post<{ created: number }>(`/incidents/${id}/lesson-tasks`, data),
     reportTxtUrl: (id: string, type: string) => withCompany(`/api/incidents/${id}/report.txt?type=${type}`),
   },
 

@@ -319,7 +319,7 @@ export async function applyItems(db: Db, row: typeof aiSuggestions.$inferSelect,
   const items = row.items as AiItem[];
   const chosen = accepted.map((i) => items[i]).filter((x): x is AiItem => !!x);
   if (COMPLIANCE_USE_CASES.includes(row.useCase as AiUseCase)) return applyCompliance(db, row.useCase as AiUseCase, row.entityId, chosen);
-  if (INCIDENT_USE_CASES.includes(row.useCase as AiUseCase)) return applyIncident(db, row.useCase as AiUseCase, row.entityId, chosen);
+  if (INCIDENT_USE_CASES.includes(row.useCase as AiUseCase)) return applyIncident(db, row.useCase as AiUseCase, row.entityId, chosen, userId);
   if (row.useCase === "supplier_report_extract") return applySupplierReport(db, row.entityId, chosen);
   if (row.useCase === "questionnaire_answer") return applyQuestionnaire(db, row.entityId, chosen);
   if (row.useCase === "vuln_scan_triage") {

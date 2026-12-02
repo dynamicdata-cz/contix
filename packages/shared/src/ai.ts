@@ -32,7 +32,7 @@ export const AI_PRESETS: { key: string; label: string; provider: AiProvider; bas
   },
 ];
 
-export const AI_USE_CASES = ["risk_treatment", "control_mapping", "asset_classification", "finding_remediation", "incident_summary", "policy_review", "legal_change", "ai_act_screening", "vex_triage", "incident_triage", "vuln_scan_triage", "supplier_report_extract", "questionnaire_answer", "incident_significance", "incident_report_draft"] as const;
+export const AI_USE_CASES = ["risk_treatment", "control_mapping", "asset_classification", "finding_remediation", "incident_summary", "policy_review", "legal_change", "ai_act_screening", "vex_triage", "incident_triage", "vuln_scan_triage", "supplier_report_extract", "questionnaire_answer", "incident_significance", "incident_report_draft", "incident_lessons"] as const;
 export type AiUseCase = (typeof AI_USE_CASES)[number];
 export const AI_USE_CASE_LABELS: Record<AiUseCase, string> = {
   risk_treatment: "Návrh opatření pro zvládání rizika",
@@ -50,6 +50,7 @@ export const AI_USE_CASE_LABELS: Record<AiUseCase, string> = {
   questionnaire_answer: "Návrh odpovědí na bezpečnostní dotazník zákazníka",
   incident_significance: "Posouzení významnosti incidentu (§ 15, NIS2 čl. 23)",
   incident_report_draft: "Návrh textů hlášení incidentu (NÚKIB)",
+  incident_lessons: "Úkoly z poučení incidentu",
 };
 /** Typ záznamu, ke kterému úloha patří. */
 export const AI_USE_CASE_ENTITY: Record<AiUseCase, "risk" | "control" | "asset" | "finding" | "incident" | "policy" | "legal_review" | "ai_system" | "cra_product" | "vuln_scan" | "supplier_report" | "customer_questionnaire"> = {
@@ -68,6 +69,7 @@ export const AI_USE_CASE_ENTITY: Record<AiUseCase, "risk" | "control" | "asset" 
   questionnaire_answer: "customer_questionnaire",
   incident_significance: "incident",
   incident_report_draft: "incident",
+  incident_lessons: "incident",
 };
 /** Modul, který musí být zapnutý. */
 export const AI_USE_CASE_MODULE: Record<AiUseCase, string> = {
@@ -86,6 +88,7 @@ export const AI_USE_CASE_MODULE: Record<AiUseCase, string> = {
   questionnaire_answer: "trust",
   incident_significance: "incidents",
   incident_report_draft: "incidents",
+  incident_lessons: "incidents",
 };
 
 /** Pole aktiva, která smí AI navrhnout. */
@@ -274,6 +277,15 @@ export interface GapItem {
   suggestion?: string;
 }
 /** Úkol navržený ke změně předpisu. */
+/** Úkol z poučení incidentu (v1.137) – cíl jen incident nebo opatření / riziko navázané na incident. */
+export interface LessonTaskItem {
+  title: string;
+  description: string;
+  targetKind: "incident" | "control" | "risk";
+  targetId: string;
+  targetLabel: string | null;
+  priority: "low" | "medium" | "high";
+}
 export interface LegalTaskItem {
   title: string;
   description: string;
@@ -347,7 +359,8 @@ export type AiItem =
   | ({ kind: "field" } & FieldItem)
   | ({ kind: "text" } & TextItem)
   | ({ kind: "gap" } & GapItem)
-  | ({ kind: "legal_task" } & LegalTaskItem);
+  | ({ kind: "legal_task" } & LegalTaskItem)
+  | ({ kind: "lesson_task" } & LessonTaskItem);
 
 const CRIT = ["low", "medium", "high", "critical"] as const;
 
@@ -423,6 +436,21 @@ export function parseLegalTasks(
     const rid = typeof x.requirementId === "string" ? normalizeReqId(x.requirementId) : "";
     const r = rid ? req(rid) : null;
     items.push({ title, description: String(x.description ?? "").trim().slice(0, 3000), policyId: pid, policyLabel: pid ? docs.get(pid)! : null, requirementId: r ? rid : null, requirementRef: r?.ref ?? null });
+  }
+  return { summary: summaryOf(raw), items };
+}
+
+/** Validace úkolů z poučení – cíle jen z nabídky (navázaná opatření / rizika), jinak incident. */
+export function parseLessonTasks(raw: unknown, incidentId: string, targets: Map<string, { kind: "control" | "risk"; label: string }>): { summary: string | null; items: LessonTaskItem[] } {
+  const items: LessonTaskItem[] = [];
+  const seen = new Set<string>();
+  for (const x of asList(raw, "tasks").slice(0, 12) as Record<string, unknown>[]) {
+    const title = String(x?.title ?? "").trim().slice(0, 300);
+    if (!title || seen.has(title.toLowerCase())) continue;
+    seen.add(title.toLowerCase());
+    const tg = typeof x.targetId === "string" ? targets.get(x.targetId) : undefined;
+    const pr = x.priority === "high" || x.priority === "low" ? x.priority : "medium";
+    items.push({ title, description: String(x.description ?? "").trim().slice(0, 3000), targetKind: tg ? tg.kind : "incident", targetId: tg ? (x.targetId as string) : incidentId, targetLabel: tg?.label ?? null, priority: pr });
   }
   return { summary: summaryOf(raw), items };
 }

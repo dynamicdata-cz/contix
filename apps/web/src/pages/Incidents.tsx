@@ -5,6 +5,7 @@ import { Tabs, useTab } from "@/components/ui/tabs";
 import { askConfirm } from "@/components/ui/overlay";
 import { FrameworkBadge } from "@/components/frameworkBadge";
 import { TasksCard } from "@/components/tasks";
+import { LessonTasksCard } from "@/components/incidentLessons";
 import { SimilarRecordsCard } from "@/components/records";
 import { useT, tt } from "@/lib/i18n";
 import { AiSuggestPanel } from "@/components/ai";
@@ -861,6 +862,7 @@ function IncidentEditor({ inc }: { inc: IncidentDetail }) {
         </div>
       </Card>
       </FormView>
+      <LessonTasksCard incidentId={inc.id} canApply={canEdit} />
       <TasksCard kind="incident" id={inc.id} className="mt-6" />
       <SimilarRecordsCard kind="incident" id={inc.id} className="mt-6" />
       {wizard && (

@@ -1,9 +1,10 @@
-import { AI_REPORT_FIELDS, INCIDENT_LABELS, SIGNIFICANCE_AREAS, parseSetFields, parseTextFields, profileOf, type AiItem, type AiUseCase } from "@contix/shared";
+import { AI_REPORT_FIELDS, INCIDENT_LABELS, SIGNIFICANCE_AREAS, parseLessonTasks, parseSetFields, parseTextFields, profileOf, type AiItem, type AiUseCase } from "@contix/shared";
 import { eq } from "drizzle-orm";
 import type { Db } from "../../db/client";
 import { assets, incidentAssets, incidents } from "../../db/schema";
 import { settingsFor } from "../../auth/scope";
 import type { PreparedRequest } from "./service";
+import { createLessonTasks, lessonTargets } from "../incidents/lessons";
 
 /* ============================================================
  * Úlohy AI v1.134 (ADR-223): posouzení významnosti incidentu a návrh textů hlášení NÚKIB.
@@ -11,7 +12,7 @@ import type { PreparedRequest } from "./service";
  * Kontext bez jmen osob; výstup se validuje proti výčtům / seznamu polí; aplikace jen po rozhodnutí člověka.
  * ============================================================ */
 
-export const INCIDENT_USE_CASES: AiUseCase[] = ["incident_significance", "incident_report_draft"];
+export const INCIDENT_USE_CASES: AiUseCase[] = ["incident_significance", "incident_report_draft", "incident_lessons"];
 
 const short = (t: string | null | undefined, n = 600) => (t ? (t.length > n ? `${t.slice(0, n)}…` : t) : null);
 const msgs = (system: string, user: string): PreparedRequest["messages"] => [
@@ -130,11 +131,49 @@ export async function prepareIncident(db: Db, useCase: AiUseCase, entityId: stri
       },
     };
   }
+  /* ---------- úkoly z poučení (v1.137, ADR-226) ---------- */
+  if (useCase === "incident_lessons") {
+    const tg = await lessonTargets(db, i.id);
+    const targets = new Map<string, { kind: "control" | "risk"; label: string }>([
+      ...tg.controls.map((x) => [x.id, { kind: "control" as const, label: `${x.code ? `${x.code} ` : ""}${x.name}` }] as const),
+      ...tg.risks.map((x) => [x.id, { kind: "risk" as const, label: `${x.code ? `${x.code} ` : ""}${x.name}` }] as const),
+    ]);
+    const input = {
+      incident: await facts(db, i),
+      linkedControls: tg.controls.map((x) => ({ id: x.id, label: targets.get(x.id)!.label })),
+      linkedRisks: tg.risks.map((x) => ({ id: x.id, label: targets.get(x.id)!.label })),
+    };
+    const user = [
+      "Z poučení a průběhu incidentu navrhni konkrétní úkoly pro organizaci (§ 14 vyhl. 409/2025 Sb. – poučení a nápravná opatření): změny opatření, technická nastavení, školení, aktualizace postupů, přehodnocení rizik.",
+      "Každý úkol: krátký název (sloveso), popis co a proč, priorita (low / medium / high). Pokud se úkol týká navázaného opatření nebo rizika, uveď jeho targetId z nabídky (linkedControls / linkedRisks); jinak targetId vynech.",
+      "Navrhuj jen to, co z podkladů vyplývá; max. 8 úkolů. Rozhodnutí, které úkoly založit, je na člověku.",
+      "Schéma odpovědi:",
+      '{"summary": "hlavní poučení", "tasks": [{"title": "…", "description": "…", "priority": "high", "targetId": "id nebo null"}]}',
+      "Incident (JSON):",
+      JSON.stringify(input),
+      note,
+    ].join("\n");
+    return {
+      companyId: i.companyId,
+      entityType: "incident",
+      entityName,
+      input: { ...input, note: opts.note ?? null },
+      messages: msgs(system, user),
+      validate: (raw) => {
+        const p = parseLessonTasks(raw, i.id, targets);
+        return { summary: p.summary, items: p.items.map((x) => ({ kind: "lesson_task" as const, ...x })) };
+      },
+    };
+  }
   return null;
 }
 
 /** Aplikace přijatých položek (stejná pravidla jako ruční úprava; texty jen do prázdných polí, jinak se připojí). */
-export async function applyIncident(db: Db, useCase: AiUseCase, entityId: string, chosen: AiItem[]) {
+export async function applyIncident(db: Db, useCase: AiUseCase, entityId: string, chosen: AiItem[], userId: string | null = null) {
+  if (useCase === "incident_lessons") {
+    const items = chosen.filter((x) => x.kind === "lesson_task") as (AiItem & { kind: "lesson_task" })[];
+    return { createdTasks: await createLessonTasks(db, entityId, items, userId) };
+  }
   const [i] = await db.select().from(incidents).where(eq(incidents.id, entityId));
   if (!i) return {};
   const set: Record<string, unknown> = {};

@@ -322,6 +322,11 @@ const aiServer = Bun.serve({
       const prompt: string = body.messages.at(-1).content;
       const reply = (content: string) => Response.json({ model: body.model, choices: [{ message: { role: "assistant", content } }] });
       const sys: string = body.messages[0]?.content ?? "";
+      if (prompt.includes('"tasks": [{"title": "…", "description": "…", "priority": "high", "targetId"')) {
+        const data = JSON.parse(prompt.split("Incident (JSON):\n")[1]!.split("\n")[0]!);
+        const r = data.linkedRisks[0]?.id;
+        return reply(JSON.stringify({ summary: "Chybělo MFA.", tasks: [{ title: "Zavést MFA na VPN pro dodavatele", description: "AI-LESSON", priority: "high" }, { title: "Přehodnotit riziko kompromitace účtu", priority: "neznama", targetId: r }, { title: "Cizí cíl", targetId: "00000000-0000-4000-8000-000000000999" }, { title: "Zavést MFA na VPN pro dodavatele" }] }));
+      }
       // Zeptej se dokumentace: odpověď s citací prvního úryvku
       if (sys.includes("Odpovídej VÝHRADNĚ z poskytnutých úryvků")) {
         const first = prompt.match(/\[1\][^\n]*:\n([^\n]*)/)?.[1] ?? "";
@@ -6006,6 +6011,56 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(draft.missing.some((m: any) => m.key === "containment")).toBe(false);
   });
 
+  test("v1.137: úkoly z poučení incidentu – návrh podle pravidel, založení, AI návrh (ADR-226)", async () => {
+    const { ROOT_COMPANY_ID } = await import("@contix/shared");
+    const H = { "x-contix-company": ROOT_COMPANY_ID };
+    const [ctl] = (await db.execute(sql`select id, name from controls where company_id = ${ROOT_COMPANY_ID} limit 1`)) as any[];
+    const inc = (
+      await admin.json("/api/incidents", {
+        method: "POST",
+        headers: H,
+        json: { title: "Kompromitace VPN účtu dodavatele", kind: "incident", detectedAt: new Date().toISOString(), rootCause: "Chybějící MFA", lessonsLearned: "- Zavést MFA pro všechny vzdálené přístupy\n- Proškolit dodavatele; Zkrátit platnost hesel servisních účtů.\nok", controlIds: [ctl.id], riskIds: [ids.risk5] },
+      })
+    ).body;
+    const d1 = (await admin.json(`/api/incidents/${inc.id}/lesson-tasks`, { headers: H })).body;
+    expect(d1.canCreate).toBe(true);
+    const titles = d1.items.map((x: any) => x.title);
+    expect(titles).toEqual(expect.arrayContaining(["Zavést MFA pro všechny vzdálené přístupy", "Proškolit dodavatele", "Zkrátit platnost hesel servisních účtů"]));
+    expect(titles).not.toContain("ok");
+    expect(d1.items.find((x: any) => x.targetKind === "control")).toMatchObject({ targetId: ctl.id });
+    expect(d1.items.find((x: any) => x.targetKind === "risk")).toMatchObject({ targetId: ids.risk5, priority: "high" });
+    // auditor návrh vidí, nezaloží
+    const au = browser();
+    await au.login("audit@test.cz", "Auditor-Heslo-2026!");
+    expect((await au.json(`/api/incidents/${inc.id}/lesson-tasks`, { headers: H })).body.canCreate).toBe(false);
+    expect((await au.json(`/api/incidents/${inc.id}/lesson-tasks`, { method: "POST", headers: H, json: { items: [d1.items[0]] } })).status).toBe(403);
+    // založení: cizí cíl → úkol k incidentu; úkol k riziku míří na riziko
+    const pick = [d1.items[0], d1.items.find((x: any) => x.targetKind === "risk"), { ...d1.items[1], targetKind: "control", targetId: "00000000-0000-4000-8000-000000000999" }];
+    const cr = await admin.json(`/api/incidents/${inc.id}/lesson-tasks`, { method: "POST", headers: H, json: { items: pick.map(({ title, description, targetKind, targetId, priority }: any) => ({ title, description, targetKind, targetId, priority })) } });
+    expect(cr.status).toBe(201);
+    expect(cr.body.created).toBe(3);
+    const it = (await admin.json(`/api/actions/tasks?sourceKind=incident&sourceId=${inc.id}`, { headers: H })).body as any[];
+    expect(it.map((x) => x.title).sort()).toEqual(["Proškolit dodavatele", "Zavést MFA pro všechny vzdálené přístupy"]);
+    const rt = (await admin.json(`/api/actions/tasks?sourceKind=risk&sourceId=${ids.risk5}`, { headers: H })).body as any[];
+    expect(rt.some((x) => x.title.startsWith("Přehodnotit riziko") && x.priority === "high")).toBe(true);
+    // znovu se nenabízí
+    const d2 = (await admin.json(`/api/incidents/${inc.id}/lesson-tasks`, { headers: H })).body;
+    expect(d2.items.map((x: any) => x.title)).not.toContain("Proškolit dodavatele");
+    expect(d2.items.length).toBe(d1.items.length - 3);
+    // AI návrh: jen cíle z nabídky, duplicita se zahodí
+    await admin.json("/api/ai/settings", { method: "PATCH", json: { enabled: true, provider: "openai", baseUrl: AI_URL, model: "gpt-oss:20b", apiKey: "owui-key" } });
+    const r = await admin.json("/api/ai/suggestions", { method: "POST", headers: H, json: { useCase: "incident_lessons", entityId: inc.id } });
+    expect(r.status).toBe(202);
+    await Promise.all(background);
+    const sg = (await admin.json(`/api/ai/suggestions/${r.body.id}`, { headers: H })).body;
+    expect(sg.items).toHaveLength(3);
+    expect(sg.items[1]).toMatchObject({ kind: "lesson_task", targetKind: "risk", targetId: ids.risk5, priority: "medium" });
+    expect(sg.items[2]).toMatchObject({ targetKind: "incident", targetId: inc.id });
+    await admin.json(`/api/ai/suggestions/${sg.id}/decide`, { method: "POST", headers: H, json: { accept: [0, 1] } });
+    const it2 = (await admin.json(`/api/actions/tasks?sourceKind=incident&sourceId=${inc.id}`, { headers: H })).body as any[];
+    expect(it2.find((x) => x.title === "Zavést MFA na VPN pro dodavatele")?.description).toContain("AI-LESSON");
+  });
+
   test("import skenů zranitelností: náhled, reimport, uzavření, znovuotevření, deduplikace, triáž, expozice, AI triáž (ADR-095)", async () => {
     const { ROOT_COMPANY_ID } = await import("@contix/shared");
     const H = { "x-contix-company": ROOT_COMPANY_ID };
@@ -7485,41 +7540,42 @@ describe.skipIf(!url)("API (integrace)", () => {
     const { ROOT_COMPANY_ID } = await import("@contix/shared");
     const H = { "x-contix-company": ROOT_COMPANY_ID };
     const now = new Date();
-    const mk = (g: string, sample: Record<string, unknown>, level = 7, extra: Record<string, unknown> = {}) => ({ companyId: ROOT_COMPANY_ID, source: "manual", groupKey: `grp-${g}`, ruleId: "grp", ruleLevel: level, description: `GRP ${g}`, title: `GRP alert ${g}`, firstSeen: now, lastSeen: now, sample, ...extra });
-    await db.insert(schema.socIocs).values({ companyId: ROOT_COMPANY_ID, type: "domain", value: "zly-grp.example" } as any);
+    const u = Date.now().toString(36);
+    const mk = (g: string, sample: Record<string, unknown>, level = 7, extra: Record<string, unknown> = {}) => ({ companyId: ROOT_COMPANY_ID, source: "manual", groupKey: `grp-${g}-${u}`, ruleId: "grp", ruleLevel: level, description: `GRP ${g}`, title: `GRP alert ${g} ${u}`, firstSeen: now, lastSeen: now, sample, ...extra });
+    await db.insert(schema.socIocs).values({ companyId: ROOT_COMPANY_ID, type: "domain", value: `zly-grp${u}.example` } as any);
     await db.insert(schema.alertSuggestions).values([
-      mk("h1", { host: "grp-host-1", srcuser: "SYSTEM" }, 12),
-      mk("h2", { host: "grp-host-1" }),
-      mk("u1", { host: "grp-host-2", srcuser: "jnovak.grp" }, 12),
-      mk("u2", { host: "grp-host-3", srcuser: "JNovak.grp" }),
-      mk("i1", { host: "grp-host-4", url: "http://zly-grp.example/x" }, 12),
-      mk("i2", { host: "grp-host-5", query: "zly-grp.example" }),
-      mk("solo", { host: "grp-host-9" }),
+      mk("h1", { host: `grp-host-1-${u}`, srcuser: "SYSTEM" }, 12),
+      mk("h2", { host: `grp-host-1-${u}` }),
+      mk("u1", { host: `grp-host-2-${u}`, srcuser: `jnovak.grp${u}` }, 12),
+      mk("u2", { host: `grp-host-3-${u}`, srcuser: `JNovak.grp${u}` }),
+      mk("i1", { host: `grp-host-4-${u}`, url: `http://zly-grp${u}.example/x` }, 12),
+      mk("i2", { host: `grp-host-5-${u}`, query: `zly-grp${u}.example` }),
+      mk("solo", { host: `grp-host-9-${u}` }),
     ] as never);
-    const list = async () => ((await admin.json("/api/soc/cases/groupings", { headers: H })).body as any[]).filter((g) => g.alerts.some((a: any) => a.title.startsWith("GRP alert")));
+    const list = async () => ((await admin.json("/api/soc/cases/groupings", { headers: H })).body as any[]).filter((g) => g.alerts.some((a: any) => a.title.endsWith(` ${u}`)));
     let g = await list();
-    const by = (kind: string, value: string) => g.find((x) => x.kind === kind && x.value === value);
-    expect(by("host", "grp-host-1")).toMatchObject({ severity: "high", case: null });
-    expect(by("host", "grp-host-1").alerts).toHaveLength(2);
-    expect(by("user", "jnovak.grp").alerts).toHaveLength(2);
-    expect(by("ioc", "zly-grp.example").alerts.map((a: any) => a.title).sort()).toEqual(["GRP alert i1", "GRP alert i2"]);
+    const by = (kind: string, value: string) => g.find((x) => x.kind === kind && x.value.toLowerCase() === value.toLowerCase());
+    expect(by("host", `grp-host-1-${u}`)).toMatchObject({ severity: "high", case: null });
+    expect(by("host", `grp-host-1-${u}`).alerts).toHaveLength(2);
+    expect(by("user", `jnovak.grp${u}`).alerts).toHaveLength(2);
+    expect(by("ioc", `zly-grp${u}.example`).alerts.map((a: any) => a.title).sort()).toEqual([`GRP alert i1 ${u}`, `GRP alert i2 ${u}`]);
     // SYSTEM se jako uživatel neseskupuje, samotný alert netvoří skupinu
-    expect(g.some((x) => x.value === "SYSTEM" || x.value === "grp-host-9")).toBe(false);
+    expect(g.some((x) => x.value === "SYSTEM" || x.value === `grp-host-9-${u}`)).toBe(false);
     // auditor návrhy vidí, případ nezaloží
     const au = browser();
     await au.login("audit@test.cz", "Auditor-Heslo-2026!");
     expect((await au.json("/api/soc/cases/groupings", { headers: H })).status).toBe(200);
-    expect((await au.json("/api/soc/cases", { method: "POST", headers: H, json: { title: "X GRP", alertIds: by("host", "grp-host-1").alerts.map((a: any) => a.id) } })).status).toBe(403);
+    expect((await au.json("/api/soc/cases", { method: "POST", headers: H, json: { title: "X GRP", alertIds: by("host", `grp-host-1-${u}`).alerts.map((a: any) => a.id) } })).status).toBe(403);
     // založení případu z návrhu → skupina zmizí
-    const cs = await admin.json("/api/soc/cases", { method: "POST", headers: H, json: { title: by("host", "grp-host-1").title, alertIds: by("host", "grp-host-1").alerts.map((a: any) => a.id) } });
+    const cs = await admin.json("/api/soc/cases", { method: "POST", headers: H, json: { title: by("host", `grp-host-1-${u}`).title, alertIds: by("host", `grp-host-1-${u}`).alerts.map((a: any) => a.id) } });
     expect(cs.status).toBe(201);
     g = await list();
-    expect(by("host", "grp-host-1")).toBeUndefined();
+    expect(by("host", `grp-host-1-${u}`)).toBeUndefined();
     // nový alert na stejném hostiteli → návrh přidat do otevřeného případu
-    await db.insert(schema.alertSuggestions).values(mk("h3", { host: "grp-host-1" }) as never);
+    await db.insert(schema.alertSuggestions).values(mk("h3", { host: `grp-host-1-${u}` }) as never);
     g = await list();
-    expect(by("host", "grp-host-1")).toMatchObject({ case: { id: cs.body.id, code: cs.body.code } });
-    expect(by("host", "grp-host-1").alerts).toHaveLength(1);
+    expect(by("host", `grp-host-1-${u}`)).toMatchObject({ case: { id: cs.body.id, code: cs.body.code } });
+    expect(by("host", `grp-host-1-${u}`).alerts).toHaveLength(1);
   });
 
   test("SOC v1.136: denní předávka směny – přehled, kroky, e-mail jednou denně, AI shrnutí (ADR-225)", async () => {

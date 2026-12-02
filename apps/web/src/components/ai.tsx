@@ -30,7 +30,7 @@ import {
   type AiItem,
   type AiSuggestionDto,
   type AiUseCase,
-  type FrameworkId, SUPPLIER_REPORT_LABELS, TRUST_LABELS } from "@contix/shared";
+  type FrameworkId, SUPPLIER_REPORT_LABELS, TRUST_LABELS, TASK_LABELS } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -283,6 +283,17 @@ function ItemBody({ it }: { it: AiItem }) {
         {it.suggestion && (
           <div className="mt-1 rounded bg-blue-50 px-2 py-1 text-xs text-blue-900">{t("ai.nametKeZlepseni", { suggestion: it.suggestion })}</div>
         )}
+      </div>
+    );
+  if (it.kind === "lesson_task")
+    return (
+      <div>
+        <div className="font-medium">{it.title}</div>
+        {it.description && <div className="mt-0.5 whitespace-pre-wrap text-slate-700">{it.description}</div>}
+        <div className="mt-1 flex flex-wrap gap-1">
+          <Badge tone={it.priority === "high" ? "red" : it.priority === "low" ? "slate" : "amber"}>{t.lbl(TASK_LABELS.priority[it.priority])}</Badge>
+          {it.targetLabel && <Badge tone="blue">{it.targetLabel}</Badge>}
+        </div>
       </div>
     );
   if (it.kind === "legal_task")

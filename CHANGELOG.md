@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.137.0
+
+Úkoly z poučení incidentu.
+
+- Na detailu incidentu je karta **Úkoly z poučení**: každý bod poučení se nabídne jako úkol, k navázaným opatřením úkol „Ověřit účinnost“ a k navázaným rizikům „Přehodnotit riziko“. Vyberete, které založit – objeví se ve frontě práce u incidentu, opatření nebo rizika.
+- **AI asistent – úkoly z poučení**: z průběhu incidentu navrhne konkrétní nápravná opatření s prioritou a vazbou na opatření či riziko. Založí se jen přijaté.
+- Už založené úkoly se znovu nenabízejí. Bez AI funguje návrh podle pravidel.
+
 ## 1.136.0
 
 Denní předávka směny SOC.

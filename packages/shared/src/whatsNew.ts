@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.137.0",
+    items: [{ text: "Z poučení incidentu jedním kliknutím založíte úkoly – i k ověření opatření a přehodnocení rizik; AI navrhne další.", link: "/incidents" }],
+  },
+  {
     version: "1.136.0",
     items: [{ text: "Denní předávka směny SOC: e-mail s přehledem za 24 h, otevřenými případy a doporučenými kroky, se shrnutím od AI.", link: "/soc?tab=response" }],
   },
