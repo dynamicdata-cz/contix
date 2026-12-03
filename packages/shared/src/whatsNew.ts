@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.145.0",
+    items: [{ text: "Pokrytí ATT&CK v SOC bere v úvahu i zapnutá pravidla Wazuhu – technika s pravidlem, které nevystřelilo, už není slepé místo.", link: "/soc/coverage" }],
+  },
+  {
     version: "1.144.0",
     items: [{ text: "Registr DORA: pobočky, přepočet částek kurzem ČNB a vlastní popisy stupnic v balíčku pro ČNB.", link: "/suppliers/dora" }],
   },

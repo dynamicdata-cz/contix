@@ -25,4 +25,4 @@ i hodnocení rizik. U incidentů se měřila jen doba SOC do rozhodnutí o alert
 ## Důsledky
 
 - Bez migrace; výpočet nad existujícími sloupci `mitre_ids`, `soc_hunts.mitre_ids`, `soc_playbooks.techniques`.
-- Pokrytí z existujících pravidel (Wazuh `rules` API, Sigma) by šlo doplnit později jako čtvrtý zdroj.
+- Pokrytí z existujících pravidel Wazuhu doplněno v1.145 (ADR-235).

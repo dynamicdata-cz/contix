@@ -48,6 +48,7 @@ import { getAiSettings } from "../ai/service";
 import { alertSyncSummary, escalateAlert, syncAlerts } from "../alerts/routes";
 import type { FetchLike } from "../discovery/connectors/wazuh";
 import { tFor } from "../i18n/service";
+import { wazuhRuleCoverage } from "./ruleCoverage";
 import { adviseAlert, askAdvisor } from "./advisor";
 import { effLevelSql, refreshExposure } from "./exposure";
 import { linkedRisks, metricRows } from "./grc";
@@ -293,19 +294,20 @@ export function socRoutes(deps: { db: Db; config: Config; fetchImpl?: FetchLike 
         return c.json(computeSocMetrics(await metricRows(db, and(inSoc(c), gte(alertSuggestions.createdAt, new Date(Date.now() - days * 864e5)))!), await getSocSettings(db), days));
       })
       /** Pokrytí MITRE ATT&CK (ADR-233): zachycené techniky z alertů za období, zapnuté hunty a playbooky v rozsahu. */
-      .get("/coverage", requirePerm("soc:read"), zValidator("query", z.object({ days: z.coerce.number().int().min(7).max(365).default(90) })), async (c) => {
-        const { days } = c.req.valid("query");
+      .get("/coverage", requirePerm("soc:read"), zValidator("query", z.object({ days: z.coerce.number().int().min(7).max(365).default(90), refresh: z.enum(["0", "1"]).optional() })), async (c) => {
+        const { days, refresh } = c.req.valid("query");
         const ids = socIds(c);
-        const [alerts, hunts, custom] = await Promise.all([
+        const [alerts, hunts, custom, rules] = await Promise.all([
           db
             .select({ mitreIds: alertSuggestions.mitreIds, status: alertSuggestions.status, verdict: alertSuggestions.verdict, lastSeen: alertSuggestions.lastSeen })
             .from(alertSuggestions)
             .where(and(inSoc(c), gte(alertSuggestions.lastSeen, new Date(Date.now() - days * DAY)))),
           ids.length ? db.select({ id: socHunts.id, name: socHunts.name, enabled: socHunts.enabled, mitreIds: socHunts.mitreIds }).from(socHunts).where(inArray(socHunts.companyId, ids)) : [],
           ids.length ? db.select({ id: socPlaybooks.id, name: socPlaybooks.name, techniques: socPlaybooks.techniques }).from(socPlaybooks).where(and(inArray(socPlaybooks.companyId, ids), eq(socPlaybooks.enabled, true))) : [],
+          wazuhRuleCoverage(db, config, ids, { fetchImpl: deps.fetchImpl, refresh: refresh === "1" }),
         ]);
         const playbooks = [...SOC_PLAYBOOKS.map(builtinView), ...custom.map((p) => ({ key: customPlaybookKey(p.id), name: p.name, techniques: p.techniques }))];
-        return c.json(attackCoverage({ alerts, hunts, playbooks }, days));
+        return c.json(attackCoverage({ alerts, hunts, playbooks, rules: rules.rules, ruleSources: rules.sources, ruleSyncedAt: rules.syncedAt }, days));
       })
       .get("/alerts/:id", requirePerm("soc:read"), async (c) => c.json(await detail(c, await load(c, c.req.param("id")))))
       /** Signály SOC k riziku: alerty na aktivech rizika za období (ADR-048). */

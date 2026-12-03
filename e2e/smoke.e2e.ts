@@ -719,6 +719,8 @@ test("SOC: ruční alert, převzetí, playbook, ATT&CK, eskalace na incident", a
   const cov = page.getByTestId("soc-coverage");
   await cov.getByRole("button", { name: /T1110 Brute Force/ }).click();
   await expect(cov.getByTestId("soc-coverage-detail")).toContainText("Zachyceno detekcí");
+  await expect(cov.getByTestId("soc-coverage-detail")).toContainText("Pravidla SIEM");
+  await expect(cov.getByTestId("soc-coverage-rules")).toBeVisible();
   expect(errors, errors.join("\n")).toEqual([]);
 });
 

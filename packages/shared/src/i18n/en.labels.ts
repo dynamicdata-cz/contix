@@ -3086,4 +3086,5 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Neočekávaný formát kurzovního lístku ČNB": "Unexpected format of the CNB rate sheet",
   "lbl:Kurzovní lístek ČNB neobsahuje žádné kurzy": "The CNB rate sheet contains no rates",
   "lbl:Registr DORA: pobočky, přepočet částek kurzem ČNB a vlastní popisy stupnic v balíčku pro ČNB.": "DORA register: branches, currency conversion with CNB rates and custom scale descriptions in the submission package.",
+  "lbl:Pokrytí ATT&CK v SOC bere v úvahu i zapnutá pravidla Wazuhu – technika s pravidlem, které nevystřelilo, už není slepé místo.": "SOC ATT&CK coverage now also considers enabled Wazuh rules – a technique with a rule that did not fire is no longer a blind spot.",
 };

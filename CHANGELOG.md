@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.145.0
+
+Pokrytí MITRE ATT&CK podle pravidel Wazuhu.
+
+- Matice **Pokrytí ATT&CK** načítá z Wazuh API zapnutá pravidla s technikami ATT&CK (jen od minimální úrovně alertů připojení – nižší alerty CONTIX nepřebírá; dílčí technika se počítá k nadřazené). Nový stav **Pravidlo SIEM (bez alertu)**: pravidlo existuje, ale za období nevystřelilo – už se nepočítá jako slepé místo.
+- Nad maticí je stav načtení pravidel po připojeních (počet pravidel, s ATT&CK, chyba) a tlačítko **Znovu načíst pravidla**; pravidla se drží v mezipaměti 30 minut. Detail techniky ukazuje počet pravidel.
+- API `GET /api/soc/coverage?refresh=1`; buňka má `rules`, souhrn `rule`, odpověď `ruleSources`, `ruleSyncedAt`.
+
 ## 1.144.0
 
 Registr DORA: pobočky, přepočet měn a vlastní popisy stupnic.

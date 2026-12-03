@@ -114,6 +114,19 @@ const wazuh = Bun.serve({
     if (auth !== "Bearer tok") return new Response("no", { status: 401 });
     const items = (x: unknown[], total = x.length) => Response.json({ data: { affected_items: x, total_affected_items: total } });
     if (u.pathname === "/") return Response.json({ data: { api_version: "4.9.0" } });
+    // pravidla s technikami ATT&CK (v1.145) – pole mitre jako seznam i jako objekt
+    if (u.pathname === "/rules") {
+      const all = [
+        { id: 5710, level: 10, status: "enabled", description: "sshd: attempt to login using a non-existent user", mitre: ["T1110.001"] },
+        { id: 100100, level: 12, status: "enabled", description: "sudo abuse", mitre: { id: ["T1548.003"], tactic: ["Privilege Escalation"], technique: ["Sudo and Sudo Caching"] } },
+        { id: 100200, level: 3, status: "enabled", description: "low level", mitre: ["T1078"] },
+        { id: 100300, level: 12, status: "disabled", description: "disabled", mitre: ["T1003"] },
+        { id: 100400, level: 12, status: "enabled", description: "no mitre" },
+      ];
+      const off = Number(u.searchParams.get("offset") ?? 0);
+      const lim = Number(u.searchParams.get("limit") ?? 500);
+      return items(all.slice(off, off + lim), all.length);
+    }
     if (u.pathname === "/agents") {
       if (u.searchParams.get("select") === "id") return items([{ id: "000" }], u.searchParams.get("status") ? 2 : 3);
       return items([
@@ -7152,7 +7165,17 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(cell("T1059")).toMatchObject({ state: "detected" });
     expect(cell("T1059").alerts).toBeGreaterThanOrEqual(1);
     expect(cell("T1059").playbooks.length).toBeGreaterThanOrEqual(1);
-    expect(cov.body.summary.techniques).toBe(cov.body.summary.detected + cov.body.summary.hunted + cov.body.summary.gaps);
+    expect(cov.body.summary.techniques).toBe(cov.body.summary.detected + cov.body.summary.rule + cov.body.summary.hunted + cov.body.summary.gaps);
+    // pravidla Wazuhu (v1.145): zapnutá pravidla od minimální úrovně, dílčí technika k nadřazené, vypnuté a nízké se nepočítají
+    const src = cov.body.ruleSources.find((x: any) => !x.error);
+    expect(src).toMatchObject({ rules: 3, mapped: 2, minLevel: 10 });
+    expect(cell("T1548").rules).toBe(1);
+    expect(cell("T1110").rules).toBe(1);
+    expect(cell("T1003").rules).toBe(0);
+    expect(cell("T1078").rules).toBe(0);
+    if (!cell("T1548").alerts) expect(cell("T1548").state).toBe("rule");
+    expect(cov.body.ruleSyncedAt).toEqual(expect.any(String));
+    expect((await admin.json("/api/soc/coverage?days=30&refresh=1")).status).toBe(200);
     expect((await admin.json("/api/soc/coverage?days=3")).status).toBe(400);
   });
 

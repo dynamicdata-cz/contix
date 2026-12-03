@@ -9,17 +9,19 @@ import { useState } from "react";
 
 const STATE_CLASS: Record<AttackCoverageState, string> = {
   detected: "border-emerald-300 bg-emerald-50 text-emerald-900",
+  rule: "border-teal-300 bg-teal-50/60 text-teal-900",
   hunted: "border-sky-300 bg-sky-50 text-sky-900",
   response: "border-amber-300 bg-amber-50 text-amber-900",
   gap: "border-slate-200 bg-white text-slate-500",
 };
-const STATES: AttackCoverageState[] = ["detected", "hunted", "response", "gap"];
+const STATES: AttackCoverageState[] = ["detected", "rule", "hunted", "response", "gap"];
 
 export function CoverageTab() {
   const t = useT();
   const [days, setDays] = useState(90);
   const [sel, setSel] = useState<AttackCoverageCell | null>(null);
-  const q = useQuery({ queryKey: ["soc", "coverage", days], queryFn: () => api.soc.coverage(days) });
+  const [refresh, setRefresh] = useState(0);
+  const q = useQuery({ queryKey: ["soc", "coverage", days, refresh], queryFn: () => api.soc.coverage(days, refresh > 0) });
   const d = q.data;
   return (
     <div className="mb-6 space-y-6" data-testid="soc-coverage">
@@ -38,8 +40,25 @@ export function CoverageTab() {
         <EmptyState>{t("common.loading")}</EmptyState>
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600" data-testid="soc-coverage-rules">
+            {d.ruleSources.length === 0 ? (
+              <span>{t("soc.cov.noRules")}</span>
+            ) : (
+              d.ruleSources.map((s) => (
+                <span key={s.name} className={s.error ? "text-red-700" : undefined}>
+                  {s.error ? t("soc.cov.ruleError", { name: s.name, e: s.error }) : t("soc.cov.ruleSource", { name: s.name, n: s.rules, m: s.mapped, l: s.minLevel })}
+                </span>
+              ))
+            )}
+            {d.ruleSources.length > 0 && (
+              <button type="button" className="text-blue-700 hover:underline" disabled={q.isFetching} onClick={() => setRefresh(refresh + 1)}>
+                {t("soc.cov.ruleRefresh")}
+              </button>
+            )}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <Kpi label={t("soc.cov.detected")} value={`${d.summary.detected} / ${d.summary.techniques}`} note={t("soc.cov.detectedNote", { n: d.alerts })} tone={d.summary.detected ? "green" : "slate"} />
+            <Kpi label={t("soc.cov.rule")} value={String(d.summary.rule)} note={t("soc.cov.ruleNote")} />
             <Kpi label={t("soc.cov.hunted")} value={String(d.summary.hunted)} note={t("soc.cov.huntedNote")} />
             <Kpi label={t("soc.cov.gaps")} value={String(d.summary.gaps)} note={t("soc.cov.gapsNote", { r: d.summary.response })} tone={d.summary.gaps ? "amber" : "green"} />
             <Kpi label={t("soc.cov.unmapped")} value={String(d.unmapped)} note={t("soc.cov.unmappedNote")} tone={d.unmapped ? "amber" : "slate"} />
@@ -90,7 +109,11 @@ export function CoverageTab() {
                   </a>
                 }
               />
-              <dl className="grid gap-3 px-5 pb-5 text-sm sm:grid-cols-3">
+              <dl className="grid gap-3 px-5 pb-5 text-sm sm:grid-cols-4">
+                <div>
+                  <dt className="text-xs uppercase text-slate-500">{t("soc.cov.rulesCol")}</dt>
+                  <dd>{sel.rules || <span className="text-slate-400">—</span>}</dd>
+                </div>
                 <div>
                   <dt className="text-xs uppercase text-slate-500">{t("soc.cov.alerts")}</dt>
                   <dd>

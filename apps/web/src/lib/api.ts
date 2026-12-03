@@ -1558,7 +1558,7 @@ export const api = {
     createIocFeed: (name: string) => post<SocIocFeedSecret>("/soc/ioc-feeds", { name }),
     deleteIocFeed: (id: string) => del(`/soc/ioc-feeds/${id}`),
     metrics: (days: number) => request<SocMetricsDto>(`/soc/metrics?days=${days}`),
-    coverage: (days: number) => request<AttackCoverageDto>(`/soc/coverage?days=${days}`),
+    coverage: (days: number, refresh = false) => request<AttackCoverageDto>(`/soc/coverage?days=${days}${refresh ? "&refresh=1" : ""}`),
     sources: () => request<SocSourceDto[]>("/soc/sources"),
     threatIntel: () => request<TiStatusDto>("/soc/threat-intel"),
     integrations: () => request<SocIntegrationsDto>("/soc/integrations"),

@@ -1,4 +1,5 @@
 import {
+  wazuhRuleTechniques,
   parseCnbRates,
   cnbToBase,
   cnbRatesUrl,
@@ -4661,6 +4662,25 @@ describe("SOC – pokrytí ATT&CK a doby u incidentů (v1.143, ADR-233)", () => 
     expect(d.summary).toMatchObject({ detected: 1, hunted: 1, response: 1 });
     expect(d.summary.gaps).toBe(d.summary.techniques - 2);
     expect(d.tactics.find((x) => x.id === "TA0002")!.covered).toBeGreaterThanOrEqual(1);
+  });
+
+  test("pravidla Wazuhu: mitre jako seznam i objekt, úroveň, vypnutá pravidla; stav „pravidlo bez alertu“ (v1.145)", () => {
+    const r = wazuhRuleTechniques(
+      [
+        { level: 10, status: "enabled", mitre: ["T1110.001", "T1110", "nesmysl"] },
+        { level: 12, mitre: { id: ["T1548.003"], tactic: ["Privilege Escalation"] } },
+        { level: 5, status: "enabled", mitre: ["T1078"] },
+        { level: 12, status: "disabled", mitre: ["T1003"] },
+        { level: 12, status: "enabled" },
+      ],
+      10,
+    );
+    expect(r).toEqual({ counts: { T1110: 1, T1548: 1 }, rules: 3, mapped: 2 });
+    const d = attackCoverage({ alerts: [], hunts: [{ id: "h", name: "H", enabled: true, mitreIds: ["T1548"] }], playbooks: [], rules: r.counts, ruleSources: [{ name: "W", rules: 3, mapped: 2, minLevel: 10, error: null }], ruleSyncedAt: "2026-12-03T10:00:00.000Z" }, 30);
+    const cell = (id: string) => d.tactics.flatMap((x) => x.techniques).find((c) => c.id === id)!;
+    expect(cell("T1548")).toMatchObject({ state: "rule", rules: 1, hunts: [{ id: "h", name: "H" }] });
+    expect(d.summary).toMatchObject({ detected: 0, rule: 2, hunted: 0 });
+    expect(d.ruleSources[0]!.name).toBe("W");
   });
 
   test("doby: medián vznik → zjištění a zjištění → vyřešení, chybné a neznámé údaje se vynechají", () => {
