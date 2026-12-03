@@ -647,10 +647,17 @@ describe.skipIf(!url)("API (integrace)", () => {
     if (url.startsWith("https://nominatim.test/")) return Response.json(url.includes("Neexistuje") ? [] : [{ lat: "49.2001234567", lon: "17.6701234567", display_name: "Zlín, Česko" }]);
     return new Response("", { status: 404 });
   }) as any;
+  const fxCalls: string[] = [];
+  const fxFetch = (async (url: string) => {
+    fxCalls.push(url);
+    if (url.includes("date=31.12.2026")) return new Response("31.12.2026 #251\nzemě|měna|množství|kód|kurz\nEMU|euro|1|EUR|25,000\nUSA|dolar|1|USD|20,000\n");
+    return new Response("<html>chyba</html>", { status: 503 });
+  }) as any;
   const app = createApp({
     db,
     config,
     mapFetch,
+    fxFetch,
     // konzultantský přehled: odeslání souhrnu „ven“ míří na tutéž instanci (v1.124)
     consultantFetch: async (url: string, init: RequestInit) => (url.startsWith("http://konzultant.test/") ? app.request(new URL(url).pathname, init) : new Response("nedostupné", { status: 502 })),
     mailer: { send: async (m) => void sentMails.push(m) },
@@ -8146,6 +8153,33 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(f("b_05.01.csv")).toContain("315700CLOUDPARENT150,eba_qCO:qx2000,,,Cloud Parent Inc.,Cloud Parent Inc.,eba_CT:x212,eba_GA:US");
     expect(f("b_06.01.csv")).toContain(`${fid},eba_TA:x28,DORA platební styk,315700CONTIXTEST0156,eba_BT:x28`);
     expect(f("b_07.01.csv")).toContain("SML-DORA-1,315700PROVIDERX00138,eba_qCO:qx2000,eba_TA:S19,eba_ZZ:x960,eba_ZZ:x964,9999-12-31,eba_BT:x28,eba_ZZ:x966,eba_ZZ:x793,eba_BT:x28,Jiný cloud");
+    // v1.144: pobočky, přepočet měn (kurz ČNB / ručně), vlastní popisy stupnic; ostatní údaje subjektu zůstanou
+    const ent0 = { lei: "315700CONTIXTEST0156", country: "CZ", entityType: 1, hierarchy: 4, currency: "CZK", totalAssets: 250000000, competentAuthority: "CZ_CNB" };
+    expect((await admin.json(`/api/suppliers/dora/entities/${root.id}`, { method: "PUT", json: { ...ent0, branches: [{ code: "B1", name: "A", country: "SK" }, { code: "B1", name: "B", country: "AT" }] } })).status).toBe(400);
+    expect((await admin.json(`/api/suppliers/dora/entities/${root.id}`, { method: "PUT", json: { ...ent0, branches: [{ code: "CONTIXBRANCHSK", name: "Pobočka Bratislava", country: "sk" }] } })).status).toBe(200);
+    await admin.json(`/api/suppliers/dora/contracts/${contractId}`, { method: "PUT", json: { ...full, branchCode: "CONTIXBRANCHSK", currency: "EUR" } });
+    const r144 = (await admin.json("/api/suppliers/dora")).body;
+    expect(r144.fx).toMatchObject({ base: "CZK", missing: ["EUR"] });
+    expect(r144.findings.map((x: any) => x.kind)).toContain("fx_rate");
+    expect(r144.contracts.find((x: any) => x.contractId === contractId)).toMatchObject({ branchCode: "CONTIXBRANCHSK", companyId: root.id });
+    const cnb = await admin.json("/api/suppliers/dora/fx/cnb?date=2026-12-31");
+    expect(cnb.status).toBe(200);
+    expect(cnb.body).toEqual({ date: "2026-12-31", base: "CZK", rates: expect.objectContaining({ EUR: 25, USD: 20 }) });
+    expect(fxCalls.at(-1)).toContain("denni_kurz.txt?date=31.12.2026");
+    expect((await admin.json("/api/suppliers/dora/fx/cnb?date=2026-01-01")).status).toBe(502);
+    expect((await admin.json("/api/suppliers/dora/settings", { method: "PUT", json: { fxRates: { EUR: 25 }, fxDate: "2026-12-31", fxSource: "cnb", scaleTexts: { c0040: "Public information" } } })).status).toBe(200);
+    expect((await admin.json("/api/suppliers/dora/settings", { method: "PUT", json: { scaleTexts: { c0999: "x" } } })).status).toBe(400);
+    const r144b = (await admin.json("/api/suppliers/dora")).body;
+    expect(r144b.fx).toEqual({ base: "CZK", date: "2026-12-31", source: "cnb", used: [{ currency: "EUR", rate: 25 }], missing: [] });
+    expect(r144b.companies.find((x: any) => x.id === root.id).dora).toMatchObject({ lei: "315700CONTIXTEST0156", branches: [{ code: "CONTIXBRANCHSK", country: "SK" }] });
+    const chk144 = (await admin.json("/api/suppliers/dora/package?refDate=2026-12-31")).body;
+    expect(chk144.issues.filter((i: any) => i.severity === "error")).toEqual([]);
+    const z144 = unzipSync(new Uint8Array(await (await admin.req("/api/suppliers/dora/package.zip?refDate=2026-12-31")).arrayBuffer()));
+    const g = (n: string) => strFromU8(Object.entries(z144).find(([k]) => k.endsWith(`/reports/${n}`))![1]);
+    expect(g("b_01.03.csv")).toContain("CONTIXBRANCHSK,315700CONTIXTEST0156,Pobočka Bratislava,eba_GA:SK");
+    expect(g("b_04.01.csv")).toContain("SML-DORA-1,315700CONTIXTEST0156,eba_ZZ:x838,CONTIXBRANCHSK");
+    expect(g("b_02.01.csv")).toMatch(/SML-DORA-1,eba_CO:x1,,eba_CU:CZK,\d+/);
+    expect(g("b_99.01.csv")).toContain("Public information");
     // validace
     expect((await admin.json(`/api/suppliers/dora/contracts/${contractId}`, { method: "PUT", json: { ...full, overarchingContractId: contractId } })).status).toBe(400);
     expect((await admin.json(`/api/suppliers/dora/entities/${root.id}`, { method: "PUT", json: { country: "Czechia" } })).status).toBe(400);

@@ -6,6 +6,10 @@ import {
   DoraFunctionInput,
   DoraProvider,
   buildDoraPackage,
+  cnbRatesUrl,
+  cnbToBase,
+  parseCnbRates,
+  DoraPackageSettings,
   doraDefaultRefDate,
   validateDoraTables,
   type DoraXbrlIssue,
@@ -24,6 +28,7 @@ import { currentUser, requireModule, requirePerm } from "../../auth/middleware";
 import { assertScope, getCompanies, hasPermIn, inScope, invalidateCompanies, scopeOf } from "../../auth/scope";
 import { audit, type AppEnv } from "../../auth/service";
 import type { Db } from "../../db/client";
+import type { FetchLike } from "../discovery/connectors/wazuh";
 import { biaAssessments, companies, processes, supplierContractProcesses, supplierContracts, suppliers } from "../../db/schema";
 
 type Ctx = Context<AppEnv>;
@@ -101,7 +106,7 @@ export async function doraRegisterOf(db: Db, companyIds: string[], reporting: st
   });
 }
 
-export function doraRoutes(db: Db) {
+export function doraRoutes(db: Db, deps: { fetchImpl?: FetchLike } = {}) {
   const supplierOf = async (c: Ctx, id: string) => {
     const [r] = await db.select({ id: suppliers.id, companyId: suppliers.companyId, dora: suppliers.dora }).from(suppliers).where(eq(suppliers.id, id));
     assertScope(c, r?.companyId, "Dodavatel nenalezen");
@@ -121,6 +126,32 @@ export function doraRoutes(db: Db) {
         .sort((a, b) => Number(b.significant) - Number(a.significant) || a.name.localeCompare(b.name))
         .map(({ id, name, significant }) => ({ id, name, significant }));
       return c.json({ ...r, others, companies: all.filter((x) => scope.includes(x.id)).map((x) => ({ id: x.id, name: x.name, dora: x.dora ?? {} })) });
+    })
+    /** Nastavení balíčku u vykazujícího subjektu: kurzy a popisy stupnic (ADR-234); ostatní údaje subjektu zůstanou. */
+    .put("/settings", requirePerm("suppliers:write"), zValidator("json", DoraPackageSettings), async (c) => {
+      const r = await doraRegisterFor(db, c);
+      const id = r.reportingCompanyId;
+      if (!hasPermIn(c, "suppliers:write", id)) throw new HTTPException(403, { message: "Nemáte oprávnění v této společnosti" });
+      const cur = (await getCompanies(db)).find((x) => x.id === id)?.dora ?? {};
+      const v = c.req.valid("json");
+      const dora = { ...cur, ...v };
+      await db.update(companies).set({ dora, updatedAt: new Date() }).where(eq(companies.id, id));
+      invalidateCompanies();
+      await audit(db, { c, user: currentUser(c), action: "dora.settings_updated", entityType: "company", entityId: id, details: v });
+      return c.json({ ok: true });
+    })
+    /** Kurzy ČNB k datu přepočtené na základní měnu registru; nic se neukládá. */
+    .get("/fx/cnb", requirePerm("suppliers:read"), zValidator("query", z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) })), async (c) => {
+      const { date } = c.req.valid("query");
+      const r = await doraRegisterFor(db, c);
+      const res = await (deps.fetchImpl ?? (fetch as FetchLike))(cnbRatesUrl(date), { signal: AbortSignal.timeout(15_000) } as RequestInit).catch(() => null);
+      if (!res?.ok) throw new HTTPException(502, { message: "Kurzy ČNB se nepodařilo načíst – zadejte je ručně" });
+      try {
+        const p = parseCnbRates(await res.text());
+        return c.json({ date: p.date, base: r.fx.base, rates: cnbToBase(p.czk, r.fx.base) });
+      } catch (e) {
+        throw new HTTPException(502, { message: (e as Error).message });
+      }
     })
     .get("/package", requirePerm("suppliers:read"), zValidator("query", PackageQuery), async (c) => {
       const { pkg, issues, refDate, level, baseCurrency } = await doraPackageFor(db, c, c.req.valid("query"));

@@ -3079,4 +3079,11 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:DORA: registr informací vytvoří balíček xBRL-CSV pro podání do SDAT ČNB – s kontrolou povinných údajů, číselníků a vazeb mezi šablonami.": "DORA: the register of information builds an xBRL-CSV package for submission to the CNB SDAT – with checks of mandatory data, code lists and links between templates.",
   "lbl:SOC: nová záložka Pokrytí ATT&CK ukáže, které techniky útoků zachytila detekce, které hlídá hunt a kde jsou slepá místa.": "SOC: the new ATT&CK coverage tab shows which attack techniques detection caught, which a hunt watches and where the blind spots are.",
   "lbl:Zpráva pro vedení uvádí u incidentů medián doby do zjištění a do vyřešení.": "The management report shows the median time to detect and to resolve incidents.",
+  "lbl:Smlouva odkazuje na neexistující pobočku": "Contract refers to a non-existent branch",
+  "lbl:Chybí kurz pro přepočet do měny registru": "Exchange rate to the register currency missing",
+  "lbl:Kód pobočky se opakuje": "Branch code is repeated",
+  "lbl:Kurzy ČNB se nepodařilo načíst – zadejte je ručně": "CNB rates could not be loaded – enter them manually",
+  "lbl:Neočekávaný formát kurzovního lístku ČNB": "Unexpected format of the CNB rate sheet",
+  "lbl:Kurzovní lístek ČNB neobsahuje žádné kurzy": "The CNB rate sheet contains no rates",
+  "lbl:Registr DORA: pobočky, přepočet částek kurzem ČNB a vlastní popisy stupnic v balíčku pro ČNB.": "DORA register: branches, currency conversion with CNB rates and custom scale descriptions in the submission package.",
 };

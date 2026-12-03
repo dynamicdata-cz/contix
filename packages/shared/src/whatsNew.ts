@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.144.0",
+    items: [{ text: "Registr DORA: pobočky, přepočet částek kurzem ČNB a vlastní popisy stupnic v balíčku pro ČNB.", link: "/suppliers/dora" }],
+  },
+  {
     version: "1.143.0",
     items: [
       { text: "SOC: nová záložka Pokrytí ATT&CK ukáže, které techniky útoků zachytila detekce, které hlídá hunt a kde jsou slepá místa.", link: "/soc/coverage" },

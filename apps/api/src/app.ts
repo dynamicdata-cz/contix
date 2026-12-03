@@ -145,7 +145,7 @@ export const API_CSP = "default-src 'none'; style-src 'self' 'unsafe-inline'; im
 export const MAX_JSON_BYTES = 32 * 1024 * 1024;
 export const MAX_UPLOAD_BYTES = 160 * 1024 * 1024;
 
-export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams?: TeamsPoster; fetchImpl?: FetchLike; onBackground?: (p: Promise<unknown>) => void; esbirkaFetch?: (input: string, init?: RequestInit) => Promise<Response>; aresFetch?: AresFetch; intelFetch?: FetchLike; infoFetch?: FetchLike; pdfText?: (buf: Uint8Array) => Promise<string>; tls?: TlsDeps; netscan?: NetScanDeps; adAuth?: AdAuthenticator; toImage?: MapImageConverter; adWriter?: AdWriterFactory; mapFetch?: FetchLike; consultantFetch?: ConsultantFetch }) {
+export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams?: TeamsPoster; fetchImpl?: FetchLike; onBackground?: (p: Promise<unknown>) => void; esbirkaFetch?: (input: string, init?: RequestInit) => Promise<Response>; aresFetch?: AresFetch; intelFetch?: FetchLike; infoFetch?: FetchLike; pdfText?: (buf: Uint8Array) => Promise<string>; tls?: TlsDeps; netscan?: NetScanDeps; adAuth?: AdAuthenticator; toImage?: MapImageConverter; adWriter?: AdWriterFactory; mapFetch?: FetchLike; fxFetch?: FetchLike; consultantFetch?: ConsultantFetch }) {
   const { db, config } = deps;
   const origins = [...new Set([...config.CORS_ORIGINS, new URL(config.APP_URL).origin])];
 
@@ -214,7 +214,7 @@ export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams
     .route("/exercises", exerciseRoutes(db))
     .route("/documents", documentRoutes(db))
     .route("/pbc", auditRequestRoutes(db))
-    .route("/suppliers/dora", doraRoutes(db))
+    .route("/suppliers/dora", doraRoutes(db, { fetchImpl: deps.fxFetch ?? deps.fetchImpl }))
     .route("/suppliers/reports", supplierReportRoutes({ db, pdfText: deps.pdfText }))
     .route("/trust/questionnaires", trustQuestionnaireRoutes(db))
     .route("/trust/library", answerLibraryRoutes(db))

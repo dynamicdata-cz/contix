@@ -2,6 +2,16 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.144.0
+
+Registr DORA: pobočky, přepočet měn a vlastní popisy stupnic.
+
+- **Pobočky** (B_01.03): u subjektu se evidují pobočky (kód, název, země); u smlouvy se volí, zda služby využívá pobočka – B_04.01 pak uvádí „pobočka“ a kód pobočky. Smlouva s neexistující pobočkou je nález.
+- **Přepočet měn**: částky ve smlouvách, u poskytovatelů a celková aktiva v jiné měně se v balíčku přepočtou do měny vykazujícího subjektu. Kurzy se zadávají v dialogu balíčku ručně nebo tlačítkem **Načíst kurzy ČNB** (denní kurzovní lístek k referenčnímu datu, přepočet přes Kč); ukládá se i datum a zdroj kurzu. Chybějící kurz je nález a balíček se nevydá.
+- **Popisy stupnic (B_99.01)**: vlastní texty podle metodiky subjektu; prázdné pole = výchozí text.
+- API `PUT /api/suppliers/dora/settings`, `GET /api/suppliers/dora/fx/cnb?date=`; řádek smlouvy v registru má `companyId` a `branchCode`, registr `fx`.
+- E2E: delší čekání na dokončení synchronizace LDAP v testu Identity (v CI občas nestihla 5 s).
+
 ## 1.143.0
 
 Pokrytí MITRE ATT&CK v SOC a doba do zjištění incidentů.

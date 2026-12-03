@@ -266,3 +266,37 @@ export function buildDoraPackage(tables: Record<string, string[][]>, o: DoraPack
   for (const code of DORA_XBRL_CODES) files[`${name}/reports/${code}.csv`] = doraXbrlCsv(tables[code] ?? [doraXbrlColumns(code)]);
   return { name, files };
 }
+
+/* ---------------- kurzy ČNB pro přepočet částek (ADR-234) ---------------- */
+
+/** Kurzovní lístek ČNB (denní kurzy devizového trhu, textový formát) pro datum rrrr-mm-dd; ČNB vrátí poslední vyhlášený k tomu dni. */
+export function cnbRatesUrl(date: string): string {
+  const [y, m, d] = date.split("-");
+  return `https://www.cnb.cz/cs/financni-trhy/devizovy-trh/kurzy-devizoveho-trhu/kurzy-devizoveho-trhu/denni_kurz.txt?date=${d}.${m}.${y}`;
+}
+
+/**
+ * Rozbor lístku: 1. řádek „DD.MM.RRRR #pořadí“, 2. řádek hlavička „země|měna|množství|kód|kurz“, dále řádky s desetinnou
+ * čárkou. Vrací datum lístku a počet Kč za 1 jednotku měny (CZK = 1). Neplatný formát → chyba.
+ */
+export function parseCnbRates(text: string): { date: string; czk: Record<string, number> } {
+  const lines = text.replace(/^﻿/, "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const m = /^(\d{2})\.(\d{2})\.(\d{4})\b/.exec(lines[0] ?? "");
+  if (!m || !/\|kód\|kurz$/i.test(lines[1] ?? "")) throw new Error("Neočekávaný formát kurzovního lístku ČNB");
+  const czk: Record<string, number> = { CZK: 1 };
+  for (const l of lines.slice(2)) {
+    const [, , qty, code, rate] = l.split("|");
+    const q = Number(qty);
+    const r = Number((rate ?? "").replace(",", "."));
+    if (code && /^[A-Z]{3}$/.test(code) && q > 0 && r > 0) czk[code] = r / q;
+  }
+  if (Object.keys(czk).length < 2) throw new Error("Kurzovní lístek ČNB neobsahuje žádné kurzy");
+  return { date: `${m[3]}-${m[2]}-${m[1]}`, czk };
+}
+
+/** Kurzy vůči základní měně: hodnota 1 jednotky měny v základní měně (zaokrouhleno na 6 platných míst). */
+export function cnbToBase(czk: Record<string, number>, base: string): Record<string, number> {
+  const b = czk[base.toUpperCase()];
+  if (!b) throw new Error(`ČNB nevyhlašuje kurz měny ${base}`);
+  return Object.fromEntries(Object.entries(czk).filter(([c]) => c !== base.toUpperCase()).map(([c, v]) => [c, Number((v / b).toPrecision(6))]));
+}

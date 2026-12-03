@@ -309,7 +309,8 @@ test("identity a přístupy: připojení AD, synchronizace, výjimka (testovací
     await dlg.getByRole("button", { name: "Uložit" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.getByRole("button", { name: "Synchronizovat" }).click();
-    await expect(page.getByText(/Načteno 2 účtů/)).toBeVisible();
+    // synchronizace běží na pozadí – v CI pod zátěží trvá déle než výchozích 5 s (v1.144)
+    await expect(page.getByText(/Načteno 2 účtů/)).toBeVisible({ timeout: 30_000 });
 
     await page.getByRole("button", { name: "Přehled" }).click();
     await expect(page.getByText("Kritické nálezy")).toBeVisible();
@@ -1351,6 +1352,8 @@ test("DORA registr informací: poskytovatel IKT, údaje smlouvy, kontrola úplno
   await expect(check).toContainText("brání vydání balíčku");
   await expect(check).toContainText("Povinný údaj chybí");
   await expect(pkg.getByRole("button", { name: "Stáhnout balíček" })).toBeDisabled();
+  await pkg.getByText(/Popisy stupnic \(B_99\.01\)/).click();
+  await expect(pkg.getByLabel("Citlivost dat: nízká")).toBeVisible();
   await pkg.getByRole("button", { name: "Zrušit" }).click();
   expect(errors, errors.join("\n")).toEqual([]);
 });

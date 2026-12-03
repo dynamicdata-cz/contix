@@ -1,4 +1,7 @@
 import {
+  parseCnbRates,
+  cnbToBase,
+  cnbRatesUrl,
   attackCoverage,
   incidentTimes,
   buildDoraRegister,
@@ -4561,7 +4564,7 @@ describe("DORA – balíček xBRL-CSV registru informací (v1.142, ADR-232)", ()
 
   test("kontrola: povinná pole, číselník, vazby mezi šablonami, podmínky EBA, měna", () => {
     const r = buildDoraRegister(input({ entity: { competentAuthority: null, currency: "CZK" }, provider: { parentName: null, parentCodeType: "XYZ" }, activity: "Platební služby (PSD2)" }));
-    expect(r.findings.map((f) => f.kind).sort()).toEqual(["entity_type", "function_activity", "provider_parent"]);
+    expect(r.findings.map((f) => f.kind).sort()).toEqual(["entity_type", "function_activity", "fx_rate", "provider_parent"]);
     const issues = validateDoraTables(r.templates, { baseCurrency: "EUR" });
     const keys = issues.map((i) => `${i.table}:${i.column}:${i.rule}`);
     expect(keys).toEqual(expect.arrayContaining(["B_01.01:c0050:required", "B_06.01:c0020:required", "B_05.01:c0050:required", "B_05.01:c0120:required", "B_01.02:c0100:currency"]));
@@ -4594,6 +4597,31 @@ describe("DORA – balíček xBRL-CSV registru informací (v1.142, ADR-232)", ()
     expect(fi[0]).toBe("templateID,reported");
     expect(fi.slice(1)).toEqual(DORA_XBRL_CODES.map((c) => `${c.toUpperCase()},true`));
     expect(files[`${name}/reports/b_01.03.csv`]).toBe(doraXbrlColumns("b_01.03").join(",") + "\r\n");
+  });
+
+  test("pobočky, přepočet měn a vlastní popisy stupnic (v1.144, ADR-234)", () => {
+    const branches = [{ code: "CONTIXBRANCHSK000001", name: "Pobočka Bratislava", country: "SK" }];
+    const t = buildDoraRegister(input({ entity: { branches, fxRates: { USD: 0.9 }, scaleTexts: { c0040: "Public data" } }, contract: { branchCode: "CONTIXBRANCHSK000001", currency: "USD" }, provider: { annualCost: 1000, currency: "CZK" } }));
+    expect(t.templates["b_01.03"]!.slice(1)).toEqual([["CONTIXBRANCHSK000001", LEI_FE, "Pobočka Bratislava", "eba_GA:SK"]]);
+    expect(t.templates["b_04.01"]![1]).toEqual(["SML-1", LEI_FE, "eba_ZZ:x838", "CONTIXBRANCHSK000001"]);
+    expect(t.templates["b_02.01"]![1]!.slice(3)).toEqual(["eba_CU:EUR", "108000"]);
+    expect(t.templates["b_99.01"]![1]![3]).toBe("Public data");
+    expect(t.fx).toEqual({ base: "EUR", date: null, source: null, used: [{ currency: "USD", rate: 0.9 }], missing: ["CZK"] });
+    expect(t.findings.map((f) => f.kind)).toEqual(["fx_rate"]);
+    expect(validateDoraTables(t.templates, { baseCurrency: "EUR" }).map((i) => `${i.table}:${i.column}:${i.rule}`)).toEqual(["B_05.01:c0090:currency"]);
+    // neexistující pobočka → nález, vazba na B_01.03 se v taxonomii nekontroluje
+    expect(buildDoraRegister(input({ contract: { branchCode: "NENI" } })).findings.map((f) => f.kind)).toEqual(["contract_branch"]);
+  });
+
+  test("kurzovní lístek ČNB: rozbor, přepočet na základní měnu, chybný formát", () => {
+    expect(cnbRatesUrl("2026-12-31")).toBe("https://www.cnb.cz/cs/financni-trhy/devizovy-trh/kurzy-devizoveho-trhu/kurzy-devizoveho-trhu/denni_kurz.txt?date=31.12.2026");
+    const txt = "31.12.2026 #251\nzemě|měna|množství|kód|kurz\nEMU|euro|1|EUR|25,000\nJaponsko|jen|100|JPY|16,000\nUSA|dolar|1|USD|20,000\n";
+    const p = parseCnbRates(txt);
+    expect(p).toEqual({ date: "2026-12-31", czk: { CZK: 1, EUR: 25, JPY: 0.16, USD: 20 } });
+    expect(cnbToBase(p.czk, "EUR")).toEqual({ CZK: 0.04, JPY: 0.0064, USD: 0.8 });
+    expect(cnbToBase(p.czk, "CZK")).toEqual({ EUR: 25, JPY: 0.16, USD: 20 });
+    expect(() => parseCnbRates("<html>chyba</html>")).toThrow("formát");
+    expect(() => cnbToBase(p.czk, "XYZ")).toThrow("XYZ");
   });
 
   test("pomocné převody: druh kódu, licencovaná činnost, referenční datum", () => {

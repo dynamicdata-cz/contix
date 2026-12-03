@@ -49,8 +49,9 @@ Ověřeno ze zdrojů EBA (uloženy v `Legislativa/DORA`):
 - B_05.01.0110/0120 jsou podle pravidel EBA povinné vždy; poskytovatel mimo skupinu uvádí vlastní kód (ITS u 0120).
 - B_04.01.0040 (pobočka) a B_05.02.0060/0070 (příjemce u pořadí 1) jsou klíčové sloupce, ITS je ale u nepobočky
   a u pořadí 1 nechává prázdné – CONTIX je nechává prázdné.
-- Popisy stupnic v B_99.01 jsou výchozí texty CONTIX (anglicky); vlastní úpravu zatím nepodporuje.
-- Měny se nepřepočítávají: částky v jiné měně než základní měna balíčku jsou chyba.
+- Popisy stupnic v B_99.01 jsou výchozí texty CONTIX (anglicky); od v1.144 je lze přepsat (ADR-234).
+- Měny: od v1.144 přepočet kurzy z nastavení balíčku (ADR-234); bez kurzu je částka v jiné měně chyba.
+- Pobočky (B_01.03, B_04.01): od v1.144 (ADR-234).
 
 ## Neověřeno
 

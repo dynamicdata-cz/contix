@@ -1,11 +1,11 @@
 /** DORA – registr informací (ADR-069): smluvní ujednání s poskytovateli IKT, funkce, subjekty, koncentrace, balíček xBRL-CSV pro podání (ADR-232). */
 import { ProcessGuide } from "@/components/processGuide";
 import { IdMultiSelect } from "@/components/pickers";
-import { Badge, Button, Card, CardHeader, Checkbox, EmptyState, ErrorBox, Field, Input, Modal, PageHeader, Select, type Tone, Kpi as UiKpi } from "@/components/ui";
+import { Badge, Button, Card, CardHeader, Checkbox, EmptyState, ErrorBox, Field, Input, Modal, PageHeader, Select, Textarea, type Tone, Kpi as UiKpi } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
+import { cn, fmtDay } from "@/lib/utils";
 import {
   DORA_ALTERNATIVES,
   DORA_ARRANGEMENT_TYPES,
@@ -33,6 +33,9 @@ import {
   type DoraRegisterDto,
   type DoraSeverity,
   type DoraXbrlIssue,
+  type DoraBranch,
+  DORA_B9901_TEXTS,
+  DORA_SCALE_COLUMNS,
 } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -102,7 +105,7 @@ export function DoraPage() {
           {tab === "concentration" && <Concentration d={d} />}
         </>
       )}
-      {pkg && <PackageModal onClose={() => setPkg(false)} />}
+      {pkg && d && <PackageModal d={d} canEdit={can("suppliers:write")} onClose={() => setPkg(false)} />}
       {edit?.kind === "contract" && <ContractModal id={edit.id} title={edit.title} d={d!} onClose={() => setEdit(null)} />}
       {edit?.kind === "provider" && <ProviderModal id={edit.id} name={edit.name} onClose={() => setEdit(null)} />}
       {edit?.kind === "entity" && <EntityModal id={edit.id} name={edit.name} current={d?.companies.find((c) => c.id === edit.id)?.dora ?? {}} onClose={() => setEdit(null)} />}
@@ -388,6 +391,8 @@ function ContractModal({ id, title, d, onClose }: { id: string; title: string; d
   const [f, setF] = useState<DoraContractInput | null>(null);
   const v: DoraContractInput = f ?? cur.data ?? { processIds: [], serviceTypes: [], chain: [] };
   const set = (p: Partial<DoraContractInput>) => setF({ ...v, ...p });
+  const entityId = d.contracts.find((c) => c.contractId === id)?.companyId;
+  const branches = d.companies.find((c) => c.id === entityId)?.dora.branches ?? [];
   const save = useMutation({
     mutationFn: () => api.suppliers.saveDoraContract(id, v),
     onSuccess: () => {
@@ -418,6 +423,18 @@ function ContractModal({ id, title, d, onClose }: { id: string; title: string; d
     >
       <p className="text-sm font-medium">{title}</p>
       <div className="grid gap-4 sm:grid-cols-3">
+        {branches.length > 0 && (
+          <Field label={t("dora.f.branch")}>
+            <Select value={v.branchCode ?? ""} onChange={(e) => set({ branchCode: e.target.value || null })} aria-label={t("dora.f.branch")}>
+              <option value="">{t("dora.notBranch")}</option>
+              {branches.map((b) => (
+                <option key={b.code} value={b.code}>
+                  {b.code} – {b.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
         <EnumSelect label={t("dora.f.arrangement")} value={v.arrangementType ?? "standalone"} options={DORA_ARRANGEMENT_TYPES} labels={DORA_LABELS.arrangement} onChange={(x) => set({ arrangementType: x ?? "standalone" })} />
         <Field label={t("dora.f.overarching")}>
           <Select value={v.overarchingContractId ?? ""} onChange={(e) => set({ overarchingContractId: e.target.value || null })} aria-label={t("dora.f.overarching")}>
@@ -703,6 +720,32 @@ function EntityModal({ id, name, current, onClose }: { id: string; name: string;
           <Input value={v.currency ?? "EUR"} maxLength={3} onChange={(e) => set({ currency: e.target.value.toUpperCase() })} />
         </Field>
       </div>
+      <div className="space-y-2" data-testid="dora-branches">
+        <p className="text-sm font-medium">{t("dora.branches")}</p>
+        <p className="text-xs text-slate-500">{t("dora.branchesHint")}</p>
+        {(v.branches ?? []).map((b, i) => {
+          const setB = (p: Partial<DoraBranch>) => set({ branches: (v.branches ?? []).map((x, j) => (j === i ? { ...x, ...p } : x)) });
+          return (
+            <div key={i} className="grid items-end gap-2 sm:grid-cols-[10rem_1fr_4rem_auto]">
+              <Field label={t("dora.f.branchCode")}>
+                <Input value={b.code} onChange={(e) => setB({ code: e.target.value })} />
+              </Field>
+              <Field label={t("dora.f.branchName")}>
+                <Input value={b.name} onChange={(e) => setB({ name: e.target.value })} />
+              </Field>
+              <Field label={t("dora.f.country")}>
+                <Input value={b.country} maxLength={2} placeholder="SK" onChange={(e) => setB({ country: e.target.value.toUpperCase() })} />
+              </Field>
+              <Button variant="ghost" aria-label={t("dora.removeBranch")} onClick={() => set({ branches: (v.branches ?? []).filter((_, j) => j !== i) })}>
+                <Trash2 size={15} />
+              </Button>
+            </div>
+          );
+        })}
+        <Button variant="secondary" onClick={() => set({ branches: [...(v.branches ?? []), { code: "", name: "", country: "" }] })}>
+          <Plus size={15} /> {t("dora.addBranch")}
+        </Button>
+      </div>
       <ErrorBox error={save.error} />
     </Modal>
   );
@@ -767,7 +810,7 @@ const RULE_KEYS = {
 } as const satisfies Record<DoraXbrlIssue["rule"], string>;
 
 /** Balíček xBRL-CSV pro podání (ČNB SDAT): referenční datum, úroveň, kontrola před exportem, stažení. */
-function PackageModal({ onClose }: { onClose: () => void }) {
+function PackageModal({ d, canEdit, onClose }: { d: DoraRegisterDto; canEdit: boolean; onClose: () => void }) {
   const t = useT();
   const [refDate, setRefDate] = useState(doraDefaultRefDate());
   const [level, setLevel] = useState<"IND" | "CON">("IND");
@@ -812,6 +855,8 @@ function PackageModal({ onClose }: { onClose: () => void }) {
           </Select>
         </Field>
       </div>
+      <FxSettings d={d} refDate={refDate} canEdit={canEdit} />
+      <ScaleTexts d={d} canEdit={canEdit} />
       <ErrorBox error={q.error} />
       {q.data && (
         <div data-testid="dora-package-check" className="space-y-2 text-sm">
@@ -840,5 +885,101 @@ function PackageModal({ onClose }: { onClose: () => void }) {
         </div>
       )}
     </Modal>
+  );
+}
+
+/** Kurzy pro přepočet částek do měny registru (ADR-234): ručně nebo z kurzovního lístku ČNB. */
+function FxSettings({ d, refDate, canEdit }: { d: DoraRegisterDto; refDate: string; canEdit: boolean }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const stored = d.companies.find((c) => c.id === d.reportingCompanyId)?.dora ?? {};
+  const [rates, setRates] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(stored.fxRates ?? {}).map(([k, v]) => [k, String(v)])));
+  const [date, setDate] = useState(stored.fxDate ?? "");
+  const [source, setSource] = useState<"manual" | "cnb">(stored.fxSource ?? "manual");
+  const currencies = [...new Set([...d.fx.missing, ...d.fx.used.map((u) => u.currency), ...Object.keys(stored.fxRates ?? {})])].sort();
+  const cnb = useMutation({
+    mutationFn: () => api.suppliers.doraCnbRates(refDate),
+    onSuccess: (r) => {
+      setRates({ ...rates, ...Object.fromEntries(currencies.filter((c) => r.rates[c]).map((c) => [c, String(r.rates[c])])) });
+      setDate(r.date);
+      setSource("cnb");
+    },
+  });
+  const save = useMutation({
+    mutationFn: () =>
+      api.suppliers.saveDoraSettings({
+        fxRates: Object.fromEntries(Object.entries(rates).filter(([, v]) => Number(v.replace(",", ".")) > 0).map(([k, v]) => [k, Number(v.replace(",", "."))])),
+        fxDate: date || null,
+        fxSource: source,
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["suppliers", "dora"] }),
+  });
+  if (!currencies.length) return <p className="text-xs text-slate-500">{t("dora.fx.none", { base: d.fx.base })}</p>;
+  return (
+    <div className="space-y-2 rounded border border-slate-200 p-3" data-testid="dora-fx">
+      <p className="text-sm font-medium">{t("dora.fx.title", { base: d.fx.base })}</p>
+      <p className="text-xs text-slate-500">{t("dora.fx.hint", { base: d.fx.base })}</p>
+      <div className="grid gap-2 sm:grid-cols-4">
+        {currencies.map((c) => (
+          <Field key={c} label={t("dora.fx.rate", { c, base: d.fx.base })}>
+            <Input
+              inputMode="decimal"
+              value={rates[c] ?? ""}
+              disabled={!canEdit}
+              onChange={(e) => {
+                setRates({ ...rates, [c]: e.target.value });
+                setSource("manual");
+              }}
+            />
+          </Field>
+        ))}
+        <Field label={t("dora.fx.date")}>
+          <Input type="date" value={date} disabled={!canEdit} onChange={(e) => setDate(e.target.value)} />
+        </Field>
+      </div>
+      {canEdit && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" disabled={cnb.isPending} onClick={() => cnb.mutate()}>
+            {t("dora.fx.cnb", { d: fmtDay(refDate) })}
+          </Button>
+          <Button disabled={save.isPending} onClick={() => save.mutate()}>
+            {t("dora.fx.save")}
+          </Button>
+          {source === "cnb" && date && <span className="text-xs text-slate-500">{t("dora.fx.cnbDate", { d: fmtDay(date) })}</span>}
+        </div>
+      )}
+      <ErrorBox error={cnb.error ?? save.error} />
+    </div>
+  );
+}
+
+/** Popisy stupnic registru (B_99.01) – vlastní metodika subjektu; prázdné pole = výchozí text CONTIX. */
+function ScaleTexts({ d, canEdit }: { d: DoraRegisterDto; canEdit: boolean }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const stored = d.companies.find((c) => c.id === d.reportingCompanyId)?.dora.scaleTexts ?? {};
+  const [v, setV] = useState<Record<string, string>>({ ...stored });
+  const save = useMutation({
+    mutationFn: () => api.suppliers.saveDoraSettings({ scaleTexts: Object.fromEntries(Object.entries(v).filter(([, x]) => x.trim())) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["suppliers", "dora"] }),
+  });
+  return (
+    <details className="rounded border border-slate-200 p-3" data-testid="dora-scales">
+      <summary className="cursor-pointer text-sm font-medium">{t("dora.scales.title", { n: Object.keys(stored).length })}</summary>
+      <p className="mt-2 text-xs text-slate-500">{t("dora.scales.hint")}</p>
+      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+        {DORA_SCALE_COLUMNS.map((c) => (
+          <Field key={c} label={t(`dora.scales.${c}`)}>
+            <Textarea rows={2} value={v[c] ?? ""} placeholder={DORA_B9901_TEXTS[c]} disabled={!canEdit} onChange={(e) => setV({ ...v, [c]: e.target.value })} />
+          </Field>
+        ))}
+      </div>
+      {canEdit && (
+        <Button className="mt-2" disabled={save.isPending} onClick={() => save.mutate()}>
+          {t("dora.scales.save")}
+        </Button>
+      )}
+      <ErrorBox error={save.error} />
+    </details>
   );
 }
