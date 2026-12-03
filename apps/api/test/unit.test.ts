@@ -1,4 +1,6 @@
 import {
+  attackCoverage,
+  incidentTimes,
   buildDoraRegister,
   buildDoraPackage,
   validateDoraTables,
@@ -4599,5 +4601,49 @@ describe("DORA – balíček xBRL-CSV registru informací (v1.142, ADR-232)", ()
     expect([null, "", "support functions", "x28", "eba_TA:x252", "Providing IT services", "Platební služby"].map(doraActivityCode)).toEqual(["eba_TA:x276", "eba_TA:x276", "eba_TA:x276", "eba_TA:x28", "eba_TA:x252", "eba_TA:x252", null]);
     expect(doraDefaultRefDate(new Date("2026-12-02T10:00:00Z"))).toBe("2026-12-31");
     expect(doraDefaultRefDate(new Date("2027-03-01T10:00:00Z"))).toBe("2026-12-31");
+  });
+});
+
+describe("SOC – pokrytí ATT&CK a doby u incidentů (v1.143, ADR-233)", () => {
+  test("pokrytí: dílčí technika → nadřazená, stav podle detekce, huntu a playbooku, techniky mimo matici", () => {
+    const at = new Date("2026-11-30T10:00:00Z");
+    const d = attackCoverage(
+      {
+        alerts: [
+          { mitreIds: ["T1059.001", "T1059"], status: "accepted", verdict: null, lastSeen: at },
+          { mitreIds: ["T1059.003"], status: "dismissed", verdict: "false_positive", lastSeen: new Date("2026-11-01T00:00:00Z") },
+          { mitreIds: ["T9999"], status: "new", verdict: null, lastSeen: at },
+          { mitreIds: [], status: "new", verdict: null, lastSeen: at },
+        ],
+        hunts: [
+          { id: "h1", name: "Brute force", enabled: true, mitreIds: ["T1110"] },
+          { id: "h2", name: "Vypnutý", enabled: false, mitreIds: ["T1003.001"] },
+        ],
+        playbooks: [{ key: "ransomware", name: "Ransomware", techniques: ["T1486"] }],
+      },
+      30,
+    );
+    const cell = (id: string) => d.tactics.flatMap((x) => x.techniques).find((c) => c.id === id)!;
+    expect(cell("T1059")).toMatchObject({ state: "detected", alerts: 2, attacks: 1, lastSeen: at.toISOString() });
+    expect(cell("T1110")).toMatchObject({ state: "hunted", hunts: [{ id: "h1", name: "Brute force" }] });
+    expect(cell("T1003").state).toBe("gap");
+    expect(cell("T1486")).toMatchObject({ state: "response", playbooks: [{ key: "ransomware", name: "Ransomware" }] });
+    expect(d.other).toEqual([{ id: "T9999", alerts: 1 }]);
+    expect(d.unmapped).toBe(1);
+    expect(d.summary).toMatchObject({ detected: 1, hunted: 1, response: 1 });
+    expect(d.summary.gaps).toBe(d.summary.techniques - 2);
+    expect(d.tactics.find((x) => x.id === "TA0002")!.covered).toBeGreaterThanOrEqual(1);
+  });
+
+  test("doby: medián vznik → zjištění a zjištění → vyřešení, chybné a neznámé údaje se vynechají", () => {
+    expect(
+      incidentTimes([
+        { occurredAt: "2026-01-01T00:00:00Z", detectedAt: "2026-01-01T02:00:00Z", resolvedAt: "2026-01-02T02:00:00Z" },
+        { occurredAt: "2026-01-01T00:00:00Z", detectedAt: "2026-01-01T06:00:00Z", resolvedAt: null },
+        { occurredAt: "2026-01-03T00:00:00Z", detectedAt: "2026-01-01T00:00:00Z", resolvedAt: "2026-01-01T05:30:00Z" },
+        { occurredAt: null, detectedAt: "2026-01-01T00:00:00Z", resolvedAt: "2026-01-01T01:00:00Z" },
+      ]),
+    ).toEqual({ mttdHours: 4, mttdN: 2, mttrHours: 5.5, mttrN: 3 });
+    expect(incidentTimes([])).toEqual({ mttdHours: null, mttdN: 0, mttrHours: null, mttrN: 0 });
   });
 });

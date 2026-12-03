@@ -1,4 +1,4 @@
-import { profileOf, buildIncidentReport, LessonTasksInput,
+import { profileOf, buildIncidentReport, LessonTasksInput, incidentTimes,
   IncidentInput,
   IncidentPatch,
   IncidentReportInput,
@@ -173,6 +173,7 @@ export async function incidentSummary(db: Db, from?: string | null, to?: string 
     reportable: inc.filter((x) => x.reportable).length,
     overdueReports: inc.reduce((n, x) => n + x.overdueReports, 0),
     personalData: inc.filter((x) => x.personalDataBreach).length,
+    ...incidentTimes(inc.map((x) => ({ occurredAt: x._row.occurredAt, detectedAt: x._row.detectedAt, resolvedAt: x._row.resolvedAt }))),
     byCategory,
     list: inc.map((x) => ({
       code: x.code,

@@ -17,7 +17,7 @@ import {
   PageHeader,
 } from "@/components/ui";
 import { api } from "@/lib/api";
-import { fmtDay } from "@/lib/utils";
+import { fmtDay, formatLocale } from "@/lib/utils";
 import { managementHealthScore, type OpsLevel, type TrendMetric } from "@contix/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -176,7 +176,7 @@ export function ManagementPage() {
                   title={t("isms.incidentyVObdobi")}
                   subtitle={
                     r.incidents
-                      ? t("isms.incidentuVyznamnychUdalosti", { incidents: r.incidents.incidents, significant: r.incidents.significant, events: r.incidents.events })
+                      ? `${t("isms.incidentuVyznamnychUdalosti", { incidents: r.incidents.incidents, significant: r.incidents.significant, events: r.incidents.events })}${r.incidents.mttdHours != null || r.incidents.mttrHours != null ? ` · ${t("isms.incidentTimes", { mttd: r.incidents.mttdHours == null ? "—" : `${r.incidents.mttdHours.toLocaleString(formatLocale())} h`, mttr: r.incidents.mttrHours == null ? "—" : `${r.incidents.mttrHours.toLocaleString(formatLocale())} h` })}` : ""}`
                       : t("isms.modulJeVypnuty")
                   }
                 />

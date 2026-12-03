@@ -504,3 +504,41 @@ export const LessonTasksInput = z.object({
   dueDate: z.string().date().nullable().optional(),
 });
 export type LessonTasksInput = z.input<typeof LessonTasksInput>;
+
+/* ---------- Doba do zjištění a vyřešení (v1.143, ADR-233) ---------- */
+
+export interface IncidentTimes {
+  /** Medián doby od vzniku (occurredAt) do zjištění (h); jen incidenty se známým vznikem. */
+  mttdHours: number | null;
+  mttdN: number;
+  /** Medián doby od zjištění do vyřešení (h); jen vyřešené incidenty. */
+  mttrHours: number | null;
+  mttrN: number;
+}
+
+const medianOf = (xs: number[]) => {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  const v = s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
+  return Math.round(v * 10) / 10;
+};
+
+/** Doby u incidentů (ne událostí): vznik → zjištění, zjištění → vyřešení. Záporné rozdíly (chybné údaje) se vynechají. */
+export function incidentTimes(list: { occurredAt: string | Date | null; detectedAt: string | Date; resolvedAt: string | Date | null }[]): IncidentTimes {
+  const ms = (v: string | Date) => (v instanceof Date ? v.getTime() : Date.parse(v));
+  const detect: number[] = [];
+  const resolve: number[] = [];
+  for (const i of list) {
+    const d = ms(i.detectedAt);
+    if (i.occurredAt) {
+      const h = (d - ms(i.occurredAt)) / 3600_000;
+      if (h >= 0) detect.push(h);
+    }
+    if (i.resolvedAt) {
+      const h = (ms(i.resolvedAt) - d) / 3600_000;
+      if (h >= 0) resolve.push(h);
+    }
+  }
+  return { mttdHours: medianOf(detect), mttdN: detect.length, mttrHours: medianOf(resolve), mttrN: resolve.length };
+}

@@ -27,7 +27,7 @@ export interface ManagementReport {
   compliance: { framework: string; name: string; score: number; applicable: number; compliant: number; partial: number; nonCompliant: number; notAssessed: number }[];
   risks: { total: number; byLevel: Record<string, number>; unacceptable: number; untreated: number } | null;
   plan: { open: number; done: number; overdue: number } | null;
-  incidents: { events: number; incidents: number; significant: number; overdueReports: number; personalData: number; list: { code: string | null; title: string; category: string; detectedAt: string; significant: boolean }[] } | null;
+  incidents: { events: number; incidents: number; significant: number; overdueReports: number; personalData: number; mttdHours: number | null; mttdN: number; mttrHours: number | null; mttrN: number; list: { code: string | null; title: string; category: string; detectedAt: string; significant: boolean }[] } | null;
   audits: { done: number; openFindings: number; overdueFindings: number; openMajor: number } | null;
   /** Opravy zranitelností (v0.55, ADR-050): priority, katalog KEV, po termínu, podíl oprav v termínu za období. */
   vulnRemediation: { p1: number; p2: number; kevOpen: number; overdue: number; resolved: number; resolvedOnTimePct: number | null } | null;

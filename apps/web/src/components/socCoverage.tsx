@@ -1,0 +1,128 @@
+/** Pokrytí MITRE ATT&CK (v1.143, ADR-233): matice taktik a technik – zachyceno detekcí, hlídáno huntem, jen playbook, slepé místo. */
+import { Badge, Card, CardHeader, EmptyState, ErrorBox, Kpi, Select } from "@/components/ui";
+import { api } from "@/lib/api";
+import { useT } from "@/lib/i18n";
+import { cn, fmtDay } from "@/lib/utils";
+import type { AttackCoverageCell, AttackCoverageState } from "@contix/shared";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+
+const STATE_CLASS: Record<AttackCoverageState, string> = {
+  detected: "border-emerald-300 bg-emerald-50 text-emerald-900",
+  hunted: "border-sky-300 bg-sky-50 text-sky-900",
+  response: "border-amber-300 bg-amber-50 text-amber-900",
+  gap: "border-slate-200 bg-white text-slate-500",
+};
+const STATES: AttackCoverageState[] = ["detected", "hunted", "response", "gap"];
+
+export function CoverageTab() {
+  const t = useT();
+  const [days, setDays] = useState(90);
+  const [sel, setSel] = useState<AttackCoverageCell | null>(null);
+  const q = useQuery({ queryKey: ["soc", "coverage", days], queryFn: () => api.soc.coverage(days) });
+  const d = q.data;
+  return (
+    <div className="mb-6 space-y-6" data-testid="soc-coverage">
+      <div className="flex flex-wrap items-center gap-3">
+        <Select className="w-48" value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label={t("soc.cov.period")}>
+          {[30, 90, 180, 365].map((n) => (
+            <option key={n} value={n}>
+              {t("soc.perf.days", { n })}
+            </option>
+          ))}
+        </Select>
+        <span className="text-xs text-slate-500">{t("soc.cov.hint")}</span>
+      </div>
+      <ErrorBox error={q.error} />
+      {!d ? (
+        <EmptyState>{t("common.loading")}</EmptyState>
+      ) : (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Kpi label={t("soc.cov.detected")} value={`${d.summary.detected} / ${d.summary.techniques}`} note={t("soc.cov.detectedNote", { n: d.alerts })} tone={d.summary.detected ? "green" : "slate"} />
+            <Kpi label={t("soc.cov.hunted")} value={String(d.summary.hunted)} note={t("soc.cov.huntedNote")} />
+            <Kpi label={t("soc.cov.gaps")} value={String(d.summary.gaps)} note={t("soc.cov.gapsNote", { r: d.summary.response })} tone={d.summary.gaps ? "amber" : "green"} />
+            <Kpi label={t("soc.cov.unmapped")} value={String(d.unmapped)} note={t("soc.cov.unmappedNote")} tone={d.unmapped ? "amber" : "slate"} />
+          </div>
+          <div className="flex flex-wrap gap-3 text-xs">
+            {STATES.map((s) => (
+              <span key={s} className={cn("rounded border px-2 py-0.5", STATE_CLASS[s])}>
+                {t(`soc.cov.state.${s}`)}
+              </span>
+            ))}
+          </div>
+          <Card className="overflow-x-auto p-3">
+            <div className="flex min-w-max gap-2">
+              {d.tactics.map((ta) => (
+                <div key={ta.id} className="w-40 shrink-0">
+                  <div className="mb-1.5 border-b border-slate-200 pb-1">
+                    <div className="text-xs font-semibold leading-tight text-slate-800">{t.locale === "cs" ? ta.cs : ta.name}</div>
+                    <div className="text-[11px] text-slate-500">
+                      {ta.id} · {t("soc.cov.tacticCovered", { c: ta.covered, n: ta.total })}
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    {ta.techniques.map((c) => (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => setSel(c)}
+                        className={cn("block w-full rounded border px-1.5 py-1 text-left text-[11px] leading-tight hover:ring-2 hover:ring-slate-300", STATE_CLASS[c.state], sel?.id === c.id && "ring-2 ring-slate-500")}
+                        title={`${c.id} ${c.name}`}
+                      >
+                        <span className="font-mono">{c.id}</span> {c.name}
+                        {c.alerts > 0 && <span className="ml-1 font-semibold tabular-nums">({c.alerts})</span>}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+          {sel && (
+            <Card data-testid="soc-coverage-detail">
+              <CardHeader
+                title={`${sel.id} ${sel.name}`}
+                subtitle={t(`soc.cov.state.${sel.state}`)}
+                action={
+                  <a href={`https://attack.mitre.org/techniques/${sel.id}/`} target="_blank" rel="noreferrer" className="text-sm text-blue-700 hover:underline">
+                    attack.mitre.org
+                  </a>
+                }
+              />
+              <dl className="grid gap-3 px-5 pb-5 text-sm sm:grid-cols-3">
+                <div>
+                  <dt className="text-xs uppercase text-slate-500">{t("soc.cov.alerts")}</dt>
+                  <dd>
+                    {t("soc.cov.alertsDetail", { n: sel.alerts, a: sel.attacks })}
+                    {sel.lastSeen && <div className="text-xs text-slate-500">{t("soc.cov.lastSeen", { d: fmtDay(sel.lastSeen) })}</div>}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs uppercase text-slate-500">{t("soc.cov.huntsCol")}</dt>
+                  <dd>{sel.hunts.length ? sel.hunts.map((h) => <div key={h.id}>{h.name}</div>) : <span className="text-slate-400">—</span>}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs uppercase text-slate-500">{t("soc.cov.playbooksCol")}</dt>
+                  <dd>{sel.playbooks.length ? sel.playbooks.map((p) => <div key={p.key}>{p.name}</div>) : <span className="text-slate-400">—</span>}</dd>
+                </div>
+              </dl>
+            </Card>
+          )}
+          {d.other.length > 0 && (
+            <Card>
+              <CardHeader title={t("soc.cov.other")} subtitle={t("soc.cov.otherSub")} />
+              <div className="flex flex-wrap gap-2 px-5 pb-5">
+                {d.other.map((o) => (
+                  <Badge key={o.id} tone="slate">
+                    {o.id} ({o.alerts})
+                  </Badge>
+                ))}
+              </div>
+            </Card>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

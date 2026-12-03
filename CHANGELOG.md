@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.143.0
+
+Pokrytí MITRE ATT&CK v SOC a doba do zjištění incidentů.
+
+- SOC má novou záložku **Pokrytí ATT&CK** (`/soc/coverage`): matice 14 taktik a sledovaných technik za zvolené období (30–365 dní). Každá technika je **zachycená detekcí** (za období přišel alert s technikou, i dílčí – T1059.001 se počítá k T1059), **hlídaná huntem** (zapnutý hunt bez alertu), **jen s playbookem reakce**, nebo **slepé místo**. Souhrn ukazuje počet zachycených technik, slepých míst a alertů bez mapování na ATT&CK; techniky z alertů mimo matici jsou zvlášť. Detail techniky vypíše alerty (z toho útoky), hunty a playbooky.
+- **Zpráva pro vedení** (obrazovka i tisk) uvádí u incidentů medián **doby do zjištění** (vznik → zjištění, jen incidenty s vyplněným vznikem) a **doby do vyřešení** (zjištění → vyřešení).
+- API `GET /api/soc/coverage?days=`; souhrn incidentů má `mttdHours`, `mttdN`, `mttrHours`, `mttrN`.
+
 ## 1.142.0
 
 Registr informací DORA jako balíček xBRL-CSV pro podání do SDAT ČNB (taxonomie EBA 4.0, modul DORA 1.1.0).

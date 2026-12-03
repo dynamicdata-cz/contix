@@ -10,6 +10,7 @@ import { AiTriageBadge, ExposureBadge, IntelBadge, MitreBadges, SeverityBadge, S
 import { SourcesTab } from "@/components/socSources";
 import { ThreatIntelCard } from "@/components/socThreatIntel";
 import { IntegrationsCard } from "@/components/socEnrich";
+import { CoverageTab } from "@/components/socCoverage";
 import { PerformanceTab } from "@/components/socMetrics";
 import { IocTab } from "@/components/socIoc";
 import { HuntsTab } from "@/components/socHunts";
@@ -49,7 +50,7 @@ import { Fragment, useMemo, useState } from "react";
 import { GroupRow, GroupSelect, SavedViews, SortTh } from "@/components/listTools";
 
 type Status = "open" | "new" | "in_progress" | "accepted" | "dismissed" | "all";
-const TABS = ["queue", "cases", "hosts", "response", "playbooks", "hunts", "iocs", "performance", "suppressions", "rules", "sources"] as const;
+const TABS = ["queue", "cases", "hosts", "response", "playbooks", "hunts", "iocs", "performance", "coverage", "suppressions", "rules", "sources"] as const;
 type Tab = (typeof TABS)[number];
 const caseTone: Record<SocCaseStatus, Tone> = { open: "violet", in_progress: "blue", escalated: "red", closed: "slate" };
 const supTone: Record<SocSuppressionState, Tone> = { active: "green", expired: "slate", revoked: "slate" };
@@ -85,7 +86,7 @@ function SocMain() {
     setTab("queue");
     setPreset({ ...p, key: preset.key + 1 });
   };
-  const tabLabel: Record<Tab, string> = { queue: t("soc.tab.queue"), cases: t("soc.tab.cases"), suppressions: t("soc.tab.suppressions"), rules: t("soc.tab.rules"), sources: t("soc.tab.sources"), performance: t("soc.tab.performance"), iocs: t("soc.tab.iocs"), response: t("soc.tab.response"), hunts: t("soc.tab.hunts"), playbooks: t("soc.tab.playbooks"), hosts: t("soc.tab.hosts") };
+  const tabLabel: Record<Tab, string> = { queue: t("soc.tab.queue"), cases: t("soc.tab.cases"), suppressions: t("soc.tab.suppressions"), rules: t("soc.tab.rules"), sources: t("soc.tab.sources"), performance: t("soc.tab.performance"), coverage: t("soc.tab.coverage"), iocs: t("soc.tab.iocs"), response: t("soc.tab.response"), hunts: t("soc.tab.hunts"), playbooks: t("soc.tab.playbooks"), hosts: t("soc.tab.hosts") };
 
   return (
     <>
@@ -152,6 +153,7 @@ function SocMain() {
         </>
       )}
       {tab === "performance" && <PerformanceTab />}
+      {tab === "coverage" && <CoverageTab />}
       {tab === "iocs" && <IocTab />}
       {tab === "hunts" && <HuntsTab />}
       {tab === "playbooks" && <PlaybooksTab />}

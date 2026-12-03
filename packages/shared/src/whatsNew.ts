@@ -13,6 +13,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.143.0",
+    items: [
+      { text: "SOC: nová záložka Pokrytí ATT&CK ukáže, které techniky útoků zachytila detekce, které hlídá hunt a kde jsou slepá místa.", link: "/soc/coverage" },
+      { text: "Zpráva pro vedení uvádí u incidentů medián doby do zjištění a do vyřešení.", link: "/management" },
+    ],
+  },
+  {
     version: "1.142.0",
     items: [{ text: "DORA: registr informací vytvoří balíček xBRL-CSV pro podání do SDAT ČNB – s kontrolou povinných údajů, číselníků a vazeb mezi šablonami.", link: "/suppliers/dora" }],
   },

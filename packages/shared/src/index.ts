@@ -72,6 +72,7 @@ export * from "./supplierAssurance";
 export * from "./trust";
 export * from "./socSources";
 export * from "./socMetrics";
+export * from "./socCoverage";
 export * from "./socIoc";
 export * from "./socResponse";
 export * from "./incidentSoc";

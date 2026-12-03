@@ -712,6 +712,12 @@ test("SOC: ruční alert, převzetí, playbook, ATT&CK, eskalace na incident", a
   await page.goto("/soc");
   await page.getByRole("combobox", { name: "Stav" }).selectOption("accepted");
   await expect(page.getByRole("row", { name: /E2E hádání hesel na VPN/ })).toContainText("T1110");
+  // pokrytí MITRE ATT&CK (v1.143): technika z alertu je zachycená, detail ukáže alerty a playbook
+  await page.getByRole("tab", { name: "Pokrytí ATT&CK" }).click();
+  await expect(page).toHaveURL(/\/soc\/coverage/);
+  const cov = page.getByTestId("soc-coverage");
+  await cov.getByRole("button", { name: /T1110 Brute Force/ }).click();
+  await expect(cov.getByTestId("soc-coverage-detail")).toContainText("Zachyceno detekcí");
   expect(errors, errors.join("\n")).toEqual([]);
 });
 

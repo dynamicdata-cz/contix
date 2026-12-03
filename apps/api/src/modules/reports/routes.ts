@@ -406,6 +406,10 @@ export async function managementReport(
           significant: review.incidents.significant,
           overdueReports: review.incidents.overdueReports,
           personalData: review.incidents.personalData,
+          mttdHours: review.incidents.mttdHours,
+          mttdN: review.incidents.mttdN,
+          mttrHours: review.incidents.mttrHours,
+          mttrN: review.incidents.mttrN,
           list: review.incidents.list
             .slice(0, 15)
             .map((x) => ({
@@ -552,7 +556,11 @@ ${attention.length ? `<ul>${attention.map((x) => `<li><b>${esc(x.label)}: ${esc(
       .join("")}${(["critical", "high", "medium"] as const).map((sv) => row(`– ${t.lbl(FINDING_LABELS.severity[sv])}`, f.total.bySeverity[sv])).join("")}${row(t("srv.rep.total"), f.total, true)}</tbody></table>`;
   }
   if (r.incidents)
-    body += `<h2>${esc(t("srv.rep.h5"))}</h2><p>${esc(t("srv.rep.incidentsText", { incidents: r.incidents.incidents, significant: r.incidents.significant, events: r.incidents.events, overdue: r.incidents.overdueReports }))}</p>${
+    body += `<h2>${esc(t("srv.rep.h5"))}</h2><p>${esc(t("srv.rep.incidentsText", { incidents: r.incidents.incidents, significant: r.incidents.significant, events: r.incidents.events, overdue: r.incidents.overdueReports }))}${
+      r.incidents.mttdHours != null || r.incidents.mttrHours != null
+        ? ` ${esc(t("srv.rep.incidentTimes", { mttd: r.incidents.mttdHours == null ? "—" : `${r.incidents.mttdHours.toLocaleString(t.locale)} h`, nd: r.incidents.mttdN, mttr: r.incidents.mttrHours == null ? "—" : `${r.incidents.mttrHours.toLocaleString(t.locale)} h`, nr: r.incidents.mttrN }))}`
+        : ""
+    }</p>${
       r.incidents.list.length
         ? `<table><thead><tr><th>${esc(t("srv.rep.colIncident"))}</th><th>${esc(t("srv.rep.colCategory"))}</th><th>${esc(t("srv.rep.colDetected"))}</th><th>${esc(t("srv.rep.colSignificant"))}</th></tr></thead><tbody>${r.incidents.list
             .map(

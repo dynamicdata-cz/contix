@@ -7134,6 +7134,19 @@ describe.skipIf(!url)("API (integrace)", () => {
     const root = ((await admin.json("/api/companies")).body as any[]).find((x) => !x.parentId);
     const r = (await admin.json(`/api/reports/management?periodFrom=${y}-01-01&periodTo=${y}-12-31`, { headers: { "x-contix-company": root.id } })).body;
     expect(r.soc).toMatchObject({ mttrHours: expect.any(Number), aiCompared: expect.any(Number) });
+    // doba do zjištění a vyřešení incidentů (v1.143)
+    expect(r.incidents).toMatchObject({ mttdN: expect.any(Number), mttrN: expect.any(Number) });
+    expect(r.incidents).toHaveProperty("mttdHours");
+    // pokrytí MITRE ATT&CK (v1.143): techniky ze SOC alertů výše jsou zachycené
+    const cov = await admin.json("/api/soc/coverage?days=30");
+    expect(cov.status).toBe(200);
+    expect(cov.body.tactics.map((x: any) => x.id)).toHaveLength(14);
+    const cell = (id: string) => cov.body.tactics.flatMap((x: any) => x.techniques).find((c: any) => c.id === id);
+    expect(cell("T1059")).toMatchObject({ state: "detected" });
+    expect(cell("T1059").alerts).toBeGreaterThanOrEqual(1);
+    expect(cell("T1059").playbooks.length).toBeGreaterThanOrEqual(1);
+    expect(cov.body.summary.techniques).toBe(cov.body.summary.detected + cov.body.summary.hunted + cov.body.summary.gaps);
+    expect((await admin.json("/api/soc/coverage?days=3")).status).toBe(400);
   });
 
   test("SOC VIII: IOC – kandidáti z phishingu, evidence, zpětné hledání ve Wazuhu, export a feed k blokaci", async () => {
