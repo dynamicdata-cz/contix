@@ -3091,4 +3091,7 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Pokrytí ATT&CK: u techniky vidíte protiopatření MITRE a která vaše opatření je naplňují – nebo že žádné nemáte.": "ATT&CK coverage: a technique shows MITRE mitigations and which of your controls implement them – or that you have none.",
   "lbl:Přehlednější moduly: panel Jak postupovat je sbalený do jednoho řádku s dalším krokem, rizika mají nad tabulkou jednu lištu s přehledem (teplotní mapa se rozbalí kliknutím).": "Tidier modules: the How to proceed panel collapses to one line with the next step, and risks have a single overview bar above the table (click to expand the heat map).",
   "lbl:Opatření a aktiva mají podsekce (prohlášení o aplikovatelnosti, testy, zóny, certifikáty…) jako záložky pod nadpisem, stejně jako rizika.": "Controls and assets show their sub-sections (statement of applicability, tests, zones, certificates…) as tabs under the heading, just like risks.",
+  "lbl:Vazby bez úprav: v přehledu opatření, rizika a dodavatele přidáte požadavky, rizika, opatření, aktiva nebo procesy odkazem + Přidat.": "Links without editing: on the control, risk and supplier overview, add requirements, risks, controls, assets or processes with + Add.",
+  "lbl:SOC má záložky ve skupinách Provoz, Detekce a Výkonnost; pás taktik ATT&CK je na záložce Pokrytí ATT&CK.": "SOC tabs are grouped into Operations, Detection and Performance; the ATT&CK tactics strip moved to the ATT&CK coverage tab.",
+  "lbl:Riziko nebo opatření nenalezeno": "Risk or control not found",
 };

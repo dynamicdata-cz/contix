@@ -58,6 +58,8 @@ Přihlaste se firemním účtem (tlačítko SSO, pokud ho organizace používá)
 ## Vazby mezi záznamy
 Navázané záznamy (procesy, rizika, opatření, dodavatelé, aktiva) jsou v detailu klikací – vedou rovnou na jejich detail. Karta **Kde je záznam použit** u aktiva, procesu, rizika, opatření a dodavatele ukazuje opačný směr: které incidenty, změny, plány kontinuity, BIA, AI systémy, činnosti zpracování, audity a jejich zjištění, zprávy a dotazníky dodavatelů, akce plánu zvládání nebo produkty CRA na záznam odkazují. Vidíte jen záznamy, ke kterým máte oprávnění.
 
+Nejčastější vazby přidáte přímo z přehledu detailu bez přepnutí do úprav – odkazem **+ Přidat**: u opatření požadavky a rizika, u rizika opatření, u dodavatele aktiva, procesy a rizika. Vazbu rizika a opatření lze stejně tak odebrat (✕) z detailu rizika i opatření.
+
 ## Skupina společností
 Pokud CONTIX spravuje více společností, zvolíte v horní liště vlevo společnost, se kterou pracujete. Volba „celá skupina“ ukazuje souhrnné přehledy; nové záznamy se zakládají vždy do jedné konkrétní společnosti.
 
@@ -1130,7 +1132,7 @@ Tlačítko **Záznam o zvládání** vytvoří dokument podle § 14 odst. 1 vyhl
 Frontu lze filtrovat podle stavu, minimální závažnosti, **zdroje** (Wazuh, phishing, síťový sken…), **období** posledního výskytu, AI triáže, shody se zdroji hrozeb a přiřazení. Kliknutím na záhlaví sloupce řadíte podle závažnosti, názvu, stavu, analytika nebo lhůty; **seskupení** podle zdroje, závažnosti, hostitele / aktiva, pravidla, taktiky ATT&CK, analytika, stavu nebo dne ukáže, co se opakuje. Kombinace filtrů, řazení a seskupení uložíte jako **pohled** – vlastní nebo sdílený pro tým SOC.
 
 ## Fronta alertů
-Alerty z Wazuhu (nad nastaveným prahem úrovně, seskupené podle pravidla a hostitele) a **ruční alerty** (hlášení z jiného nástroje, telefonu, e-mailu) tvoří jednu frontu. Nahoře vidíte otevřené, nepřevzaté a kritické alerty, počet eskalací a **dobu do převzetí** (medián za 30 dní). Pás **taktik MITRE ATT&CK** ukazuje, kde se útoky za posledních 30 dní objevují – kliknutím frontu vyfiltrujete.
+Alerty z Wazuhu (nad nastaveným prahem úrovně, seskupené podle pravidla a hostitele) a **ruční alerty** (hlášení z jiného nástroje, telefonu, e-mailu) tvoří jednu frontu. Nahoře vidíte otevřené, nepřevzaté a kritické alerty, počet eskalací a **dobu do převzetí** (medián za 30 dní). Záložky jsou ve skupinách **Provoz** (fronta, případy, hostitelé, reakce, playbooky), **Detekce** (pokrytí ATT&CK, pravidla, potlačení, hunty, IoC, zdroje) a **Výkonnost**. Pás **taktik MITRE ATT&CK** (kde se útoky za posledních 30 dní objevují) je na záložce Pokrytí ATT&CK – kliknutím na taktiku otevřete frontu vyfiltrovanou podle ní; filtr nad frontou zrušíte odkazem **Zrušit filtr**.
 
 ## Triáž
 Analytik alert **převezme** (nebo ho přidělí kolegovi) – alert přejde do stavu V řešení. V detailu jsou výskyty, hostitel a aktivum, historie stejného pravidla (kolikrát bylo dříve uzavřeno jako falešný poplach nebo eskalováno) a otevřené zranitelnosti aktiva. Techniky **ATT&CK** se převezmou z pravidla Wazuh, případně odhadnou podle skupin pravidla; analytik je může upravit. Podle technik se navrhne **playbook** – kontrolní seznam kroků, které odškrtáváte. Do **poznámek** zapisujte zjištění a provedené kroky.

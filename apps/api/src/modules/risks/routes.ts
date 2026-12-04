@@ -1053,6 +1053,25 @@ export function riskRoutes(db: Db) {
         return c.json(await detail(c, id));
       })
 
+      // Rychlé propojení rizika s opatřením z obou detailů (v1.148, ADR-238) – bez přepisu celého seznamu vazeb.
+      .on(["POST", "DELETE"], "/:id/controls/:controlId", requirePerm("risks:read"), async (c) => {
+        const id = c.req.param("id");
+        const controlId = c.req.param("controlId");
+        const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        if (!UUID.test(id) || !UUID.test(controlId)) throw new HTTPException(404, { message: "Riziko nebo opatření nenalezeno" });
+        const [cur] = await db.select().from(risks).where(eq(risks.id, id));
+        if (!cur) throw new HTTPException(404, { message: "Riziko nenalezeno" });
+        assertScope(c, cur.companyId, "Riziko nenalezeno");
+        if (!(await canEdit(c, cur))) throw new HTTPException(403, { message: "Riziko může upravovat jen vlastník nebo správce rizik" });
+        const [ctl] = await db.select({ companyId: controls.companyId }).from(controls).where(eq(controls.id, controlId));
+        if (!ctl || ctl.companyId !== cur.companyId) throw new HTTPException(404, { message: "Opatření nenalezeno" });
+        const add = c.req.method === "POST";
+        if (add) await db.insert(riskControls).values({ riskId: id, controlId }).onConflictDoNothing();
+        else await db.delete(riskControls).where(and(eq(riskControls.riskId, id), eq(riskControls.controlId, controlId)));
+        await audit(db, { c, user: currentUser(c), action: "risk.updated", entityType: "risk", entityId: id, details: add ? { addControlId: controlId } : { removeControlId: controlId } });
+        return c.json(await detail(c, id));
+      })
+
       .delete("/:id", requirePerm("risks:write"), async (c) => {
         const id = c.req.param("id");
         const [cur] = await db.select({ companyId: risks.companyId }).from(risks).where(eq(risks.id, id));

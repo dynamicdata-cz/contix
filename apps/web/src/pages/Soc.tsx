@@ -6,7 +6,7 @@ import { Tabs } from "@/components/ui/tabs";
  * taktiky MITRE ATT&CK, eskalace na incident a poradce SOC na lokálním modelu.
  */
 import { ProcessGuide } from "@/components/processGuide";
-import { AiTriageBadge, ExposureBadge, IntelBadge, MitreBadges, SeverityBadge, SlaBadge, SocAdvisorCard, SocStatusBadge, TacticStrip } from "@/components/soc";
+import { AiTriageBadge, ExposureBadge, IntelBadge, MitreBadges, SeverityBadge, SlaBadge, SocAdvisorCard, SocStatusBadge, TacticStrip, useTacticName } from "@/components/soc";
 import { SourcesTab } from "@/components/socSources";
 import { ThreatIntelCard } from "@/components/socThreatIntel";
 import { IntegrationsCard } from "@/components/socEnrich";
@@ -50,7 +50,9 @@ import { Fragment, useMemo, useState } from "react";
 import { GroupRow, GroupSelect, SavedViews, SortTh } from "@/components/listTools";
 
 type Status = "open" | "new" | "in_progress" | "accepted" | "dismissed" | "all";
-const TABS = ["queue", "cases", "hosts", "response", "playbooks", "hunts", "iocs", "performance", "coverage", "suppressions", "rules", "sources"] as const;
+// v1.148: záložky ve skupinách Provoz / Detekce / Výkonnost (pořadí = pořadí skupin)
+const TABS = ["queue", "cases", "hosts", "response", "playbooks", "coverage", "rules", "suppressions", "hunts", "iocs", "sources", "performance"] as const;
+const TAB_GROUP: Record<(typeof TABS)[number], "ops" | "detect" | "perf"> = { queue: "ops", cases: "ops", hosts: "ops", response: "ops", playbooks: "ops", coverage: "detect", rules: "detect", suppressions: "detect", hunts: "detect", iocs: "detect", sources: "detect", performance: "perf" };
 type Tab = (typeof TABS)[number];
 const caseTone: Record<SocCaseStatus, Tone> = { open: "violet", in_progress: "blue", escalated: "red", closed: "slate" };
 const supTone: Record<SocSuppressionState, Tone> = { active: "green", expired: "slate", revoked: "slate" };
@@ -81,6 +83,7 @@ function SocMain() {
   });
   const sm = summary.data;
   const [tactic, setTactic] = useState<string | undefined>();
+  const tacticName = useTacticName();
   const [preset, setPreset] = useState<{ status?: Status; unassigned?: boolean; severity?: SocSeverity; key: number }>({ key: 0 });
   const pick = (p: Omit<typeof preset, "key">) => {
     setTab("queue");
@@ -126,10 +129,18 @@ function SocMain() {
           <Kpi label={t("soc.kpi.mtta")} value={sm.mttaHours == null ? "—" : `${sm.mttaHours} h`} hint={t("soc.kpi.mttaHint")} />
         </div>
       )}
-      <Tabs label={t("soc.title")} value={tab} onChange={setTab} items={TABS.map((x) => ({ key: x, label: tabLabel[x] }))} />
+      <Tabs label={t("soc.title")} value={tab} onChange={setTab} items={TABS.map((x) => ({ key: x, label: tabLabel[x], group: t(`soc.tabGroup.${TAB_GROUP[x]}`) }))} />
       {tab === "queue" && (
         <>
-          {sm && <TacticStrip counts={sm.tactics30} active={tactic} onPick={setTactic} />}
+          {tactic && (
+            <div className="mb-3 flex items-center gap-2 text-sm" data-testid="soc-tactic-filter">
+              <span className="text-slate-600">{t("soc.tactics.filter")}</span>
+              <Badge tone="violet">{tacticName(tactic)}</Badge>
+              <button type="button" className="text-brand-600 hover:underline" onClick={() => setTactic(undefined)}>
+                {t("soc.tactics.clear")}
+              </button>
+            </div>
+          )}
           <QueueTab key={preset.key} preset={preset} tactic={tactic} />
           {can("ai:use") && <SocAdvisorCard />}
           <p className="mt-3 text-xs text-slate-400">{t("soc.attackNote")}</p>
@@ -153,7 +164,13 @@ function SocMain() {
         </>
       )}
       {tab === "performance" && <PerformanceTab />}
-      {tab === "coverage" && <CoverageTab />}
+      {tab === "coverage" && (
+        <>
+          {/* v1.148: taktiky za 30 dní u pokrytí; kliknutí otevře frontu filtrovanou podle taktiky */}
+          {sm && <TacticStrip counts={sm.tactics30} active={tactic} onPick={(id) => { setTactic(id); if (id) setTab("queue"); }} />}
+          <CoverageTab />
+        </>
+      )}
       {tab === "iocs" && <IocTab />}
       {tab === "hunts" && <HuntsTab />}
       {tab === "playbooks" && <PlaybooksTab />}

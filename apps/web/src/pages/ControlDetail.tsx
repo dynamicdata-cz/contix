@@ -58,6 +58,7 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { fwShort } from "./Controls";
+import { QuickAdd } from "@/components/quickAdd";
 import { Chip, Chips, EditActions, Prose, ViewItem, ViewSection } from "@/components/detailView";
 
 type Form = Omit<ControlInput, "requirementIds" | "assetIds"> & {
@@ -267,7 +268,15 @@ function ControlEditor({
       {detail && tab === "tasks" && <TasksCard kind="control" id={detail.id} />}
       {detail && !editing && (
         <div className={cn("mt-4", tab !== "overview" && "hidden")}>
-          <ControlOverview detail={detail} onTab={setTab} />
+          <ControlOverview
+            detail={detail}
+            onTab={setTab}
+            onUpdated={(nd) => {
+              qc.setQueryData(["control", nd.id], nd);
+              qc.invalidateQueries({ queryKey: ["controls"] });
+              setF((x) => ({ ...x, requirementIds: nd.requirements.map((r) => r.id) }));
+            }}
+          />
         </div>
       )}
       <div className={cn("mt-4 grid items-start gap-6 lg:grid-cols-2", detail && (tab !== "overview" || !editing) && "hidden")}>
@@ -468,8 +477,23 @@ function ControlEditor({
 }
 
 /** Přehled opatření (v1.84): stav a účinnost v dlaždicích, popis zavedení vlevo, požadavky a rizika vpravo. */
-function ControlOverview({ detail: d, onTab }: { detail: ControlDetail; onTab: (k: "overview" | "assurance" | "links" | "tasks") => void }) {
+function ControlOverview({ detail: d, onTab, onUpdated }: { detail: ControlDetail; onTab: (k: "overview" | "assurance" | "links" | "tasks") => void; onUpdated: (d: ControlDetail) => void }) {
   const t = useT();
+  const can = useCan();
+  const mod = useModule();
+  const qc = useQueryClient();
+  // rychlé vazby z přehledu (v1.148): požadavky (správce opatření) a rizika (správce rizik)
+  const canReq = can("controls:write");
+  const canRisk = mod("risks") && can("risks:write");
+  const reqOptions = useMemo(() => (canReq ? allRequirements().map((r) => ({ id: r.id, label: `${fwShort(r.framework)} ${r.ref}`, hint: r.text })) : []), [canReq]);
+  const unlink = useMutation({
+    mutationFn: (riskId: string) => api.risks.linkControl(riskId, d.id, false),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["control", d.id] });
+      qc.invalidateQueries({ queryKey: ["risks"] });
+    },
+  });
+  const riskList = useQuery({ queryKey: ["risks", "list", "all"], queryFn: () => api.risks.list({ limit: 500 }), enabled: canRisk });
   const statusTone = d.status === "implemented" ? "green" : d.status === "not_applicable" ? "slate" : "amber";
   const effTone = d.effectiveness === "effective" ? "green" : d.effectiveness === "ineffective" ? "red" : d.effectiveness === "partially_effective" ? "amber" : "slate";
   const findings = (d.findings?.serious ?? 0) + (d.findings?.other ?? 0);
@@ -519,7 +543,21 @@ function ControlOverview({ detail: d, onTab }: { detail: ControlDetail; onTab: (
         </div>
         <div className="space-y-6">
           <Card data-testid="control-requirements">
-            <CardHeader title={t("ctl.ov.requirementsTitle", { n: d.requirements.length })} subtitle={t("ctl.ov.requirementsSub")} />
+            <CardHeader
+              title={t("ctl.ov.requirementsTitle", { n: d.requirements.length })}
+              subtitle={t("ctl.ov.requirementsSub")}
+              action={
+                canReq && (
+                  <QuickAdd
+                    testId="qa-control-requirement"
+                    title={t("qadd.requirement")}
+                    options={reqOptions}
+                    exclude={d.requirements.map((r) => r.id)}
+                    onAdd={async (id) => onUpdated(await api.controls.update(d.id, { requirementIds: [...d.requirements.map((r) => r.id), id] }))}
+                  />
+                )
+              }
+            />
             {d.requirements.length ? (
               <ul className="max-h-96 divide-y divide-slate-100 overflow-y-auto">
                 {d.requirements.map((r) => (
@@ -539,7 +577,26 @@ function ControlOverview({ detail: d, onTab }: { detail: ControlDetail; onTab: (
             )}
           </Card>
           <Card>
-            <CardHeader title={t("soa.rizika")} subtitle={t("soa.rizikaKteraOpatreniSnizujeVazba")} />
+            <CardHeader
+              title={t("soa.rizika")}
+              subtitle={t("soa.rizikaKteraOpatreniSnizujeVazba")}
+              action={
+                canRisk && (
+                  <QuickAdd
+                    testId="qa-control-risk"
+                    title={t("qadd.risk")}
+                    loading={riskList.isLoading}
+                    options={(riskList.data?.items ?? []).map((r) => ({ id: r.id, label: `${r.code ? `${r.code} ` : ""}${r.name}` }))}
+                    exclude={d.risks.map((r) => r.id)}
+                    onAdd={async (id) => {
+                      await api.risks.linkControl(id, d.id, true);
+                      await qc.invalidateQueries({ queryKey: ["control", d.id] });
+                      qc.invalidateQueries({ queryKey: ["risks"] });
+                    }}
+                  />
+                )
+              }
+            />
             {d.risks.length === 0 ? (
               <p className="px-5 py-4 text-sm text-slate-500">{t("soa.opatreniZatimNeniNavazaneNa")}</p>
             ) : (
@@ -551,6 +608,11 @@ function ControlOverview({ detail: d, onTab }: { detail: ControlDetail; onTab: (
                       {r.name}
                     </Link>
                     <RiskLevelBadge level={r.level} />
+                    {canRisk && (
+                      <button type="button" className="text-slate-400 hover:text-red-600" aria-label={`${t("qadd.unlink")} ${r.code ?? r.name}`} title={t("qadd.unlink")} disabled={unlink.isPending} onClick={() => unlink.mutate(r.id)}>
+                        <X size={14} />
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>

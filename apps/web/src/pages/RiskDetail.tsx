@@ -4,6 +4,7 @@ import { useFormGuard } from "@/lib/unsaved";
 import { askConfirm } from "@/components/ui/overlay";
 import { TasksCard } from "@/components/tasks";
 import { LinkedRecordsCard } from "@/components/linkedRecords";
+import { QuickAdd } from "@/components/quickAdd";
 import { useT } from "@/lib/i18n";
 import { SimilarRecordsCard } from "@/components/records";
 import { RiskSocSignalsCard } from "@/components/soc";
@@ -304,7 +305,12 @@ function RiskEditor({ detail, initial, onCreated }: { detail?: RiskDetail; initi
           />
         )}
         {detail && !editing ? (
-          <RiskOverview detail={detail} policy={policy} cur={cur} res={res} levelOf={levelLabel} three={three} steps={{ impact: sImpact, threat: sThreat, vuln: sVuln, like: sLike }} onTab={setTab} />
+          <RiskOverview detail={detail} policy={policy} cur={cur} res={res} levelOf={levelLabel} three={three} steps={{ impact: sImpact, threat: sThreat, vuln: sVuln, like: sLike }} onTab={setTab} onUpdated={(nd) => {
+              qc.setQueryData(["risk", nd.id], nd);
+              qc.invalidateQueries({ queryKey: ["risks"] });
+              qc.invalidateQueries({ queryKey: ["controls"] });
+              setF((x) => ({ ...x, controlIds: nd.controls.map((c) => c.id) }));
+            }} />
         ) : (
         <>
         <Card>
@@ -688,6 +694,7 @@ function RiskOverview({
   three,
   steps,
   onTab,
+  onUpdated,
 }: {
   detail: RiskDetail;
   policy: RiskPolicy | undefined;
@@ -697,10 +704,15 @@ function RiskOverview({
   three: boolean;
   steps: { impact: Step[]; threat: Step[]; vuln: Step[]; like: Step[] };
   onTab: (k: "overview" | "treatment" | "links" | "tasks") => void;
+  onUpdated: (d: RiskDetail) => void;
 }) {
   const t = useT();
   const mod = useModule();
   const can = useCan();
+  // rychlé propojení s opatřeními z přehledu (v1.148) – stejná vazba jde upravit i z detailu opatření
+  const canCtl = d.canEdit && mod("controls") && can("controls:read");
+  const ctlList = useQuery({ queryKey: ["controls", "list", "quick"], queryFn: () => api.controls.list({}), enabled: canCtl });
+  const link = useMutation({ mutationFn: ({ id, on }: { id: string; on: boolean }) => api.risks.linkControl(d.id, id, on), onSuccess: onUpdated });
   const step = (list: Step[], v: number | null | undefined) => {
     const x = list.find((s) => s.value === v);
     return x ? `${x.value} – ${x.name}` : null;
@@ -850,9 +862,25 @@ function RiskOverview({
                         {c.name}
                       </Link>
                       <Badge tone={c.status === "implemented" ? "green" : "amber"}>{t.lbl(CONTROL_LABELS.status[c.status as ControlStatus])}</Badge>
+                      {canCtl && (
+                        <button type="button" className="text-slate-400 hover:text-red-600" aria-label={`${t("qadd.unlink")} ${c.code ?? c.name}`} title={t("qadd.unlink")} disabled={link.isPending} onClick={() => link.mutate({ id: c.id, on: false })}>
+                          <X size={12} />
+                        </button>
+                      )}
                     </Chip>
                   ))}
                 </Chips>
+                {canCtl && (
+                  <QuickAdd
+                    testId="qa-risk-control"
+                    title={t("qadd.control")}
+                    loading={ctlList.isLoading}
+                    options={(ctlList.data ?? []).map((c) => ({ id: c.id, label: `${c.code ? `${c.code} ` : ""}${c.name}` }))}
+                    exclude={d.controls.map((c) => c.id)}
+                    onAdd={(id) => link.mutateAsync({ id, on: true })}
+                  />
+                )}
+                <ErrorBox error={link.error} />
               </ViewItem>
             )}
           </ViewSection>

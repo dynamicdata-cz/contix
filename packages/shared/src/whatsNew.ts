@@ -13,6 +13,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.148.0",
+    items: [
+      { text: "Vazby bez úprav: v přehledu opatření, rizika a dodavatele přidáte požadavky, rizika, opatření, aktiva nebo procesy odkazem + Přidat.", link: "/controls" },
+      { text: "SOC má záložky ve skupinách Provoz, Detekce a Výkonnost; pás taktik ATT&CK je na záložce Pokrytí ATT&CK.", link: "/soc/coverage" },
+    ],
+  },
+  {
     version: "1.147.0",
     items: [
       { text: "Přehlednější moduly: panel Jak postupovat je sbalený do jednoho řádku s dalším krokem, rizika mají nad tabulkou jednu lištu s přehledem (teplotní mapa se rozbalí kliknutím).", link: "/risks" },

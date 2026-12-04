@@ -3,9 +3,10 @@
  */
 import { useUrlParam } from "@/lib/urlState";
 import { cn } from "@/lib/utils";
-import { useRef, type ReactNode } from "react";
+import { Fragment, useRef, type ReactNode } from "react";
 
-export type TabItem<K extends string> = { key: K; label: ReactNode; badge?: ReactNode };
+/** `group` (v1.148): nadpis skupiny záložek – zobrazí se před první záložkou skupiny s oddělovačem. */
+export type TabItem<K extends string> = { key: K; label: ReactNode; badge?: ReactNode; group?: string };
 
 export function Tabs<K extends string>({ items, value, onChange, label, className }: { items: TabItem<K>[]; value: K; onChange: (k: K) => void; label?: string; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -31,9 +32,14 @@ export function Tabs<K extends string>({ items, value, onChange, label, classNam
         e.preventDefault();
       }}
     >
-      {items.map((x) => (
+      {items.map((x, i) => (
+        <Fragment key={x.key}>
+        {x.group && x.group !== items[i - 1]?.group && (
+          <span role="presentation" className={cn("flex shrink-0 items-center self-center pl-2 pr-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400", i > 0 && "ml-2 border-l border-slate-200 pl-3")} data-tab-group={x.group}>
+            {x.group}
+          </span>
+        )}
         <button
-          key={x.key}
           data-tab={x.key}
           role="tab"
           type="button"
@@ -48,6 +54,7 @@ export function Tabs<K extends string>({ items, value, onChange, label, classNam
           {x.label}
           {x.badge}
         </button>
+        </Fragment>
       ))}
     </div>
   );

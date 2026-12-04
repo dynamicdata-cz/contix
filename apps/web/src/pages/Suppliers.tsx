@@ -16,6 +16,7 @@ import { SupplierReportsCard } from "@/components/supplierReports";
 import { PersonCertsCard } from "@/components/personCerts";
 import { AresLookup } from "@/components/ares";
 import { RegulationCard } from "@/components/regulation";
+import { QuickAdd } from "@/components/quickAdd";
 import { useT } from "@/lib/i18n";
 import { LinkedDocsCard } from "@/components/linkedDocs";
 import { DoraProviderCard } from "./Dora";
@@ -360,7 +361,17 @@ function SupplierEditor({ s }: { s: SupplierDetail | null }) {
           ]}
         />
       )}
-      {s && !editing && tab === "overview" && <SupplierOverview s={s} onTab={setTab} />}
+      {s && !editing && tab === "overview" && (
+        <SupplierOverview
+          s={s}
+          onTab={setTab}
+          onUpdated={(nd) => {
+            qc.invalidateQueries({ queryKey: ["suppliers"] });
+            qc.setQueryData(["suppliers", "detail", nd.id], nd);
+            setF((x) => ({ ...x, assets: nd.assets, processIds: nd.processes.map((p) => p.id), riskIds: nd.risks.map((r) => r.id) }));
+          }}
+        />
+      )}
 
       {(!s || editing) && (
       <>
@@ -581,10 +592,18 @@ function SupplierEditor({ s }: { s: SupplierDetail | null }) {
 }
 
 /** Přehled dodavatele (v1.84): význam, smlouvy a § 9 v dlaždicích, kontakt a povinnosti vlevo, vazby vpravo. */
-function SupplierOverview({ s, onTab }: { s: SupplierDetail; onTab: (k: "overview" | "contracts" | "regulation" | "access" | "links") => void }) {
+function SupplierOverview({ s, onTab, onUpdated }: { s: SupplierDetail; onTab: (k: "overview" | "contracts" | "regulation" | "access" | "links") => void; onUpdated: (d: SupplierDetail) => void }) {
   const t = useT();
   const can = useCan();
   const mod = useModule();
+  // rychlé vazby z přehledu (v1.148): aktiva, procesy a rizika bez přepnutí do úprav
+  const qe = s.canEdit;
+  const [aq, setAq] = useState("");
+  const daq = useDebounced(aq);
+  const assetsQ = useQuery({ queryKey: ["assets", "quick", daq], queryFn: () => api.assets.list({ q: daq.trim() || undefined, limit: 50, offset: 0 }), enabled: qe });
+  const procQ = useQuery({ queryKey: ["processes", "", ""], queryFn: () => api.processes.list({}), enabled: qe && mod("processes") && can("processes:read") });
+  const riskQ = useQuery({ queryKey: ["risks", "list", "all"], queryFn: () => api.risks.list({ limit: 500 }), enabled: qe && mod("risks") && can("risks:read") });
+  const patchLinks = async (data: { assetIds?: string[]; processIds?: string[]; riskIds?: string[] }) => onUpdated(await api.suppliers.update(s.id, data));
   const date = (v: string | null | undefined) => (v ? fmtDay(v) : <span className="text-amber-700">{t("sup.ov.missing")}</span>);
   const active = s.contracts.filter((c) => !c.expired).length;
   return (
@@ -645,6 +664,17 @@ function SupplierOverview({ s, onTab }: { s: SupplierDetail; onTab: (k: "overvie
                   </Chip>
                 ))}
               </Chips>
+              {qe && (
+                <QuickAdd
+                  testId="qa-supplier-asset"
+                  title={t("qadd.asset")}
+                  loading={assetsQ.isLoading}
+                  onQuery={setAq}
+                  options={(assetsQ.data?.items ?? []).map((a) => ({ id: a.id, label: a.name }))}
+                  exclude={s.assets.map((a) => a.id)}
+                  onAdd={(id) => patchLinks({ assetIds: [...s.assets.map((a) => a.id), id] })}
+                />
+              )}
             </ViewItem>
             {mod("processes") && can("processes:read") && (
               <ViewItem label={t("sup.procesy")}>
@@ -658,6 +688,16 @@ function SupplierOverview({ s, onTab }: { s: SupplierDetail; onTab: (k: "overvie
                     </Chip>
                   ))}
                 </Chips>
+                {qe && (
+                  <QuickAdd
+                    testId="qa-supplier-process"
+                    title={t("qadd.process")}
+                    loading={procQ.isLoading}
+                    options={(procQ.data ?? []).map((p) => ({ id: p.id, label: `${p.code ? `${p.code} ` : ""}${p.name}` }))}
+                    exclude={s.processes.map((p) => p.id)}
+                    onAdd={(id) => patchLinks({ processIds: [...s.processes.map((p) => p.id), id] })}
+                  />
+                )}
               </ViewItem>
             )}
             {mod("risks") && can("risks:read") && (
@@ -672,6 +712,16 @@ function SupplierOverview({ s, onTab }: { s: SupplierDetail; onTab: (k: "overvie
                     </Chip>
                   ))}
                 </Chips>
+                {qe && (
+                  <QuickAdd
+                    testId="qa-supplier-risk"
+                    title={t("qadd.supplierRisk")}
+                    loading={riskQ.isLoading}
+                    options={(riskQ.data?.items ?? []).map((r) => ({ id: r.id, label: `${r.code ? `${r.code} ` : ""}${r.name}` }))}
+                    exclude={s.risks.map((r) => r.id)}
+                    onAdd={(id) => patchLinks({ riskIds: [...s.risks.map((r) => r.id), id] })}
+                  />
+                )}
               </ViewItem>
             )}
           </ViewSection>

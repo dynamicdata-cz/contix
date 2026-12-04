@@ -118,6 +118,38 @@ test("rizika: souhrnná lišta a záložky modulů (v1.147)", async () => {
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("rychlé vazby z detailu bez úprav: opatření, riziko, dodavatel (v1.148)", async () => {
+  const H = { origin: new URL(page.url()).origin };
+  const ctl = await (await page.request.post("/api/controls", { data: { code: "E2E-RV", name: "E2E rychlé vazby", status: "planned" }, headers: H })).json();
+  await page.goto(`/controls/${ctl.id}`);
+  const reqs = page.getByTestId("control-requirements");
+  await expect(reqs.getByRole("heading", { name: "Požadavky (0)" })).toBeVisible();
+  await page.getByTestId("qa-control-requirement").click();
+  await page.getByRole("dialog").getByRole("textbox").fill("A.5.1");
+  await page.getByTestId("qa-control-requirement-list").getByRole("button").first().click();
+  await expect(reqs.getByRole("heading", { name: "Požadavky (1)" })).toBeVisible();
+  await page.getByTestId("qa-control-risk").click();
+  await page.getByRole("dialog").getByRole("textbox").fill("Ransomware");
+  await page.getByTestId("qa-control-risk-list").getByRole("button").first().click();
+  const riskLink = page.getByRole("link", { name: /Ransomware/ }).first();
+  await expect(riskLink).toBeVisible();
+  // stejná vazba je vidět a jde odebrat z detailu rizika
+  await riskLink.click();
+  const ov = page.getByTestId("risk-overview");
+  await expect(ov.getByRole("link", { name: /E2E rychlé vazby/ })).toBeVisible();
+  await ov.getByRole("button", { name: "Odebrat vazbu E2E-RV" }).click();
+  await expect(ov.getByRole("link", { name: /E2E rychlé vazby/ })).toBeHidden();
+  // dodavatel: aktivum z přehledu
+  const sup = await (await page.request.post("/api/suppliers", { data: { name: "E2E Rychlé vazby s.r.o." }, headers: H })).json();
+  await page.goto(`/suppliers/${sup.id}`);
+  await page.getByTestId("qa-supplier-asset").click();
+  const first = page.getByTestId("qa-supplier-asset-list").getByRole("button").first();
+  const assetName = ((await first.locator("div").first().textContent()) ?? "").trim();
+  await first.click();
+  await expect(page.getByTestId("supplier-overview").getByRole("link", { name: assetName, exact: true })).toBeVisible();
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("prohlášení o aplikovatelnosti se načte", async () => {
   await page.goto("/controls/soa");
   await expect(page.getByRole("heading", { name: "Prohlášení o aplikovatelnosti", level: 1 })).toBeVisible();
@@ -699,7 +731,8 @@ test("ladění pravidel Wazuh: ruční návrh výjimky, simulace, XML (v1.14)", 
 test("SOC: ruční alert, převzetí, playbook, ATT&CK, eskalace na incident", async () => {
   await page.goto("/soc");
   await expect(page.getByRole("heading", { name: "SOC – bezpečnostní alerty" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Získání přihlašovacích údajů/ })).toBeVisible();
+  // v1.148: pás taktik je na záložce Pokrytí ATT&CK (ověřeno níže), ne nad frontou
+  await expect(page.getByRole("button", { name: /Získání přihlašovacích údajů/ })).toBeHidden();
   await page.getByRole("button", { name: "Ruční alert" }).click();
   const dlg = page.getByRole("dialog", { name: "Ruční alert" });
   await dlg.getByLabel("Název", { exact: true }).fill("E2E hádání hesel na VPN");
@@ -746,6 +779,13 @@ test("SOC: ruční alert, převzetí, playbook, ATT&CK, eskalace na incident", a
   await expect(cov.getByTestId("soc-coverage-detail")).toContainText("Pravidla SIEM");
   await expect(cov.getByTestId("soc-coverage-rules")).toBeVisible();
   await expect(cov.getByTestId("soc-coverage-mitigations")).toContainText("M1032 Multi-factor Authentication");
+  // v1.148: záložky ve skupinách; taktiky za 30 dní jsou u pokrytí a kliknutí otevře filtrovanou frontu
+  for (const g of ["Provoz", "Detekce", "Výkonnost"]) await expect(page.locator(`[data-tab-group="${g}"]`)).toBeVisible();
+  await page.locator('button[title^="TA0006 "]').click();
+  await expect(page.getByRole("tab", { name: "Fronta alertů" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("soc-tactic-filter")).toBeVisible();
+  await page.getByTestId("soc-tactic-filter").getByRole("button", { name: "Zrušit filtr" }).click();
+  await expect(page.getByTestId("soc-tactic-filter")).toBeHidden();
   expect(errors, errors.join("\n")).toEqual([]);
 });
 

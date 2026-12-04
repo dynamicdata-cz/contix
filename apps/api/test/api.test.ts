@@ -3340,6 +3340,21 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(rr.body.residualSuggestion).toMatchObject({ impact: 4, threatLevel: 3, vulnLevel: 2, reduction: 2 });
     expect(rr.body.residualSuggestion.basis.join()).toContain("EDR");
 
+    // rychlé propojení riziko ↔ opatření z obou detailů (v1.148, ADR-238)
+    {
+      const c3 = await admin.json("/api/controls", { method: "POST", json: { name: "Zálohy offline", status: "planned" } });
+      const url = `/api/risks/${rr.body.id}/controls/${c3.body.id}`;
+      const added = await admin.json(url, { method: "POST" });
+      expect(added.status).toBe(200);
+      expect((added.body.controls as any[]).map((x) => x.id)).toContain(c3.body.id);
+      expect((await admin.json(url, { method: "POST" })).body.controls.length).toBe(3); // podruhé beze změny
+      expect(((await admin.json(`/api/controls/${c3.body.id}`)).body.risks as any[]).map((x) => x.id)).toContain(rr.body.id);
+      const removed = await admin.json(url, { method: "DELETE" });
+      expect((removed.body.controls as any[]).map((x) => x.id)).not.toContain(c3.body.id);
+      expect(removed.body.controls.length).toBe(2);
+      expect((await admin.json(`/api/risks/${rr.body.id}/controls/00000000-0000-4000-8000-000000000999`, { method: "POST" })).status).toBe(404);
+    }
+
     // rizika ze zranitelností: CVE bez rizika → návrh → založení → návrh zmizí
     // uvolnit CVE serveru z dřívějšího rizika, aby vznikl návrh
     const linked = ((await admin.json("/api/risks?limit=500")).body.items as any[]).map((x) => x.id);

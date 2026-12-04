@@ -2,6 +2,15 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.148.0
+
+SOC ve skupinách záložek a rychlé vazby z detailu (z UX procházky).
+
+- **SOC**: záložky jsou ve skupinách **Provoz** (fronta alertů, případy, hostitelé, reakce, playbooky), **Detekce** (pokrytí ATT&CK, pravidla, potlačení, hunty, IoC, zdroje) a **Výkonnost**. Pás taktik MITRE ATT&CK za 30 dní se přesunul z fronty na záložku **Pokrytí ATT&CK**; kliknutí na taktiku otevře frontu vyfiltrovanou podle taktiky, filtr nad frontou jde zrušit.
+- **Rychlé vazby** v přehledu detailu bez přepnutí do úprav (odkaz **+ Přidat**, hledání, kliknutí uloží): opatření → požadavky a rizika; riziko → opatření; dodavatel → aktiva, procesy a rizika. Vazbu riziko–opatření lze odebrat (✕) z obou detailů.
+- Anglická nápověda doplněna i o změny z 1.147.0 (panel Jak postupovat, lišta Přehled rizik).
+- API `POST` a `DELETE /api/risks/:id/controls/:controlId` (přidá nebo odebere jednu vazbu, ostatní vazby nemění; oprávnění jako úprava rizika, opatření musí patřit stejné společnosti).
+
 ## 1.147.0
 
 Jednodušší ovládání modulů (z UX procházky).

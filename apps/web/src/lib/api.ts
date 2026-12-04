@@ -1321,6 +1321,7 @@ export const api = {
     get: (id: string) => request<RiskDetail>(`/risks/${id}`),
     create: (data: RiskInput) => post<RiskDetail>("/risks", data),
     update: (id: string, data: Partial<RiskInput> & { reviewNote?: string }) => patch<RiskDetail>(`/risks/${id}`, data),
+    linkControl: (id: string, controlId: string, on: boolean) => (on ? post<RiskDetail>(`/risks/${id}/controls/${controlId}`) : del<RiskDetail>(`/risks/${id}/controls/${controlId}`)),
     reassessment: (id: string) => request<RiskReassessmentDto>(`/risks/${id}/reassessment`),
     review: (id: string, note: string) => post<RiskDetail>(`/risks/${id}/review`, { note }),
     remove: (id: string) => del(`/risks/${id}`),
