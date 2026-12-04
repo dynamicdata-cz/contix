@@ -40,3 +40,14 @@ Benjamin Moore Webster Green a doplňkové odstíny).
   přiblížení, ne oficiální hodnoty výrobců; ostatní kódy a HEX jsou převzaté od uživatele a samostatně ověřené nejsou.
 - Doplňkové akcenty palet (terakota PANTONE 16-1333, Energy Orange, Wild Aster) do motivů nejsou: škály `brand`
   a `slate` mají jen jeden odstín akcentu a oranžová by se pletla se stavovou barvou.
+
+## Doplnění v1.149.1
+
+V 1.149.0 se motivy lišily jen škálou `brand` a jemným nádechem `slate`; uživatel je v praxi nerozeznal (v tmavém
+režimu přepisovala společná tmavá škála všechny stejně). Proto:
+
+- `.app-sidebar` každého motivu má vlastní tmavý podklad (stejně jako Noc, lokálně přepsané proměnné): aqua #383E42
+  (antracit RAL 7016) s aktivní položkou #85CED1 (kontrast 6,07 : 1), sage a webster tmavý odstín motivu (L 0,31 v OKLCH),
+  gallery #1C3D86. Text panelu (slate-600) má s podkladem kontrast 6,4–8,3 : 1.
+- `[data-mode="dark"][data-theme=…]` přepisuje tmavou škálu `slate` stejnou světlostí jako výchozí tmavý režim, ale
+  s odstínem motivu (slate-500 na slate-50 6,5 : 1); panel v tmavém režimu splyne s povrchem.

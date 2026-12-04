@@ -2181,6 +2181,8 @@ test("motivy v barvách roku 2027 (v1.149)", async () => {
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-brand-300").trim().toLowerCase())).toBe("#85ced1");
   await page.reload();
   await expect(html).toHaveAttribute("data-theme", "aqua");
+  // v1.149.1: vlastní boční panel motivu (antracit RAL 7016)
+  await expect(page.locator(".app-sidebar").first()).toHaveCSS("background-color", "rgb(56, 62, 66)");
   // zpět na výchozí motiv (další testy počítají s ním)
   await page.getByRole("button", { name: /^Noc/ }).click();
   await expect(html).toHaveAttribute("data-theme", "night");

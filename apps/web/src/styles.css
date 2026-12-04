@@ -219,6 +219,165 @@
   --color-slate-900: #1f1d18;
 }
 
+/* Motivy 2027 – výraznější odlišení (v1.149.1, ADR-239): vlastní tmavý boční panel s aktivní položkou v barvě motivu
+ * (u Aqua 2027 přímo Aqua Splash) a v tmavém režimu neutrální tóny s nádechem odstínu motivu. */
+/* „aqua“: barevný boční panel (v1.149.1) */
+:root[data-theme="aqua"] .app-sidebar {
+  --color-white: #383e42;
+  --color-slate-50: #41494d;
+  --color-slate-200: #444c50;
+  --color-slate-300: #51595d;
+  --color-slate-400: #93999d;
+  --color-slate-500: #a6acaf;
+  --color-slate-600: #caced1;
+  --color-slate-700: #dbdfe0;
+  --color-slate-800: #eceff0;
+  --color-slate-900: #f7f9fa;
+  --color-slate-100: rgb(255 255 255 / 0.07);
+  --color-brand-50: color-mix(in oklab, #85ced1 20%, transparent);
+  --color-brand-700: #85ced1;
+  color: var(--color-slate-600);
+}
+:root[data-mode="dark"][data-theme="aqua"] {
+  --color-white: #0d1d1e;
+  --color-slate-50: #041314;
+  --color-slate-100: #152526;
+  --color-slate-200: #233434;
+  --color-slate-300: #344546;
+  --color-slate-400: #6a7575;
+  --color-slate-500: #8e999a;
+  --color-slate-600: #aab5b6;
+  --color-slate-700: #c4d0d1;
+  --color-slate-800: #d9e5e6;
+  --color-slate-900: #e8f5f5;
+  --color-brand-50: color-mix(in oklab, var(--color-brand-500) 16%, #0d1d1e);
+  --color-brand-100: color-mix(in oklab, var(--color-brand-500) 26%, #0d1d1e);
+  --color-brand-200: color-mix(in oklab, var(--color-brand-500) 40%, #0d1d1e);
+}
+:root[data-mode="dark"][data-theme="aqua"] .app-sidebar {
+  --color-white: #0d1d1e;
+  --color-slate-50: #142425;
+  --color-slate-200: #233434;
+  --color-slate-300: #344546;
+}
+/* „sage“: barevný boční panel (v1.149.1) */
+:root[data-theme="sage"] .app-sidebar {
+  --color-white: #323124;
+  --color-slate-50: #3c3b2e;
+  --color-slate-200: #3f3e31;
+  --color-slate-300: #4c4b3e;
+  --color-slate-400: #9a998d;
+  --color-slate-500: #acaba1;
+  --color-slate-600: #cecec6;
+  --color-slate-700: #dfded8;
+  --color-slate-800: #efefea;
+  --color-slate-900: #f9f9f5;
+  --color-slate-100: rgb(255 255 255 / 0.07);
+  --color-brand-50: color-mix(in oklab, #dfe2c9 20%, transparent);
+  --color-brand-700: #dfe2c9;
+  color: var(--color-slate-600);
+}
+:root[data-mode="dark"][data-theme="sage"] {
+  --color-white: #1a1b11;
+  --color-slate-50: #101108;
+  --color-slate-100: #222319;
+  --color-slate-200: #313127;
+  --color-slate-300: #424237;
+  --color-slate-400: #72736c;
+  --color-slate-500: #979790;
+  --color-slate-600: #b3b3ac;
+  --color-slate-700: #cecec6;
+  --color-slate-800: #e3e3db;
+  --color-slate-900: #f2f2ea;
+  --color-brand-50: color-mix(in oklab, var(--color-brand-500) 16%, #1a1b11);
+  --color-brand-100: color-mix(in oklab, var(--color-brand-500) 26%, #1a1b11);
+  --color-brand-200: color-mix(in oklab, var(--color-brand-500) 40%, #1a1b11);
+}
+:root[data-mode="dark"][data-theme="sage"] .app-sidebar {
+  --color-white: #1a1b11;
+  --color-slate-50: #212218;
+  --color-slate-200: #313127;
+  --color-slate-300: #424237;
+}
+/* „gallery“: barevný boční panel (v1.149.1) */
+:root[data-theme="gallery"] .app-sidebar {
+  --color-white: #1c3d86;
+  --color-slate-50: #3c4d6f;
+  --color-slate-200: #3f5071;
+  --color-slate-300: #4c5e80;
+  --color-slate-400: #8999b7;
+  --color-slate-500: #9dabc6;
+  --color-slate-600: #c4cee2;
+  --color-slate-700: #d6deef;
+  --color-slate-800: #e8effb;
+  --color-slate-900: #f6f9fe;
+  --color-slate-100: rgb(255 255 255 / 0.07);
+  --color-brand-50: color-mix(in oklab, #ffffff 20%, transparent);
+  --color-brand-700: #ffffff;
+  color: var(--color-slate-600);
+}
+:root[data-mode="dark"][data-theme="gallery"] {
+  --color-white: #111a2a;
+  --color-slate-50: #08101f;
+  --color-slate-100: #192233;
+  --color-slate-200: #273042;
+  --color-slate-300: #374154;
+  --color-slate-400: #6c727f;
+  --color-slate-500: #9097a4;
+  --color-slate-600: #acb3c1;
+  --color-slate-700: #c6cedc;
+  --color-slate-800: #dbe3f1;
+  --color-slate-900: #ecf2fe;
+  --color-brand-50: color-mix(in oklab, var(--color-brand-500) 16%, #111a2a);
+  --color-brand-100: color-mix(in oklab, var(--color-brand-500) 26%, #111a2a);
+  --color-brand-200: color-mix(in oklab, var(--color-brand-500) 40%, #111a2a);
+}
+:root[data-mode="dark"][data-theme="gallery"] .app-sidebar {
+  --color-white: #111a2a;
+  --color-slate-50: #182132;
+  --color-slate-200: #273042;
+  --color-slate-300: #374154;
+}
+/* „webster“: barevný boční panel (v1.149.1) */
+:root[data-theme="webster"] .app-sidebar {
+  --color-white: #243529;
+  --color-slate-50: #2e3f33;
+  --color-slate-200: #314236;
+  --color-slate-300: #3e4f43;
+  --color-slate-400: #8d9d92;
+  --color-slate-500: #a1afa5;
+  --color-slate-600: #c7d1c9;
+  --color-slate-700: #d8e0da;
+  --color-slate-800: #eaf0ec;
+  --color-slate-900: #f5faf7;
+  --color-slate-100: rgb(255 255 255 / 0.07);
+  --color-brand-50: color-mix(in oklab, #d4ecd9 20%, transparent);
+  --color-brand-700: #d4ecd9;
+  color: var(--color-slate-600);
+}
+:root[data-mode="dark"][data-theme="webster"] {
+  --color-white: #121d15;
+  --color-slate-50: #08130c;
+  --color-slate-100: #1a251d;
+  --color-slate-200: #28342b;
+  --color-slate-300: #38453c;
+  --color-slate-400: #6c746f;
+  --color-slate-500: #919993;
+  --color-slate-600: #adb5af;
+  --color-slate-700: #c7d0ca;
+  --color-slate-800: #dce5df;
+  --color-slate-900: #ebf4ee;
+  --color-brand-50: color-mix(in oklab, var(--color-brand-500) 16%, #121d15);
+  --color-brand-100: color-mix(in oklab, var(--color-brand-500) 26%, #121d15);
+  --color-brand-200: color-mix(in oklab, var(--color-brand-500) 40%, #121d15);
+}
+:root[data-mode="dark"][data-theme="webster"] .app-sidebar {
+  --color-white: #121d15;
+  --color-slate-50: #19241c;
+  --color-slate-200: #28342b;
+  --color-slate-300: #38453c;
+}
+
 /* ============================================================
  * Tmavý režim (v1.08, ADR-104): html[data-mode="dark"]. Stránky používají škály slate-* / brand-* / stavové odstíny,
  * proto stačí přepsat proměnné – světlé tóny (50–300) se stanou tmavými podklady, tmavé (700–900) světlým textem.

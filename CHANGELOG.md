@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.149.1
+
+Oprava: motivy v barvách roku 2027 byly od sebe téměř k nerozeznání (měnila se jen tlačítka a jemný nádech pozadí, v tmavém režimu vypadaly stejně).
+
+- Každý motiv má vlastní tmavý boční panel: Aqua 2027 antracitový (RAL 7016) s aktivní položkou v Aqua Splash, Šalvěj olivově zemitý, Galerie v Luminous Blue, Webster tmavě zelený.
+- V tmavém režimu mají neutrální tóny (pozadí, karty, okraje) nádech odstínu motivu místo společné modrošedé.
+- Kontrast textu v panelu i v tmavém režimu zůstává podle WCAG AA (běžný text ≥ 4,5 : 1).
+
 ## 1.149.0
 
 Barevné motivy v barvách roku 2027.
