@@ -123,7 +123,7 @@ export function AssetDetailPage() {
         <div className="grid gap-6 lg:grid-cols-3">
           <AssetGrcCard assetId={a.id} />
           <AssetMapsCard assetId={a.id} />
-          <LinkedRecordsCard target="asset" id={a.id} />
+          <LinkedRecordsCard target="asset" id={a.id} exclude={["control", "supplier"]} />
           <LinkedDocsCard kind="asset" id={a.id} />
         </div>
       )}

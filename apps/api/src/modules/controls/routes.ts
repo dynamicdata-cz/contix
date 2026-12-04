@@ -36,7 +36,7 @@ import { profileOf, allRequirements,
   type Translate,
 } from "@contix/shared";
 import { zValidator } from "@hono/zod-validator";
-import { and, asc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -59,6 +59,7 @@ import {
   evidenceControls,
   evidenceRequirements,
 } from "../../db/schema";
+import { assertLinkable, assertUuids } from "../links/single";
 
 type Ctx = Context<AppEnv>;
 const FrameworkParam = FrameworkIdSchema;
@@ -491,6 +492,25 @@ export function controlRoutes(db: Db) {
         return c.json({ created, skipped: sections.length - created });
       })
       .get("/:id", requirePerm("controls:read"), async (c) => c.json(await detail(c, c.req.param("id"))))
+      // jedno aktivum opatření (v1.151, ADR-241): přidá nebo odebere vazbu bez přepisu ostatních
+      .on(["POST", "DELETE"], "/:id/assets/:assetId", requirePerm("controls:read"), async (c) => {
+        const id = c.req.param("id");
+        const assetId = c.req.param("assetId");
+        assertUuids(id, assetId);
+        const [cur] = await db.select().from(controls).where(eq(controls.id, id));
+        if (!cur) throw new HTTPException(404, { message: "Opatření nenalezeno" });
+        assertScope(c, cur.companyId, "Opatření nenalezeno");
+        if (!(await canEdit(c, cur))) throw new HTTPException(403, { message: "Opatření upravuje jeho vlastník nebo správce opatření" });
+        await assertLinkable(db, c, "assets", assetId, cur.companyId);
+        const add = c.req.method === "POST";
+        const where = and(eq(controlAssets.controlId, id), eq(controlAssets.assetId, assetId));
+        if (add) {
+          const [x] = await db.select({ n: count() }).from(controlAssets).where(where);
+          if (!x?.n) await db.insert(controlAssets).values({ controlId: id, assetId });
+        } else await db.delete(controlAssets).where(where);
+        await audit(db, { c, user: currentUser(c), action: "control.updated", entityType: "control", entityId: id, details: add ? { addAssetId: assetId } : { removeAssetId: assetId } });
+        return c.json(await detail(c, id));
+      })
       .patch("/:id", requirePerm("controls:read"), zValidator("json", ControlPatch), async (c) => {
         const id = c.req.param("id");
         const [cur] = await db.select().from(controls).where(eq(controls.id, id));

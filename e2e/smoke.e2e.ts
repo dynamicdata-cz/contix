@@ -193,6 +193,42 @@ test("rychlé vazby z detailu bez úprav: opatření, riziko, dodavatel (v1.148)
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("vazby z detailu aktiva a procesu: přidání, zpětné zobrazení, odebrání (v1.151)", async () => {
+  const H = { origin: new URL(page.url()).origin };
+  const mk = async (u: string, data: object) => (await page.request.post(u, { data, headers: H })).json();
+  const a = await mk("/api/assets", { name: "E2E VZ server", assetType: "server" });
+  const p = await mk("/api/processes", { name: "E2E VZ proces" });
+  await mk("/api/suppliers", { name: "E2E VZ dodavatel" });
+  await page.goto(`/assets/${a.id}?tab=governance`);
+  const card = page.getByTestId("asset-grc");
+  for (const [tid, name] of [["qa-asset-process", "E2E VZ proces"], ["qa-asset-supplier", "E2E VZ dodavatel"], ["qa-asset-control", "E2E rychlé vazby"]] as const) {
+    await card.getByTestId(tid).click();
+    await page.getByRole("dialog").getByRole("textbox").fill(name);
+    await page.getByTestId(`${tid}-list`).getByRole("button", { name: new RegExp(name) }).first().click();
+    await expect(card).toContainText(name);
+  }
+  // proces: záložky v adrese, aktivum a dodavatel vidět z druhé strany
+  await card.getByRole("link", { name: /E2E VZ proces/ }).click();
+  await page.getByRole("tab", { name: /Aktiva a dokumenty/ }).click();
+  await expect(page).toHaveURL(/tab=assets/);
+  await expect(page.getByRole("main")).toContainText("E2E VZ server");
+  await page.getByRole("tab", { name: "Vazby" }).click();
+  const sup = page.getByTestId("process-suppliers");
+  await expect(sup).toContainText("Proces zatím nemá navázané dodavatele.");
+  await sup.getByTestId("qa-process-supplier").click();
+  await page.getByRole("dialog").getByRole("textbox").fill("E2E VZ dodavatel");
+  await page.getByTestId("qa-process-supplier-list").getByRole("button").first().click();
+  await expect(sup).toContainText("E2E VZ dodavatel");
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "Vazby" })).toHaveAttribute("aria-selected", "true");
+  // odebrání z aktiva se projeví i na opatření
+  await page.goto(`/assets/${a.id}?tab=governance`);
+  await card.getByRole("button", { name: /^Odebrat vazbu .*E2E rychlé vazby/ }).click();
+  await expect(card).not.toContainText("E2E rychlé vazby");
+  expect(p.id).toBeTruthy();
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("prohlášení o aplikovatelnosti se načte", async () => {
   await page.goto("/controls/soa");
   await expect(page.getByRole("heading", { name: "Prohlášení o aplikovatelnosti", level: 1 })).toBeVisible();
@@ -2099,7 +2135,9 @@ test("vazby záznamů: klikací čip, Kde je záznam použit, vazby produktu CRA
   await page.goto(`/assets/${asset.id}?tab=governance`);
   const lr = page.getByTestId("linked-records");
   await expect(lr).toContainText("Incidenty");
-  await expect(lr).toContainText("E2E opatření vazeb");
+  // opatření a dodavatelé aktiva jsou v kartě Vazby aktiva (v1.151), kde jde vazbu i upravit
+  await expect(page.getByTestId("asset-grc")).toContainText("E2E opatření vazeb");
+  await expect(lr).not.toContainText("E2E opatření vazeb");
   // produkt CRA: vazba na aktivum → objeví se u aktiva
   const p = await (await page.request.post("/api/cra", { data: { name: "E2E produkt vazeb", role: "manufacturer", category: "default" }, headers: origin })).json();
   await page.goto(`/cra/${p.id}`);

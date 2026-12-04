@@ -17,7 +17,7 @@ import {
   SupplierCertRequirementsInput,
 } from "@contix/shared";
 import { zValidator } from "@hono/zod-validator";
-import { and, asc, eq, ilike, inArray, sql } from "drizzle-orm";
+import { and, asc, count, eq, ilike, inArray, sql } from "drizzle-orm";
 import { assertUnitInCompany, unitSubtreeSql } from "../org/hierarchy";
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
@@ -32,6 +32,7 @@ import { ackWombatManifest, removeWombatSource, saveWombatSource, syncWombat, wo
 import type { Config } from "../../config";
 import type { FetchLike } from "../discovery/connectors/wazuh";
 import { assets, orgUnits, processes, risks, supplierAssets, supplierContracts, supplierProcesses, supplierRisks, suppliers } from "../../db/schema";
+import { assertLinkable, assertUuids } from "../links/single";
 
 type Ctx = Context<AppEnv>;
 type SupplierRow = typeof suppliers.$inferSelect;
@@ -260,6 +261,26 @@ export function supplierRoutes(db: Db, deps: { config?: Config; fetchImpl?: Fetc
         }
         await audit(db, { c, user: currentUser(c), action: "supplier.wombat_manifest_ack", entityType: "supplier", entityId: s.id, details: { otisk: s.wombatState?.manifest?.otisk } });
         return c.json(await detail(c, s.id));
+      })
+      // jedna vazba dodavatele (v1.151, ADR-241): aktivum, proces nebo riziko bez přepisu ostatních
+      .on(["POST", "DELETE"], "/:id/:kind{assets|processes|risks}/:otherId", requirePerm("suppliers:write"), async (c) => {
+        const id = c.req.param("id");
+        const kind = c.req.param("kind") as "assets" | "processes" | "risks";
+        const otherId = c.req.param("otherId");
+        assertUuids(id, otherId);
+        const own = await owned(c, id);
+        await assertLinkable(db, c, kind, otherId, own.companyId);
+        const add = c.req.method === "POST";
+        const T = { assets: [supplierAssets, supplierAssets.assetId, "assetId"], processes: [supplierProcesses, supplierProcesses.processId, "processId"], risks: [supplierRisks, supplierRisks.riskId, "riskId"] } as const;
+        const [table, col, key] = T[kind];
+        const sid = (table as typeof supplierAssets).supplierId;
+        const where = and(eq(sid, id), eq(col, otherId));
+        if (add) {
+          const [x] = await db.select({ n: count() }).from(table).where(where);
+          if (!x?.n) await db.insert(table).values({ supplierId: id, [key]: otherId } as never);
+        } else await db.delete(table).where(where);
+        await audit(db, { c, user: currentUser(c), action: "supplier.updated", entityType: "supplier", entityId: id, details: { [`${add ? "add" : "remove"}${key.charAt(0).toUpperCase()}${key.slice(1)}`]: otherId } });
+        return c.json(await detail(c, id));
       })
       .patch("/:id", requirePerm("suppliers:write"), zValidator("json", SupplierPatch), async (c) => {
         const id = c.req.param("id");

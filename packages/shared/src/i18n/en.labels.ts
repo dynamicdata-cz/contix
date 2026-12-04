@@ -3096,4 +3096,5 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Riziko nebo opatření nenalezeno": "Risk or control not found",
   "lbl:Nové barevné motivy v barvách roku 2027 (Můj profil → Vzhled): Aqua 2027 podle PANTONE 14-4812 Aqua Splash, Šalvěj, Galerie a Webster.": "New colour themes in the 2027 colours (My profile → Appearance): Aqua 2027 based on PANTONE 14-4812 Aqua Splash, Sage, Gallery and Webster.",
   "lbl:Kompaktní seznamy: incidenty, SOC, zranitelnosti a opatření mají souhrn v jedné liště a méně častá kritéria za tlačítkem Filtry – seznam začíná výš.": "Compact lists: incidents, SOC, vulnerabilities and controls have their summary in a single bar and less frequent criteria behind the Filters button – the list starts higher.",
+  "lbl:Vazby z obou stran: na aktivu přidáte a odeberete procesy, rizika, opatření a dodavatele, na procesu rizika a dodavatele (nová záložka Vazby), na riziku a opatření aktiva.": "Links from both sides: on an asset add and remove processes, risks, controls and suppliers, on a process risks and suppliers (new Links tab), on a risk and a control assets.",
 };

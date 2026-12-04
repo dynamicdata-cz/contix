@@ -1,7 +1,7 @@
 import { Card, CardHeader, EmptyState } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import { LINK_LABELS, type LinkTarget } from "@contix/shared";
+import { LINK_LABELS, type BacklinkKind, type LinkTarget } from "@contix/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -13,11 +13,12 @@ const PREVIEW = 5;
  * Zpětné vazby záznamu (v1.05, ADR-101): které incidenty, změny, plány, AI systémy, audity… na tento záznam odkazují.
  * Skupiny i položky jen podle oprávnění uživatele (filtruje API); prázdná karta se skryje.
  */
-export function LinkedRecordsCard({ target, id, className }: { target: LinkTarget; id: string; className?: string }) {
+/** `exclude` (v1.151): druhy vazeb, které detail ukazuje (a upravuje) jinde, aby se neopakovaly dvakrát. */
+export function LinkedRecordsCard({ target, id, className, exclude }: { target: LinkTarget; id: string; className?: string; exclude?: BacklinkKind[] }) {
   const t = useT();
   const q = useQuery({ queryKey: ["links", target, id], queryFn: () => api.links(target, id), retry: false });
   const [open, setOpen] = useState<Record<string, boolean>>({});
-  const groups = q.data?.groups ?? [];
+  const groups = (q.data?.groups ?? []).filter((g) => !exclude?.includes(g.kind));
   if (q.isError || (!q.isLoading && groups.length === 0)) return null;
   return (
     <Card className={className} data-testid="linked-records">

@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.151.0",
+    items: [{ text: "Vazby z obou stran: na aktivu přidáte a odeberete procesy, rizika, opatření a dodavatele, na procesu rizika a dodavatele (nová záložka Vazby), na riziku a opatření aktiva.", link: "/assets" }],
+  },
+  {
     version: "1.150.0",
     items: [{ text: "Kompaktní seznamy: incidenty, SOC, zranitelnosti a opatření mají souhrn v jedné liště a méně častá kritéria za tlačítkem Filtry – seznam začíná výš.", link: "/incidents" }],
   },

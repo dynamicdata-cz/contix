@@ -80,6 +80,7 @@ import {
   risks,
   users,
 } from "../../db/schema";
+import { assertLinkable, assertUuids } from "../links/single";
 import { ApiError } from "../../lib/apiError";
 
 type Ctx = Context<AppEnv>;
@@ -1053,22 +1054,30 @@ export function riskRoutes(db: Db) {
         return c.json(await detail(c, id));
       })
 
-      // Rychlé propojení rizika s opatřením z obou detailů (v1.148, ADR-238) – bez přepisu celého seznamu vazeb.
-      .on(["POST", "DELETE"], "/:id/controls/:controlId", requirePerm("risks:read"), async (c) => {
+      // Rychlé vazby rizika po jedné (opatření v1.148, aktiva a procesy v1.151; ADR-238, ADR-241) – bez přepisu celého seznamu.
+      .on(["POST", "DELETE"], "/:id/:kind{controls|assets|processes}/:otherId", requirePerm("risks:read"), async (c) => {
         const id = c.req.param("id");
-        const controlId = c.req.param("controlId");
-        const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-        if (!UUID.test(id) || !UUID.test(controlId)) throw new HTTPException(404, { message: "Riziko nebo opatření nenalezeno" });
+        const kind = c.req.param("kind") as "controls" | "assets" | "processes";
+        const otherId = c.req.param("otherId");
+        assertUuids(id, otherId);
         const [cur] = await db.select().from(risks).where(eq(risks.id, id));
         if (!cur) throw new HTTPException(404, { message: "Riziko nenalezeno" });
         assertScope(c, cur.companyId, "Riziko nenalezeno");
         if (!(await canEdit(c, cur))) throw new HTTPException(403, { message: "Riziko může upravovat jen vlastník nebo správce rizik" });
-        const [ctl] = await db.select({ companyId: controls.companyId }).from(controls).where(eq(controls.id, controlId));
-        if (!ctl || ctl.companyId !== cur.companyId) throw new HTTPException(404, { message: "Opatření nenalezeno" });
+        await assertLinkable(db, c, kind, otherId, cur.companyId);
         const add = c.req.method === "POST";
-        if (add) await db.insert(riskControls).values({ riskId: id, controlId }).onConflictDoNothing();
-        else await db.delete(riskControls).where(and(eq(riskControls.riskId, id), eq(riskControls.controlId, controlId)));
-        await audit(db, { c, user: currentUser(c), action: "risk.updated", entityType: "risk", entityId: id, details: add ? { addControlId: controlId } : { removeControlId: controlId } });
+        if (kind === "controls") {
+          if (add) await db.insert(riskControls).values({ riskId: id, controlId: otherId }).onConflictDoNothing();
+          else await db.delete(riskControls).where(and(eq(riskControls.riskId, id), eq(riskControls.controlId, otherId)));
+        } else if (kind === "assets") {
+          if (add) await db.insert(riskAssets).values({ riskId: id, assetId: otherId }).onConflictDoNothing();
+          else await db.delete(riskAssets).where(and(eq(riskAssets.riskId, id), eq(riskAssets.assetId, otherId)));
+        } else {
+          if (add) await db.insert(riskProcesses).values({ riskId: id, processId: otherId }).onConflictDoNothing();
+          else await db.delete(riskProcesses).where(and(eq(riskProcesses.riskId, id), eq(riskProcesses.processId, otherId)));
+        }
+        const key = { controls: "ControlId", assets: "AssetId", processes: "ProcessId" }[kind];
+        await audit(db, { c, user: currentUser(c), action: "risk.updated", entityType: "risk", entityId: id, details: { [`${add ? "add" : "remove"}${key}`]: otherId } });
         return c.json(await detail(c, id));
       })
 

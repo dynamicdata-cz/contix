@@ -46,6 +46,7 @@ import {
   users,
   processVersions,
 } from "../../db/schema";
+import { assertLinkable, assertUuids } from "../links/single";
 import { alias } from "drizzle-orm/pg-core";
 
 type Ctx = Context<AppEnv>;
@@ -510,6 +511,23 @@ export function processRoutes(db: Db) {
         if (ids.length) await db.insert(processAssets).values(ids.map((assetId) => ({ processId: id, assetId })));
         await touch(id);
         await audit(db, { c, user: currentUser(c), action: "process.assets_set", entityType: "process", entityId: id, details: { assetIds: ids } });
+        return c.json(await detail(c, id));
+      })
+      // jedno aktivum procesu (v1.151, ADR-241): přidá nebo odebere vazbu bez přepisu ostatních (aktiva kroků zůstávají)
+      .on(["POST", "DELETE"], "/:id/assets/:assetId", requirePerm("processes:read"), async (c) => {
+        const id = c.req.param("id");
+        const assetId = c.req.param("assetId");
+        assertUuids(id, assetId);
+        const p = await loadForEdit(c, id);
+        await assertLinkable(db, c, "assets", assetId, p.companyId);
+        const add = c.req.method === "POST";
+        const where = and(eq(processAssets.processId, id), eq(processAssets.assetId, assetId), isNull(processAssets.stepId));
+        if (add) {
+          const [x] = await db.select({ n: count() }).from(processAssets).where(where);
+          if (!x?.n) await db.insert(processAssets).values({ processId: id, assetId });
+        } else await db.delete(processAssets).where(where);
+        await touch(id);
+        await audit(db, { c, user: currentUser(c), action: "process.assets_set", entityType: "process", entityId: id, details: add ? { addAssetId: assetId } : { removeAssetId: assetId } });
         return c.json(await detail(c, id));
       })
       .post("/:id/documents", requirePerm("processes:read"), zValidator("json", ProcessDocumentInput), async (c) => {

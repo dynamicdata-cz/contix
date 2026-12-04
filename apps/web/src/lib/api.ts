@@ -1012,6 +1012,7 @@ export const api = {
   processes: {
     list: (q: { q?: string; status?: string; assetId?: string; unit?: string } = {}) => request<ProcessListItem[]>(`/processes?${qs(q)}`),
     get: (id: string) => request<ProcessDetail>(`/processes/${id}`),
+    linkAsset: (id: string, assetId: string, on: boolean) => (on ? post<ProcessDetail>(`/processes/${id}/assets/${assetId}`) : del<ProcessDetail>(`/processes/${id}/assets/${assetId}`)),
     create: (data: ProcessInput) => post<{ id: string }>("/processes", data),
     update: (id: string, data: Partial<ProcessInput>) => patch<ProcessDetail>(`/processes/${id}`, data),
     remove: (id: string) => del(`/processes/${id}`),
@@ -1322,6 +1323,8 @@ export const api = {
     create: (data: RiskInput) => post<RiskDetail>("/risks", data),
     update: (id: string, data: Partial<RiskInput> & { reviewNote?: string }) => patch<RiskDetail>(`/risks/${id}`, data),
     linkControl: (id: string, controlId: string, on: boolean) => (on ? post<RiskDetail>(`/risks/${id}/controls/${controlId}`) : del<RiskDetail>(`/risks/${id}/controls/${controlId}`)),
+    /** Jedna vazba rizika (v1.151): aktivum nebo proces. */
+    link: (id: string, kind: "assets" | "processes" | "controls", otherId: string, on: boolean) => (on ? post<RiskDetail>(`/risks/${id}/${kind}/${otherId}`) : del<RiskDetail>(`/risks/${id}/${kind}/${otherId}`)),
     reassessment: (id: string) => request<RiskReassessmentDto>(`/risks/${id}/reassessment`),
     review: (id: string, note: string) => post<RiskDetail>(`/risks/${id}/review`, { note }),
     remove: (id: string) => del(`/risks/${id}`),
@@ -1383,6 +1386,7 @@ export const api = {
     soaCsvUrl: (framework: FrameworkId) => withCompany(`/api/controls/soa.csv?framework=${framework}`),
     list: (q: { q?: string; status?: string; framework?: string; riskId?: string; withGroup?: "1"; unit?: string } = {}) => request<ControlListItem[]>(`/controls?${qs(q)}`),
     get: (id: string) => request<ControlDetail>(`/controls/${id}`),
+    linkAsset: (id: string, assetId: string, on: boolean) => (on ? post<ControlDetail>(`/controls/${id}/assets/${assetId}`) : del<ControlDetail>(`/controls/${id}/assets/${assetId}`)),
     create: (data: ControlInput) => post<ControlDetail>("/controls", data),
     update: (id: string, data: Partial<ControlInput>) => patch<ControlDetail>(`/controls/${id}`, data),
     remove: (id: string) => del(`/controls/${id}`),
@@ -1477,6 +1481,7 @@ export const api = {
     doraPackage: (q: { refDate: string; level: "IND" | "CON" }) => request<DoraPackageCheck>(`/suppliers/dora/package?${qs(q)}`),
     doraPackageUrl: (q: { refDate: string; level: "IND" | "CON" }) => withCompany(`/api/suppliers/dora/package.zip?${qs(q)}`),
     get: (id: string) => request<SupplierDetail>(`/suppliers/${id}`),
+    link: (id: string, kind: "assets" | "processes" | "risks", otherId: string, on: boolean) => (on ? post<SupplierDetail>(`/suppliers/${id}/${kind}/${otherId}`) : del<SupplierDetail>(`/suppliers/${id}/${kind}/${otherId}`)),
     saveWombat: (id: string, data: WombatSourceInput) => put<SupplierDetail>(`/suppliers/${id}/wombat`, data),
     removeWombat: (id: string) => del<SupplierDetail>(`/suppliers/${id}/wombat`),
     syncWombat: (id: string) => post<{ created: boolean; checks: number; manifestChanged: boolean; undocumented: string[]; supplier: SupplierDetail }>(`/suppliers/${id}/wombat/sync`),

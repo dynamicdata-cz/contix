@@ -3,6 +3,8 @@ import { FormView } from "@/components/detailView";
 import { askConfirm } from "@/components/ui/overlay";
 import { TagBar } from "@/components/tags";
 import { LinkedRecordsCard } from "@/components/linkedRecords";
+import { Tabs, useTab } from "@/components/ui/tabs";
+import { QuickAdd } from "@/components/quickAdd";
 import { TasksCard } from "@/components/tasks";
 import { useT } from "@/lib/i18n";
 import { LinkedDocsCard } from "@/components/linkedDocs";
@@ -31,7 +33,7 @@ import {
 } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { Building, ArrowDown, ArrowUp, CircleDot, Diamond, FileText, GitBranch, Layers, Pencil, Plus, Square, Trash2, Workflow } from "lucide-react";
+import { Building, ArrowDown, ArrowUp, CircleDot, Diamond, FileText, GitBranch, Layers, Pencil, Plus, Square, Trash2, Workflow, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { statusTone } from "./Processes";
 
@@ -39,7 +41,8 @@ const DiagramTab = lazy(() => import("./process/DiagramTab"));
 
 const STEP_ICON: Record<StepType, typeof Square> = { task: Square, decision: Diamond, subprocess: Layers, event: CircleDot };
 
-type Tab = "card" | "steps" | "diagram" | "assets" | "risks" | "versions";
+const TAB_KEYS = ["steps", "diagram", "card", "assets", "risks", "links", "versions"] as const;
+type Tab = (typeof TAB_KEYS)[number];
 
 export function ProcessDetailPage() {
   const t = useT();
@@ -50,7 +53,8 @@ export function ProcessDetailPage() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["process", processId], queryFn: () => api.processes.get(processId) });
-  const [tab, setTab] = useState<Tab>("steps");
+  // v1.151: záložka v adrese (návrat z navázaného záznamu vrátí na stejnou záložku), sdílené ovládání záložek
+  const [tab, setTab] = useTab(TAB_KEYS, "steps");
   const del = useMutation({
     mutationFn: () => api.processes.remove(processId),
     onSuccess: () => {
@@ -62,12 +66,13 @@ export function ProcessDetailPage() {
   if (!p) return <ErrorBox error={q.error} />;
 
   const tabs: [Tab, string, number?][] = [
-    ["steps", "Kroky", p.steps.length],
+    ["steps", t("prc.tab.steps"), p.steps.length],
     ["diagram", t("prc.diagramBpmn")],
     ["card", t("prc.procesniKarta")],
     ["assets", t("prc.aktivaADokumenty"), p.assets.length + p.documents.length],
-    ...(mod("risks") && can("risks:read") ? ([["risks", "Rizika", p.risks.length]] as [Tab, string, number][]) : []),
-    ["versions", "Verze"],
+    ...(mod("risks") && can("risks:read") ? ([["risks", t("prc.rizika"), p.risks.length]] as [Tab, string, number][]) : []),
+    ["links", t("detail.tab.links")],
+    ["versions", t("prc.verze")],
   ];
 
   return (
@@ -117,21 +122,12 @@ export function ProcessDetailPage() {
       </div>
       <ErrorBox error={del.error} />
 
-      <div className="mb-4 flex gap-1 overflow-x-auto border-b border-slate-200">
-        {tabs.map(([k, label, n]) => (
-          <button
-            key={k}
-            onClick={() => setTab(k)}
-            className={cn(
-              "-mb-px whitespace-nowrap border-b-2 px-4 py-2 text-sm",
-              tab === k ? "border-brand-600 font-medium text-brand-700" : "border-transparent text-slate-600 hover:text-slate-900",
-            )}
-          >
-            {label}
-            {n != null && n > 0 && <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 text-xs text-slate-600">{n}</span>}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label={t("prc.tabsLabel")}
+        value={tab}
+        onChange={setTab}
+        items={tabs.map(([k, label, n]) => ({ key: k, label, badge: n != null && n > 0 ? <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 text-xs text-slate-600">{n}</span> : undefined }))}
+      />
 
       {tab === "steps" && <StepsTab p={p} />}
       {tab === "diagram" && (
@@ -142,9 +138,14 @@ export function ProcessDetailPage() {
         </Card>
       )}
       {tab === "card" && <CardTab p={p} />}
-      {tab === "card" && <LinkedRecordsCard target="process" id={p.id} className="mt-6" />}
-      {tab === "card" && <LinkedDocsCard kind="process" id={p.id} className="mt-6" />}
       {tab === "card" && <TasksCard kind="process" id={p.id} className="mt-6" />}
+      {tab === "links" && (
+        <div className="grid items-start gap-6 lg:grid-cols-2">
+          <ProcessSuppliersCard p={p} />
+          <LinkedRecordsCard target="process" id={p.id} exclude={["supplier"]} />
+          <LinkedDocsCard kind="process" id={p.id} />
+        </div>
+      )}
       {tab === "assets" && <AssetsTab p={p} />}
       {tab === "risks" && <RisksTab p={p} />}
       {tab === "versions" && <VersionsTab p={p} canEdit={p.canEdit} />}
@@ -765,6 +766,16 @@ function AssetsTab({ p }: { p: ProcessDetail }) {
 function RisksTab({ p }: { p: ProcessDetail }) {
   const t = useT();
   const can = useCan();
+  const qc = useQueryClient();
+  // v1.151: existující riziko jde navázat i odebrat přímo z procesu (vazba se zapíše u rizika)
+  const all = useQuery({ queryKey: ["risks", "list", "all"], queryFn: () => api.risks.list({ limit: 500 }), enabled: can("risks:write") });
+  const link = useMutation({
+    mutationFn: ({ id, on }: { id: string; on: boolean }) => api.risks.link(id, "processes", p.id, on),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["process", p.id] });
+      qc.invalidateQueries({ queryKey: ["risks"] });
+    },
+  });
   return (
     <Card>
       <CardHeader
@@ -772,14 +783,18 @@ function RisksTab({ p }: { p: ProcessDetail }) {
         subtitle={t("prc.rizikaNavazanaNaTentoProces")}
         action={
           can("risks:write") && (
-            <Link to="/risks/new" search={{ processId: p.id }}>
-              <Button variant="secondary">
-                <Plus size={15} /> {t("prc.noveRiziko")}
-              </Button>
-            </Link>
+            <div className="flex items-center gap-2">
+              <QuickAdd testId="qa-process-risk" title={t("qadd.processRisk")} loading={all.isLoading} options={(all.data?.items ?? []).map((r) => ({ id: r.id, label: `${r.code ? `${r.code} ` : ""}${r.name}` }))} exclude={p.risks.map((r) => r.id)} onAdd={(id) => link.mutateAsync({ id, on: true })} />
+              <Link to="/risks/new" search={{ processId: p.id }}>
+                <Button variant="secondary">
+                  <Plus size={15} /> {t("prc.noveRiziko")}
+                </Button>
+              </Link>
+            </div>
           )
         }
       />
+      <ErrorBox error={link.error} />
       {p.risks.length === 0 ? (
         <EmptyState>{t("prc.kProcesuNejsouEvidovanaZadna")}</EmptyState>
       ) : (
@@ -793,6 +808,65 @@ function RisksTab({ p }: { p: ProcessDetail }) {
               </Link>
               <RiskLevelBadge level={r.level} />
               <Badge>{t.lbl(RISK_LABELS.status[r.status as keyof typeof RISK_LABELS.status]) ?? r.status}</Badge>
+              {can("risks:write") && (
+                <button type="button" className="text-slate-400 hover:text-red-600" aria-label={`${t("qadd.unlink")} ${r.code ?? r.name}`} title={t("qadd.unlink")} disabled={link.isPending} onClick={() => link.mutate({ id: r.id, on: false })}>
+                  <X size={14} />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+/* ============================ Dodavatelé (v1.151) ============================ */
+
+/** Dodavatelé, na kterých proces závisí – výpis, přidání a odebrání vazby (zapisuje se u dodavatele). */
+function ProcessSuppliersCard({ p }: { p: ProcessDetail }) {
+  const t = useT();
+  const can = useCan();
+  const mod = useModule();
+  const qc = useQueryClient();
+  const show = mod("suppliers") && can("suppliers:read");
+  const back = useQuery({ queryKey: ["links", "process", p.id], queryFn: () => api.links("process", p.id), enabled: show, retry: false });
+  const all = useQuery({ queryKey: ["suppliers", "list", "quick"], queryFn: () => api.suppliers.list({}), enabled: show && can("suppliers:write") });
+  const link = useMutation({
+    mutationFn: ({ id, on }: { id: string; on: boolean }) => api.suppliers.link(id, "processes", p.id, on),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["links", "process", p.id] });
+      qc.invalidateQueries({ queryKey: ["suppliers"] });
+    },
+  });
+  if (!show) return null;
+  const items = back.data?.groups.find((g) => g.kind === "supplier")?.items ?? [];
+  return (
+    <Card data-testid="process-suppliers">
+      <CardHeader
+        title={t("prc.dodavateleProcesu")}
+        subtitle={t("prc.dodavateleProcesuSub")}
+        action={
+          can("suppliers:write") && (
+            <QuickAdd testId="qa-process-supplier" title={t("qadd.processSupplier")} loading={all.isLoading} options={(all.data ?? []).map((s) => ({ id: s.id, label: s.name }))} exclude={items.map((s) => s.id)} onAdd={(id) => link.mutateAsync({ id, on: true })} />
+          )
+        }
+      />
+      <ErrorBox error={link.error} />
+      {items.length === 0 ? (
+        <EmptyState>{t("prc.zadniDodavatele")}</EmptyState>
+      ) : (
+        <ul className="divide-y divide-slate-100">
+          {items.map((s) => (
+            <li key={s.id} className="flex items-center gap-3 px-5 py-2.5 text-sm">
+              <Link to={s.link as never} className="flex-1 hover:text-brand-700">
+                {s.label}
+              </Link>
+              {can("suppliers:write") && (
+                <button type="button" className="text-slate-400 hover:text-red-600" aria-label={`${t("qadd.unlink")} ${s.label}`} title={t("qadd.unlink")} disabled={link.isPending} onClick={() => link.mutate({ id: s.id, on: false })}>
+                  <X size={14} />
+                </button>
+              )}
             </li>
           ))}
         </ul>

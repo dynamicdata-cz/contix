@@ -60,7 +60,7 @@ Sign in with your company account (the SSO button, if your organization uses it)
 ## Links between records
 Linked records (processes, risks, controls, suppliers, assets) are clickable in a detail and lead straight to their detail. The **Where this record is used** card on an asset, process, risk, control and supplier shows the other direction: which incidents, changes, continuity plans, BIAs, AI systems, processing activities, audits and their findings, supplier reports and questionnaires, treatment actions or CRA products link to the record. You only see records you are permitted to read.
 
-The most common links can be added straight from the record overview without switching to editing – with **+ Add**: requirements and risks on a control, controls on a risk, assets, processes and risks on a supplier. The risk–control link can also be removed (✕) from both the risk and the control detail.
+The most common links can be added straight from the record overview without switching to editing – with **+ Add**: processes, risks, controls and suppliers on an asset (Governance and links tab), risks and suppliers on a process (Risks and Links tabs), requirements, risks and assets on a control, assets, processes and controls on a risk, assets, processes and risks on a supplier. Remove a link with the cross (✕) next to the item – from either side; the other detail shows the change right away.
 
 ## Group of companies
 If CONTIX manages several companies, choose the company you are working with on the left of the top bar. The "whole group" option shows consolidated overviews; new records are always created in one specific company.

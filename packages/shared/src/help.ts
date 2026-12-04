@@ -59,7 +59,7 @@ Přihlaste se firemním účtem (tlačítko SSO, pokud ho organizace používá)
 ## Vazby mezi záznamy
 Navázané záznamy (procesy, rizika, opatření, dodavatelé, aktiva) jsou v detailu klikací – vedou rovnou na jejich detail. Karta **Kde je záznam použit** u aktiva, procesu, rizika, opatření a dodavatele ukazuje opačný směr: které incidenty, změny, plány kontinuity, BIA, AI systémy, činnosti zpracování, audity a jejich zjištění, zprávy a dotazníky dodavatelů, akce plánu zvládání nebo produkty CRA na záznam odkazují. Vidíte jen záznamy, ke kterým máte oprávnění.
 
-Nejčastější vazby přidáte přímo z přehledu detailu bez přepnutí do úprav – odkazem **+ Přidat**: u opatření požadavky a rizika, u rizika opatření, u dodavatele aktiva, procesy a rizika. Vazbu rizika a opatření lze stejně tak odebrat (✕) z detailu rizika i opatření.
+Nejčastější vazby přidáte přímo z přehledu detailu bez přepnutí do úprav – odkazem **+ Přidat**: u aktiva procesy, rizika, opatření a dodavatele (záložka Řízení a vazby), u procesu rizika a dodavatele (záložky Rizika a Vazby), u opatření požadavky, rizika a aktiva, u rizika aktiva, procesy a opatření, u dodavatele aktiva, procesy a rizika. Vazbu odeberete křížkem (✕) u položky – z kterékoli strany, druhý detail ji hned ukáže stejně.
 
 ## Skupina společností
 Pokud CONTIX spravuje více společností, zvolíte v horní liště vlevo společnost, se kterou pracujete. Volba „celá skupina“ ukazuje souhrnné přehledy; nové záznamy se zakládají vždy do jedné konkrétní společnosti.

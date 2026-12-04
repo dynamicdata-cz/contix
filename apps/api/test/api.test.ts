@@ -3355,6 +3355,41 @@ describe.skipIf(!url)("API (integrace)", () => {
       expect((await admin.json(`/api/risks/${rr.body.id}/controls/00000000-0000-4000-8000-000000000999`, { method: "POST" })).status).toBe(404);
     }
 
+    // rychlé vazby po jedné i pro aktiva, procesy a dodavatele (v1.151, ADR-241)
+    {
+      const a1 = await admin.json("/api/assets", { method: "POST", json: { name: "Rychlá vazba server", assetType: "server" } });
+      const p1 = await admin.json("/api/processes", { method: "POST", json: { name: "Rychlá vazba proces" } });
+      const s1 = await admin.json("/api/suppliers", { method: "POST", json: { name: "Rychlá vazba s.r.o." } });
+      const c1 = await admin.json("/api/controls", { method: "POST", json: { name: "Rychlá vazba opatření", status: "planned" } });
+      const ra = await admin.json(`/api/risks/${rr.body.id}/assets/${a1.body.id}`, { method: "POST" });
+      expect((ra.body.assets as any[]).map((x) => x.id)).toContain(a1.body.id);
+      const rp = await admin.json(`/api/risks/${rr.body.id}/processes/${p1.body.id}`, { method: "POST" });
+      expect((rp.body.processes as any[]).map((x) => x.id)).toContain(p1.body.id);
+      expect(((await admin.json(`/api/processes/${p1.body.id}`)).body.risks as any[]).map((x) => x.id)).toContain(rr.body.id);
+      const pa = await admin.json(`/api/processes/${p1.body.id}/assets/${a1.body.id}`, { method: "POST" });
+      expect((pa.body.assets as any[]).map((x) => x.id)).toContain(a1.body.id);
+      expect((await admin.json(`/api/processes/${p1.body.id}/assets/${a1.body.id}`, { method: "POST" })).body.assets.filter((x: any) => x.id === a1.body.id).length).toBe(1); // podruhé beze změny
+      const ca = await admin.json(`/api/controls/${c1.body.id}/assets/${a1.body.id}`, { method: "POST" });
+      expect((ca.body.assets as any[]).map((x) => x.id)).toContain(a1.body.id);
+      for (const [kind, id] of [["assets", a1.body.id], ["processes", p1.body.id], ["risks", rr.body.id]] as const) {
+        const r = await admin.json(`/api/suppliers/${s1.body.id}/${kind}/${id}`, { method: "POST" });
+        expect(r.status).toBe(200);
+        expect((r.body[kind] as any[]).map((x) => x.id)).toContain(id);
+      }
+      // odebrání jedné vazby nemění ostatní
+      const sd = await admin.json(`/api/suppliers/${s1.body.id}/processes/${p1.body.id}`, { method: "DELETE" });
+      expect(sd.body.processes.length).toBe(0);
+      expect(sd.body.assets.length).toBe(1);
+      expect(sd.body.risks.length).toBe(1);
+      const rd = await admin.json(`/api/risks/${rr.body.id}/assets/${a1.body.id}`, { method: "DELETE" });
+      expect((rd.body.assets as any[]).map((x) => x.id)).not.toContain(a1.body.id);
+      expect((rd.body.processes as any[]).map((x) => x.id)).toContain(p1.body.id);
+      expect((await admin.json(`/api/controls/${c1.body.id}/assets/${a1.body.id}`, { method: "DELETE" })).body.assets.length).toBe(0);
+      // neexistující nebo neplatný záznam
+      expect((await admin.json(`/api/suppliers/${s1.body.id}/assets/00000000-0000-4000-8000-000000000999`, { method: "POST" })).status).toBe(404);
+      expect((await admin.json(`/api/processes/${p1.body.id}/assets/neplatne`, { method: "POST" })).status).toBe(404);
+    }
+
     // rizika ze zranitelností: CVE bez rizika → návrh → založení → návrh zmizí
     // uvolnit CVE serveru z dřívějšího rizika, aby vznikl návrh
     const linked = ((await admin.json("/api/risks?limit=500")).body.items as any[]).map((x) => x.id);

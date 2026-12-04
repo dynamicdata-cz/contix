@@ -1,4 +1,4 @@
-import { cn, fmtDay } from "@/lib/utils";
+import { cn, fmtDay, useDebounced } from "@/lib/utils";
 import { TagBar } from "@/components/tags";
 import { Tabs, useTab } from "@/components/ui/tabs";
 import { useFormGuard } from "@/lib/unsaved";
@@ -274,7 +274,7 @@ function ControlEditor({
             onUpdated={(nd) => {
               qc.setQueryData(["control", nd.id], nd);
               qc.invalidateQueries({ queryKey: ["controls"] });
-              setF((x) => ({ ...x, requirementIds: nd.requirements.map((r) => r.id) }));
+              setF((x) => ({ ...x, requirementIds: nd.requirements.map((r) => r.id), assets: nd.assets }));
             }}
           />
         </div>
@@ -493,6 +493,11 @@ function ControlOverview({ detail: d, onTab, onUpdated }: { detail: ControlDetai
       qc.invalidateQueries({ queryKey: ["risks"] });
     },
   });
+  // v1.151: aktiva opatření přidá/odebere i z přehledu (hledání na serveru)
+  const [aq, setAq] = useState("");
+  const daq = useDebounced(aq);
+  const assetsQ = useQuery({ queryKey: ["assets", "quick", daq], queryFn: () => api.assets.list({ q: daq.trim() || undefined, limit: 50, offset: 0 }), enabled: d.canEdit });
+  const assetLink = useMutation({ mutationFn: ({ id, on }: { id: string; on: boolean }) => api.controls.linkAsset(d.id, id, on), onSuccess: onUpdated });
   const riskList = useQuery({ queryKey: ["risks", "list", "all"], queryFn: () => api.risks.list({ limit: 500 }), enabled: canRisk });
   const statusTone = d.status === "implemented" ? "green" : d.status === "not_applicable" ? "slate" : "amber";
   const effTone = d.effectiveness === "effective" ? "green" : d.effectiveness === "ineffective" ? "red" : d.effectiveness === "partially_effective" ? "amber" : "slate";
@@ -535,9 +540,18 @@ function ControlOverview({ detail: d, onTab, onUpdated }: { detail: ControlDetai
                     <Link to="/assets/$assetId" params={{ assetId: a.id }} className="hover:text-brand-700">
                       {a.name}
                     </Link>
+                    {d.canEdit && (
+                      <button type="button" className="text-slate-400 hover:text-red-600" aria-label={`${t("qadd.unlink")} ${a.name}`} title={t("qadd.unlink")} disabled={assetLink.isPending} onClick={() => assetLink.mutate({ id: a.id, on: false })}>
+                        <X size={12} />
+                      </button>
+                    )}
                   </Chip>
                 ))}
               </Chips>
+              {d.canEdit && (
+                <QuickAdd testId="qa-control-asset" title={t("qadd.controlAsset")} loading={assetsQ.isLoading} onQuery={setAq} options={(assetsQ.data?.items ?? []).map((a) => ({ id: a.id, label: a.name }))} exclude={d.assets.map((a) => a.id)} onAdd={(id) => assetLink.mutateAsync({ id, on: true })} />
+              )}
+              <ErrorBox error={assetLink.error} />
             </ViewItem>
           </ViewSection>
         </div>

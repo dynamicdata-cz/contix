@@ -2,6 +2,16 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.151.0
+
+Vazby z obou stran a jednotné záložky detailu procesu (z kontroly vazeb aktivum–proces–riziko–opatření–dodavatel).
+
+- **Aktivum** (záložka Řízení a vazby): karta **Vazby aktiva** ukazuje procesy, rizika, opatření a dodavatele a každou vazbu jde přidat (**+ Přidat**) nebo odebrat (✕). Dřív šlo z aktiva jen založit nové riziko a opatření s dodavateli byly jen ve výpisu zpětných vazeb.
+- **Proces**: záložky používají stejné ovládání jako ostatní detaily (klávesnice, čtečky obrazovky) a vybraná záložka je v adrese, takže návrat z navázaného záznamu vrátí na ni. Nová záložka **Vazby** s dodavateli procesu (přidat, odebrat) a ostatními zpětnými vazbami – dřív byly schované dole na Procesní kartě. Na záložce **Rizika** jde navázat existující riziko a vazbu odebrat. Názvy záložek Kroky, Rizika a Verze jsou přeložené i v angličtině (dřív byly napevno česky).
+- **Riziko**: aktiva a procesy jde přidat i odebrat přímo z přehledu. **Opatření**: aktiva také.
+- **Dodavatel**: vazby na aktiva, procesy a rizika jde z přehledu i odebrat (✕); přidání zapisuje jen jednu vazbu.
+- API: `POST` a `DELETE` pro jednu vazbu – `/api/risks/:id/{assets|processes|controls}/:otherId`, `/api/controls/:id/assets/:assetId`, `/api/processes/:id/assets/:assetId`, `/api/suppliers/:id/{assets|processes|risks}/:otherId`. Druhý záznam musí patřit stejné společnosti (aktivum smí být sdílené se společností záznamu); ostatní vazby se nemění.
+
 ## 1.150.0
 
 Kompaktní seznamy – stejný princip jako lišta Přehled rizik (1.147) i v dalších modulech.

@@ -45,7 +45,7 @@ import {
 } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { AlertTriangle, FileSignature, Mail, Plus, Trash2, Landmark, Globe2 } from "lucide-react";
+import { AlertTriangle, FileSignature, Mail, Plus, Trash2, Landmark, Globe2, X } from "lucide-react";
 import { useState } from "react";
 import { Tabs, useTab } from "@/components/ui/tabs";
 import { WombatCard } from "@/components/supplierWombat";
@@ -603,7 +603,15 @@ function SupplierOverview({ s, onTab, onUpdated }: { s: SupplierDetail; onTab: (
   const assetsQ = useQuery({ queryKey: ["assets", "quick", daq], queryFn: () => api.assets.list({ q: daq.trim() || undefined, limit: 50, offset: 0 }), enabled: qe });
   const procQ = useQuery({ queryKey: ["processes", "", ""], queryFn: () => api.processes.list({}), enabled: qe && mod("processes") && can("processes:read") });
   const riskQ = useQuery({ queryKey: ["risks", "list", "all"], queryFn: () => api.risks.list({ limit: 500 }), enabled: qe && mod("risks") && can("risks:read") });
-  const patchLinks = async (data: { assetIds?: string[]; processIds?: string[]; riskIds?: string[] }) => onUpdated(await api.suppliers.update(s.id, data));
+  // v1.151: vazby po jedné (bez přepisu celého seznamu) + odebrání ✕
+  const link = async (kind: "assets" | "processes" | "risks", id: string, on: boolean) => onUpdated(await api.suppliers.link(s.id, kind, id, on));
+  const [unlinkErr, setUnlinkErr] = useState<unknown>(null);
+  const unlinkX = (kind: "assets" | "processes" | "risks", id: string, name: string) =>
+    qe && (
+      <button type="button" className="text-slate-400 hover:text-red-600" aria-label={`${t("qadd.unlink")} ${name}`} title={t("qadd.unlink")} onClick={() => link(kind, id, false).catch(setUnlinkErr)}>
+        <X size={12} />
+      </button>
+    );
   const date = (v: string | null | undefined) => (v ? fmtDay(v) : <span className="text-amber-700">{t("sup.ov.missing")}</span>);
   const active = s.contracts.filter((c) => !c.expired).length;
   return (
@@ -661,9 +669,11 @@ function SupplierOverview({ s, onTab, onUpdated }: { s: SupplierDetail; onTab: (
                     <Link to="/assets/$assetId" params={{ assetId: a.id }} className="hover:text-brand-700">
                       {a.name}
                     </Link>
+                    {unlinkX("assets", a.id, a.name)}
                   </Chip>
                 ))}
               </Chips>
+              <ErrorBox error={unlinkErr} />
               {qe && (
                 <QuickAdd
                   testId="qa-supplier-asset"
@@ -672,7 +682,7 @@ function SupplierOverview({ s, onTab, onUpdated }: { s: SupplierDetail; onTab: (
                   onQuery={setAq}
                   options={(assetsQ.data?.items ?? []).map((a) => ({ id: a.id, label: a.name }))}
                   exclude={s.assets.map((a) => a.id)}
-                  onAdd={(id) => patchLinks({ assetIds: [...s.assets.map((a) => a.id), id] })}
+                  onAdd={(id) => link("assets", id, true)}
                 />
               )}
             </ViewItem>
@@ -685,6 +695,7 @@ function SupplierOverview({ s, onTab, onUpdated }: { s: SupplierDetail; onTab: (
                         {p.code ? `${p.code} ` : ""}
                         {p.name}
                       </Link>
+                      {unlinkX("processes", p.id, p.name)}
                     </Chip>
                   ))}
                 </Chips>
@@ -695,7 +706,7 @@ function SupplierOverview({ s, onTab, onUpdated }: { s: SupplierDetail; onTab: (
                     loading={procQ.isLoading}
                     options={(procQ.data ?? []).map((p) => ({ id: p.id, label: `${p.code ? `${p.code} ` : ""}${p.name}` }))}
                     exclude={s.processes.map((p) => p.id)}
-                    onAdd={(id) => patchLinks({ processIds: [...s.processes.map((p) => p.id), id] })}
+                    onAdd={(id) => link("processes", id, true)}
                   />
                 )}
               </ViewItem>
@@ -709,6 +720,7 @@ function SupplierOverview({ s, onTab, onUpdated }: { s: SupplierDetail; onTab: (
                         {r.code ?? r.name}
                       </Link>
                       <RiskLevelBadge level={r.level as RiskLevel | null} score={null} />
+                      {unlinkX("risks", r.id, r.code ?? r.name)}
                     </Chip>
                   ))}
                 </Chips>
@@ -719,7 +731,7 @@ function SupplierOverview({ s, onTab, onUpdated }: { s: SupplierDetail; onTab: (
                     loading={riskQ.isLoading}
                     options={(riskQ.data?.items ?? []).map((r) => ({ id: r.id, label: `${r.code ? `${r.code} ` : ""}${r.name}` }))}
                     exclude={s.risks.map((r) => r.id)}
-                    onAdd={(id) => patchLinks({ riskIds: [...s.risks.map((r) => r.id), id] })}
+                    onAdd={(id) => link("risks", id, true)}
                   />
                 )}
               </ViewItem>

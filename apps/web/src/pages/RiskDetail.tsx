@@ -16,7 +16,7 @@ import { AssetPicker, PositionSelect, type PickedAsset } from "@/components/pick
 import { FactorEditor, useMethodologies } from "@/components/methodology";
 import { RiskLevelBadge, ScaleSelect, locScale } from "@/components/risk";
 import { Badge, Button, Card, CardHeader, Checkbox, ErrorBox, Facts, Field, Input, Kpi, Select, SuccessBox, Textarea, toggle, PageTitle } from "@/components/ui";
-import { fmtDay, formatLocale } from "@/lib/utils";
+import { fmtDay, formatLocale, useDebounced } from "@/lib/utils";
 import { api } from "@/lib/api";
 import { useCan, useModule } from "@/lib/auth";
 import {
@@ -309,7 +309,7 @@ function RiskEditor({ detail, initial, onCreated }: { detail?: RiskDetail; initi
               qc.setQueryData(["risk", nd.id], nd);
               qc.invalidateQueries({ queryKey: ["risks"] });
               qc.invalidateQueries({ queryKey: ["controls"] });
-              setF((x) => ({ ...x, controlIds: nd.controls.map((c) => c.id) }));
+              setF((x) => ({ ...x, controlIds: nd.controls.map((c) => c.id), assets: nd.assets, processIds: nd.processes.map((p) => p.id) }));
             }} />
         ) : (
         <>
@@ -712,7 +712,19 @@ function RiskOverview({
   // rychlé propojení s opatřeními z přehledu (v1.148) – stejná vazba jde upravit i z detailu opatření
   const canCtl = d.canEdit && mod("controls") && can("controls:read");
   const ctlList = useQuery({ queryKey: ["controls", "list", "quick"], queryFn: () => api.controls.list({}), enabled: canCtl });
-  const link = useMutation({ mutationFn: ({ id, on }: { id: string; on: boolean }) => api.risks.linkControl(d.id, id, on), onSuccess: onUpdated });
+  const link = useMutation({ mutationFn: ({ id, on, kind = "controls" }: { id: string; on: boolean; kind?: "controls" | "assets" | "processes" }) => api.risks.link(d.id, kind, id, on), onSuccess: onUpdated });
+  // v1.151: aktiva (hledání na serveru) a procesy přidá/odebere i z přehledu rizika
+  const canLink = d.canEdit;
+  const [aq, setAq] = useState("");
+  const daq = useDebounced(aq);
+  const assetsQ = useQuery({ queryKey: ["assets", "quick", daq], queryFn: () => api.assets.list({ q: daq.trim() || undefined, limit: 50, offset: 0 }), enabled: canLink });
+  const procQ = useQuery({ queryKey: ["processes", "", ""], queryFn: () => api.processes.list({}), enabled: canLink && mod("processes") && can("processes:read") });
+  const unlinkX = (kind: "assets" | "processes", id: string, name: string) =>
+    canLink && (
+      <button type="button" className="text-slate-400 hover:text-red-600" aria-label={`${t("qadd.unlink")} ${name}`} title={t("qadd.unlink")} disabled={link.isPending} onClick={() => link.mutate({ kind, id, on: false })}>
+        <X size={12} />
+      </button>
+    );
   const step = (list: Step[], v: number | null | undefined) => {
     const x = list.find((s) => s.value === v);
     return x ? `${x.value} – ${x.name}` : null;
@@ -823,9 +835,13 @@ function RiskOverview({
                     <Link to="/assets/$assetId" params={{ assetId: a.id }} className="hover:text-brand-700">
                       {a.name}
                     </Link>
+                    {unlinkX("assets", a.id, a.name)}
                   </Chip>
                 ))}
               </Chips>
+              {canLink && (
+                <QuickAdd testId="qa-risk-asset" title={t("qadd.riskAsset")} loading={assetsQ.isLoading} onQuery={setAq} options={(assetsQ.data?.items ?? []).map((a) => ({ id: a.id, label: a.name }))} exclude={d.assets.map((a) => a.id)} onAdd={(id) => link.mutateAsync({ kind: "assets", id, on: true })} />
+              )}
             </ViewItem>
             {mod("processes") && can("processes:read") && (
               <ViewItem label={t("rsk.procesy")}>
@@ -836,9 +852,13 @@ function RiskOverview({
                         {p.code ? `${p.code} ` : ""}
                         {p.name}
                       </Link>
+                      {unlinkX("processes", p.id, p.name)}
                     </Chip>
                   ))}
                 </Chips>
+                {canLink && (
+                  <QuickAdd testId="qa-risk-process" title={t("qadd.riskProcess")} loading={procQ.isLoading} options={(procQ.data ?? []).map((p) => ({ id: p.id, label: `${p.code ? `${p.code} ` : ""}${p.name}` }))} exclude={d.processes.map((p) => p.id)} onAdd={(id) => link.mutateAsync({ kind: "processes", id, on: true })} />
+                )}
               </ViewItem>
             )}
             {mod("vulnerabilities") && d.cves.length > 0 && (
