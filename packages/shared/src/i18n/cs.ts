@@ -11956,4 +11956,12 @@ export const CS = {
   "soc.cov.ruleSource": "{name}: {n} zapnutých pravidel od úrovně {l}, s ATT&CK {m}",
   "soc.cov.ruleError": "{name}: pravidla se nepodařilo načíst ({e})",
   "soc.cov.ruleRefresh": "Znovu načíst pravidla",
+  "soc.cov.mitigations": "Protiopatření MITRE a vaše opatření",
+  "soc.cov.noMitigations": "MITRE pro tuto techniku neuvádí protiopatření, která by šla zavést (útok se dá jen odhalit).",
+  "soc.cov.noControl": "Žádné vaše opatření není navázané na tato opatření ISO ani na související paragraf vyhlášky – zvažte zavedení.",
+  "soc.cov.matchIso": "Opatření je navázané přímo na uvedené opatření ISO 27001",
+  "soc.cov.matchDecree": "Opatření je navázané jen na paragraf vyhlášky téhož tématu (podle mapování 409 ↔ ISO) – shoda je orientační",
+  "soc.cov.decree": "vyhláška",
+  "soc.cov.more": "a dalších {n}",
+  "soc.cov.mitigationsNote": "Protiopatření podle MITRE ATT&CK® v{v}. Přiřazení protiopatření k opatřením ISO 27001 je návrh CONTIX, ne oficiální mapování MITRE ani ISO – ověřte ho pro svůj kontext.",
 } as const;

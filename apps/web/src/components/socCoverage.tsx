@@ -6,6 +6,9 @@ import { cn, fmtDay } from "@/lib/utils";
 import type { AttackCoverageCell, AttackCoverageState } from "@contix/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { ControlStatusBadge } from "@/components/compliance";
+import type { ControlStatus } from "@contix/shared";
 
 const STATE_CLASS: Record<AttackCoverageState, string> = {
   detected: "border-emerald-300 bg-emerald-50 text-emerald-900",
@@ -130,6 +133,7 @@ export function CoverageTab() {
                   <dd>{sel.playbooks.length ? sel.playbooks.map((p) => <div key={p.key}>{p.name}</div>) : <span className="text-slate-400">—</span>}</dd>
                 </div>
               </dl>
+              <TechniqueMitigations technique={sel.id} />
             </Card>
           )}
           {d.other.length > 0 && (
@@ -146,6 +150,57 @@ export function CoverageTab() {
           )}
         </>
       )}
+    </div>
+  );
+}
+
+/** Protiopatření MITRE techniky a opatření organizace, která je naplňují (ADR-236). */
+function TechniqueMitigations({ technique }: { technique: string }) {
+  const t = useT();
+  const q = useQuery({ queryKey: ["soc", "coverage", "technique", technique], queryFn: () => api.soc.coverageTechnique(technique) });
+  const d = q.data;
+  return (
+    <div className="border-t border-slate-100 px-5 py-4" data-testid="soc-coverage-mitigations">
+      <div className="mb-2 text-xs uppercase text-slate-500">{t("soc.cov.mitigations")}</div>
+      <ErrorBox error={q.error} />
+      {!d ? null : d.mitigations.length === 0 ? (
+        <p className="text-sm text-slate-500">{t("soc.cov.noMitigations")}</p>
+      ) : (
+        <ul className="space-y-3">
+          {d.mitigations.map((m) => (
+            <li key={m.id} className="text-sm">
+              <div>
+                <a href={`https://attack.mitre.org/mitigations/${m.id}/`} target="_blank" rel="noreferrer" className="font-mono text-blue-700 hover:underline">
+                  {m.id}
+                </a>{" "}
+                {m.name} <span className="text-xs text-slate-500">· ISO 27001 {m.iso.join(", ")}</span>
+              </div>
+              {m.controls.length === 0 ? (
+                <div className="mt-1 text-xs text-amber-700">{t("soc.cov.noControl")}</div>
+              ) : (
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {m.controls.slice(0, 12).map((c) => (
+                    <Link
+                      key={c.id}
+                      to="/controls/$controlId"
+                      params={{ controlId: c.id }}
+                      className="inline-flex items-center gap-1 rounded border border-slate-200 px-1.5 py-0.5 text-xs hover:border-brand-300"
+                      title={c.match === "iso" ? t("soc.cov.matchIso") : t("soc.cov.matchDecree")}
+                    >
+                      {c.code ? `${c.code} ` : ""}
+                      {c.name}
+                      {c.match === "decree" && <span className="text-[10px] text-slate-500">{t("soc.cov.decree")}</span>}
+                      <ControlStatusBadge s={c.status as ControlStatus} />
+                    </Link>
+                  ))}
+                  {m.controls.length > 12 && <span className="text-xs text-slate-500">{t("soc.cov.more", { n: m.controls.length - 12 })}</span>}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {d && <p className="mt-3 text-[11px] text-slate-500">{t("soc.cov.mitigationsNote", { v: d.version })}</p>}
     </div>
   );
 }

@@ -1,4 +1,9 @@
 import {
+  mitigationRequirements,
+  techniqueMitigations,
+  ATTACK_MITIGATIONS,
+  ATTACK_TECHNIQUE_MITIGATIONS,
+  ATTACK_TECHNIQUES,
   wazuhRuleTechniques,
   parseCnbRates,
   cnbToBase,
@@ -4681,6 +4686,32 @@ describe("SOC – pokrytí ATT&CK a doby u incidentů (v1.143, ADR-233)", () => 
     expect(cell("T1548")).toMatchObject({ state: "rule", rules: 1, hunts: [{ id: "h", name: "H" }] });
     expect(d.summary).toMatchObject({ detected: 0, rule: 2, hunted: 0 });
     expect(d.ruleSources[0]!.name).toBe("W");
+  });
+
+  test("protiopatření MITRE → opatření ISO → požadavky vyhlášek a opatření organizace (v1.146, ADR-236)", () => {
+    // data: jen sledované techniky, každé opatření ISO z mapování existuje v knihovně rámců
+    const tracked = new Set(ATTACK_TECHNIQUES.map((x) => x.id));
+    for (const k of Object.keys(ATTACK_TECHNIQUE_MITIGATIONS)) expect(tracked.has(k)).toBe(true);
+    for (const [m, v] of Object.entries(ATTACK_MITIGATIONS)) for (const i of v.iso) expect(requirementById(`iso27001:${i}`)?.id, m).toBe(`iso27001:${i}`);
+    expect(ATTACK_TECHNIQUE_MITIGATIONS.T1110).toContain("M1032");
+    const r = mitigationRequirements("M1032");
+    expect(r.iso).toEqual(["iso27001:A.8.5"]);
+    expect(r.decree).toEqual(expect.arrayContaining(["cz409:19/1/a"]));
+    expect(r.decree.some((x) => x.startsWith("cz410:8/"))).toBe(true);
+    const d = techniqueMitigations(
+      "T1110.003",
+      [
+        { id: "c1", companyId: "co", code: "OP-2", name: "Vícefaktorové ověření", status: "implemented", effectiveness: "effective", requirementIds: ["iso27001:A.8.5"] },
+        { id: "c2", companyId: "co", code: "OP-1", name: "Správa identit", status: "planned", effectiveness: "not_assessed", requirementIds: ["cz409:19/1/a"] },
+        { id: "c3", companyId: "co", code: "OP-9", name: "Zálohování", status: "implemented", effectiveness: "effective", requirementIds: ["iso27001:A.8.13"] },
+      ],
+      "20.1",
+    );
+    expect(d.technique).toBe("T1110");
+    const mfa = d.mitigations.find((m) => m.id === "M1032")!;
+    expect(mfa.controls.map((c) => [c.id, c.match])).toEqual([["c1", "iso"], ["c2", "decree"]]);
+    expect(d.mitigations.every((m) => !m.controls.some((c) => c.id === "c3"))).toBe(true);
+    expect(techniqueMitigations("T9999", [], "20.1").mitigations).toEqual([]);
   });
 
   test("doby: medián vznik → zjištění a zjištění → vyřešení, chybné a neznámé údaje se vynechají", () => {

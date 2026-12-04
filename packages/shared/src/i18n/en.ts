@@ -11957,4 +11957,12 @@ export const EN: Record<keyof typeof CS, string> = {
   "soc.cov.ruleSource": "{name}: {n} enabled rules from level {l}, {m} with ATT&CK",
   "soc.cov.ruleError": "{name}: rules could not be loaded ({e})",
   "soc.cov.ruleRefresh": "Reload rules",
+  "soc.cov.mitigations": "MITRE mitigations and your controls",
+  "soc.cov.noMitigations": "MITRE lists no implementable mitigations for this technique (it can only be detected).",
+  "soc.cov.noControl": "None of your controls is linked to these ISO controls or a related decree section – consider implementing one.",
+  "soc.cov.matchIso": "The control is linked directly to the listed ISO 27001 control",
+  "soc.cov.matchDecree": "The control is linked only to a decree section on the same topic (via the 409 ↔ ISO mapping) – an indicative match",
+  "soc.cov.decree": "decree",
+  "soc.cov.more": "and {n} more",
+  "soc.cov.mitigationsNote": "Mitigations per MITRE ATT&CK® v{v}. The assignment of mitigations to ISO 27001 controls is a CONTIX proposal, not an official MITRE or ISO mapping – verify it for your context.",
 };

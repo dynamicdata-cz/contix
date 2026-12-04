@@ -7176,6 +7176,13 @@ describe.skipIf(!url)("API (integrace)", () => {
     if (!cell("T1548").alerts) expect(cell("T1548").state).toBe("rule");
     expect(cov.body.ruleSyncedAt).toEqual(expect.any(String));
     expect((await admin.json("/api/soc/coverage?days=30&refresh=1")).status).toBe(200);
+    // protiopatření MITRE a opatření organizace (v1.146)
+    const mt = await admin.json("/api/soc/coverage/T1110");
+    expect(mt.status).toBe(200);
+    expect(mt.body).toMatchObject({ technique: "T1110", version: expect.any(String) });
+    expect(mt.body.mitigations.map((m: any) => m.id)).toContain("M1032");
+    expect(mt.body.mitigations.find((m: any) => m.id === "M1032")).toMatchObject({ name: "Multi-factor Authentication", iso: ["A.8.5"], controls: expect.any(Array) });
+    expect((await admin.json("/api/soc/coverage/xyz")).status).toBe(400);
     expect((await admin.json("/api/soc/coverage?days=3")).status).toBe(400);
   });
 

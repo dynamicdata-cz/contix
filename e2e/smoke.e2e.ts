@@ -721,6 +721,7 @@ test("SOC: ruční alert, převzetí, playbook, ATT&CK, eskalace na incident", a
   await expect(cov.getByTestId("soc-coverage-detail")).toContainText("Zachyceno detekcí");
   await expect(cov.getByTestId("soc-coverage-detail")).toContainText("Pravidla SIEM");
   await expect(cov.getByTestId("soc-coverage-rules")).toBeVisible();
+  await expect(cov.getByTestId("soc-coverage-mitigations")).toContainText("M1032 Multi-factor Authentication");
   expect(errors, errors.join("\n")).toEqual([]);
 });
 

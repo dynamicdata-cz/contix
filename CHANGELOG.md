@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.146.0
+
+Protiopatření MITRE ATT&CK propojená s opatřeními organizace.
+
+- Detail techniky v **Pokrytí ATT&CK** ukazuje protiopatření MITRE (M…, data ATT&CK v20.1), opatření ISO/IEC 27001:2022, na která je CONTIX přiřazuje, a **vaše opatření**, která je naplňují – se stavem zavedení a odkazem. Shoda přes paragraf vyhlášky 409/410 (mapování na ISO) je označená jako orientační. Bez opatření se zobrazí upozornění.
+- Přiřazení protiopatření MITRE k opatřením ISO je **návrh CONTIX** (tabulka v ADR-236), ne oficiální mapování.
+- API `GET /api/soc/coverage/:technique`; data generuje `infra/scripts/attack-mitigations.py`.
+
 ## 1.145.0
 
 Pokrytí MITRE ATT&CK podle pravidel Wazuhu.

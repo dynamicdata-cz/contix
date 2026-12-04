@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.146.0",
+    items: [{ text: "Pokrytí ATT&CK: u techniky vidíte protiopatření MITRE a která vaše opatření je naplňují – nebo že žádné nemáte.", link: "/soc/coverage" }],
+  },
+  {
     version: "1.145.0",
     items: [{ text: "Pokrytí ATT&CK v SOC bere v úvahu i zapnutá pravidla Wazuhu – technika s pravidlem, které nevystřelilo, už není slepé místo.", link: "/soc/coverage" }],
   },

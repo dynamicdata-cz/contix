@@ -1,5 +1,7 @@
 import {
   attackCoverage,
+  techniqueMitigations,
+  ATTACK_DATA_VERSION,
   builtinView,
   customPlaybookKey,
   SOC_PLAYBOOKS,
@@ -43,7 +45,7 @@ import { assertScope, hasPermIn, scopeOf, targetCompany } from "../../auth/scope
 import { audit, getSettings, type AppEnv } from "../../auth/service";
 import type { Config } from "../../config";
 import type { Db } from "../../db/client";
-import { alertSuggestions, assets, assetVulnerabilities, incidents, roles, socCases, socHunts, socPlaybooks, socSuppressions, userRoles, users, riskAssets, risks } from "../../db/schema";
+import { alertSuggestions, assets, assetVulnerabilities, controls, controlRequirements, incidents, roles, socCases, socHunts, socPlaybooks, socSuppressions, userRoles, users, riskAssets, risks } from "../../db/schema";
 import { getAiSettings } from "../ai/service";
 import { alertSyncSummary, escalateAlert, syncAlerts } from "../alerts/routes";
 import type { FetchLike } from "../discovery/connectors/wazuh";
@@ -308,6 +310,26 @@ export function socRoutes(deps: { db: Db; config: Config; fetchImpl?: FetchLike 
         ]);
         const playbooks = [...SOC_PLAYBOOKS.map(builtinView), ...custom.map((p) => ({ key: customPlaybookKey(p.id), name: p.name, techniques: p.techniques }))];
         return c.json(attackCoverage({ alerts, hunts, playbooks, rules: rules.rules, ruleSources: rules.sources, ruleSyncedAt: rules.syncedAt }, days));
+      })
+      /** Protiopatření MITRE techniky a opatření organizace, která je naplňují (ADR-236); opatření jen s controls:read. */
+      .get("/coverage/:technique", requirePerm("soc:read"), async (c) => {
+        const tech = c.req.param("technique").toUpperCase();
+        if (!/^T\d{4}(\.\d{3})?$/.test(tech)) throw new HTTPException(400, { message: "Neplatná technika ATT&CK" });
+        const ids = scopeOf(c).ids.filter((id) => hasPermIn(c, "controls:read", id));
+        const rows = ids.length
+          ? await db
+              .select({ id: controls.id, companyId: controls.companyId, code: controls.code, name: controls.name, status: controls.status, effectiveness: controls.effectiveness, requirementId: controlRequirements.requirementId })
+              .from(controls)
+              .innerJoin(controlRequirements, eq(controlRequirements.controlId, controls.id))
+              .where(inArray(controls.companyId, ids))
+          : [];
+        const byId = new Map<string, (typeof rows)[number] & { requirementIds: string[] }>();
+        for (const r of rows) {
+          const x = byId.get(r.id) ?? { ...r, requirementIds: [] };
+          x.requirementIds.push(r.requirementId);
+          byId.set(r.id, x);
+        }
+        return c.json(techniqueMitigations(tech, [...byId.values()], ATTACK_DATA_VERSION));
       })
       .get("/alerts/:id", requirePerm("soc:read"), async (c) => c.json(await detail(c, await load(c, c.req.param("id")))))
       /** Signály SOC k riziku: alerty na aktivech rizika za období (ADR-048). */

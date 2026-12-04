@@ -3087,4 +3087,6 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Kurzovní lístek ČNB neobsahuje žádné kurzy": "The CNB rate sheet contains no rates",
   "lbl:Registr DORA: pobočky, přepočet částek kurzem ČNB a vlastní popisy stupnic v balíčku pro ČNB.": "DORA register: branches, currency conversion with CNB rates and custom scale descriptions in the submission package.",
   "lbl:Pokrytí ATT&CK v SOC bere v úvahu i zapnutá pravidla Wazuhu – technika s pravidlem, které nevystřelilo, už není slepé místo.": "SOC ATT&CK coverage now also considers enabled Wazuh rules – a technique with a rule that did not fire is no longer a blind spot.",
+  "lbl:Neplatná technika ATT&CK": "Invalid ATT&CK technique",
+  "lbl:Pokrytí ATT&CK: u techniky vidíte protiopatření MITRE a která vaše opatření je naplňují – nebo že žádné nemáte.": "ATT&CK coverage: a technique shows MITRE mitigations and which of your controls implement them – or that you have none.",
 };
