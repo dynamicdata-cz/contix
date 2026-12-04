@@ -198,6 +198,8 @@ export async function scopeDtos(db: Db, where: SQL | undefined): Promise<SecTest
     approvedByName,
     approvedAt: s.approvedAt?.toISOString() ?? null,
     runs: n.find((x) => x.id === s.id)?.n ?? 0,
+    engagementCode: s.engagementCode,
+    authorizationRef: s.authorizationRef,
   }));
 }
 
@@ -223,7 +225,8 @@ export async function runDtos(db: Db, where: SQL | undefined, limit = 200): Prom
     testId: r.testId as SecTestId,
     targets: r.targets,
     ports: r.ports,
-    source: r.source as "probe" | "import",
+    source: r.source as SecTestRunDto["source"],
+    externalId: r.externalId,
     probeId: r.probeId,
     probeName,
     status: r.status as SecTestRunDto["status"],
@@ -240,7 +243,7 @@ export async function runDtos(db: Db, where: SQL | undefined, limit = 200): Prom
   }));
 }
 
-const findingKey = (testId: string, code: string, host: string, port: number | null) => sha256([testId, code, host.toLowerCase(), port ?? ""].join("\u0000")).slice(0, 64);
+export const findingKey = (testId: string, code: string, host: string, port: number | null) => sha256([testId, code, host.toLowerCase(), port ?? ""].join("\u0000")).slice(0, 64);
 const MAX_OUTPUT = 512 * 1024;
 
 /**

@@ -1,0 +1,382 @@
+/* ============================================================
+ * TscopiX (v1.153, ADR-243) – samostatný produkt DynamicData, propojený jen přes API (licenční hranice, ADR-003 TscopiX).
+ *
+ *  1) Evidence (TscopiX → CONTIX): POST /api/v1/evidence:submit podle kontraktu v1 (evidence.schema.json).
+ *     Servisní token CONTIXu (ctxt_…) je vázaný na jednu společnost; engagement = rozsah testů s `engagementCode`
+ *     a `authorizationRef`. Nálezy jdou do nálezů bezpečnostních testů (stejná pravidla jako sonda a import:
+ *     mapování na aktivum, CVE do zranitelností, semafor, úkoly, vazba na opatření).
+ *  2) Ovládání (CONTIX → TscopiX): spustit, sledovat a zrušit běh vektoru přes control API TscopiX.
+ * ============================================================ */
+import {
+  SECTEST_SEVERITIES,
+  TSCOPIX_DEFAULT_VEKTORS,
+  TSCOPIX_TEST_ID,
+  TscopixConnectionInput,
+  TscopixRunInput,
+  TscopixSubmission,
+  parseTarget,
+  scopeAllows,
+  tscopixState,
+  type TscopixConnectionDto,
+  type TscopixProblem,
+} from "@contix/shared";
+import { zValidator } from "@hono/zod-validator";
+import { createHash, randomBytes } from "node:crypto";
+import { and, count, desc, eq, inArray, max, sql } from "drizzle-orm";
+import { Hono, type Context } from "hono";
+import { HTTPException } from "hono/http-exception";
+import { currentUser, requireModule, requirePerm } from "../../auth/middleware";
+import { decrypt, encrypt } from "../../auth/crypto";
+import { hasPermIn, scopeOf } from "../../auth/scope";
+import { audit, type AppEnv } from "../../auth/service";
+import { appSecret, type Config } from "../../config";
+import type { Db } from "../../db/client";
+import { connections, secTestFindings, secTestRuns, secTestScopes, tscopixSubmissions } from "../../db/schema";
+import type { FetchLike } from "../discovery/connectors/wazuh";
+import { recomputeHealth } from "../vulnerabilities/service";
+import { hostMatcher } from "../vulnerabilities/scans";
+import { mirrorSecTestCves } from "./cves";
+import { findingKey, runDtos, scopeStatus } from "./service";
+
+const KIND = "tscopix";
+export const TSCOPIX_TOKEN_PREFIX = "ctxt_";
+const sha256 = (v: string) => createHash("sha256").update(v).digest("hex");
+const MAX_BYTES = 16 * 1024 * 1024;
+type ConnRow = typeof connections.$inferSelect;
+
+/* ---------- připojení ---------- */
+
+export function newTscopixToken() {
+  const token = `${TSCOPIX_TOKEN_PREFIX}${randomBytes(24).toString("base64url")}`;
+  return { token, hash: sha256(token), prefix: token.slice(0, 12) };
+}
+
+const cfg = (r: ConnRow) => r.config as { url?: string; insecure?: boolean; tokenHash?: string; tokenPrefix?: string; vektors?: { id: string; name: string }[] };
+
+export async function tscopixDtos(db: Db, companyIds: string[]): Promise<TscopixConnectionDto[]> {
+  const rows = await db.select().from(connections).where(and(eq(connections.kind, KIND), inArray(connections.companyId, companyIds.length ? companyIds : ["00000000-0000-0000-0000-000000000000"]))).orderBy(connections.createdAt);
+  const subs = rows.length
+    ? await db.select({ id: tscopixSubmissions.connectionId, n: count(), last: max(tscopixSubmissions.createdAt) }).from(tscopixSubmissions).where(inArray(tscopixSubmissions.connectionId, rows.map((r) => r.id))).groupBy(tscopixSubmissions.connectionId)
+    : [];
+  return rows.map((r) => {
+    const s = subs.find((x) => x.id === r.id);
+    return {
+      id: r.id,
+      name: r.name,
+      companyId: r.companyId!,
+      enabled: r.enabled,
+      url: cfg(r).url ?? "",
+      insecure: !!cfg(r).insecure,
+      hasControlToken: !!r.secrets?.controlToken,
+      tokenPrefix: cfg(r).tokenPrefix ?? "",
+      vektors: cfg(r).vektors ?? TSCOPIX_DEFAULT_VEKTORS,
+      lastSubmissionAt: s?.last ? new Date(s.last).toISOString() : null,
+      submissions: s?.n ?? 0,
+    };
+  });
+}
+
+export async function tscopixByToken(db: Db, token: string): Promise<ConnRow | null> {
+  if (!token.startsWith(TSCOPIX_TOKEN_PREFIX)) return null;
+  const [row] = await db
+    .select()
+    .from(connections)
+    .where(and(eq(connections.kind, KIND), eq(connections.enabled, true), sql`${connections.config}->>'tokenHash' = ${sha256(token)}`));
+  return row ?? null;
+}
+
+/* ---------- příjem evidence ---------- */
+
+type Reply = { status: 202 | 400 | 401 | 403 | 409 | 422; body: Record<string, unknown> };
+const err = (status: Reply["status"], code: string, message: string, extra: Record<string, unknown> = {}): Reply => ({ status, body: { code, message, ...extra } });
+
+/** Zpracuje jednu dávku (po ověření tokenu). Vrací stav a tělo odpovědi podle kontraktu v1. */
+export async function processSubmission(db: Db, conn: ConnRow, raw: unknown, key: string | undefined, rawText: string, now = new Date()): Promise<Reply> {
+  const companyId = conn.companyId!;
+  if (!key || key.length > 200) return err(400, "missing-idempotency-key", "Chybí hlavička Idempotency-Key (nejvýš 200 znaků)");
+  const hash = sha256(rawText);
+  const [prev] = await db.select().from(tscopixSubmissions).where(and(eq(tscopixSubmissions.connectionId, conn.id), eq(tscopixSubmissions.idempotencyKey, key)));
+  if (prev) {
+    if (prev.bodyHash !== hash) return err(409, "idempotency-conflict", "Stejný Idempotency-Key s jiným tělem");
+    return { status: prev.status as Reply["status"], body: prev.response };
+  }
+  const p = TscopixSubmission.safeParse(raw);
+  if (!p.success) return err(400, "invalid-submission", "Tělo neodpovídá schématu evidence v1", { issues: p.error.issues.slice(0, 20).map((i) => ({ path: i.path.join("."), message: i.message })) });
+  const sub = p.data;
+
+  // engagement = schválený rozsah testů společnosti tokenu se stejným ID a dokladem autorizace
+  const [scope] = await db.select().from(secTestScopes).where(and(eq(secTestScopes.companyId, companyId), eq(secTestScopes.engagementCode, sub.engagement.id)));
+  if (!scope) return err(403, "unknown-engagement", `Engagement ${sub.engagement.id} token nesmí plnit (není v CONTIXu jako rozsah testů)`);
+  if ((scope.authorizationRef ?? "") !== sub.engagement.authorizationRef) return err(403, "authorization-mismatch", "authorizationRef neodpovídá dokladu autorizace engagementu v CONTIXu");
+  if (scopeStatus(scope) !== "approved") return err(403, "scope-not-approved", "Rozsah testů engagementu není schválený nebo vypršel");
+  const day = sub.run.startedAt.slice(0, 10);
+  if (day < scope.validFrom || day > scope.validTo) return err(403, "outside-window", `Běh začal mimo platnost rozsahu ${scope.validFrom} – ${scope.validTo}`);
+
+  // mapování: cíl → aktivum (IP, hostname, FQDN, URL), mimo rozsah se neukládá
+  const match = await hostMatcher(db, companyId);
+  const problems: TscopixProblem[] = [];
+  const rows: { f: (typeof sub.findings)[number]; host: string; assetId: string | null }[] = [];
+  for (const f of sub.findings) {
+    const t = parseTarget(f.target);
+    if (!t || scopeAllows({ targets: scope.targets, exclusions: scope.exclusions }, f.target)) {
+      problems.push({ findingId: f.id, target: f.target, reason: "out-of-scope" });
+      continue;
+    }
+    const host = t.host;
+    const asset = match(host, /^\d+\.\d+\.\d+\.\d+$/.test(host) ? host : null);
+    if (!asset) problems.push({ findingId: f.id, target: f.target, reason: "unknown-asset" });
+    rows.push({ f, host, assetId: asset?.id ?? null });
+  }
+  const mapped = rows.filter((r) => r.assetId).length;
+  // nic nelze napárovat → 422 a nic se neukládá (TscopiX může po doplnění aktiv poslat znovu se stejným klíčem)
+  if (sub.findings.length > 0 && mapped === 0)
+    return err(422, "unmapped-findings", `${problems.length} ${problems.length === 1 ? "nález nelze" : "nálezy nelze"} namapovat na aktiva`, { problems });
+
+  // běh: spárovat s během spuštěným z CONTIXu (stejné ID v TscopiX), jinak založit
+  const stats = { findings: rows.length, critical: 0, high: 0, medium: 0, low: 0, hosts: new Set(rows.map((r) => r.host.toLowerCase())).size };
+  for (const r of rows) if (r.f.severity !== "info") stats[r.f.severity as "critical" | "high" | "medium" | "low"]++;
+  const values = {
+    status: "done",
+    error: null,
+    startedAt: new Date(sub.run.startedAt),
+    finishedAt: new Date(sub.run.finishedAt),
+    stats,
+    warnings: problems.filter((x) => x.reason === "unknown-asset").map((x) => `${x.target}: aktivum nenalezeno (nález ${x.findingId})`).slice(0, 200),
+    // údaje dávky jako „výstup“ běhu (stejný tvar jako u sondy, zobrazí se v detailu běhu)
+    outputs: [
+      {
+        target: `TscopiX ${sub.run.id}`,
+        port: null,
+        exitCode: 0,
+        durationMs: Math.max(0, Date.parse(sub.run.finishedAt) - Date.parse(sub.run.startedAt)),
+        stdout: JSON.stringify({ engagement: sub.engagement, toolVersions: sub.run.toolVersions ?? {}, summary: sub.summary, problems }, null, 2).slice(0, 100_000),
+        truncated: false,
+        stderr: "",
+      },
+    ] as Record<string, unknown>[],
+    updatedAt: now,
+  };
+  const [existing] = await db.select().from(secTestRuns).where(and(eq(secTestRuns.companyId, companyId), eq(secTestRuns.source, KIND), eq(secTestRuns.externalId, sub.run.id)));
+  let runId: string;
+  if (existing) {
+    await db.update(secTestRuns).set({ ...values, targets: existing.targets.length ? existing.targets : [...new Set(rows.map((r) => r.f.target))].slice(0, 256) }).where(eq(secTestRuns.id, existing.id));
+    runId = existing.id;
+  } else {
+    const [r] = await db
+      .insert(secTestRuns)
+      .values({ companyId, scopeId: scope.id, testId: TSCOPIX_TEST_ID, source: KIND, externalId: sub.run.id, probeId: conn.id, targets: [...new Set(rows.map((r) => r.f.target))].slice(0, 256), ...values })
+      .returning({ id: secTestRuns.id });
+    runId = r!.id;
+  }
+
+  // nálezy – stejný klíč a pravidla jako u sondy (opravený, který se znovu objeví, se znovu otevře)
+  for (const { f, host, assetId } of rows) {
+    const testId = `tscopix.${f.tool}`.slice(0, 40);
+    const code = (f.ref || f.title).slice(0, 200);
+    const sev = (SECTEST_SEVERITIES as readonly string[]).includes(f.severity) ? f.severity : "info";
+    const v = { runId, testId, code, severity: sev, title: f.title.slice(0, 500), detail: f.description ?? "", host: host.slice(0, 300), port: null, evidence: `TscopiX ${sub.run.id} · ${f.tool} · ${f.target} · ${f.observedAt}`, assetId, lastSeenAt: new Date(f.observedAt), updatedAt: now };
+    await db
+      .insert(secTestFindings)
+      .values({ companyId, key: findingKey(testId, code, host, null), ...v, firstSeenAt: new Date(f.observedAt) })
+      .onConflictDoUpdate({
+        target: [secTestFindings.companyId, secTestFindings.key],
+        set: { ...v, assetId: assetId ?? sql`${secTestFindings.assetId}`, status: sql`case when ${secTestFindings.status} = 'fixed' or (${secTestFindings.status} = 'accepted' and ${secTestFindings.acceptedUntil} < current_date) then 'open' else ${secTestFindings.status} end`, fixedAt: sql`case when ${secTestFindings.status} = 'fixed' then null else ${secTestFindings.fixedAt} end` },
+      });
+  }
+  await mirrorSecTestCves(db, companyId, undefined, now);
+  await recomputeHealth(db, now).catch(() => undefined);
+
+  const [s] = await db.insert(tscopixSubmissions).values({ companyId, connectionId: conn.id, idempotencyKey: key, bodyHash: hash, runId, status: 202, response: {} }).returning({ id: tscopixSubmissions.id });
+  const body = { submissionId: s!.id, accepted: rows.length, mapped, unmapped: rows.length - mapped, ...(problems.length ? { problems } : {}) };
+  await db.update(tscopixSubmissions).set({ response: body }).where(eq(tscopixSubmissions.id, s!.id));
+  await audit(db, { action: "sectest.evidence_received", entityType: "sec_test_run", entityId: runId, details: { connection: conn.name, engagement: sub.engagement.id, run: sub.run.id, accepted: rows.length, mapped, problems: problems.length } });
+  return { status: 202, body };
+}
+
+/** Veřejná trasa /api/v1 (servisní token v hlavičce, bez session a CSRF). */
+export function tscopixEvidenceRoutes(db: Db) {
+  return new Hono().post("/evidence:submit", async (c) => {
+    const m = (c.req.header("authorization") ?? "").match(/^Bearer\s+(\S+)$/i);
+    const conn = m ? await tscopixByToken(db, m[1]!) : null;
+    if (!conn || !conn.companyId) {
+      c.header("www-authenticate", 'Bearer realm="contix"');
+      return c.json({ code: "unauthorized", message: "Neplatný nebo vypnutý servisní token" }, 401);
+    }
+    if (Number(c.req.header("content-length") ?? 0) > MAX_BYTES) return c.json({ code: "too-large", message: "Dávka je větší než 16 MB" }, 413);
+    const text = await c.req.text();
+    let raw: unknown;
+    try {
+      raw = JSON.parse(text);
+    } catch {
+      return c.json({ code: "invalid-json", message: "Neplatný JSON" }, 400);
+    }
+    const r = await processSubmission(db, conn, raw, c.req.header("idempotency-key")?.trim(), text);
+    return c.json(r.body, r.status);
+  });
+}
+
+/* ---------- ovládání běhů (CONTIX → TscopiX) ---------- */
+
+async function callTscopix(conn: ConnRow, config: Config, fetchImpl: FetchLike, path: string, body?: unknown) {
+  const url = (cfg(conn).url ?? "").replace(/\/+$/, "");
+  if (!url) throw new HTTPException(400, { message: "U připojení TscopiX chybí adresa control API" });
+  let token = "";
+  try {
+    token = conn.secrets?.controlToken ? decrypt(conn.secrets.controlToken, appSecret(config)) : "";
+  } catch {
+    throw new HTTPException(400, { message: "Token control API nelze přečíst – zadejte ho znovu" });
+  }
+  let res: Response;
+  try {
+    res = await fetchImpl(`${url}${path}`, {
+      method: body === undefined ? "GET" : "POST",
+      headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
+      ...(cfg(conn).insecure ? { tls: { rejectUnauthorized: false } } : {}),
+    });
+  } catch (e) {
+    throw new HTTPException(502, { message: `TscopiX nedostupný: ${(e as Error).message}` });
+  }
+  const j = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok) throw new HTTPException(res.status === 404 ? 404 : 502, { message: `TscopiX ${res.status}: ${String(j.error ?? j.message ?? res.statusText)}` });
+  return j;
+}
+
+export function tscopixRoutes(deps: { db: Db; config: Config; fetchImpl?: FetchLike }) {
+  const { db, config } = deps;
+  const fetchImpl: FetchLike = deps.fetchImpl ?? ((u, i) => fetch(u, i as RequestInit));
+  type Ctx = Context<AppEnv>;
+  const ids = (c: Ctx) => scopeOf(c).ids;
+  const connRow = async (c: Ctx, id: string, perm: "admin:settings" | "sectests:run" | "sectests:read") => {
+    const [r] = await db.select().from(connections).where(and(eq(connections.id, id), eq(connections.kind, KIND)));
+    if (!r || !r.companyId || !hasPermIn(c, perm, r.companyId)) throw new HTTPException(404, { message: "Připojení TscopiX nenalezeno" });
+    return r;
+  };
+  const runRow = async (c: Ctx, id: string) => {
+    const [r] = await db.select().from(secTestRuns).where(and(eq(secTestRuns.id, id), eq(secTestRuns.source, KIND)));
+    if (!r || !hasPermIn(c, "sectests:run", r.companyId)) throw new HTTPException(404, { message: "Běh nenalezen" });
+    if (!r.probeId || !r.externalId) throw new HTTPException(400, { message: "Běh nevznikl z CONTIXu – stav v TscopiX nelze zjistit" });
+    return { r, conn: await connRow(c, r.probeId, "sectests:run") };
+  };
+  const refresh = async (r: typeof secTestRuns.$inferSelect, conn: ConnRow) => {
+    const j = await callTscopix(conn, config, fetchImpl, `/api/v1/runs/${encodeURIComponent(r.externalId!)}`);
+    const status = tscopixState(String(j.state ?? ""));
+    // stav z TscopiX nepřepíše běh, do kterého už přišla evidence (ta je směrodatná)
+    if (r.status !== "done" || status !== "done") {
+      await db
+        .update(secTestRuns)
+        .set({
+          status,
+          error: j.error ? String(j.error).slice(0, 2000) : null,
+          startedAt: j.startedAt ? new Date(String(j.startedAt)) : r.startedAt,
+          finishedAt: j.finishedAt ? new Date(String(j.finishedAt)) : r.finishedAt,
+          stats: r.status === "done" ? r.stats : { ...(r.stats as Record<string, number>), steps: Number(j.steps ?? 0), reported: Number(j.findings ?? 0) },
+          updatedAt: new Date(),
+        })
+        .where(eq(secTestRuns.id, r.id));
+    }
+  };
+
+  return (
+    new Hono<AppEnv>()
+      .use("*", requireModule(db, "sectests"))
+      /* ---- připojení (správce) ---- */
+      .get("/connections", requirePerm("sectests:read"), async (c) => c.json(await tscopixDtos(db, ids(c))))
+      .post("/connections", requirePerm("admin:settings"), zValidator("json", TscopixConnectionInput), async (c) => {
+        const i = c.req.valid("json");
+        if (!hasPermIn(c, "admin:settings", i.companyId)) throw new HTTPException(404, { message: "Společnost nenalezena" });
+        const t = newTscopixToken();
+        const [r] = await db
+          .insert(connections)
+          .values({
+            kind: KIND,
+            name: i.name,
+            enabled: i.enabled,
+            companyId: i.companyId,
+            config: { url: i.url, insecure: i.insecure, vektors: i.vektors, tokenHash: t.hash, tokenPrefix: t.prefix },
+            secrets: i.controlToken ? { controlToken: encrypt(i.controlToken, appSecret(config)) } : {},
+          })
+          .returning({ id: connections.id });
+        await audit(db, { c, user: currentUser(c), action: "sectest.tscopix_connection_created", entityType: "connection", entityId: r!.id, details: { name: i.name, url: i.url } });
+        return c.json({ connection: (await tscopixDtos(db, [i.companyId])).find((x) => x.id === r!.id), token: t.token }, 201);
+      })
+      .put("/connections/:id", requirePerm("admin:settings"), zValidator("json", TscopixConnectionInput), async (c) => {
+        const cur = await connRow(c, c.req.param("id"), "admin:settings");
+        const i = c.req.valid("json");
+        if (i.companyId !== cur.companyId) throw new HTTPException(400, { message: "Společnost připojení nelze změnit – token je vázaný na ni" });
+        await db
+          .update(connections)
+          .set({
+            name: i.name,
+            enabled: i.enabled,
+            config: { ...cfg(cur), url: i.url, insecure: i.insecure, vektors: i.vektors },
+            secrets: i.controlToken ? { ...cur.secrets, controlToken: encrypt(i.controlToken, appSecret(config)) } : cur.secrets,
+            updatedAt: new Date(),
+          })
+          .where(eq(connections.id, cur.id));
+        await audit(db, { c, user: currentUser(c), action: "sectest.tscopix_connection_updated", entityType: "connection", entityId: cur.id, details: { name: i.name, url: i.url, controlToken: i.controlToken ? "změněn" : undefined } });
+        return c.json((await tscopixDtos(db, [cur.companyId!])).find((x) => x.id === cur.id));
+      })
+      .post("/connections/:id/token", requirePerm("admin:settings"), async (c) => {
+        const cur = await connRow(c, c.req.param("id"), "admin:settings");
+        const t = newTscopixToken();
+        await db.update(connections).set({ config: { ...cfg(cur), tokenHash: t.hash, tokenPrefix: t.prefix }, updatedAt: new Date() }).where(eq(connections.id, cur.id));
+        await audit(db, { c, user: currentUser(c), action: "sectest.tscopix_token_rotated", entityType: "connection", entityId: cur.id });
+        return c.json({ token: t.token });
+      })
+      .delete("/connections/:id", requirePerm("admin:settings"), async (c) => {
+        const cur = await connRow(c, c.req.param("id"), "admin:settings");
+        // běhy a nálezy zůstávají (evidence); jen se zruší vazba na připojení
+        await db.update(secTestRuns).set({ probeId: null }).where(eq(secTestRuns.probeId, cur.id));
+        await db.delete(connections).where(eq(connections.id, cur.id));
+        await audit(db, { c, user: currentUser(c), action: "sectest.tscopix_connection_deleted", entityType: "connection", entityId: cur.id, details: { name: cur.name } });
+        return c.body(null, 204);
+      })
+      .get("/submissions", requirePerm("sectests:read"), async (c) => {
+        const rows = await db.select().from(tscopixSubmissions).where(inArray(tscopixSubmissions.companyId, ids(c).length ? ids(c) : ["00000000-0000-0000-0000-000000000000"])).orderBy(desc(tscopixSubmissions.createdAt)).limit(100);
+        return c.json(rows.map((r) => ({ id: r.id, connectionId: r.connectionId, idempotencyKey: r.idempotencyKey, runId: r.runId, status: r.status, response: r.response, createdAt: r.createdAt.toISOString() })));
+      })
+
+      /* ---- běhy ---- */
+      .post("/runs", requirePerm("sectests:run"), zValidator("json", TscopixRunInput), async (c) => {
+        const i = c.req.valid("json");
+        const conn = await connRow(c, i.connectionId, "sectests:run");
+        if (!conn.enabled) throw new HTTPException(400, { message: "Připojení TscopiX je vypnuté" });
+        const [scope] = await db.select().from(secTestScopes).where(eq(secTestScopes.id, i.scopeId));
+        if (!scope || scope.companyId !== conn.companyId || !hasPermIn(c, "sectests:run", scope.companyId)) throw new HTTPException(404, { message: "Rozsah testů nenalezen (musí patřit společnosti připojení)" });
+        if (!scope.engagementCode || !scope.authorizationRef) throw new HTTPException(400, { message: "Rozsah nemá vyplněné ID engagementu a doklad autorizace (LOA) pro TscopiX" });
+        if (scopeStatus(scope) !== "approved") throw new HTTPException(400, { message: "Rozsah není schválený nebo vypršel" });
+        const today = new Date().toISOString().slice(0, 10);
+        if (today < scope.validFrom) throw new HTTPException(400, { message: `Rozsah platí od ${scope.validFrom}` });
+        for (const t of i.targets) {
+          const why = scopeAllows({ targets: scope.targets, exclusions: scope.exclusions }, t);
+          if (why) throw new HTTPException(400, { message: `${t}: ${why}` });
+        }
+        if (!(cfg(conn).vektors ?? TSCOPIX_DEFAULT_VEKTORS).some((v) => v.id === i.vektorId)) throw new HTTPException(400, { message: `Vektor ${i.vektorId} není v katalogu připojení` });
+        const j = await callTscopix(conn, config, fetchImpl, "/api/v1/runs", { engagementId: scope.engagementCode, authorizationRef: scope.authorizationRef, vektorId: i.vektorId, targets: i.targets });
+        const extId = String(j.runId ?? "");
+        if (!extId) throw new HTTPException(502, { message: "TscopiX nevrátil ID běhu" });
+        const [r] = await db
+          .insert(secTestRuns)
+          .values({ companyId: scope.companyId, scopeId: scope.id, testId: `${TSCOPIX_TEST_ID}:${i.vektorId}`.slice(0, 40), targets: i.targets, source: KIND, externalId: extId, probeId: conn.id, status: tscopixState(String(j.state ?? "pending")), startedAt: new Date(), requestedById: currentUser(c).id })
+          .onConflictDoUpdate({ target: [secTestRuns.companyId, secTestRuns.source, secTestRuns.externalId], set: { status: tscopixState(String(j.state ?? "pending")), updatedAt: new Date() } })
+          .returning({ id: secTestRuns.id });
+        await audit(db, { c, user: currentUser(c), action: "sectest.tscopix_run_started", entityType: "sec_test_run", entityId: r!.id, details: { vektor: i.vektorId, engagement: scope.engagementCode, targets: i.targets.slice(0, 20), externalId: extId } });
+        return c.json((await runDtos(db, eq(secTestRuns.id, r!.id), 1))[0], 201);
+      })
+      .post("/runs/:id/refresh", requirePerm("sectests:run"), async (c) => {
+        const { r, conn } = await runRow(c, c.req.param("id"));
+        await refresh(r, conn);
+        return c.json((await runDtos(db, eq(secTestRuns.id, r.id), 1))[0]);
+      })
+      .post("/runs/:id/cancel", requirePerm("sectests:run"), async (c) => {
+        const { r, conn } = await runRow(c, c.req.param("id"));
+        if (r.status !== "queued" && r.status !== "running") throw new HTTPException(400, { message: "Běh už skončil" });
+        await callTscopix(conn, config, fetchImpl, `/api/v1/runs/${encodeURIComponent(r.externalId!)}/cancel`, {});
+        await audit(db, { c, user: currentUser(c), action: "sectest.tscopix_run_cancelled", entityType: "sec_test_run", entityId: r.id, details: { externalId: r.externalId } });
+        await refresh(r, conn).catch(() => undefined);
+        return c.json((await runDtos(db, eq(secTestRuns.id, r.id), 1))[0]);
+      })
+  );
+}

@@ -1258,6 +1258,9 @@ When the responsible person marks a finding task as **done**, CONTIX queues a **
 
 ## Test report, controls and risks
 The **Report (PDF)** / **Word** button on a set or in findings prepares a report with a summary, the scope and authorisation of the tests, an overview and description of findings with recommendations, remediation status (tasks, responsible persons) and verified fixes – with the company logo. A finding can be linked to a **control** (the AI analysis suggests one); the control detail then shows findings as input for assessing effectiveness. New serious findings on a risk's assets or controls are a **trigger to reassess the risk** (vulnerability).
+
+## TscopiX – evidence and starting vectors
+**TscopiX** is a standalone DynamicData tool for authorized testing (vectors = prepared step sets, e.g. perimeter, AD hygiene). It connects only over the API. On the **TscopiX** tab create a connection: CONTIX issues a **service token** (shown once) and you enter the TscopiX **control API** address and token. An engagement is a **test scope** with an **engagement ID** and **authorization reference (LOA)** – evidence with a different ID or reference, outside the scope validity or for an unapproved scope is rejected. Findings are stored with the other test findings (asset by IP/name, CVEs into vulnerabilities, tasks, controls); targets outside the scope are not stored, findings without an asset wait for manual assignment. **Start vector** starts a run in TscopiX on targets within the scope; load its status and stop it from the run overview.
 `,
   },
   suppliers: {

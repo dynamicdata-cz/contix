@@ -3076,6 +3076,42 @@ test("cesta k souladu a panel Jak postupovat v modulech (v1.42)", async () => {
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("TscopiX: připojení, servisní token a přijatá evidence (v1.153)", async () => {
+  const H = { origin: new URL(page.url()).origin };
+  const mk = async (u: string, data: object) => (await page.request.post(u, { data, headers: H })).json();
+  const asset = await mk("/api/assets", { name: "E2E TSX server", assetType: "server", ipAddresses: ["10.66.6.10"] });
+  const scope = await mk("/api/security-tests/scopes", { name: "E2E TscopiX", targets: ["10.66.6.0/24"], validFrom: "2026-01-01", validTo: "2099-12-31", authorization: "Pověření E2E", engagementCode: "ENG-E2E-1", authorizationRef: "LOA-E2E-1" });
+  await page.request.post(`/api/security-tests/scopes/${scope.id}/approve`, { headers: H });
+  await page.goto("/security-tests?tab=tscopix");
+  await page.getByRole("button", { name: "Nové připojení" }).click();
+  const dlg = page.getByRole("dialog", { name: "Nové připojení" });
+  await dlg.getByLabel("Název", { exact: true }).fill("E2E TscopiX");
+  await dlg.getByRole("button", { name: "Uložit" }).click();
+  const tok = page.getByTestId("tsx-token");
+  await expect(tok).toContainText("ctxt_");
+  const token = ((await tok.locator("code").textContent()) ?? "").trim();
+  await page.getByRole("dialog", { name: "Servisní token pro TscopiX" }).getByRole("button", { name: "Hotovo", exact: true }).click();
+  await expect(page.getByTestId("tsx-connections")).toContainText("E2E TscopiX");
+  const body = {
+    schemaVersion: "1.0",
+    engagement: { id: "ENG-E2E-1", authorizationRef: "LOA-E2E-1" },
+    run: { id: "RUN-E2E-1", startedAt: new Date().toISOString(), finishedAt: new Date().toISOString() },
+    findings: [{ id: "F1", tool: "nmap", target: "10.66.6.10", title: "E2E otevřený telnet", severity: "medium", observedAt: new Date().toISOString() }],
+    summary: { total: 1, bySeverity: { medium: 1 } },
+  };
+  const r = await page.request.post("/api/v1/evidence:submit", { data: body, headers: { authorization: `Bearer ${token}`, "idempotency-key": "tscopix-RUN-E2E-1" } });
+  expect(r.status()).toBe(202);
+  expect(await r.json()).toMatchObject({ accepted: 1, mapped: 1, unmapped: 0 });
+  await page.reload();
+  await expect(page.getByTestId("tsx-runs")).toContainText("RUN-E2E-1");
+  await expect(page.getByTestId("tsx-submissions")).toContainText("tscopix-RUN-E2E-1");
+  // nález je u aktiva i v nálezech testů
+  await page.goto(`/security-tests?tab=findings`);
+  await expect(page.getByText("E2E otevřený telnet").first()).toBeVisible();
+  expect(asset.id).toBeTruthy();
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("aktivum: odpovědný útvar a štítky z katalogu, filtry seznamu (v1.74)", async () => {
   const headers = { origin: new URL(page.url()).origin };
   await page.request.post("/api/org/units", { data: { name: "E2E útvar aktiv" }, headers });

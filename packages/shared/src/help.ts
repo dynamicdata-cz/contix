@@ -1358,6 +1358,9 @@ Když odpovědná osoba označí úkol k nálezu jako **splněný**, CONTIX zař
 
 ## Zpráva z testů, opatření a rizika
 Tlačítko **Zpráva (PDF)** / **Word** u sady nebo v nálezech připraví zprávu se shrnutím, rozsahem a podkladem testů, přehledem a popisem nálezů s doporučením, stavem nápravy (úkoly, odpovědné osoby) a ověřenými opravami – s logem společnosti. Nález lze přiřadit k **opatření** (AI rozbor ho navrhne sám); na detailu opatření pak vidíte nálezy jako podklad k hodnocení účinnosti. Nové závažné nálezy na aktivech rizika nebo u jeho opatření jsou **podnětem k přehodnocení rizika** (zranitelnost).
+
+## TscopiX – evidence a spouštění vektorů
+**TscopiX** je samostatný nástroj DynamicData pro autorizované testy (vektory = připravené sady kroků, např. perimetr, hygiena AD). Propojuje se jen přes API. Na záložce **TscopiX** založte připojení: CONTIX vydá **servisní token** (zobrazí se jednou) a zadáte adresu a token **control API** TscopiX. Engagement je **rozsah testů** s vyplněným **ID engagementu** a **dokladem autorizace (LOA)** – evidence s jiným ID nebo dokladem, mimo platnost rozsahu nebo k neschválenému rozsahu se odmítne. Nálezy se zapíší mezi nálezy testů (aktivum podle IP/názvu, CVE do zranitelností, úkoly, opatření); cíle mimo rozsah se neuloží, nálezy bez aktiva čekají na ruční přiřazení. Tlačítkem **Spustit vektor** spustíte běh v TscopiX na cíle v rozsahu; stav načtete a běh zastavíte z přehledu běhů.
 `,
   },
   {

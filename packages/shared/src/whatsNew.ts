@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.153.0",
+    items: [{ text: "TscopiX: CONTIX přijímá nálezy z TscopiX jako evidenci (servisní token, engagement = rozsah testů s LOA) a spouští, sleduje a zastavuje jeho vektory – Bezpečnostní testy → TscopiX.", link: "/security-tests?tab=tscopix" }],
+  },
+  {
     version: "1.152.0",
     items: [{ text: "Vazby jen v rámci společnosti: riziko, opatření, dodavatel, proces ani incident už nejde omylem navázat na záznam jiné společnosti skupiny (sdílená a holdingová aktiva zůstávají povolená)." }],
   },

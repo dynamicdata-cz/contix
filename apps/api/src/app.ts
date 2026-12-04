@@ -46,6 +46,7 @@ import { connectorAdminRoutes } from "./modules/connectors/routes";
 import { connectionAdminRoutes } from "./modules/connections/routes";
 import { hostRoutes, publicHostRoutes } from "./modules/collector/routes";
 import { publicAgentRoutes } from "./modules/agents/routes";
+import { tscopixEvidenceRoutes, tscopixRoutes } from "./modules/sectests/tscopix";
 import { tagRoutes } from "./modules/tags/routes";
 import { issueRoutes } from "./modules/connections/issues";
 import { locationRoutes } from "./modules/locations/routes";
@@ -145,7 +146,7 @@ export const API_CSP = "default-src 'none'; style-src 'self' 'unsafe-inline'; im
 export const MAX_JSON_BYTES = 32 * 1024 * 1024;
 export const MAX_UPLOAD_BYTES = 160 * 1024 * 1024;
 
-export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams?: TeamsPoster; fetchImpl?: FetchLike; onBackground?: (p: Promise<unknown>) => void; esbirkaFetch?: (input: string, init?: RequestInit) => Promise<Response>; aresFetch?: AresFetch; intelFetch?: FetchLike; infoFetch?: FetchLike; pdfText?: (buf: Uint8Array) => Promise<string>; tls?: TlsDeps; netscan?: NetScanDeps; adAuth?: AdAuthenticator; toImage?: MapImageConverter; adWriter?: AdWriterFactory; mapFetch?: FetchLike; fxFetch?: FetchLike; consultantFetch?: ConsultantFetch }) {
+export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams?: TeamsPoster; fetchImpl?: FetchLike; onBackground?: (p: Promise<unknown>) => void; esbirkaFetch?: (input: string, init?: RequestInit) => Promise<Response>; aresFetch?: AresFetch; intelFetch?: FetchLike; infoFetch?: FetchLike; pdfText?: (buf: Uint8Array) => Promise<string>; tls?: TlsDeps; netscan?: NetScanDeps; adAuth?: AdAuthenticator; toImage?: MapImageConverter; adWriter?: AdWriterFactory; mapFetch?: FetchLike; fxFetch?: FetchLike; consultantFetch?: ConsultantFetch; tscopixFetch?: FetchLike }) {
   const { db, config } = deps;
   const origins = [...new Set([...config.CORS_ORIGINS, new URL(config.APP_URL).origin])];
 
@@ -184,6 +185,7 @@ export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams
     .route("/tags", tagRoutes(db))
     .route("/jira", issueRoutes(db, config))
     .route("/data-locations", locationRoutes(db))
+    .route("/security-tests/tscopix", tscopixRoutes({ db, config, fetchImpl: deps.tscopixFetch ?? deps.fetchImpl }))
     .route("/security-tests", secTestRoutes({ db, config, fetchImpl: deps.fetchImpl }))
     .route("/admin/login", loginAdminRoutes(deps))
     .route("/admin", userHandoverRoutes(db))
@@ -316,6 +318,8 @@ export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams
     .route("/public/hosts", publicHostRoutes(db))
     .route("/public/agent/v1", publicAgentRoutes(db))
     .route("/public/probe", publicProbeRoutes({ db, config, fetchImpl: deps.fetchImpl, onBackground: deps.onBackground }))
+    /** Evidence z TscopiX – servisní token CONTIXu, kontrakt v1 (ADR-243). */
+    .route("/v1", tscopixEvidenceRoutes(db))
     /** Odběr kalendáře lhůt – token odběru v cestě (ADR-195). */
     .route("/public/calendar", publicCalendarRoutes(db, config))
     /** Výsledky externích kontrol opatření ze skriptů – token monitoru (ADR-109). */
@@ -349,7 +353,7 @@ export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams
   // Ochrana proti CSRF: změnové požadavky musí mít Origin naší aplikace (+ SameSite=Lax cookie).
   // výjimka: příjem alertů z jiných nástrojů – autentizace tokenem v hlavičce, bez cookies (ADR-052)
   const csrfMw = csrf({ origin: origins });
-  app.use("/api/*", (c, next) => (c.req.path === "/api/public/soc/ingest" || c.req.path === "/api/public/vulnerabilities/scans" || c.req.path === "/api/public/monitors/result" || c.req.path === "/api/public/harbor/webhook" || c.req.path === "/api/public/consultant/report" || c.req.path === "/api/public/hosts/inventory" || c.req.path.startsWith("/api/public/agent/v1/") ? next() : csrfMw(c, next)));
+  app.use("/api/*", (c, next) => (c.req.path === "/api/public/soc/ingest" || c.req.path === "/api/public/vulnerabilities/scans" || c.req.path === "/api/public/monitors/result" || c.req.path === "/api/public/harbor/webhook" || c.req.path === "/api/public/consultant/report" || c.req.path === "/api/public/hosts/inventory" || c.req.path.startsWith("/api/public/agent/v1/") || c.req.path === "/api/v1/evidence:submit" ? next() : csrfMw(c, next)));
   app.use("/api/*", sessionMiddleware(db));
   app.route("/api", api);
   selfRequest = (path, init) => Promise.resolve(app.request(path, init));

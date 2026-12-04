@@ -666,11 +666,24 @@ describe.skipIf(!url)("API (integrace)", () => {
     if (url.includes("date=31.12.2026")) return new Response("31.12.2026 #251\nzemě|měna|množství|kód|kurz\nEMU|euro|1|EUR|25,000\nUSA|dolar|1|USD|20,000\n");
     return new Response("<html>chyba</html>", { status: 503 });
   }) as any;
+  // falešné control API TscopiX (v1.153): spustit, stav, zrušit
+  const tscopixCalls: { url: string; method: string; auth: string | null; body: any }[] = [];
+  const tscopixFetch = (async (url: string, init?: RequestInit) => {
+    const h = new Headers(init?.headers);
+    tscopixCalls.push({ url, method: init?.method ?? "GET", auth: h.get("authorization"), body: init?.body ? JSON.parse(String(init.body)) : null });
+    if (!url.startsWith("https://tscopix.test")) throw new Error("connect ECONNREFUSED");
+    if (h.get("authorization") !== "Bearer tsx-control-token") return Response.json({ error: "neplatný nebo chybějící token" }, { status: 401 });
+    if (url.endsWith("/api/v1/runs") && init?.method === "POST") return Response.json({ runId: "RUN-1", state: "pending" }, { status: 202 });
+    if (url.endsWith("/api/v1/runs/RUN-1/cancel")) return Response.json({ runId: "RUN-1", state: "cancelling" }, { status: 202 });
+    if (url.endsWith("/api/v1/runs/RUN-1")) return Response.json({ id: "RUN-1", state: "running", steps: 2, findings: 1, startedAt: "2026-12-04T10:00:00Z" });
+    return Response.json({ error: "běh nenalezen" }, { status: 404 });
+  }) as any;
   const app = createApp({
     db,
     config,
     mapFetch,
     fxFetch,
+    tscopixFetch,
     // konzultantský přehled: odeslání souhrnu „ven“ míří na tutéž instanci (v1.124)
     consultantFetch: async (url: string, init: RequestInit) => (url.startsWith("http://konzultant.test/") ? app.request(new URL(url).pathname, init) : new Response("nedostupné", { status: 502 })),
     mailer: { send: async (m) => void sentMails.push(m) },
@@ -7229,6 +7242,96 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(r3.status).toBe(201);
     expect((await admin.json(`/api/soc/alerts/${r3.body.alertId}`)).body).toMatchObject({ severity: "medium", mitreIds: ["T1566"] });
     for (const id of [r.body.alertId, r3.body.alertId]) await admin.json(`/api/soc/alerts/${id}/close`, { method: "POST", json: { verdict: "true_positive", reason: "test" } });
+  });
+
+  test("TscopiX: příjem evidence (kontrakt v1) a ovládání běhu (v1.153)", async () => {
+    const root = ((await admin.json("/api/companies")).body as any[]).find((x) => !x.parentId);
+    const H = { "x-contix-company": root.id };
+    const asset = await admin.json("/api/assets", { method: "POST", headers: H, json: { name: "tsx-web-01", assetType: "server", hostname: "app.tsx.test", ipAddresses: ["10.77.1.10"] } });
+    const scope = await admin.json("/api/security-tests/scopes", { method: "POST", headers: H, json: { name: "TscopiX engagement", targets: ["10.77.1.0/24", "app.tsx.test"], validFrom: "2026-01-01", validTo: "2099-12-31", authorization: "Pověření LOA-TSX-1 podepsané", engagementCode: "ENG-TSX-1", authorizationRef: "LOA-TSX-1" } });
+    expect(scope.body).toMatchObject({ engagementCode: "ENG-TSX-1", authorizationRef: "LOA-TSX-1" });
+    expect((await admin.json("/api/security-tests/scopes", { method: "POST", headers: H, json: { name: "Duplicitní", targets: ["10.77.2.0/24"], validFrom: "2026-01-01", validTo: "2099-12-31", authorization: "abc", engagementCode: "ENG-TSX-1" } })).status).toBe(409);
+    const conn = await admin.json("/api/security-tests/tscopix/connections", { method: "POST", json: { name: "TscopiX lab", companyId: root.id, url: "https://tscopix.test", controlToken: "tsx-control-token", insecure: true } });
+    expect(conn.status).toBe(201);
+    expect(conn.body.token).toMatch(/^ctxt_/);
+    expect(conn.body.connection).toMatchObject({ hasControlToken: true, insecure: true, vektors: expect.arrayContaining([expect.objectContaining({ id: "VEC-PERIMETR-EXT" })]) });
+    const token = conn.body.token as string;
+    const sub = (over: Record<string, unknown> = {}, findings?: any[]) => ({
+      schemaVersion: "1.0",
+      engagement: { id: "ENG-TSX-1", authorizationRef: "LOA-TSX-1", customer: "Demo s.r.o." },
+      run: { id: "RUN-ENG-TSX-1-1", startedAt: "2026-12-04T10:00:00Z", finishedAt: "2026-12-04T10:12:00Z", toolVersions: { nmap: "7.95", nuclei: "3.3.0" } },
+      findings: findings ?? [
+        { id: "F-1", tool: "nuclei", target: "https://app.tsx.test/login", title: "Zastaralá knihovna X", severity: "high", ref: "CVE-2026-1234", observedAt: "2026-12-04T10:05:00Z" },
+        { id: "F-2", tool: "nmap", target: "10.77.1.10", title: "Otevřený port 23/tcp (telnet)", severity: "medium", observedAt: "2026-12-04T10:03:00Z" },
+        { id: "F-3", tool: "nmap", target: "10.77.1.99", title: "Otevřený port 3389", severity: "low", observedAt: "2026-12-04T10:04:00Z" },
+        { id: "F-4", tool: "nmap", target: "192.168.200.5", title: "Mimo rozsah", severity: "info", observedAt: "2026-12-04T10:04:00Z" },
+      ],
+      summary: { total: 4, bySeverity: { high: 1, medium: 1, low: 1, info: 1 } },
+      ...over,
+    });
+    const send = (body: unknown, opt: { tok?: string | null; key?: string | null } = {}) =>
+      app.request("/api/v1/evidence:submit", {
+        method: "POST",
+        headers: { "content-type": "application/json", ...(opt.tok !== null ? { authorization: `Bearer ${opt.tok ?? token}` } : {}), ...(opt.key !== null ? { "idempotency-key": opt.key ?? "tscopix-RUN-ENG-TSX-1-1" } : {}) },
+        body: typeof body === "string" ? body : JSON.stringify(body),
+      });
+    // 401 / 400 / 403
+    expect((await send(sub(), { tok: "ctxt_spatny" })).status).toBe(401);
+    expect((await send(sub(), { tok: null })).status).toBe(401);
+    expect((await send("{nejson", {})).status).toBe(400);
+    expect((await send(sub(), { key: null })).status).toBe(400);
+    const bad = await send({ ...sub(), extra: 1 }, { key: "k-bad" });
+    expect(bad.status).toBe(400);
+    expect(((await bad.json()) as any).code).toBe("invalid-submission");
+    expect(((await (await send(sub({ engagement: { id: "ENG-JINY", authorizationRef: "LOA-TSX-1" } }), { key: "k-eng" })).json()) as any).code).toBe("unknown-engagement");
+    const mis = await send(sub({ engagement: { id: "ENG-TSX-1", authorizationRef: "LOA-JINA" } }), { key: "k-loa" });
+    expect(mis.status).toBe(403);
+    expect(((await mis.json()) as any).code).toBe("authorization-mismatch");
+    // rozsah není schválený → 403
+    expect(((await (await send(sub(), { key: "k-draft" })).json()) as any).code).toBe("scope-not-approved");
+    await admin.json(`/api/security-tests/scopes/${scope.body.id}/approve`, { method: "POST", headers: H });
+    // 422: nic nelze napárovat – nic se neuloží
+    const un = await send(sub({}, [{ id: "F-9", tool: "nmap", target: "10.77.1.200", title: "x", severity: "low", observedAt: "2026-12-04T10:04:00Z" }]), { key: "k-unmapped" });
+    expect(un.status).toBe(422);
+    expect((await un.json()) as any).toMatchObject({ code: "unmapped-findings", problems: [{ findingId: "F-9", target: "10.77.1.200", reason: "unknown-asset" }] });
+    // 202: dva napárované, jeden bez aktiva (uložen k ručnímu přiřazení), jeden mimo rozsah (neuložen)
+    const ok = await send(sub());
+    expect(ok.status).toBe(202);
+    const okBody = (await ok.json()) as any;
+    expect(okBody).toMatchObject({ accepted: 3, mapped: 2, unmapped: 1 });
+    expect(okBody.problems.map((p: any) => p.reason).sort()).toEqual(["out-of-scope", "unknown-asset"]);
+    // idempotence: stejný klíč a tělo → stejná odpověď, jiné tělo → 409
+    const again = await send(sub());
+    expect(again.status).toBe(202);
+    expect(((await again.json()) as any).submissionId).toBe(okBody.submissionId);
+    expect((await send(sub({ summary: { total: 9, bySeverity: {} } }))).status).toBe(409);
+    // nálezy u aktiva, CVE do zranitelností, běh se zdrojem TscopiX
+    const fs = (await admin.json(`/api/security-tests/asset/${asset.body.id}`, { headers: H })).body as any[];
+    expect(fs.map((f: any) => f.testId).sort()).toEqual(["tscopix.nmap", "tscopix.nuclei"]);
+    const runs = (await admin.json("/api/security-tests/runs", { headers: H })).body as any[];
+    const run = runs.find((r) => r.externalId === "RUN-ENG-TSX-1-1");
+    expect(run).toMatchObject({ source: "tscopix", status: "done", testId: "tscopix", stats: { findings: 3, high: 1, medium: 1, low: 1 } });
+    const vulns = (await admin.json(`/api/vulnerabilities?assetId=${asset.body.id}&limit=50`, { headers: H })).body;
+    expect(JSON.stringify(vulns)).toContain("CVE-2026-1234");
+    // ovládání: spustit, stav, zrušit
+    expect((await admin.json("/api/security-tests/tscopix/runs", { method: "POST", headers: H, json: { connectionId: conn.body.connection.id, scopeId: scope.body.id, vektorId: "VEC-PERIMETR-EXT", targets: ["10.99.0.1"] } })).status).toBe(400); // mimo rozsah
+    expect((await admin.json("/api/security-tests/tscopix/runs", { method: "POST", headers: H, json: { connectionId: conn.body.connection.id, scopeId: scope.body.id, vektorId: "VEC-NEZNAMY", targets: ["10.77.1.10"] } })).status).toBe(400);
+    const started = await admin.json("/api/security-tests/tscopix/runs", { method: "POST", headers: H, json: { connectionId: conn.body.connection.id, scopeId: scope.body.id, vektorId: "VEC-PERIMETR-EXT", targets: ["10.77.1.10"] } });
+    expect(started.status).toBe(201);
+    expect(started.body).toMatchObject({ source: "tscopix", externalId: "RUN-1", testId: "tscopix:VEC-PERIMETR-EXT", status: "queued" });
+    expect(tscopixCalls.find((x) => x.url === "https://tscopix.test/api/v1/runs")).toMatchObject({ method: "POST", auth: "Bearer tsx-control-token", body: { engagementId: "ENG-TSX-1", authorizationRef: "LOA-TSX-1", vektorId: "VEC-PERIMETR-EXT", targets: ["10.77.1.10"] } });
+    const ref = await admin.json(`/api/security-tests/tscopix/runs/${started.body.id}/refresh`, { method: "POST", headers: H });
+    expect(ref.body).toMatchObject({ status: "running" });
+    expect((await admin.json(`/api/security-tests/runs/${started.body.id}/cancel`, { method: "POST", headers: H })).status).toBe(400); // ne přes sondu
+    const can = await admin.json(`/api/security-tests/tscopix/runs/${started.body.id}/cancel`, { method: "POST", headers: H });
+    expect(can.status).toBe(200);
+    expect(tscopixCalls.some((x) => x.url.endsWith("/api/v1/runs/RUN-1/cancel") && x.method === "POST")).toBe(true);
+    // vypnutý / smazaný token
+    await admin.json(`/api/security-tests/tscopix/connections/${conn.body.connection.id}`, { method: "PUT", json: { name: "TscopiX lab", companyId: root.id, url: "https://tscopix.test", enabled: false } });
+    expect((await send(sub(), { key: "k-off" })).status).toBe(401);
+    const list = (await admin.json("/api/security-tests/tscopix/connections")).body as any[];
+    expect(list.find((x) => x.id === conn.body.connection.id)).toMatchObject({ enabled: false, hasControlToken: true, submissions: 1 });
+    expect((await admin.req(`/api/security-tests/tscopix/connections/${conn.body.connection.id}`, { method: "DELETE" })).status).toBe(204);
   });
 
   test("SOC VII: úspěšnost SOC a AI – metriky za období, kapitola ve zprávě pro vedení", async () => {

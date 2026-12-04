@@ -2,6 +2,17 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.153.0
+
+Integrace s TscopiX (samostatný produkt DynamicData pro autorizované testy) – strana CONTIXu podle handoffu a kontraktu evidence v1 z repozitáře TscopiX. Propojení jen přes API.
+
+- **Příjem evidence** `POST /api/v1/evidence:submit` (Bearer servisní token CONTIXu `ctxt_…`, hlavička `Idempotency-Key`, tělo podle `evidence.schema.json` – neznámá pole se odmítnou). Odpovědi `202` (`submissionId`, `accepted`, `mapped`, `unmapped`, případně `problems`), `400` (JSON, schéma, chybějící klíč), `401`, `403` (neznámý engagement, jiný doklad autorizace, neschválený nebo vypršelý rozsah, běh mimo platnost), `409` (stejný klíč s jiným tělem), `422 unmapped-findings` (žádný nález nejde napárovat – nic se neuloží).
+- **Engagement = rozsah testů** s novými poli **ID engagementu** a **doklad autorizace (LOA)**; ID je ve společnosti jedinečné.
+- **Mapování**: cíl → aktivum (IP, hostname, FQDN, host z URL); cíle mimo rozsah se neuloží (`out-of-scope`), nálezy bez aktiva se uloží k ručnímu přiřazení (`unknown-asset`). Nálezy jdou do nálezů bezpečnostních testů (`tscopix.<nástroj>`) se stejnými pravidly jako sonda: CVE do zranitelností, semafor aktiv, úkoly, vazba na opatření (podklad pro SOC 2 Type II), zpráva z testů.
+- **Ovládání běhů** (control API TscopiX): spustit vektor na cíle v rozsahu (`POST /api/v1/runs`), načíst stav (`GET /api/v1/runs/{id}`), zastavit (`POST /api/v1/runs/{id}/cancel`). Běh v CONTIXu nese ID z TscopiX; evidence se stejným ID běhu se k němu připojí.
+- **Bezpečnostní testy → TscopiX**: připojení (servisní token se zobrazí jednou, nový token, token a adresa control API, katalog vektorů, volba bez ověření certifikátu jen pro laboratoř), běhy se stavem, obnovením a zastavením, přijaté dávky evidence.
+- Migrace `0154_tscopix_integration` (pole rozsahu a běhu, tabulka přijatých dávek).
+
 ## 1.152.0
 
 Vazby jen v rámci společnosti a kontrola vazeb dalších oblastí.

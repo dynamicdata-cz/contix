@@ -82,6 +82,8 @@ const INLINE_GUARDED = new Set([
   // sonda bezpečnostních testů: token sondy v hlavičce (v1.56, ADR-153)
   "modules/sectests/routes.ts POST /poll",
   "modules/sectests/routes.ts POST /result",
+  // evidence z TscopiX: servisní token připojení ověřený v handleru (v1.153, ADR-243)
+  "modules/sectests/tscopix.ts POST /evidence:submit",
   "modules/controls/monitors.ts POST /result",
   "modules/consultant/routes.ts POST /report",
   // webhook z Harboru (v1.113): token webhooku (hash v nastavení) ověřený v handleru

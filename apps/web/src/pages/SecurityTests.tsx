@@ -1,4 +1,5 @@
 import { TransferButton } from "@/components/transfer";
+import { TscopixTab } from "./securityTests/TscopixTab";
 import { ProcessGuide } from "@/components/processGuide";
 import { Badge, Button, Card, CardHeader, Checkbox, EmptyState, ErrorBox, Field, Input, Modal, PageHeader, Select, Textarea, Kpi } from "@/components/ui";
 import { askConfirm } from "@/components/ui/overlay";
@@ -35,7 +36,16 @@ import { useState, type ReactNode } from "react";
  * Bezpečnostní testy (v1.56, ADR-153): nálezy, běhy, rozsahy, katalog, sondy.
  * ============================================================ */
 
-const TABS = ["findings", "runs", "schedules", "scopes", "catalog", "probes"] as const;
+const TABS = ["findings", "runs", "schedules", "scopes", "catalog", "probes", "tscopix"] as const;
+
+/** Název testu: katalog CONTIXu, nebo běh / nález TscopiX (`tscopix`, `tscopix:VEKTOR`, `tscopix.nástroj`, v1.153). */
+export function testLabel(t: ReturnType<typeof useT>, id: string) {
+  if (id === "tscopix") return "TscopiX";
+  if (id.startsWith("tscopix:")) return `TscopiX – ${id.slice(8)}`;
+  if (id.startsWith("tscopix.")) return `TscopiX – ${id.slice(8)}`;
+  return t.lbl(secTestDef(id as SecTestId)?.name ?? id);
+}
+const srcLabel = (t: ReturnType<typeof useT>, r: SecTestRunDto) => (r.source === "import" ? t("st.src.import") : r.source === "tscopix" ? `TscopiX${r.probeName ? ` (${r.probeName})` : ""}` : (r.probeName ?? t("st.src.anyProbe")));
 const SEV_TONE: Record<SecTestSeverity, "red" | "amber" | "slate" | "blue"> = { critical: "red", high: "red", medium: "amber", low: "slate", info: "slate" };
 const RUN_TONE = { queued: "slate", running: "blue", done: "green", failed: "red", cancelled: "slate" } as const;
 
@@ -60,6 +70,7 @@ export function SecurityTestsPage() {
           { key: "scopes", label: t("st.tab.scopes") },
           { key: "catalog", label: t("st.tab.catalog") },
           { key: "probes", label: t("st.tab.probes") },
+          { key: "tscopix", label: "TscopiX" },
         ]}
       />
       {tab === "findings" && <Findings list={findings.data ?? []} error={findings.error} />}
@@ -68,6 +79,7 @@ export function SecurityTestsPage() {
       {tab === "scopes" && <Scopes />}
       {tab === "catalog" && <Catalog />}
       {tab === "probes" && <Probes />}
+      {tab === "tscopix" && <TscopixTab runs={runs.data ?? []} />}
     </div>
   );
 }
@@ -256,7 +268,7 @@ export function FindingRow({ f, open }: { f: SecTestFindingDto; open?: boolean }
       <p>{f.detail}</p>
       {f.evidence && <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded bg-white p-2 text-xs text-slate-600">{f.evidence}</pre>}
       <p className="text-xs text-slate-500">
-        {t.lbl(secTestDef(f.testId)?.name ?? f.testId)} · {t("st.firstSeen")} {fmtDate(f.firstSeenAt)} · {t("st.lastSeen")} {fmtDate(f.lastSeenAt)}
+        {testLabel(t, f.testId)} · {t("st.firstSeen")} {fmtDate(f.firstSeenAt)} · {t("st.lastSeen")} {fmtDate(f.lastSeenAt)}
         {" · "}
         {f.assetId ? (
           <Link to="/assets/$assetId" params={{ assetId: f.assetId }} className="text-brand-700 hover:underline">
@@ -326,7 +338,7 @@ export function FindingRow({ f, open }: { f: SecTestFindingDto; open?: boolean }
           )}
           {a.nextTests.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              {t("st.ai.next")} {a.nextTests.map((x) => t.lbl(secTestDef(x)?.name ?? x)).join(", ")}
+              {t("st.ai.next")} {a.nextTests.map((x) => testLabel(t, x)).join(", ")}
               {can("sectests:run") && (
                 <Button variant="secondary" disabled={follow.isPending || follow.isSuccess} onClick={() => follow.mutate(a.nextTests)}>
                   {follow.isSuccess ? t("st.ai.nextQueued") : t("st.ai.runNext")}
@@ -446,14 +458,14 @@ function Runs({ list, error }: { list: SecTestRunDto[]; error: unknown }) {
                 <tr key={r.id}>
                   <td className="px-5 py-2">
                     <Link to="/security-tests/runs/$runId" params={{ runId: r.id }} className="font-medium text-brand-700 hover:underline">
-                      {t.lbl(secTestDef(r.testId)?.name ?? r.testId)}
+                      {testLabel(t, r.testId)}
                     </Link>
                     <div className="truncate text-xs text-slate-500">
                       {r.parentRunId && <Badge tone="violet">{t("st.followUp")}</Badge>} {r.targets.join(", ") || "—"}
                     </div>
                   </td>
                   <td className="px-3 py-2 text-xs text-slate-500">
-                    {r.source === "import" ? t("st.src.import") : r.probeName ?? t("st.src.anyProbe")} · {r.scopeName}
+                    {srcLabel(t, r)} · {r.scopeName}
                   </td>
                   <td className="px-3 py-2 text-xs text-slate-500">{fmtDate(r.createdAt)}</td>
                   <td className="px-3 py-2">
@@ -820,7 +832,7 @@ export function SecurityTestBatchPage() {
               <tr key={r.id}>
                 <td className="px-5 py-2">
                   <Link to="/security-tests/runs/$runId" params={{ runId: r.id }} className="font-medium text-brand-700 hover:underline">
-                    {t.lbl(secTestDef(r.testId)?.name ?? r.testId)}
+                    {testLabel(t, r.testId)}
                   </Link>
                   <div className="truncate text-xs text-slate-500">
                     {r.parentRunId && <Badge tone="violet">{t("st.followUp")}</Badge>} {r.targets.join(", ")}
@@ -879,7 +891,7 @@ function SummaryCard({ sm, onRun, running, done }: { sm: NonNullable<SecTestRunD
       )}
       {sm.nextTests.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          {t("st.ai.next")} {sm.nextTests.map((x) => t.lbl(secTestDef(x)?.name ?? x)).join(", ")}
+          {t("st.ai.next")} {sm.nextTests.map((x) => testLabel(t, x)).join(", ")}
           {onRun && (
             <Button variant="secondary" disabled={running || done} onClick={() => onRun(sm.nextTests)} data-testid="st-run-next">
               {done ? t("st.ai.nextQueued") : t("st.ai.runNext")}
@@ -973,10 +985,12 @@ function ScopeForm({ s, onClose }: { s: SecTestScopeDto | null; onClose: () => v
   const [validTo, setTo] = useState(s?.validTo ?? iso(new Date(d.getTime() + 30 * 86400_000)));
   const [authorization, setAuth] = useState(s?.authorization ?? "");
   const [cats, setCats] = useState<SecTestCategory[]>(s?.categories ?? [...SECTEST_CATEGORIES]);
+  const [engagementCode, setEng] = useState(s?.engagementCode ?? "");
+  const [authorizationRef, setAuthRef] = useState(s?.authorizationRef ?? "");
   const lines = (v: string) => v.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
   const save = useMutation({
     mutationFn: () => {
-      const body = { name, targets: lines(targets), exclusions: lines(exclusions), validFrom, validTo, authorization, categories: cats };
+      const body = { name, targets: lines(targets), exclusions: lines(exclusions), validFrom, validTo, authorization, categories: cats, engagementCode: engagementCode.trim() || null, authorizationRef: authorizationRef.trim() || null };
       return s ? api.secTests.updateScope(s.id, body) : api.secTests.createScope(body);
     },
     onSuccess: () => {
@@ -1018,6 +1032,15 @@ function ScopeForm({ s, onClose }: { s: SecTestScopeDto | null; onClose: () => v
         <Field label={t("st.scope.auth")} hint={t("st.scope.authHint")}>
           <Textarea rows={2} value={authorization} onChange={(e) => setAuth(e.target.value)} />
         </Field>
+        {/* TscopiX (v1.153): engagement = tento rozsah; evidence musí nést stejné ID a doklad autorizace */}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label={t("st.scope.engagement")} hint={t("st.scope.engagementHint")}>
+            <Input value={engagementCode} onChange={(e) => setEng(e.target.value)} placeholder="ENG-2026-001" />
+          </Field>
+          <Field label={t("st.scope.authRef")} hint={t("st.scope.authRefHint")}>
+            <Input value={authorizationRef} onChange={(e) => setAuthRef(e.target.value)} placeholder="LOA-2026-001" />
+          </Field>
+        </div>
         <div className="flex flex-wrap gap-4">
           {SECTEST_CATEGORIES.map((c) => (
             <Checkbox key={c} checked={cats.includes(c)} onChange={(v) => setCats(v ? [...cats, c] : cats.filter((x) => x !== c))} label={t.lbl(SECTEST_CATEGORY_LABELS[c])} />
@@ -1048,7 +1071,7 @@ function Catalog() {
             {t("st.cat.tool")} <code>{x.tool}</code> · {x.areas.map((a) => t.lbl(SECTEST_AREA_LABELS[a])).join(", ")}
           </p>
           <code className="block break-all rounded bg-slate-50 p-2 text-xs text-slate-700">{x.command}</code>
-          {x.next.length > 0 && <p className="text-xs text-slate-500">{t("st.ai.next")} {x.next.map((n) => t.lbl(secTestDef(n)?.name ?? n)).join(", ")}</p>}
+          {x.next.length > 0 && <p className="text-xs text-slate-500">{t("st.ai.next")} {x.next.map((n) => testLabel(t, n)).join(", ")}</p>}
         </Card>
       ))}
     </div>
@@ -1102,17 +1125,16 @@ export function SecurityTestRunPage() {
   if (q.error) return <ErrorBox error={q.error} />;
   const r = q.data;
   if (!r) return null;
-  const def = secTestDef(r.testId);
   const sm = r.summary;
   return (
     <div className="space-y-4" data-testid="st-run">
       <PageHeader
-        title={t.lbl(def?.name ?? r.testId)}
-        subtitle={`${r.scopeName} · ${r.source === "import" ? t("st.src.import") : r.probeName ?? t("st.src.anyProbe")}`}
+        title={testLabel(t, r.testId)}
+        subtitle={`${r.scopeName} · ${srcLabel(t, r)}${r.externalId ? ` · ${r.externalId}` : ""}`}
         badge={<Badge tone={RUN_TONE[r.status]}>{t(`st.rstatus.${r.status}`)}</Badge>}
         actions={
           <div className="flex gap-2">
-            {r.status === "queued" && can("sectests:run") && (
+            {r.status === "queued" && r.source !== "tscopix" && can("sectests:run") && (
               <Button variant="secondary" onClick={() => cancel.mutate()}>
                 {t("st.run.cancel")}
               </Button>

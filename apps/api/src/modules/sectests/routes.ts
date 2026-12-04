@@ -138,6 +138,13 @@ export function secTestRoutes(deps: { db: Db; config: Config; fetchImpl?: FetchL
     return secTestReport(db, active, q, name);
   };
 
+  /** ID engagementu TscopiX je ve společnosti jedinečné (v1.153). */
+  const assertEngagementFree = async (companyId: string, code: string | null | undefined, selfId: string | null) => {
+    if (!code) return;
+    const [x] = await db.select({ id: secTestScopes.id }).from(secTestScopes).where(and(eq(secTestScopes.companyId, companyId), eq(secTestScopes.engagementCode, code)));
+    if (x && x.id !== selfId) throw new HTTPException(409, { message: `Engagement ${code} už má jiný rozsah` });
+  };
+
   return (
     new Hono<AppEnv>()
       .use("*", requireModule(db, "sectests"))
@@ -147,9 +154,10 @@ export function secTestRoutes(deps: { db: Db; config: Config; fetchImpl?: FetchL
         const i = c.req.valid("json");
         const companyId = targetCompany(c, i.companyId ?? null, "sectests:run");
         if (i.validTo < i.validFrom) throw new HTTPException(400, { message: "Konec platnosti je před začátkem" });
+        await assertEngagementFree(companyId, i.engagementCode, null);
         const [s] = await db
           .insert(secTestScopes)
-          .values({ companyId, name: i.name, targets: i.targets, exclusions: i.exclusions ?? [], validFrom: i.validFrom, validTo: i.validTo, authorization: i.authorization, categories: i.categories ?? [], note: i.note ?? null, createdById: currentUser(c).id })
+          .values({ companyId, name: i.name, targets: i.targets, exclusions: i.exclusions ?? [], validFrom: i.validFrom, validTo: i.validTo, authorization: i.authorization, categories: i.categories ?? [], note: i.note ?? null, engagementCode: i.engagementCode || null, authorizationRef: i.authorizationRef || null, createdById: currentUser(c).id })
           .returning();
         await audit(db, { c, user: currentUser(c), action: "sectest.scope_created", entityType: "sec_test_scope", entityId: s!.id, details: { name: i.name, targets: i.targets.slice(0, 50) } });
         return c.json((await scopeDtos(db, eq(secTestScopes.id, s!.id)))[0], 201);
@@ -158,10 +166,11 @@ export function secTestRoutes(deps: { db: Db; config: Config; fetchImpl?: FetchL
         const s = await scopeRow(c, c.req.param("id"), "sectests:run");
         const i = c.req.valid("json");
         if (i.validTo < i.validFrom) throw new HTTPException(400, { message: "Konec platnosti je před začátkem" });
+        await assertEngagementFree(s.companyId, i.engagementCode, s.id);
         // změna rozsahu ruší schválení – nový rozsah musí někdo znovu schválit
         await db
           .update(secTestScopes)
-          .set({ name: i.name, targets: i.targets, exclusions: i.exclusions ?? [], validFrom: i.validFrom, validTo: i.validTo, authorization: i.authorization, categories: i.categories ?? [], note: i.note ?? null, approvedAt: null, approvedById: null, updatedAt: new Date() })
+          .set({ name: i.name, targets: i.targets, exclusions: i.exclusions ?? [], validFrom: i.validFrom, validTo: i.validTo, authorization: i.authorization, categories: i.categories ?? [], note: i.note ?? null, engagementCode: i.engagementCode || null, authorizationRef: i.authorizationRef || null, approvedAt: null, approvedById: null, updatedAt: new Date() })
           .where(eq(secTestScopes.id, s.id));
         await audit(db, { c, user: currentUser(c), action: "sectest.scope_updated", entityType: "sec_test_scope", entityId: s.id, details: { name: i.name, targets: i.targets.slice(0, 50) } });
         return c.json((await scopeDtos(db, eq(secTestScopes.id, s.id)))[0]);
@@ -205,6 +214,7 @@ export function secTestRoutes(deps: { db: Db; config: Config; fetchImpl?: FetchL
       })
       .post("/runs/:id/cancel", requirePerm("sectests:run"), async (c) => {
         const r = await runRow(c, c.req.param("id"), "sectests:run");
+        if (r.source === "tscopix") throw new HTTPException(400, { message: "Běh TscopiX se ruší v TscopiX (/security-tests/tscopix/runs/:id/cancel)" });
         if (r.status !== "queued") throw new HTTPException(400, { message: "Zrušit lze jen čekající úlohu" });
         await db.update(secTestRuns).set({ status: "cancelled", finishedAt: new Date(), updatedAt: new Date() }).where(eq(secTestRuns.id, r.id));
         await audit(db, { c, user: currentUser(c), action: "sectest.run_cancelled", entityType: "sec_test_run", entityId: r.id });

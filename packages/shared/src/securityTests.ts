@@ -408,6 +408,9 @@ export const SecTestScopeInput = z.object({
   /** Povolené kategorie testů. */
   categories: z.array(z.enum(SECTEST_CATEGORIES)).min(1).default([...SECTEST_CATEGORIES]),
   note: z.string().trim().max(2000).nullable().optional(),
+  /** Engagement TscopiX (v1.153, ADR-243): ID předávané TscopiXu a značka dokladu autorizace (LOA). */
+  engagementCode: z.string().trim().max(60).regex(/^[A-Za-z0-9._-]+$/, "Jen písmena, číslice, tečka, pomlčka a podtržítko").nullable().optional(),
+  authorizationRef: z.string().trim().max(120).nullable().optional(),
 });
 export type SecTestScopeInput = z.input<typeof SecTestScopeInput>;
 
@@ -427,6 +430,8 @@ export interface SecTestScopeDto {
   approvedByName: string | null;
   approvedAt: string | null;
   runs: number;
+  engagementCode: string | null;
+  authorizationRef: string | null;
 }
 
 export const SecTestRunInput = z.object({
@@ -615,7 +620,9 @@ export interface SecTestRunDto {
   testId: SecTestId;
   targets: string[];
   ports: number[];
-  source: "probe" | "import";
+  source: "probe" | "import" | "tscopix";
+  /** ID běhu v TscopiX (v1.153). */
+  externalId: string | null;
   probeId: string | null;
   probeName: string | null;
   status: SecTestRunStatus;
@@ -883,3 +890,92 @@ export type SecTestReportQuery = z.input<typeof SecTestReportQuery>;
 
 /** Opatření k nálezu (v1.63) – ruční vazba. */
 export const SecTestControlInput = z.object({ controlId: z.string().uuid().nullable() });
+
+
+/* ============================================================
+ * TscopiX (v1.153, ADR-243): příjem evidence (kontrakt v1, TscopiX → CONTIX) a ovládání běhů (CONTIX → TscopiX).
+ * Propojení jen přes API (licenční hranice). Tvar `TscopixSubmission` odpovídá evidence.schema.json (additionalProperties: false).
+ * ============================================================ */
+
+/** testId běhů a nálezů z TscopiX: `tscopix` (běh), nálezy `tscopix.<nástroj>`. */
+export const TSCOPIX_TEST_ID = "tscopix";
+
+const isoDateTime = z.string().datetime({ offset: true });
+export const TscopixFinding = z
+  .object({
+    id: z.string().min(1).max(200),
+    tool: z.string().min(1).max(40),
+    target: z.string().min(1).max(300),
+    title: z.string().min(1).max(500),
+    description: z.string().max(20000).optional(),
+    severity: z.enum(SECTEST_SEVERITIES),
+    ref: z.string().max(200).optional(),
+    observedAt: isoDateTime,
+  })
+  .strict();
+export const TscopixSubmission = z
+  .object({
+    schemaVersion: z.literal("1.0"),
+    engagement: z.object({ id: z.string().min(1).max(60), authorizationRef: z.string().min(1).max(120), customer: z.string().max(300).optional() }).strict(),
+    run: z
+      .object({ id: z.string().min(1).max(120), startedAt: isoDateTime, finishedAt: isoDateTime, toolVersions: z.record(z.string(), z.string().max(100)).optional() })
+      .strict(),
+    findings: z.array(TscopixFinding).max(20000),
+    summary: z.object({ total: z.number().int().min(0), bySeverity: z.record(z.string(), z.number().int().min(0)) }).strict(),
+  })
+  .strict();
+export type TscopixSubmission = z.infer<typeof TscopixSubmission>;
+
+export interface TscopixProblem {
+  findingId: string;
+  target: string;
+  reason: "unknown-asset" | "ambiguous-asset" | "out-of-scope";
+}
+
+/** Vektor (playbook) z katalogu TscopiX – CONTIX si ho jen pamatuje (TscopiX zatím katalog nevystavuje). */
+export const TscopixVektor = z.object({ id: z.string().trim().min(1).max(60).regex(/^[A-Za-z0-9._-]+$/), name: z.string().trim().max(200).default("") });
+export const TSCOPIX_DEFAULT_VEKTORS = [
+  { id: "VEC-PERIMETR-EXT", name: "Perimetr – externí síť" },
+  { id: "VEC-AD-HYGIENA", name: "Hygiena Active Directory" },
+];
+
+export const TscopixConnectionInput = z.object({
+  name: z.string().trim().min(1).max(120),
+  companyId: z.string().uuid(),
+  enabled: z.boolean().default(true),
+  /** Adresa control API TscopiX (https://…). Prázdná = jen příjem evidence. */
+  url: z.string().trim().max(500).refine((x) => !x || /^https?:\/\/[^\s]+$/.test(x), "Adresa musí začínat http:// nebo https://").default(""),
+  /** Token control API vydaný TscopiXem (TSCOPIX_CONTROL_TOKEN); prázdný = beze změny. */
+  controlToken: z.string().trim().max(500).optional(),
+  /** Neověřovat certifikát TscopiX – jen laboratoř bez interní CA. */
+  insecure: z.boolean().default(false),
+  vektors: z.array(TscopixVektor).max(100).default(TSCOPIX_DEFAULT_VEKTORS),
+});
+export type TscopixConnectionInput = z.input<typeof TscopixConnectionInput>;
+
+export interface TscopixConnectionDto {
+  id: string;
+  name: string;
+  companyId: string;
+  enabled: boolean;
+  url: string;
+  insecure: boolean;
+  hasControlToken: boolean;
+  tokenPrefix: string;
+  vektors: { id: string; name: string }[];
+  lastSubmissionAt: string | null;
+  submissions: number;
+}
+
+export const TscopixRunInput = z.object({
+  connectionId: z.string().uuid(),
+  scopeId: z.string().uuid(),
+  vektorId: z.string().trim().min(1).max(60),
+  targets: z.array(z.string().trim().min(1).max(300)).min(1).max(256),
+});
+export type TscopixRunInput = z.input<typeof TscopixRunInput>;
+
+/** Stav běhu v TscopiX → stav běhu v CONTIXu. */
+export function tscopixState(s: string): SecTestRunStatus {
+  return s === "done" ? "done" : s === "failed" ? "failed" : s === "cancelled" ? "cancelled" : s === "running" ? "running" : "queued";
+}

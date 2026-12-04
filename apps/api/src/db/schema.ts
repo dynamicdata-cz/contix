@@ -796,12 +796,15 @@ export const secTestScopes = pgTable(
     authorization: text("authorization").notNull(),
     categories: text("categories").array().notNull().default(sql`'{}'::text[]`),
     note: text("note"),
+    /** Engagement TscopiX (v1.153, ADR-243): ID předávané TscopiXu a doklad autorizace (LOA), který musí evidence nést. */
+    engagementCode: varchar("engagement_code", { length: 60 }),
+    authorizationRef: varchar("authorization_ref", { length: 120 }),
     createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
     approvedById: uuid("approved_by_id").references(() => users.id, { onDelete: "set null" }),
     approvedAt: timestamp("approved_at", { withTimezone: true }),
     ...timestamps,
   },
-  (t) => [index("sec_test_scopes_company_idx").on(t.companyId)],
+  (t) => [index("sec_test_scopes_company_idx").on(t.companyId), uniqueIndex("sec_test_scopes_engagement_uq").on(t.companyId, t.engagementCode)],
 );
 
 /** Sada testů (v1.56.1): více testů na stejné cíle, navazující testy a AI po dokončení. */
@@ -858,9 +861,30 @@ export const secTestRuns = pgTable(
     stats: jsonb("stats").$type<Record<string, number>>().notNull().default({}),
     warnings: text("warnings").array().notNull().default(sql`'{}'::text[]`),
     summary: jsonb("summary").$type<Record<string, unknown>>(),
+    /** ID běhu v externím nástroji (TscopiX, v1.153) – párování stavu a evidence. */
+    externalId: varchar("external_id", { length: 120 }),
     ...timestamps,
   },
-  (t) => [index("sec_test_runs_company_idx").on(t.companyId, t.createdAt), index("sec_test_runs_status_idx").on(t.status)],
+  (t) => [index("sec_test_runs_company_idx").on(t.companyId, t.createdAt), index("sec_test_runs_status_idx").on(t.status), uniqueIndex("sec_test_runs_external_uq").on(t.companyId, t.source, t.externalId)],
+);
+
+/** Přijaté dávky evidence z TscopiX (v1.153, ADR-243): idempotence podle Idempotency-Key a audit příjmu. */
+export const tscopixSubmissions = pgTable(
+  "tscopix_submissions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyRef(),
+    connectionId: uuid("connection_id")
+      .notNull()
+      .references(() => connections.id, { onDelete: "cascade" }),
+    idempotencyKey: varchar("idempotency_key", { length: 200 }).notNull(),
+    bodyHash: varchar("body_hash", { length: 64 }).notNull(),
+    runId: uuid("run_id").references(() => secTestRuns.id, { onDelete: "set null" }),
+    status: integer("status").notNull(),
+    response: jsonb("response").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("tscopix_submissions_key_uq").on(t.connectionId, t.idempotencyKey), index("tscopix_submissions_company_idx").on(t.companyId, t.createdAt)],
 );
 
 /** Nález testu – jeden řádek na (společnost, test, hostitel, port, pravidlo); opakovaný běh ho aktualizuje. */
