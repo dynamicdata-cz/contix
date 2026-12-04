@@ -12092,4 +12092,9 @@ export const CS = {
   "tsx.targets": "Cíle",
   "tsx.targetsHint": "IP, názvy serverů nebo URL – musí být v rozsahu. Jeden na řádek.",
   "tsx.start": "Spustit",
+  "st.subject.adAccount": "Účet AD",
+  "st.subject.open": "detail účtu {name}",
+  "st.subject.none": "účet není v modulu Identity (připojte zdroj Active Directory)",
+  "idn.secTests.title": "Nálezy bezpečnostních testů ({n})",
+  "idn.secTests.seen": "naposledy {date}",
 } as const;

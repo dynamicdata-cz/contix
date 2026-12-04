@@ -2,6 +2,17 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.154.0
+
+Nálezy TscopiX na účtech Active Directory (kontrola `adcheck` hlásí účty `sAMAccountName`, ne síťové cíle).
+
+- **Evidence verze 1.1**: nález může nést volitelný **subjekt** `subject: { kind: "ad-account", id: "<sAMAccountName>" }`. Cíl (`target`) zůstává testovaný systém – doména nebo řadič domény v rozsahu testů –, takže kontrola rozsahu a párování na aktivum platí beze změny. Verze 1.0 bez subjektu funguje dál. Neznámý druh subjektu se odmítne (`400`).
+- **Účty nejsou aktiva**: nález se uloží k aktivu řadiče domény a propojí s účtem v modulu **Identity a přístupy** (stejný `sAMAccountName` ze zdroje Active Directory, bez ohledu na velikost písmen, i ve tvaru `DOMÉNA\účet`). Účet, který v modulu Identity není, nález neblokuje – vrátí se v `problems` jako `unknown-account` a nález se uloží bez vazby.
+- Stejné pravidlo na různých účtech jsou **různé nálezy** (subjekt je součástí klíče nálezu); opakovaná dávka je nezdvojí.
+- **Bezpečnostní testy**: nález ukazuje účet AD a odkaz na jeho detail v modulu Identity. **Identity → účet**: nová sekce Nálezy bezpečnostních testů (jen s oprávněním k testům). Adresa `/identity/accounts?account=<id>` otevře detail účtu.
+- Proč ne nový typ aktiva ani automatické zakládání aktiv z evidence: ADR-244.
+- Migrace `0155_tscopix_subject` (subjekt a vazba nálezu na účet).
+
 ## 1.153.0
 
 Integrace s TscopiX (samostatný produkt DynamicData pro autorizované testy) – strana CONTIXu podle handoffu a kontraktu evidence v1 z repozitáře TscopiX. Propojení jen přes API.

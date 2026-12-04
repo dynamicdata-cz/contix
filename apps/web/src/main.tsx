@@ -251,6 +251,17 @@ const coverage = createRoute({
   }),
 });
 
+/** Identity (v1.154): `?account=` otevře detail účtu (odkaz z nálezu TscopiX), `?rule=` nálezy s filtrem. */
+const identity = createRoute({
+  getParentRoute: () => app,
+  path: "/identity/{-$tab}",
+  component: IdentityPage,
+  validateSearch: (s: Record<string, unknown>): { account?: string; rule?: string } => ({
+    account: typeof s.account === "string" ? s.account : undefined,
+    rule: typeof s.rule === "string" ? s.rule : undefined,
+  }),
+});
+
 const planNew = createRoute({
   getParentRoute: () => app,
   path: "/continuity/plans/new",
@@ -398,7 +409,7 @@ const routeTree = root.addChildren([
     r("/cra/new", CraNewPage),
     r("/cra/$productId", CraProductPage),
     r("/soc2/$engagementId", Soc2DetailPage),
-    r("/identity/{-$tab}", IdentityPage),
+    identity,
     r("/access", AccessPage),
     r("/projects", ProjectsPage),
     r("/projects/$projectId", ProjectDetailPage),

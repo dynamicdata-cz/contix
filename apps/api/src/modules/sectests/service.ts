@@ -24,7 +24,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { decrypt, encrypt } from "../../auth/crypto";
 import { appSecret, type Config } from "../../config";
 import type { Db } from "../../db/client";
-import { assets, connections, controls, secTestBatches, secTestFindings, secTestRuns, secTestScopes, users } from "../../db/schema";
+import { assets, connections, controls, identityAccounts, secTestBatches, secTestFindings, secTestRuns, secTestScopes, users } from "../../db/schema";
 import { hostMatcher } from "../vulnerabilities/scans";
 import { afterRetest, autoTasksForRun, closeFindingTasks, findingTasks, reassignFindingTasks } from "./tasks";
 import { mergeResults, parseSecTest } from "./parsers";
@@ -483,9 +483,10 @@ const acceptor = alias(users, "sectest_acceptor");
 
 export async function findingDtos(db: Db, where: SQL | undefined, limit = 2000): Promise<SecTestFindingDto[]> {
   const rows = await db
-    .select({ f: secTestFindings, assetName: assets.name, accBy: acceptor.displayName, o: assets.ownerUserId, t: assets.technicalOwnerUserId, d: assets.technicalDeputyUserId, cCode: controls.code, cName: controls.name })
+    .select({ f: secTestFindings, assetName: assets.name, accBy: acceptor.displayName, o: assets.ownerUserId, t: assets.technicalOwnerUserId, d: assets.technicalDeputyUserId, cCode: controls.code, cName: controls.name, accLogin: identityAccounts.login, accName: identityAccounts.displayName })
     .from(secTestFindings)
     .leftJoin(assets, eq(assets.id, secTestFindings.assetId))
+    .leftJoin(identityAccounts, eq(identityAccounts.id, secTestFindings.identityAccountId))
     .leftJoin(controls, eq(controls.id, secTestFindings.controlId))
     .leftJoin(acceptor, eq(acceptor.id, secTestFindings.acceptedById))
     .where(where)
@@ -496,7 +497,7 @@ export async function findingDtos(db: Db, where: SQL | undefined, limit = 2000):
   const uids = [...new Set(rows.flatMap((r) => [r.o, r.t, r.d]).filter((x): x is string => !!x))];
   const uname = new Map(uids.length ? (await db.select({ id: users.id, name: users.displayName }).from(users).where(inArray(users.id, uids))).map((u) => [u.id, u.name]) : []);
   const nm = (id: string | null) => (id ? (uname.get(id) ?? null) : null);
-  return rows.map(({ f, assetName, accBy, o, t, d, cCode, cName }) => ({
+  return rows.map(({ f, assetName, accBy, o, t, d, cCode, cName, accLogin, accName }) => ({
     id: f.id,
     companyId: f.companyId,
     testId: f.testId as SecTestId,
@@ -523,6 +524,10 @@ export async function findingDtos(db: Db, where: SQL | undefined, limit = 2000):
     acceptedUntil: f.status === "accepted" ? f.acceptedUntil : null,
     controlId: f.controlId,
     controlLabel: cName ? (cCode ? `${cCode} ${cName}` : cName) : null,
+    subject:
+      f.subjectKind && f.subjectId
+        ? { kind: f.subjectKind as "ad-account", id: f.subjectId, accountId: f.identityAccountId, accountName: accLogin ? (accName && accName !== accLogin ? `${accName} (${accLogin})` : accLogin) : null }
+        : null,
   }));
 }
 

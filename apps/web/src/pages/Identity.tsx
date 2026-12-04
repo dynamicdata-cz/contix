@@ -34,9 +34,11 @@ import {
   IDENTITY_REPORT_LABELS,
   type IdentityReportGroup,
   type IdentityReportScheduleInput,
+  type SecTestFindingStatus,
 } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, CheckCircle2, Download, FileText, KeyRound, Plus, RefreshCw, ShieldAlert, Users } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { usePathTab } from "@/lib/urlState";
 import { AutomationsTab, ReviewsTab, SodTab } from "./IdentityGovernance";
@@ -67,7 +69,8 @@ export function IdentityPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [findingFilter, setFindingFilter] = useState<{ rule?: IdentityRule; severity?: IdentitySeverity; sourceId?: string; computerId?: string }>(initialRule && IDENTITY_RULES.includes(initialRule) ? { rule: initialRule } : {});
-  const [accountId, setAccountId] = useState<string | null>(null);
+  // odkaz na účet (`?account=`, v1.154 – z nálezu TscopiX) otevře jeho detail
+  const [accountId, setAccountId] = useState<string | null>(() => (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("account") : null));
   // předvolby filtrů z inventáře v přehledu (v1.91); `n` = nové připojení záložky
   const [accPreset, setAccPreset] = useState<AccountPreset & { n?: number }>({});
   const [pcPreset, setPcPreset] = useState<ComputerPreset & { n?: number }>({});
@@ -914,6 +917,26 @@ function AccountModal({ id, onClose }: { id: string; onClose: () => void }) {
               ))}
             </ul>
           </div>
+          {a.secTestFindings.length > 0 && (
+            <div data-testid="idn-sectest-findings">
+              <p className="mb-1 text-sm font-medium">{t("idn.secTests.title", { n: a.secTestFindings.length })}</p>
+              <ul className="space-y-1.5">
+                {a.secTestFindings.map((f) => (
+                  <li key={f.id} className="flex items-start gap-2 text-sm">
+                    <SeverityBadge severity={f.severity === "info" ? "unknown" : (f.severity as IdentitySeverity)} />
+                    <span className="flex-1">
+                      <Link to="/security-tests/runs/$runId" params={{ runId: f.runId }} className="text-brand-700 hover:underline">
+                        {f.title}
+                      </Link>
+                      <span className="block text-xs text-slate-500">
+                        {f.host} · {t(`st.fstatus.${f.status as SecTestFindingStatus}`)} · {t("idn.secTests.seen", { date: fmtDate(f.lastSeenAt) })}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </>
       )}
     </Modal>

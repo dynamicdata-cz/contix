@@ -682,6 +682,8 @@ export interface SecTestFindingDto {
   /** Opatření, jehož účinnost nález dokládá (v1.63). */
   controlId: string | null;
   controlLabel: string | null;
+  /** Subjekt nálezu z TscopiX (v1.154): účet AD a vazba na účet v modulu Identity. */
+  subject: { kind: TscopixSubjectKind; id: string; accountId: string | null; accountName: string | null } | null;
 }
 
 /* ---------- úkoly na odstranění nálezů (v1.60, ADR-155) ---------- */
@@ -901,6 +903,12 @@ export const SecTestControlInput = z.object({ controlId: z.string().uuid().nulla
 export const TSCOPIX_TEST_ID = "tscopix";
 
 const isoDateTime = z.string().datetime({ offset: true });
+/** Subjekt nálezu (v1.154, ADR-244): co bylo v cíli dotčeno, když to není síťový cíl – např. účet v AD testované domény. */
+export const TSCOPIX_SUBJECT_KINDS = ["ad-account"] as const;
+export type TscopixSubjectKind = (typeof TSCOPIX_SUBJECT_KINDS)[number];
+export const TscopixSubject = z.object({ kind: z.enum(TSCOPIX_SUBJECT_KINDS), id: z.string().trim().min(1).max(300) }).strict();
+export type TscopixSubject = z.infer<typeof TscopixSubject>;
+
 export const TscopixFinding = z
   .object({
     id: z.string().min(1).max(200),
@@ -910,12 +918,14 @@ export const TscopixFinding = z
     description: z.string().max(20000).optional(),
     severity: z.enum(SECTEST_SEVERITIES),
     ref: z.string().max(200).optional(),
+    /** v1.1: subjekt v cíli (účet AD); `target` zůstává testovaný systém (doména, řadič domény). */
+    subject: TscopixSubject.optional(),
     observedAt: isoDateTime,
   })
   .strict();
 export const TscopixSubmission = z
   .object({
-    schemaVersion: z.literal("1.0"),
+    schemaVersion: z.enum(["1.0", "1.1"]),
     engagement: z.object({ id: z.string().min(1).max(60), authorizationRef: z.string().min(1).max(120), customer: z.string().max(300).optional() }).strict(),
     run: z
       .object({ id: z.string().min(1).max(120), startedAt: isoDateTime, finishedAt: isoDateTime, toolVersions: z.record(z.string(), z.string().max(100)).optional() })
@@ -929,7 +939,8 @@ export type TscopixSubmission = z.infer<typeof TscopixSubmission>;
 export interface TscopixProblem {
   findingId: string;
   target: string;
-  reason: "unknown-asset" | "ambiguous-asset" | "out-of-scope";
+  /** unknown-account: subjekt (účet AD) není v modulu Identity – nález se uloží, jen bez vazby na účet. */
+  reason: "unknown-asset" | "ambiguous-asset" | "out-of-scope" | "unknown-account";
 }
 
 /** Vektor (playbook) z katalogu TscopiX – CONTIX si ho jen pamatuje (TscopiX zatím katalog nevystavuje). */

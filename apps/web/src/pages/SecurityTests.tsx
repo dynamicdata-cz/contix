@@ -29,7 +29,7 @@ import {
 } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { ChevronRight, FileText, Sparkles } from "lucide-react";
+import { ChevronRight, FileText, KeyRound, Sparkles } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 /* ============================================================
@@ -256,6 +256,14 @@ export function FindingRow({ f, open }: { f: SecTestFindingDto; open?: boolean }
         <>
           <SevBadge s={f.severity} />
           <span className="min-w-0 flex-1 truncate">{f.title}</span>
+          {f.subject && (
+            <span data-testid="st-finding-subject" title={t("st.subject.adAccount")}>
+              <Badge tone="slate">
+                <KeyRound size={11} className="mr-1 inline" />
+                {f.subject.id}
+              </Badge>
+            </span>
+          )}
           <code className="text-xs text-slate-500">
             {f.host}
             {f.port ? `:${f.port}` : ""}
@@ -283,6 +291,19 @@ export function FindingRow({ f, open }: { f: SecTestFindingDto; open?: boolean }
           </button>
         )}
       </p>
+      {f.subject && (
+        <p className="text-xs text-slate-600" data-testid="st-finding-account">
+          {t("st.subject.adAccount")}: <b>{f.subject.id}</b>
+          {" · "}
+          {f.subject.accountId ? (
+            <Link to="/identity/{-$tab}" params={{ tab: "accounts" }} search={{ account: f.subject.accountId }} className="text-brand-700 hover:underline">
+              {t("st.subject.open", { name: f.subject.accountName ?? f.subject.id })}
+            </Link>
+          ) : (
+            <span className="text-amber-700">{t("st.subject.none")}</span>
+          )}
+        </p>
+      )}
       {f.owners && (
         <p className="text-xs text-slate-600" data-testid="st-finding-owners">
           {t("st.owners.technical")}: <b>{f.owners.technical ?? "—"}</b>

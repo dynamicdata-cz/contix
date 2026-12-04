@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.154.0",
+    items: [{ text: "Nálezy z TscopiX na účtech Active Directory se ukládají k řadiči domény a propojí se s účtem v modulu Identity – v detailu účtu uvidíte i nálezy testů.", link: "/security-tests" }],
+  },
+  {
     version: "1.153.0",
     items: [{ text: "TscopiX: CONTIX přijímá nálezy z TscopiX jako evidenci (servisní token, engagement = rozsah testů s LOA) a spouští, sleduje a zastavuje jeho vektory – Bezpečnostní testy → TscopiX.", link: "/security-tests?tab=tscopix" }],
   },

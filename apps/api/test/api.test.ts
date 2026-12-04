@@ -7334,6 +7334,57 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect((await admin.req(`/api/security-tests/tscopix/connections/${conn.body.connection.id}`, { method: "DELETE" })).status).toBe(204);
   });
 
+  test("TscopiX v1.154 (ADR-244): subjekt nálezu = účet AD, vazba na modul Identity", async () => {
+    const root = ((await admin.json("/api/companies")).body as any[]).find((x) => !x.parentId);
+    const H = { "x-contix-company": root.id };
+    const dc = await admin.json("/api/assets", { method: "POST", headers: H, json: { name: "tsxad-dc01", assetType: "server", hostname: "dc.tsxad.test" } });
+    const scope = await admin.json("/api/security-tests/scopes", { method: "POST", headers: H, json: { name: "AD hygiena", targets: ["dc.tsxad.test"], validFrom: "2026-01-01", validTo: "2099-12-31", authorization: "Pověření LOA-TSX-AD", engagementCode: "ENG-TSX-AD", authorizationRef: "LOA-TSX-AD" } });
+    await admin.json(`/api/security-tests/scopes/${scope.body.id}/approve`, { method: "POST", headers: H });
+    const conn = await admin.json("/api/security-tests/tscopix/connections", { method: "POST", json: { name: "TscopiX AD", companyId: root.id } });
+    const token = conn.body.token as string;
+    const [src] = await db.insert(schema.identitySources).values({ companyId: root.id, kind: "ad", name: "TscopiX AD", config: {}, policy: {} as any }).returning();
+    const flags = { pwdNeverExpires: false, pwdNotRequired: true, preauthDisabled: false, hasSpn: false, unconstrainedDelegation: false };
+    const [jdoe] = await db.insert(schema.identityAccounts).values({ sourceId: src!.id, companyId: root.id, externalId: "tsx-jdoe", login: "tsx-jdoe", displayName: "Jan Doe", enabled: true, flags } as any).returning();
+    const at = "2026-12-04T11:00:00Z";
+    const f = (id: string, subject: unknown, title = "účet nevyžaduje heslo (PASSWD_NOTREQD)", ref = "AD-PASSWD_NOTREQD") => ({ id, tool: "adcheck", target: "dc.tsxad.test", title, severity: "high", ref, subject, observedAt: at });
+    const body = (findings: unknown[], key: string, version = "1.1") =>
+      app.request("/api/v1/evidence:submit", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}`, "idempotency-key": key },
+        body: JSON.stringify({ schemaVersion: version, engagement: { id: "ENG-TSX-AD", authorizationRef: "LOA-TSX-AD" }, run: { id: `RUN-AD-${key}`, startedAt: at, finishedAt: at }, findings, summary: { total: findings.length, bySeverity: {} } }),
+      });
+    // neznámý druh subjektu → 400 (striktní schéma)
+    expect((await body([f("X", { kind: "user", id: "a" })], "k-kind")).status).toBe(400);
+    const ok = await body(
+      [
+        f("A1", { kind: "ad-account", id: "TSX-JDOE" }),
+        f("A2", { kind: "ad-account", id: "tsx-svc" }),
+        f("A3", { kind: "ad-account", id: "TSXAD\\tsx-jdoe" }, "neaktivní účet", "AD-STALE"),
+      ],
+      "k-ad",
+    );
+    expect(ok.status).toBe(202);
+    const okBody = (await ok.json()) as any;
+    expect(okBody).toMatchObject({ accepted: 3, mapped: 3, unmapped: 0, problems: [{ findingId: "A2", reason: "unknown-account" }] });
+    // stejné pravidlo na dvou účtech = dva nálezy na řadiči domény, vazba na účet v Identity
+    const fs = (await admin.json(`/api/security-tests/asset/${dc.body.id}`, { headers: H })).body as any[];
+    expect(fs).toHaveLength(3);
+    const byId = Object.fromEntries(fs.map((x: any) => [x.subject.id, x.subject]));
+    expect(byId["TSX-JDOE"]).toMatchObject({ kind: "ad-account", accountId: jdoe!.id, accountName: "Jan Doe (tsx-jdoe)" });
+    expect(byId["tsx-svc"]).toMatchObject({ accountId: null, accountName: null });
+    expect(byId["TSXAD\\tsx-jdoe"]).toMatchObject({ accountId: jdoe!.id });
+    // opakovaná dávka (jiný běh) nález nezdvojí
+    expect((await body([f("A1", { kind: "ad-account", id: "tsx-jdoe" })], "k-ad2")).status).toBe(202);
+    expect(((await admin.json(`/api/security-tests/asset/${dc.body.id}`, { headers: H })).body as any[]).length).toBe(3);
+    // detail účtu v Identity ukazuje nálezy testů
+    const acc = await admin.json(`/api/identity/accounts/${jdoe!.id}`, { headers: H });
+    expect(acc.status).toBe(200);
+    expect(acc.body.secTestFindings.map((x: any) => x.title).sort()).toEqual(["neaktivní účet", "účet nevyžaduje heslo (PASSWD_NOTREQD)"]);
+    // schéma 1.0 bez subjektu dál funguje
+    expect((await body([{ id: "B1", tool: "adcheck", target: "dc.tsxad.test", title: "AD kontroly bez nálezů", severity: "info", observedAt: at }], "k-v10", "1.0")).status).toBe(202);
+    await admin.req(`/api/security-tests/tscopix/connections/${conn.body.connection.id}`, { method: "DELETE" });
+  });
+
   test("SOC VII: úspěšnost SOC a AI – metriky za období, kapitola ve zprávě pro vedení", async () => {
     const m = await admin.json("/api/soc/metrics?days=30");
     expect(m.status).toBe(200);

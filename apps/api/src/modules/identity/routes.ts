@@ -34,12 +34,12 @@ import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { encrypt } from "../../auth/crypto";
 import { currentUser, hasPerm, requireModule, requirePerm } from "../../auth/middleware";
-import { assertScope, inScope, targetCompany } from "../../auth/scope";
+import { assertScope, hasPermIn, inScope, targetCompany } from "../../auth/scope";
 import { audit, type AppEnv } from "../../auth/service";
 import { appSecret, type Config } from "../../config";
 import type { Db } from "../../db/client";
 import { tFor } from "../i18n/service";
-import { identityAccounts, identityComputers, identityFindings, identityGroups, identitySnapshots, identitySources, roles, users } from "../../db/schema";
+import { identityAccounts, identityComputers, identityFindings, identityGroups, identitySnapshots, identitySources, roles, secTestFindings, users } from "../../db/schema";
 import { applyProvisioning, managedUsers, planFor, provisioningOf } from "./provisioning";
 import { testAd } from "./ad";
 import { testEntra } from "./entra";
@@ -404,7 +404,15 @@ export function identityRoutes(db: Db, config: Config) {
         if (!a) throw new HTTPException(404, { message: "Účet nenalezen" });
         const all = await findings(c, [eq(identityFindings.accountId, a.id), inArray(identityFindings.status, ["open", "accepted", "resolved"])]);
         const { _row, ...dto } = a;
-        const detail: IdentityAccountDetail = { ...dto, dn: _row.dn, groups: _row.groups, flags: _row.flags, findings: all };
+        const st = hasPermIn(c, "sectests:read", _row.companyId)
+          ? await db
+              .select({ id: secTestFindings.id, title: secTestFindings.title, severity: secTestFindings.severity, status: secTestFindings.status, host: secTestFindings.host, runId: secTestFindings.runId, lastSeenAt: secTestFindings.lastSeenAt })
+              .from(secTestFindings)
+              .where(and(eq(secTestFindings.identityAccountId, a.id), eq(secTestFindings.companyId, _row.companyId)))
+              .orderBy(desc(secTestFindings.lastSeenAt))
+              .limit(200)
+          : [];
+        const detail: IdentityAccountDetail = { ...dto, dn: _row.dn, groups: _row.groups, flags: _row.flags, findings: all, secTestFindings: st.map((f) => ({ ...f, lastSeenAt: f.lastSeenAt.toISOString() })) };
         return c.json(detail);
       })
 

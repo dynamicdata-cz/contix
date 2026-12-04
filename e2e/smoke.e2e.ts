@@ -3108,6 +3108,18 @@ test("TscopiX: připojení, servisní token a přijatá evidence (v1.153)", asyn
   // nález je u aktiva i v nálezech testů
   await page.goto(`/security-tests?tab=findings`);
   await expect(page.getByText("E2E otevřený telnet").first()).toBeVisible();
+  // v1.154: nález na účtu AD (subjekt) – uloží se k aktivu cíle, účet bez zdroje AD zůstane bez vazby
+  const at = new Date().toISOString();
+  const r2 = await page.request.post("/api/v1/evidence:submit", {
+    data: { ...body, schemaVersion: "1.1", run: { id: "RUN-E2E-AD", startedAt: at, finishedAt: at }, findings: [{ id: "A1", tool: "adcheck", target: "10.66.6.10", title: "E2E účet bez hesla", severity: "high", ref: "AD-PASSWD_NOTREQD", subject: { kind: "ad-account", id: "e2e-jdoe" }, observedAt: at }] },
+    headers: { authorization: `Bearer ${token}`, "idempotency-key": "tscopix-RUN-E2E-AD" },
+  });
+  expect(r2.status()).toBe(202);
+  expect(await r2.json()).toMatchObject({ mapped: 1, problems: [{ findingId: "A1", reason: "unknown-account" }] });
+  await page.reload();
+  await expect(page.getByTestId("st-finding-subject").filter({ hasText: "e2e-jdoe" })).toBeVisible();
+  await page.getByText("E2E účet bez hesla").first().click();
+  await expect(page.getByTestId("st-finding-account")).toContainText("účet není v modulu Identity");
   expect(asset.id).toBeTruthy();
   expect(errors, errors.join("\n")).toEqual([]);
 });

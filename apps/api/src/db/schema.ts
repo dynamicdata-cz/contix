@@ -915,12 +915,21 @@ export const secTestFindings = pgTable(
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
     acceptedUntil: date("accepted_until"),
     advice: jsonb("advice").$type<Record<string, unknown>>(),
+    /** Subjekt nálezu z TscopiX (v1.154, ADR-244): druh (ad-account), identifikátor a účet v modulu Identity. */
+    subjectKind: varchar("subject_kind", { length: 30 }),
+    subjectId: varchar("subject_id", { length: 300 }),
+    identityAccountId: uuid("identity_account_id").references((): AnyPgColumn => identityAccounts.id, { onDelete: "set null" }),
     firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
     fixedAt: timestamp("fixed_at", { withTimezone: true }),
     ...timestamps,
   },
-  (t) => [uniqueIndex("sec_test_findings_key_uq").on(t.companyId, t.key), index("sec_test_findings_asset_idx").on(t.assetId), index("sec_test_findings_run_idx").on(t.runId)],
+  (t) => [
+    uniqueIndex("sec_test_findings_key_uq").on(t.companyId, t.key),
+    index("sec_test_findings_asset_idx").on(t.assetId),
+    index("sec_test_findings_run_idx").on(t.runId),
+    index("sec_test_findings_identity_idx").on(t.identityAccountId),
+  ],
 );
 
 export const assetSources = pgTable(

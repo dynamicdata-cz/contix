@@ -5,6 +5,7 @@
  *     Servisní token CONTIXu (ctxt_…) je vázaný na jednu společnost; engagement = rozsah testů s `engagementCode`
  *     a `authorizationRef`. Nálezy jdou do nálezů bezpečnostních testů (stejná pravidla jako sonda a import:
  *     mapování na aktivum, CVE do zranitelností, semafor, úkoly, vazba na opatření).
+ *     v1.154 (ADR-244): nález může nést subjekt (účet AD) – uloží se k aktivu cíle a spáruje s účtem v modulu Identity.
  *  2) Ovládání (CONTIX → TscopiX): spustit, sledovat a zrušit běh vektoru přes control API TscopiX.
  * ============================================================ */
 import {
@@ -19,6 +20,7 @@ import {
   tscopixState,
   type TscopixConnectionDto,
   type TscopixProblem,
+  type TscopixSubject,
 } from "@contix/shared";
 import { zValidator } from "@hono/zod-validator";
 import { createHash, randomBytes } from "node:crypto";
@@ -31,7 +33,7 @@ import { hasPermIn, scopeOf } from "../../auth/scope";
 import { audit, type AppEnv } from "../../auth/service";
 import { appSecret, type Config } from "../../config";
 import type { Db } from "../../db/client";
-import { connections, secTestFindings, secTestRuns, secTestScopes, tscopixSubmissions } from "../../db/schema";
+import { connections, identityAccounts, identitySources, secTestFindings, secTestRuns, secTestScopes, tscopixSubmissions } from "../../db/schema";
 import type { FetchLike } from "../discovery/connectors/wazuh";
 import { recomputeHealth } from "../vulnerabilities/service";
 import { hostMatcher } from "../vulnerabilities/scans";
@@ -128,6 +130,11 @@ export async function processSubmission(db: Db, conn: ConnRow, raw: unknown, key
     rows.push({ f, host, assetId: asset?.id ?? null });
   }
   const mapped = rows.filter((r) => r.assetId).length;
+
+  // subjekt (v1.1): účet AD → účet v modulu Identity téže společnosti (sAMAccountName, bez rozlišení velikosti písmen)
+  const accountOf = await adAccountMatcher(db, companyId, rows.some((r) => r.f.subject?.kind === "ad-account"));
+  for (const r of rows)
+    if (r.f.subject?.kind === "ad-account" && !accountOf(r.f.subject.id)) problems.push({ findingId: r.f.id, target: `${r.f.target} · ${r.f.subject.id}`, reason: "unknown-account" });
   // nic nelze napárovat → 422 a nic se neukládá (TscopiX může po doplnění aktiv poslat znovu se stejným klíčem)
   if (sub.findings.length > 0 && mapped === 0)
     return err(422, "unmapped-findings", `${problems.length} ${problems.length === 1 ? "nález nelze" : "nálezy nelze"} namapovat na aktiva`, { problems });
@@ -141,7 +148,10 @@ export async function processSubmission(db: Db, conn: ConnRow, raw: unknown, key
     startedAt: new Date(sub.run.startedAt),
     finishedAt: new Date(sub.run.finishedAt),
     stats,
-    warnings: problems.filter((x) => x.reason === "unknown-asset").map((x) => `${x.target}: aktivum nenalezeno (nález ${x.findingId})`).slice(0, 200),
+    warnings: problems
+      .filter((x) => x.reason === "unknown-asset" || x.reason === "unknown-account")
+      .map((x) => `${x.target}: ${x.reason === "unknown-asset" ? "aktivum nenalezeno" : "účet není v modulu Identity"} (nález ${x.findingId})`)
+      .slice(0, 200),
     // údaje dávky jako „výstup“ běhu (stejný tvar jako u sondy, zobrazí se v detailu běhu)
     outputs: [
       {
@@ -174,13 +184,31 @@ export async function processSubmission(db: Db, conn: ConnRow, raw: unknown, key
     const testId = `tscopix.${f.tool}`.slice(0, 40);
     const code = (f.ref || f.title).slice(0, 200);
     const sev = (SECTEST_SEVERITIES as readonly string[]).includes(f.severity) ? f.severity : "info";
-    const v = { runId, testId, code, severity: sev, title: f.title.slice(0, 500), detail: f.description ?? "", host: host.slice(0, 300), port: null, evidence: `TscopiX ${sub.run.id} · ${f.tool} · ${f.target} · ${f.observedAt}`, assetId, lastSeenAt: new Date(f.observedAt), updatedAt: now };
+    const subj = f.subject ?? null;
+    const accountId = subj?.kind === "ad-account" ? accountOf(subj.id) : null;
+    const v = {
+      runId,
+      testId,
+      code,
+      severity: sev,
+      title: f.title.slice(0, 500),
+      detail: f.description ?? "",
+      host: host.slice(0, 300),
+      port: null,
+      evidence: `TscopiX ${sub.run.id} · ${f.tool} · ${f.target}${subj ? ` · ${subj.id}` : ""} · ${f.observedAt}`,
+      assetId,
+      subjectKind: subj?.kind ?? null,
+      subjectId: subj?.id.slice(0, 300) ?? null,
+      identityAccountId: accountId,
+      lastSeenAt: new Date(f.observedAt),
+      updatedAt: now,
+    };
     await db
       .insert(secTestFindings)
-      .values({ companyId, key: findingKey(testId, code, host, null), ...v, firstSeenAt: new Date(f.observedAt) })
+      .values({ companyId, key: findingKey(testId, subjectCode(code, subj), host, null), ...v, firstSeenAt: new Date(f.observedAt) })
       .onConflictDoUpdate({
         target: [secTestFindings.companyId, secTestFindings.key],
-        set: { ...v, assetId: assetId ?? sql`${secTestFindings.assetId}`, status: sql`case when ${secTestFindings.status} = 'fixed' or (${secTestFindings.status} = 'accepted' and ${secTestFindings.acceptedUntil} < current_date) then 'open' else ${secTestFindings.status} end`, fixedAt: sql`case when ${secTestFindings.status} = 'fixed' then null else ${secTestFindings.fixedAt} end` },
+        set: { ...v, assetId: assetId ?? sql`${secTestFindings.assetId}`, identityAccountId: accountId ?? sql`${secTestFindings.identityAccountId}`, status: sql`case when ${secTestFindings.status} = 'fixed' or (${secTestFindings.status} = 'accepted' and ${secTestFindings.acceptedUntil} < current_date) then 'open' else ${secTestFindings.status} end`, fixedAt: sql`case when ${secTestFindings.status} = 'fixed' then null else ${secTestFindings.fixedAt} end` },
       });
   }
   await mirrorSecTestCves(db, companyId, undefined, now);
@@ -191,6 +219,28 @@ export async function processSubmission(db: Db, conn: ConnRow, raw: unknown, key
   await db.update(tscopixSubmissions).set({ response: body }).where(eq(tscopixSubmissions.id, s!.id));
   await audit(db, { action: "sectest.evidence_received", entityType: "sec_test_run", entityId: runId, details: { connection: conn.name, engagement: sub.engagement.id, run: sub.run.id, accepted: rows.length, mapped, problems: problems.length } });
   return { status: 202, body };
+}
+
+/** Klíč nálezu se subjektem: stejné pravidlo na různých účtech téže domény = různé nálezy. Bez subjektu beze změny (v1.153). */
+export const subjectCode = (code: string, subj: TscopixSubject | null) => (subj ? `${code}\u0000${subj.kind}:${subj.id.toLowerCase()}` : code);
+
+/** Účty AD společnosti podle sAMAccountName; stejný login ve více doménách = nejednoznačné (bez vazby). */
+async function adAccountMatcher(db: Db, companyId: string, needed: boolean): Promise<(id: string) => string | null> {
+  if (!needed) return () => null;
+  const rows = await db
+    .select({ id: identityAccounts.id, login: identityAccounts.login })
+    .from(identityAccounts)
+    .innerJoin(identitySources, eq(identitySources.id, identityAccounts.sourceId))
+    .where(and(eq(identityAccounts.companyId, companyId), eq(identitySources.kind, "ad"), sql`${identityAccounts.removedAt} is null`));
+  const map = new Map<string, string | null>();
+  for (const r of rows) {
+    const k = r.login.trim().toLowerCase();
+    map.set(k, map.has(k) && map.get(k) !== r.id ? null : r.id);
+  }
+  return (id) => {
+    const k = id.trim().toLowerCase();
+    return map.get(k.includes("\\") ? k.split("\\").pop()! : k) ?? null;
+  };
 }
 
 /** Veřejná trasa /api/v1 (servisní token v hlavičce, bez session a CSRF). */

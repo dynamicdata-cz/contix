@@ -44,3 +44,7 @@ a podkladem, běhy, nálezy s mapováním na aktiva, CVE do zranitelností, úko
 
 API test (fake control API): 401/400/403/409/422/202, idempotence, mapování na aktivum, CVE do zranitelností, start,
 stav a zrušení běhu, vypnutý token. E2E: založení připojení v UI, servisní token, dávka evidence, nález v přehledu.
+
+## Doplnění
+
+- v1.154.0 (ADR-244): kontrakt 1.1 – volitelný subjekt nálezu (účet AD), vazba na modul Identity; účty nejsou aktiva.

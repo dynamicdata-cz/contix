@@ -342,6 +342,8 @@ export interface IdentityAccountDetail extends IdentityAccountDto {
   groups: string[];
   flags: AccountFlags;
   findings: IdentityFindingDto[];
+  /** Nálezy bezpečnostních testů (TscopiX) na tomto účtu (v1.154, ADR-244) – jen s oprávněním k testům. */
+  secTestFindings: { id: string; title: string; severity: string; status: string; host: string; runId: string; lastSeenAt: string }[];
 }
 
 export interface IdentityOverviewDto {

@@ -3111,4 +3111,5 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:TscopiX nevrátil ID běhu": "TscopiX did not return a run ID",
   "lbl:Běh už skončil": "The run has already finished",
   "lbl:Běh TscopiX se ruší v TscopiX (/security-tests/tscopix/runs/:id/cancel)": "A TscopiX run is cancelled in TscopiX (/security-tests/tscopix/runs/:id/cancel)",
+  "lbl:Nálezy z TscopiX na účtech Active Directory se ukládají k řadiči domény a propojí se s účtem v modulu Identity – v detailu účtu uvidíte i nálezy testů.": "TscopiX findings on Active Directory accounts are stored on the domain controller and linked to the account in the Identity module – the account detail now shows test findings too.",
 };

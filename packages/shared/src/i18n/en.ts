@@ -12093,4 +12093,9 @@ export const EN: Record<keyof typeof CS, string> = {
   "tsx.targets": "Targets",
   "tsx.targetsHint": "IPs, server names or URLs – must be in scope. One per line.",
   "tsx.start": "Start",
+  "st.subject.adAccount": "AD account",
+  "st.subject.open": "account detail {name}",
+  "st.subject.none": "account not in the Identity module (connect an Active Directory source)",
+  "idn.secTests.title": "Security test findings ({n})",
+  "idn.secTests.seen": "last seen {date}",
 };
