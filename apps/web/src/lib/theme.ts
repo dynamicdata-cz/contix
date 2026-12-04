@@ -4,6 +4,11 @@ export const THEMES = [
   { key: "night", label: "Noc", hint: "Indigo, soumračná levandulová a tmavě modré karty (výchozí)", swatch: ["#5148e5", "#262840", "#eceef7"] },
   { key: "blue", label: "Modrá", hint: "Svěží modrá, chladné šedé tóny", swatch: ["#2c54d6", "#f6f8fb", "#ffffff"] },
   { key: "petrol", label: "Petrolej", hint: "Klidná zelenomodrá, teplé neutrální tóny", swatch: ["#157266", "#f7f6f3", "#ffffff"] },
+  // barvy roku 2027 (v1.149, ADR-239)
+  { key: "aqua", label: "Aqua 2027", hint: "PANTONE 14-4812 Aqua Splash, podklad Cloud Dancer, antracitové detaily", swatch: ["#85ced1", "#f0efea", "#383e42"] },
+  { key: "sage", label: "Šalvěj", hint: "Soulful Sage se zemitou Country Soil a krémově bílou", swatch: ["#a3a793", "#f2efe9", "#9e9388"] },
+  { key: "gallery", label: "Galerie", hint: "Luminous Blue, jílová Clay a slonová kost", swatch: ["#1c3d86", "#e6d6b8", "#b59482"] },
+  { key: "webster", label: "Webster", hint: "Webster Green, Glacier White a Cape May Cobblestone", swatch: ["#64806c", "#f4f3ee", "#aba79e"] },
 ] as const;
 export type ThemeKey = (typeof THEMES)[number]["key"];
 const KEY = "contix.theme";

@@ -118,6 +118,108 @@
 }
 
 /* ============================================================
+ * Barvy roku 2027 (v1.149, ADR-239). Škály jsou dopočtené v OKLCH kolem barvy vzorníku (ta je přesně na uvedeném kroku);
+ * kroky 600–700 (tlačítka, odkazy) mají kontrast s bílou ≥ 4,5 : 1, slate-500 na slate-50 také (WCAG AA).
+ * HEX vzorníků jsou obrazovkové přiblížení, ne oficiální hodnoty.
+ * ============================================================ */
+/* „Aqua 2027“ – PANTONE 14-4812 Aqua Splash (#85CED1, odstín brand-300), podklad Cloud Dancer (#F0EFEA), tmavé tóny antracit RAL 7016 (#383E42) */
+:root[data-theme="aqua"] {
+  --color-brand-50: #e1fdfe;
+  --color-brand-100: #d3f5f6;
+  --color-brand-200: #bbe6e8;
+  --color-brand-300: #85ced1;
+  --color-brand-400: #57aeb2;
+  --color-brand-500: #2b9094;
+  --color-brand-600: #037579;
+  --color-brand-700: #035f62;
+  --color-brand-800: #02494c;
+  --color-brand-900: #01383a;
+
+  --color-slate-50: #f8f7f2;
+  --color-slate-100: #f0efea;
+  --color-slate-200: #e4e3de;
+  --color-slate-300: #d2d1cc;
+  --color-slate-400: #a6a59c;
+  --color-slate-500: #676e73;
+  --color-slate-600: #51585d;
+  --color-slate-700: #444b50;
+  --color-slate-800: #383e42;
+  --color-slate-900: #181e22;
+}
+/* „Šalvěj“ – Dulux Soulful Sage 12GY 39/101 (#A3A793, brand-400), Chiffon White (#F2EFE9), Country Soil PPG15-30 (#9E9388) */
+:root[data-theme="sage"] {
+  --color-brand-50: #f6f8ed;
+  --color-brand-100: #eceee1;
+  --color-brand-200: #dbdece;
+  --color-brand-300: #c3c7b1;
+  --color-brand-400: #a3a793;
+  --color-brand-500: #7e8465;
+  --color-brand-600: #646a4c;
+  --color-brand-700: #51553c;
+  --color-brand-800: #3f422e;
+  --color-brand-900: #2f3222;
+
+  --color-slate-50: #f7f5f1;
+  --color-slate-100: #f2efe9;
+  --color-slate-200: #e6e2dc;
+  --color-slate-300: #d4d0ca;
+  --color-slate-400: #9e9388;
+  --color-slate-500: #736c63;
+  --color-slate-600: #5d554d;
+  --color-slate-700: #504941;
+  --color-slate-800: #3b342d;
+  --color-slate-900: #221c15;
+}
+/* „Galerie“ – Coloro Luminous Blue 125-28-38 (#1C3D86, brand-800), slonová kost RAL 1015 (#E6D6B8), Clay 014-60-13 (#B59482) */
+:root[data-theme="gallery"] {
+  --color-brand-50: #f3f7fe;
+  --color-brand-100: #e4edfe;
+  --color-brand-200: #ccddfe;
+  --color-brand-300: #a6c4fe;
+  --color-brand-400: #6f9cf5;
+  --color-brand-500: #4f7cd9;
+  --color-brand-600: #3661bb;
+  --color-brand-700: #294e9b;
+  --color-brand-800: #1c3d86;
+  --color-brand-900: #172e5d;
+
+  --color-slate-50: #fbf6ee;
+  --color-slate-100: #f3ede2;
+  --color-slate-200: #e6d6b8;
+  --color-slate-300: #d5d0c8;
+  --color-slate-400: #b59482;
+  --color-slate-500: #746b65;
+  --color-slate-600: #5d554f;
+  --color-slate-700: #504943;
+  --color-slate-800: #3b342e;
+  --color-slate-900: #221b16;
+}
+/* „Webster“ – Benjamin Moore Webster Green HC-130 (#64806C, brand-500), Glacier White OC-37 (#F4F3EE), Cape May Cobblestone 1474 (#ABA79E) */
+:root[data-theme="webster"] {
+  --color-brand-50: #effaf2;
+  --color-brand-100: #e3f1e7;
+  --color-brand-200: #d0e2d5;
+  --color-brand-300: #b4cbba;
+  --color-brand-400: #89a791;
+  --color-brand-500: #64806c;
+  --color-brand-600: #506f59;
+  --color-brand-700: #3f5a47;
+  --color-brand-800: #304637;
+  --color-brand-900: #243529;
+
+  --color-slate-50: #f8f7f2;
+  --color-slate-100: #f4f3ee;
+  --color-slate-200: #e4e3de;
+  --color-slate-300: #d2d1cd;
+  --color-slate-400: #aba79e;
+  --color-slate-500: #6f6d67;
+  --color-slate-600: #595650;
+  --color-slate-700: #4c4a44;
+  --color-slate-800: #373530;
+  --color-slate-900: #1f1d18;
+}
+
+/* ============================================================
  * Tmavý režim (v1.08, ADR-104): html[data-mode="dark"]. Stránky používají škály slate-* / brand-* / stavové odstíny,
  * proto stačí přepsat proměnné – světlé tóny (50–300) se stanou tmavými podklady, tmavé (700–900) světlým textem.
  * Bílá = povrch karet; text-white zůstává bílý. Stavové barvy grafů (status paleta) jsou čitelné na obou površích.

@@ -2,6 +2,18 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.149.0
+
+Barevné motivy v barvách roku 2027.
+
+- V **Můj profil → Vzhled** přibyly čtyři motivy:
+  - **Aqua 2027**: PANTONE 14-4812 Aqua Splash (barva roku 2027 podle Pantone), podklad Cloud Dancer, tmavé tóny antracit RAL 7016.
+  - **Šalvěj**: Dulux Soulful Sage, Chiffon White, PPG Country Soil.
+  - **Galerie**: Coloro Luminous Blue (WGSN), slonová kost RAL 1015, Coloro Clay.
+  - **Webster**: Benjamin Moore Webster Green, Glacier White, Cape May Cobblestone.
+- Barva vzorníku je v každém motivu přesně na jednom kroku škály. Ostatní kroky jsou dopočtené v OKLCH tak, aby tlačítka a odkazy měly kontrast s bílou alespoň 4,5 : 1 (WCAG AA). Světlé barvy (Aqua Splash, Sage) proto nesou plochy a zvýraznění, ne bílý text.
+- HEX hodnoty vzorníků jsou obrazovkové přiblížení, ne oficiální hodnoty výrobců. Tmavý režim funguje se všemi motivy beze změn.
+
 ## 1.148.0
 
 SOC ve skupinách záložek a rychlé vazby z detailu (z UX procházky).

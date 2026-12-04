@@ -11990,4 +11990,12 @@ export const EN: Record<keyof typeof CS, string> = {
   "qadd.process": "Add a supplier process",
   "qadd.supplierRisk": "Add a supplier risk",
   "qadd.unlink": "Remove link",
+  "theme.aqua.label": "Aqua 2027",
+  "theme.aqua.hint": "PANTONE 14-4812 Aqua Splash, Cloud Dancer base, anthracite details",
+  "theme.sage.label": "Sage",
+  "theme.sage.hint": "Soulful Sage with earthy Country Soil and cream white",
+  "theme.gallery.label": "Gallery",
+  "theme.gallery.hint": "Luminous Blue, Clay and ivory",
+  "theme.webster.label": "Webster",
+  "theme.webster.hint": "Webster Green, Glacier White and Cape May Cobblestone",
 };

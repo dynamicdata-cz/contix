@@ -11989,4 +11989,12 @@ export const CS = {
   "qadd.process": "Přidat proces dodavatele",
   "qadd.supplierRisk": "Přidat riziko dodavatele",
   "qadd.unlink": "Odebrat vazbu",
+  "theme.aqua.label": "Aqua 2027",
+  "theme.aqua.hint": "PANTONE 14-4812 Aqua Splash, podklad Cloud Dancer, antracitové detaily",
+  "theme.sage.label": "Šalvěj",
+  "theme.sage.hint": "Soulful Sage se zemitou Country Soil a krémově bílou",
+  "theme.gallery.label": "Galerie",
+  "theme.gallery.hint": "Luminous Blue, jílová Clay a slonová kost",
+  "theme.webster.label": "Webster",
+  "theme.webster.hint": "Webster Green, Glacier White a Cape May Cobblestone",
 } as const;

@@ -2169,6 +2169,24 @@ test("jazyk ovládání: přepnutí do angličtiny v profilu a zpět", async () 
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("motivy v barvách roku 2027 (v1.149)", async () => {
+  await page.goto("/profile");
+  const html = page.locator("html");
+  for (const [name, key] of [["Aqua 2027", "aqua"], ["Šalvěj", "sage"], ["Galerie", "gallery"], ["Webster", "webster"]] as const) {
+    await page.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+    await expect(html).toHaveAttribute("data-theme", key);
+  }
+  // Aqua Splash je přesně na kroku brand-300
+  await page.getByRole("button", { name: /^Aqua 2027/ }).click();
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-brand-300").trim().toLowerCase())).toBe("#85ced1");
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "aqua");
+  // zpět na výchozí motiv (další testy počítají s ním)
+  await page.getByRole("button", { name: /^Noc/ }).click();
+  await expect(html).toHaveAttribute("data-theme", "night");
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 // náhledy vzhledu (v1.08) – jen na vyžádání: E2E_SHOTS=adresář
 test("mapy a půdorysy: nahrání, umístění aktiva, semafor (v1.25)", async () => {
   await page.goto("/assets");

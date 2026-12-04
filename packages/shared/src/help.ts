@@ -53,7 +53,7 @@ Přihlaste se firemním účtem (tlačítko SSO, pokud ho organizace používá)
 - **Oblíbené**: najeďte myší na položku menu a klikněte na hvězdičku – připne se do sekce Oblíbené nahoře v menu (pamatuje si to váš prohlížeč).
 - **Detail záznamu** (riziko, aktivum, incident, projekt) má pod nadpisem řádek klíčových údajů – vlastník, stav, termíny, kritičnost.
 - **Záhlaví stránky** má jednu hlavní akci; méně časté akce jsou pod tlačítkem **Další**. Části modulu (např. u Rizik registr, roční hodnocení, scénáře, ochota riskovat) jsou v řádku odkazů pod nadpisem.
-- **Vzhled**: v **Můj profil → Vzhled** zvolíte barevný motiv a **světlý, tmavý** nebo **podle systému** režim. Detail rizika, aktiva a opatření má pevnou hlavičku se stavem a akcemi a obsah rozdělený do záložek (Přehled, Zvládání / Testy, Vazby, Úkoly); vybraná záložka je v adrese stránky.
+- **Vzhled**: v **Můj profil → Vzhled** zvolíte barevný motiv (Noc, Modrá, Petrolej a motivy v barvách roku 2027: Aqua 2027 podle PANTONE 14-4812 Aqua Splash, Šalvěj, Galerie, Webster) a **světlý, tmavý** nebo **podle systému** režim. Detail rizika, aktiva a opatření má pevnou hlavičku se stavem a akcemi a obsah rozdělený do záložek (Přehled, Zvládání / Testy, Vazby, Úkoly); vybraná záložka je v adrese stránky.
 
 ## Vazby mezi záznamy
 Navázané záznamy (procesy, rizika, opatření, dodavatelé, aktiva) jsou v detailu klikací – vedou rovnou na jejich detail. Karta **Kde je záznam použit** u aktiva, procesu, rizika, opatření a dodavatele ukazuje opačný směr: které incidenty, změny, plány kontinuity, BIA, AI systémy, činnosti zpracování, audity a jejich zjištění, zprávy a dotazníky dodavatelů, akce plánu zvládání nebo produkty CRA na záznam odkazují. Vidíte jen záznamy, ke kterým máte oprávnění.

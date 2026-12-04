@@ -3094,4 +3094,5 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Vazby bez úprav: v přehledu opatření, rizika a dodavatele přidáte požadavky, rizika, opatření, aktiva nebo procesy odkazem + Přidat.": "Links without editing: on the control, risk and supplier overview, add requirements, risks, controls, assets or processes with + Add.",
   "lbl:SOC má záložky ve skupinách Provoz, Detekce a Výkonnost; pás taktik ATT&CK je na záložce Pokrytí ATT&CK.": "SOC tabs are grouped into Operations, Detection and Performance; the ATT&CK tactics strip moved to the ATT&CK coverage tab.",
   "lbl:Riziko nebo opatření nenalezeno": "Risk or control not found",
+  "lbl:Nové barevné motivy v barvách roku 2027 (Můj profil → Vzhled): Aqua 2027 podle PANTONE 14-4812 Aqua Splash, Šalvěj, Galerie a Webster.": "New colour themes in the 2027 colours (My profile → Appearance): Aqua 2027 based on PANTONE 14-4812 Aqua Splash, Sage, Gallery and Webster.",
 };
