@@ -1,7 +1,7 @@
 /** Seznam událostí a incidentů (ADR-075): filtry, řazení kliknutím na sloupec, seskupení, uložené pohledy. */
 import { CompanyCell } from "@/components/company";
 import { STATUS_COLORS } from "@/components/health";
-import { GroupRow, GroupSelect, SavedViews, SortTh } from "@/components/listTools";
+import { GroupRow, GroupSelect, MoreFiltersButton, SavedViews, SortTh, useMoreFilters } from "@/components/listTools";
 import { Badge, Button, Card, Checkbox, EmptyState, ErrorBox, Input, Select } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
@@ -91,6 +91,7 @@ export function IncidentList({ group: groupView }: { group: boolean }) {
   const overdue = all.filter((r) => r.overdueReports).length;
   const filtered = s.kind || s.status || s.category || s.owner || s.asset || s.significant || s.from || s.to || s.q || s.view !== "open";
   const cols = 6;
+  const more = useMoreFilters("incidents", [s.kind, s.status, s.category, s.owner, s.asset, s.significant, s.from, s.to].filter(Boolean).length);
   return (
     <>
       <ErrorBox error={list.error} />
@@ -122,11 +123,19 @@ export function IncidentList({ group: groupView }: { group: boolean }) {
               { key: "month", label: t("inc.f.month") },
             ]}
           />
+          <MoreFiltersButton {...more} />
+          {filtered && (
+            <Button variant="ghost" onClick={() => setS({ ...DEFAULT, sort: s.sort, group: s.group })}>
+              <X size={14} /> {t("list.reset")}
+            </Button>
+          )}
+          <span className="text-xs text-slate-500">{t("inc.f.count", { n: rows.length, all: all.length })}</span>
           <div className="ml-auto">
             <SavedViews page="incidents" state={s} onApply={(v) => setS(fromSaved(v))} onReset={() => setS(DEFAULT)} />
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        {more.open && (
+        <div className="flex flex-wrap items-center gap-3" data-testid="more-filters-panel">
           <Select className="w-40" value={s.kind} onChange={(e) => set({ kind: e.target.value })} aria-label={t("inc.klasifikace")}>
             <option value="">{t("inc.f.anyKind")}</option>
             {INCIDENT_KINDS.map((k) => (
@@ -177,13 +186,8 @@ export function IncidentList({ group: groupView }: { group: boolean }) {
             {t("list.to")} <Input type="date" className="w-40" value={s.to} onChange={(e) => set({ to: e.target.value })} aria-label={t("list.to")} />
           </label>
           <Checkbox checked={s.significant} onChange={(v) => set({ significant: v })} label={t("inc.vyznamnyDopad")} />
-          {filtered && (
-            <Button variant="ghost" onClick={() => setS({ ...DEFAULT, sort: s.sort, group: s.group })}>
-              <X size={14} /> {t("list.reset")}
-            </Button>
-          )}
-          <span className="ml-auto text-xs text-slate-500">{t("inc.f.count", { n: rows.length, all: all.length })}</span>
         </div>
+        )}
       </Card>
       <Card className="overflow-hidden">
         {rows.length === 0 ? (
@@ -263,14 +267,13 @@ export function IncidentList({ group: groupView }: { group: boolean }) {
 function DoraRecurringCard() {
   const t = useT();
   const q = useQuery({ queryKey: ["incidents", "dora", "recurring"], queryFn: api.incidents.doraRecurring, staleTime: 300_000 });
-  if (!q.data?.applicable) return null;
+  // v1.150: bez opakujících se incidentů blok nezabírá místo nad seznamem
+  if (!q.data?.applicable || q.data.groups.length === 0) return null;
   return (
     <Card className="mb-4 p-4" data-testid="dora-recurring">
       <div className="text-sm font-medium text-slate-800">{t("dora.rec.title")}</div>
       <p className="mb-2 text-xs text-slate-500">{t("dora.rec.sub")}</p>
-      {q.data.groups.length === 0 ? (
-        <div className="text-sm text-slate-600">{t("dora.rec.none")}</div>
-      ) : (
+      {(
         <ul className="space-y-2 text-sm">
           {q.data.groups.map((g) => (
             <li key={`${g.companyId}-${g.cause}`} className="rounded-md border border-red-200 bg-red-50 px-3 py-2">

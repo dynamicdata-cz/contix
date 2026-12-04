@@ -1,3 +1,4 @@
+import { SummaryBar } from "@/components/summaryBar";
 import { RegisterCard } from "@/components/registers";
 import { Tabs } from "@/components/ui/tabs";
 /**
@@ -5,7 +6,7 @@ import { Tabs } from "@/components/ui/tabs";
  * případy (korelace), lhůty převzetí a vyřešení, potlačení falešných poplachů, ladění pravidel,
  * taktiky MITRE ATT&CK, eskalace na incident a poradce SOC na lokálním modelu.
  */
-import { ProcessGuide } from "@/components/processGuide";
+import { ProcessGuide, useStoredFlag } from "@/components/processGuide";
 import { AiTriageBadge, ExposureBadge, IntelBadge, MitreBadges, SeverityBadge, SlaBadge, SocAdvisorCard, SocStatusBadge, TacticStrip, useTacticName } from "@/components/soc";
 import { SourcesTab } from "@/components/socSources";
 import { ThreatIntelCard } from "@/components/socThreatIntel";
@@ -47,7 +48,7 @@ import { Link, Navigate, useNavigate, useParams, useSearch } from "@tanstack/rea
 import { usePathTab } from "@/lib/urlState";
 import { BellOff, FolderPlus, Plus, RefreshCw, Settings2, TrendingUp, X } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
-import { GroupRow, GroupSelect, SavedViews, SortTh } from "@/components/listTools";
+import { GroupRow, GroupSelect, MoreFiltersButton, SavedViews, SortTh, useMoreFilters } from "@/components/listTools";
 
 type Status = "open" | "new" | "in_progress" | "accepted" | "dismissed" | "all";
 // v1.148: záložky ve skupinách Provoz / Detekce / Výkonnost (pořadí = pořadí skupin)
@@ -83,6 +84,8 @@ function SocMain() {
   });
   const sm = summary.data;
   const [tactic, setTactic] = useState<string | undefined>();
+  // v1.150: dlaždice souhrnu sbalené do jedné lišty (rozbalí se kliknutím)
+  const [sumOpen, setSumOpen] = useStoredFlag("contix.soc.summary", false);
   const tacticName = useTacticName();
   const [preset, setPreset] = useState<{ status?: Status; unassigned?: boolean; severity?: SocSeverity; key: number }>({ key: 0 });
   const pick = (p: Omit<typeof preset, "key">) => {
@@ -120,6 +123,20 @@ function SocMain() {
       <ErrorBox error={summary.error ?? sync.error} />
       {sync.data && <p className="mb-3 text-sm text-slate-600">{t("soc.synced2", { created: sync.data.created, updated: sync.data.updated, suppressed: sync.data.suppressed ?? 0 })}</p>}
       {sm && (
+        <SummaryBar
+          title={t("soc.sum.title")}
+          testId="soc-summary-bar"
+          open={sumOpen}
+          onToggle={() => setSumOpen(!sumOpen)}
+          items={[
+            { label: t("soc.kpi.open"), value: sm.open, onClick: () => pick({ status: "open" }) },
+            { label: t("soc.kpi.unassigned"), value: sm.unassigned, tone: sm.unassigned ? "amber" : "slate", onClick: () => pick({ status: "open", unassigned: true }) },
+            { label: t("soc.kpi.critical"), value: sm.bySeverity.critical + sm.bySeverity.high, tone: sm.bySeverity.critical ? "red" : "slate", onClick: () => pick({ status: "open", severity: "high" }) },
+            { label: t("soc.kpi.slaBreached"), value: sm.slaBreached, tone: sm.slaBreached ? "red" : "slate" },
+            { label: t("soc.kpi.cases"), value: sm.openCases, onClick: () => setTab("cases") },
+            { label: t("soc.kpi.mtta"), value: sm.mttaHours == null ? "—" : `${sm.mttaHours} h` },
+          ]}
+        >
         <div className="mb-6 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <Kpi label={t("soc.kpi.open")} value={sm.open} hint={t("soc.kpi.openHint", { n: sm.new })} onClick={() => pick({ status: "open" })} />
           <Kpi label={t("soc.kpi.unassigned")} value={sm.unassigned} tone={sm.unassigned ? "amber" : "slate"} onClick={() => pick({ status: "open", unassigned: true })} />
@@ -128,6 +145,7 @@ function SocMain() {
           <Kpi label={t("soc.kpi.cases")} value={sm.openCases} hint={t("soc.kpi.casesHint")} onClick={() => setTab("cases")} />
           <Kpi label={t("soc.kpi.mtta")} value={sm.mttaHours == null ? "—" : `${sm.mttaHours} h`} hint={t("soc.kpi.mttaHint")} />
         </div>
+        </SummaryBar>
       )}
       <Tabs label={t("soc.title")} value={tab} onChange={setTab} items={TABS.map((x) => ({ key: x, label: tabLabel[x], group: t(`soc.tabGroup.${TAB_GROUP[x]}`) }))} />
       {tab === "queue" && (
@@ -270,6 +288,7 @@ function QueueTab({ preset, tactic }: { preset: { status?: Status; unassigned?: 
   const groups = s.group ? groupRows(items, groupLabel, s.group === "day" ? "first" : "count") : [{ key: "", rows: items }];
   const sources = useMemo(() => [...new Set([...Object.keys(SOC_LABELS.source), ...raw.map((a) => a.source)])], [raw]);
   const filtered = s.severity || s.ai || s.intel || s.mine || s.unassigned || s.q || s.source || s.from || s.to || s.status !== "open";
+  const more = useMoreFilters("soc", [s.source, s.ai, s.from, s.to, s.intel, s.mine, s.unassigned].filter(Boolean).length);
   const selectable = (a: (typeof items)[number]) => (a.status === "new" || a.status === "in_progress") && !a.caseId;
   const toggle = (id: string, on: boolean) =>
     setSelected((x) => {
@@ -309,14 +328,6 @@ function QueueTab({ preset, tactic }: { preset: { status?: Status; unassigned?: 
               </option>
             ))}
           </Select>
-          <Select className="w-44" value={s.source} onChange={(e) => set({ source: e.target.value })} aria-label={t("soc.filter.source")}>
-            <option value="">{t("soc.filter.anySource")}</option>
-            {sources.map((x) => (
-              <option key={x} value={x}>
-                {t.lbl(SOC_LABELS.source[x] ?? x)}
-              </option>
-            ))}
-          </Select>
           <Input className="max-w-xs" placeholder={t("soc.filter.search")} value={s.q} onChange={(e) => set({ q: e.target.value })} aria-label={t("soc.filter.search")} />
           <GroupSelect
             value={s.group}
@@ -332,11 +343,32 @@ function QueueTab({ preset, tactic }: { preset: { status?: Status; unassigned?: 
               { key: "day", label: t("soc.g.day") },
             ]}
           />
+          <MoreFiltersButton {...more} />
+          {filtered && (
+            <Button variant="ghost" onClick={() => setS({ ...Q_DEFAULT, sort: s.sort, group: s.group })}>
+              <X size={14} /> {t("list.reset")}
+            </Button>
+          )}
+          {w && selected.size > 0 && (
+            <Button variant="secondary" onClick={() => setCaseTitle("")}>
+              <FolderPlus size={15} /> {t("soc.toCase", { n: selected.size })}
+            </Button>
+          )}
+          <span className="text-xs text-slate-500">{t("soc.count", { n: items.length })}</span>
           <div className="ml-auto">
             <SavedViews page="soc_alerts" state={s} onApply={(v) => setS({ ...Q_DEFAULT, ...v })} onReset={() => setS(Q_DEFAULT)} />
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        {more.open && (
+        <div className="flex flex-wrap items-center gap-3" data-testid="more-filters-panel">
+          <Select className="w-44" value={s.source} onChange={(e) => set({ source: e.target.value })} aria-label={t("soc.filter.source")}>
+            <option value="">{t("soc.filter.anySource")}</option>
+            {sources.map((x) => (
+              <option key={x} value={x}>
+                {t.lbl(SOC_LABELS.source[x] ?? x)}
+              </option>
+            ))}
+          </Select>
           <Select className="w-48" value={s.ai} onChange={(e) => set({ ai: e.target.value as QState["ai"] })} aria-label={t("soc.aiTriage.filter")}>
             <option value="">{t("soc.aiTriage.filterAny")}</option>
             <option value="tp">{t("soc.aiTriage.filterTp")}</option>
@@ -358,18 +390,8 @@ function QueueTab({ preset, tactic }: { preset: { status?: Status; unassigned?: 
           <label className="inline-flex items-center gap-1.5 text-sm text-slate-700">
             <input type="checkbox" checked={s.unassigned} onChange={(e) => set({ unassigned: e.target.checked })} /> {t("soc.filter.unassigned")}
           </label>
-          {filtered && (
-            <Button variant="ghost" onClick={() => setS({ ...Q_DEFAULT, sort: s.sort, group: s.group })}>
-              <X size={14} /> {t("list.reset")}
-            </Button>
-          )}
-          {w && selected.size > 0 && (
-            <Button variant="secondary" onClick={() => setCaseTitle("")}>
-              <FolderPlus size={15} /> {t("soc.toCase", { n: selected.size })}
-            </Button>
-          )}
-          <span className="ml-auto text-xs text-slate-500">{t("soc.count", { n: items.length })}</span>
         </div>
+        )}
       </div>
       <ErrorBox error={list.error} />
       {!list.data ? (

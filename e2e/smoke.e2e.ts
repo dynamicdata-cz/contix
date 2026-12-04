@@ -18,6 +18,16 @@ async function choose(loc: Locator, label: string) {
   await page.getByRole("listbox").getByRole("option").filter({ hasText: text }).first().click();
 }
 /** První nabízená položka výběru s vyhledáváním. */
+/** Rozbalí souhrnnou lištu (v1.150), pokud je sbalená – podrobné karty přehledu jsou za ní. */
+async function expandBar(testId: string) {
+  const b = page.getByTestId(testId).getByRole("button").first();
+  if ((await b.getAttribute("aria-expanded")) !== "true") await b.click();
+}
+/** Rozbalí panel dalších filtrů (v1.150), pokud je sbalený. */
+async function moreFilters() {
+  const b = page.getByTestId("more-filters");
+  if ((await b.getAttribute("aria-expanded")) !== "true") await b.click();
+}
 async function chooseFirst(loc: Locator) {
   if ((await loc.evaluate((e) => e.tagName)) === "SELECT") return void (await loc.selectOption({ index: 1 }));
   await loc.click();
@@ -115,6 +125,39 @@ test("rizika: souhrnná lišta a záložky modulů (v1.147)", async () => {
   await page.getByTestId("subnav").getByRole("link", { name: "Bezpečnostní zóny" }).click();
   await expect(page).toHaveURL(/\/assets\/zones/);
   await expect(page.getByTestId("subnav").getByRole("link", { name: "Evidence aktiv" })).toBeVisible();
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
+test("souhrnné lišty a sbalené filtry: incidenty, SOC, zranitelnosti, opatření (v1.150)", async () => {
+  await page.goto("/incidents");
+  const f = page.getByTestId("incident-filters");
+  await expect(f.getByRole("combobox", { name: "Klasifikace" })).toBeHidden();
+  await f.getByTestId("more-filters").click();
+  await f.getByRole("combobox", { name: "Klasifikace" }).selectOption("incident");
+  await expect(f.getByTestId("more-filters")).toContainText("1");
+  await page.reload(); // rozbalení si pamatuje prohlížeč
+  await expect(page.getByTestId("incident-filters").getByRole("combobox", { name: "Klasifikace" })).toBeVisible();
+  await page.getByTestId("incident-filters").getByRole("combobox", { name: "Klasifikace" }).selectOption("");
+  await page.getByTestId("incident-filters").getByTestId("more-filters").click();
+  await expect(page.getByTestId("more-filters-panel")).toBeHidden();
+  await page.goto("/soc");
+  const soc = page.getByTestId("soc-summary-bar");
+  await expect(soc).toContainText("Nepřevzaté");
+  await expect(page.getByText("Doba do převzetí").first()).toBeVisible();
+  await soc.getByRole("button", { name: /^Nepřevzaté/ }).click();
+  await expect(page.getByTestId("soc-filters").getByTestId("more-filters")).toContainText("1");
+  await page.goto("/vulnerabilities");
+  await expect(page.getByTestId("vuln-summary-bar")).toContainText("KEV");
+  await page.goto("/controls");
+  await expect(page.getByRole("heading", { name: "Katalog opatření" })).toBeVisible();
+  // ve skupině se míra shody vede za společnost – místo lišty je jednořádková výzva k výběru společnosti
+  if ((await page.getByTestId("needs-company").count()) === 0) {
+    const ctl = page.getByTestId("ctl-summary-bar");
+    await expect(page.getByText("Detail požadavků →")).toBeHidden();
+    await ctl.getByRole("button").first().click();
+    await expect(page.getByText("Detail požadavků →")).toBeVisible();
+    await ctl.getByRole("button").first().click();
+  } else await expect(page.getByTestId("ctl-summary-bar")).toHaveCount(0);
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
@@ -1079,6 +1122,7 @@ test("SOC IV: AI předběžná triáž – návrh v detailu, použití návrhu (
     // fronta: sloupec a filtr Návrh AI
     await page.goto("/soc");
     await page.getByRole("combobox", { name: "Stav" }).selectOption("all");
+    await moreFilters();
     await page.getByRole("combobox", { name: "Návrh AI" }).selectOption("fp");
     await expect(page.getByRole("row", { name: /E2E skenování portů/ })).toBeVisible();
   } finally {
@@ -1244,6 +1288,7 @@ test("SOC X: plánované hledání hrozeb – knihovna, úprava, zkušební běh
 
 test("prioritizace zranitelností: přehled priorit, plán oprav, ruční nahrání katalogu KEV", async () => {
   await page.goto("/vulnerabilities");
+  await expandBar("vuln-summary-bar");
   await expect(page.getByRole("heading", { name: "Priority oprav" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Plán oprav podle balíčků" })).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Priorita" })).toBeVisible();
@@ -1527,6 +1572,7 @@ test("třídění seznamů: pohled incidentů, seskupení fronty SOC, detail CVE
   await page.goto("/soc");
   const sf = page.getByTestId("soc-filters");
   await sf.getByRole("combobox", { name: "Seskupit" }).selectOption("source");
+  await moreFilters();
   await expect(sf.getByRole("combobox", { name: "Zdroj" })).toBeVisible();
   await page.goto("/vulnerabilities/cve/CVE-2021-44228");
   await expect(page.getByTestId("vuln-overview")).toContainText("KEV");
@@ -1906,6 +1952,7 @@ test("plán oprav: podíl prioritních, cílová verze, naplánovat opravu jako 
   const vuln = (id: string) => ({ VulnerabilityID: id, PkgName: "e2e-openssl", InstalledVersion: "3.0.1", FixedVersion: "3.0.9", Severity: "CRITICAL", Title: `E2E ${id}` });
   const trivy = { ArtifactName: "E2E-FIX-01", Results: [{ Target: "E2E-FIX-01 (debian 12)", Class: "os-pkgs", Vulnerabilities: [vuln("CVE-2026-10001"), vuln("CVE-2026-10002")] }] };
   await page.goto("/vulnerabilities");
+  await expandBar("vuln-summary-bar");
   await page.getByRole("button", { name: "Importovat sken" }).click();
   const dlg = page.getByRole("dialog");
   await dlg.locator("input[type=file]").setInputFiles({ name: "trivy.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(trivy)) });
@@ -1913,6 +1960,7 @@ test("plán oprav: podíl prioritních, cílová verze, naplánovat opravu jako 
   await dlg.getByRole("button", { name: /Importovat 2 nález/ }).click();
   await expect(dlg).toBeHidden();
   await page.goto("/vulnerabilities");
+  await expandBar("vuln-summary-bar");
   await expect(page.getByTestId("vp-plan-coverage")).toContainText("prioritních");
   const row = page.locator("tr", { hasText: "cíl: verze 3.0.9" }).filter({ hasText: "e2e-openssl" });
   await expect(row).toBeVisible();
@@ -1929,6 +1977,7 @@ test("import skenu zranitelností: náhled, import, triáž falešně pozitivní
   const headers = { origin: new URL(page.url()).origin };
   await page.request.post("/api/assets", { data: { name: "E2E-SCAN-01", assetType: "server", ipAddresses: ["10.88.0.1"] }, headers });
   await page.goto("/vulnerabilities");
+  await expandBar("vuln-summary-bar");
   await page.getByRole("button", { name: "Importovat sken" }).click();
   const dlg = page.getByRole("dialog");
   await dlg.locator("input[type=file]").setInputFiles({ name: "sken.csv", mimeType: "text/csv", buffer: Buffer.from("host;ip;id;title;severity;port\nscan01;10.88.0.1;SSH-1;Slabé šifry SSH E2E;medium;22/tcp\n;10.88.9.9;X-1;Neznámý;low;80\n") });
@@ -2372,6 +2421,7 @@ test("kvalifikace pracovníků dodavatele: požadavek splněný certifikátem z 
 
 test("historické zranitelnosti: náhled kritérií a pravidlo utlumení (v1.106)", async () => {
   await page.goto("/vulnerabilities");
+  await expandBar("vuln-summary-bar");
   const card = page.getByTestId("vsup-card");
   await expect(card).toBeVisible();
   await page.getByTestId("vsup-offline").fill("45");

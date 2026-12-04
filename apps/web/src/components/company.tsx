@@ -70,12 +70,24 @@ export function CompanyCell({ id, className }: { id: string; className?: string 
 }
 
 /** Obsah, který dává smysl jen za jednu společnost (SoA, dokumenty ISMS). */
-export function NeedsCompany({ children, what }: { children: ReactNode; what: string }) {
+export function NeedsCompany({ children, what, compact }: { children: ReactNode; what: string; compact?: boolean }) {
   const t = useT();
   const me = useMe();
   const group = useGroupView();
   const switchTo = useSwitchCompany();
   if (!group) return <>{children}</>;
+  // v1.150: jednořádková varianta nad seznamem (text a přepínač společností v jednom řádku)
+  if (compact)
+    return (
+      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700" data-testid="needs-company">
+        <span className="mr-1">{t("company.perCompanyShort", { what })}</span>
+        {me.companies.map((c) => (
+          <Button key={c.id} variant="secondary" className="px-2 py-1 text-xs" onClick={() => switchTo(c.id)}>
+            <Building size={13} /> {c.name}
+          </Button>
+        ))}
+      </div>
+    );
   return (
     <Card className="mb-6 p-5">
       <div className="mb-3 text-sm text-slate-700">

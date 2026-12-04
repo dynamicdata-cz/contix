@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.150.0",
+    items: [{ text: "Kompaktní seznamy: incidenty, SOC, zranitelnosti a opatření mají souhrn v jedné liště a méně častá kritéria za tlačítkem Filtry – seznam začíná výš.", link: "/incidents" }],
+  },
+  {
     version: "1.149.0",
     items: [{ text: "Nové barevné motivy v barvách roku 2027 (Můj profil → Vzhled): Aqua 2027 podle PANTONE 14-4812 Aqua Splash, Šalvěj, Galerie a Webster.", link: "/profile" }],
   },

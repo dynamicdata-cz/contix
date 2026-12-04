@@ -11998,4 +11998,13 @@ export const EN: Record<keyof typeof CS, string> = {
   "theme.gallery.hint": "Luminous Blue, Clay and ivory",
   "theme.webster.label": "Webster",
   "theme.webster.hint": "Webster Green, Glacier White and Cape May Cobblestone",
+  "list.moreFilters": "Filters",
+  "sumbar.show": "Show details",
+  "sumbar.hide": "Hide details",
+  "soc.sum.title": "SOC overview",
+  "vuln.sum.title": "Remediation overview",
+  "ctl.sum.title": "Compliance",
+  "vuln.sum.open": "Open CVEs",
+  "vuln.sum.redAssets": "Assets in red",
+  "company.perCompanyShort": "{what} is kept for each company separately:",
 };

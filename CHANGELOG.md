@@ -2,6 +2,16 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.150.0
+
+Kompaktní seznamy – stejný princip jako lišta Přehled rizik (1.147) i v dalších modulech.
+
+- **Incidenty**: blok „Opakující se incidenty (DORA)“ se zobrazí, jen když nějaká skupina existuje. Klasifikace, stav, kategorie, odpovědnost, aktivum, období a významný dopad jsou za tlačítkem **Filtry** (číslo = počet aktivních); počet záznamů a zrušení filtrů zůstávají v první řadě.
+- **SOC**: šest dlaždic nad záložkami je v jedné liště **Přehled SOC** (otevřené, nepřevzaté, kritické a vysoké, po lhůtě, otevřené případy, doba do převzetí); čísla filtrují frontu, dlaždice se rozbalí kliknutím. Zdroj, AI triáž, období, známá hrozba, moje a nepřevzaté jsou za tlačítkem **Filtry**.
+- **Zranitelnosti**: priority oprav, plán oprav podle balíčků, metriky, skeny, semafor a grafy jsou za lištou **Přehled oprav** (P1, P2, KEV, po termínu, otevřené CVE, aktiva v červené). Seznam všech zranitelností je hned pod ní.
+- **Opatření**: míra shody podle rámců je v liště **Míra shody** (rámec a skóre, kliknutím rozbalí dlaždice a rozpis oddílů); ve skupině (kde se míra shody vede za každou společnost) lišta není a výzva k výběru společnosti je v jednom řádku. Filtr útvaru je za tlačítkem **Filtry**.
+- Rozbalení lišt i panelu filtrů si pamatuje prohlížeč. Bez uložené volby se panel filtrů otevře, když je některý z jeho filtrů aktivní (např. z uloženého pohledu).
+
 ## 1.149.1
 
 Oprava: motivy v barvách roku 2027 byly od sebe téměř k nerozeznání (měnila se jen tlačítka a jemný nádech pozadí, v tmavém režimu vypadaly stejně).

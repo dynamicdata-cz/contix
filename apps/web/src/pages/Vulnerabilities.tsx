@@ -1,5 +1,6 @@
 import { useT, lbl } from "@/lib/i18n";
-import { ProcessGuide } from "@/components/processGuide";
+import { ProcessGuide, useStoredFlag } from "@/components/processGuide";
+import { SummaryBar } from "@/components/summaryBar";
 import { ColumnChart, Legend, StackedBars } from "@/components/charts";
 import { HealthIndicator, SEVERITY_COLOR, SEVERITY_ORDER, SeverityBadge, SUPPORT_COLOR, SupportBadge } from "@/components/health";
 import { Button, Card, CardHeader, EmptyState, ErrorBox, PageHeader } from "@/components/ui";
@@ -32,6 +33,7 @@ export function VulnerabilitiesPage() {
     },
   });
   const s = sum.data;
+  const [sumOpen, setSumOpen] = useStoredFlag("contix.vulns.summary", false);
   const [filter, setFilter] = useState<{ key: number; priority?: VulnPriority; kev?: boolean; packageName?: string; overdue?: boolean }>({ key: 0 });
   const focus = (f: { priority?: VulnPriority; kev?: boolean; packageName?: string; overdue?: boolean }) => {
     setFilter((x) => ({ ...f, key: x.key + 1 }));
@@ -68,6 +70,25 @@ export function VulnerabilitiesPage() {
       />
       <ProcessGuide id="vulnerabilities" />
       <ErrorBox error={sum.error ?? recompute.error} />
+      {/* v1.150: přehled (priority, plán oprav, metriky, skeny, grafy) za jednou lištou – seznam zranitelností je hned pod ní */}
+      <SummaryBar
+        title={t("vuln.sum.title")}
+        testId="vuln-summary-bar"
+        open={sumOpen}
+        onToggle={() => setSumOpen(!sumOpen)}
+        items={
+          s
+            ? [
+                { label: "P1", value: s.openByPriority.p1, tone: s.openByPriority.p1 ? "red" : "slate", onClick: () => focus({ priority: "p1" }) },
+                { label: "P2", value: s.openByPriority.p2, tone: s.openByPriority.p2 ? "amber" : "slate", onClick: () => focus({ priority: "p2" }) },
+                { label: "KEV", value: s.kevOpen, tone: s.kevOpen ? "red" : "slate", onClick: () => focus({ kev: true }) },
+                { label: t("vr.overdueTile"), value: s.overdue, tone: s.overdue ? "red" : "slate", onClick: () => focus({ overdue: true }) },
+                { label: t("vuln.sum.open"), value: openTotal },
+                { label: t("vuln.sum.redAssets"), value: s.health.red ?? 0, tone: s.health.red ? "red" : "slate", onClick: () => navigate({ to: "/assets", search: { health: "red" } as never }) },
+              ]
+            : []
+        }
+      >
       {s && <PrioritySection s={s} onPick={(p) => focus(p === "kev" ? { kev: true } : p === "overdue" ? { overdue: true } : { priority: p })} />}
       <FixPlanCard onPackage={(pkg) => focus({ packageName: pkg })} />
       <VulnMetricsCard />
@@ -198,6 +219,7 @@ export function VulnerabilitiesPage() {
           {s && !s.eolAssets.length && <EmptyState>{t("ast.vsechnyZnameSystemyMajiPodporu")}</EmptyState>}
         </Card>
       </div>
+      </SummaryBar>
 
       <Card id="vuln-table">
         <CardHeader title={t("ast.vsechnyZranitelnosti")} subtitle={t("ast.filtrovaniVyjimkyAkceptaceRizikaA")} />

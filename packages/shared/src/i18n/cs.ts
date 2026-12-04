@@ -11997,4 +11997,13 @@ export const CS = {
   "theme.gallery.hint": "Luminous Blue, jílová Clay a slonová kost",
   "theme.webster.label": "Webster",
   "theme.webster.hint": "Webster Green, Glacier White a Cape May Cobblestone",
+  "list.moreFilters": "Filtry",
+  "sumbar.show": "Zobrazit podrobnosti",
+  "sumbar.hide": "Skrýt podrobnosti",
+  "soc.sum.title": "Přehled SOC",
+  "vuln.sum.title": "Přehled oprav",
+  "ctl.sum.title": "Míra shody",
+  "vuln.sum.open": "Otevřené CVE",
+  "vuln.sum.redAssets": "Aktiva v červené",
+  "company.perCompanyShort": "{what} se vede za každou společnost zvlášť:",
 } as const;

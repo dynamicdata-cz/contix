@@ -1,9 +1,10 @@
+import { SummaryBar } from "@/components/summaryBar";
 import { controlsNav } from "@/components/moduleNav";
 import { UnitSelect } from "@/components/pickers";
 import { BulkBar, RowCheck, useSelection } from "@/components/bulk";
 import { useUrlBatch, useUrlSort } from "@/lib/urlState";
-import { ProcessGuide } from "@/components/processGuide";
-import { SavedViews, SortTh } from "@/components/listTools";
+import { ProcessGuide, useStoredFlag } from "@/components/processGuide";
+import { MoreFiltersButton, SavedViews, SortTh, useMoreFilters } from "@/components/listTools";
 import { useDebounced } from "@/lib/utils";
 import { useUrlFlag, useUrlParam } from "@/lib/urlState";
 import { FrameworkOptions } from "@/components/frameworkOptions";
@@ -43,6 +44,8 @@ export function ControlsPage() {
   const list = useQuery({ queryKey: ["controls", "list", dq, status, framework, unit], queryFn: () => api.controls.list({ q: dq, status, framework, unit: unit || undefined }) });
   const decree = useDecree();
   const [selected, setSelected] = useState<FrameworkId>(decree);
+  const [sumOpen, setSumOpen] = useStoredFlag("contix.controls.summary", false);
+  const more = useMoreFilters("controls", unit ? 1 : 0);
   const [gen, setGen] = useState(false);
   const [cross, setCross] = useState(false);
   const cur = fws.data?.find((f) => f.id === selected);
@@ -74,8 +77,19 @@ export function ControlsPage() {
       />
       <ProcessGuide id="controls" />
       <ErrorBox error={fws.error ?? list.error} />
-      {group && <NeedsCompany what={t("ctl.miraShodyAProhlaseniO")}>{null}</NeedsCompany>}
+      {group && <NeedsCompany compact what={t("ctl.miraShodyAProhlaseniO")}>{null}</NeedsCompany>}
 
+      {/* v1.150: míra shody podle rámců v jedné liště nad katalogem; dlaždice a rozpis oddílů po rozbalení */}
+      {!group && (
+      <SummaryBar
+        title={t("ctl.sum.title")}
+        testId="ctl-summary-bar"
+        open={sumOpen}
+        onToggle={() => setSumOpen(!sumOpen)}
+        items={(fws.data ?? [])
+          .filter((f) => f.inScope)
+          .map((f) => ({ label: f.shortName, value: `${f.summary.score.toLocaleString("cs-CZ", { maximumFractionDigits: 1 })} %`, onClick: () => (setSelected(f.id), setSumOpen(true)) }))}
+      >
       <div className="mb-6 grid gap-4 sm:grid-cols-3 xl:grid-cols-6">
         {[...(fws.data ?? [])].sort((a, b) => Number(b.inScope) - Number(a.inScope)).map((f) => (
           <button
@@ -132,12 +146,13 @@ export function ControlsPage() {
           </div>
         </Card>
       )}
+      </SummaryBar>
+      )}
 
       <Card className="overflow-hidden">
         <CardHeader title={t("ctl.katalogOpatreni")} />
         <div className="flex flex-wrap gap-3 border-b border-slate-100 p-4">
           <Input className="max-w-xs" placeholder={t("ctl.hledatKodNeboNazev")} value={q} onChange={(e) => setQ(e.target.value)} />
-          <UnitSelect className="w-56" value={unit || null} onChange={(v) => setUnit(v ?? "")} emptyLabel={t("org.f.anyUnit")} ariaLabel={t("org.f.unit")} />
           <Select className="w-44" value={status} onChange={(e) => setStatus(e.target.value)} aria-label={t("ctl.vsechnyStavy")}>
             <option value="">{t("ctl.vsechnyStavy")}</option>
             {CONTROL_STATUSES.map((s) => (
@@ -156,8 +171,14 @@ export function ControlsPage() {
             onApply={(v) => batch({ q: String(v.q ?? ""), status: String(v.status ?? ""), framework: String(v.framework ?? ""), sort: String(v.sort ?? "") })}
             onReset={() => batch({ q: "", status: "", framework: "", sort: "" })}
           />
+          <MoreFiltersButton {...more} />
           <span className="ml-auto self-center text-sm text-slate-500">{t("ctl.opatreni", { p: list.data?.length ?? 0 })}</span>
         </div>
+        {more.open && (
+          <div className="flex flex-wrap gap-3 border-b border-slate-100 px-4 py-3" data-testid="more-filters-panel">
+            <UnitSelect className="w-56" value={unit || null} onChange={(v) => setUnit(v ?? "")} emptyLabel={t("org.f.anyUnit")} ariaLabel={t("org.f.unit")} />
+          </div>
+        )}
         {list.data?.length === 0 ? (
           <EmptyState>
             {t("ctl.zatimZadnaOpatreniNejrychlejsiStart")} <b>{t("ctl.vychoziKatalog")}</b> {t("ctl.vytvoriOpatreniProKazdyVyhlasky")}

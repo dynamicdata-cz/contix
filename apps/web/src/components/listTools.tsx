@@ -6,7 +6,8 @@ import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { SavedViewDto, SortDir, SortState, ViewPage } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, ArrowUpDown, Bookmark, Save, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Bookmark, Save, SlidersHorizontal, Trash2 } from "lucide-react";
+import { useStoredFlag } from "@/components/processGuide";
 import { useState, type ReactNode } from "react";
 
 /** Záhlaví sloupce s řazením; první klik sestupně u dat/závažnosti, vzestupně u textu. */
@@ -125,5 +126,25 @@ function SaveViewModal({ page, state, initial, onClose, onSaved }: { page: ViewP
       {initial && <Badge tone="slate">{t("list.overwrite", { name: initial.name })}</Badge>}
       <ErrorBox error={m.error} />
     </Modal>
+  );
+}
+
+/**
+ * Další filtry (v1.150, ADR-240): méně častá kritéria jsou za tlačítkem „Filtry (n)“, aby seznam začínal výš.
+ * Bez uložené volby je panel rozbalený, jen když je některý z nich aktivní; volbu si pamatuje prohlížeč.
+ */
+export function useMoreFilters(page: string, active: number) {
+  const [stored, setStored] = useStoredFlag(`contix.filters.${page}`, null);
+  const open = stored ?? active > 0;
+  return { open, active, toggle: () => setStored(!open) };
+}
+
+export function MoreFiltersButton({ open, active, toggle }: { open: boolean; active: number; toggle: () => void }) {
+  const t = useT();
+  return (
+    <Button variant="secondary" onClick={toggle} aria-expanded={open} data-testid="more-filters">
+      <SlidersHorizontal size={14} /> {t("list.moreFilters")}
+      {active > 0 && <Badge tone="blue">{active}</Badge>}
+    </Button>
   );
 }
