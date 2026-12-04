@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.152.0
+
+Vazby jen v rámci společnosti a kontrola vazeb dalších oblastí.
+
+- **Kontrola společnosti u vazeb**: založení i úprava rizika, opatření, dodavatele, procesu (aktiva procesu a kroků) a incidentu odmítne vazbu na aktivum, proces, riziko, opatření nebo dodavatele jiné společnosti skupiny (chyba 404, záznam se nezaloží). Povolené zůstává aktivum nadřazené společnosti a aktivum sdílené se společností záznamu (ADR-085). Dřív to ověřovaly jen směrnice, audity a nové vazby po jedné (1.151); hromadné seznamy vazeb ne.
+- **Kontrola vazeb dalších oblastí** (automaticky v prohlížeči): incident, směrnice a plán kontinuity navázané na aktivum, proces, riziko, opatření a dodavatele se ukazují na obou stranách. Plán kontinuity se váže jen na procesy a aktiva, jak má. Chyba se nenašla.
+- Test ukázkových dat (asi 100 volání API) má delší časový limit – výchozích 5 s bylo na hraně a test občas selhal i bez chyby v kódu.
+
 ## 1.151.0
 
 Vazby z obou stran a jednotné záložky detailu procesu (z kontroly vazeb aktivum–proces–riziko–opatření–dodavatel).

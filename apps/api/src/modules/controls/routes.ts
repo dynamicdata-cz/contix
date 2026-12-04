@@ -59,7 +59,7 @@ import {
   evidenceControls,
   evidenceRequirements,
 } from "../../db/schema";
-import { assertLinkable, assertUuids } from "../links/single";
+import { assertLinkable, assertLinkableAll, assertUuids } from "../links/single";
 
 type Ctx = Context<AppEnv>;
 const FrameworkParam = FrameworkIdSchema;
@@ -427,7 +427,9 @@ export function controlRoutes(db: Db) {
       )
       .post("/", requirePerm("controls:write"), zValidator("json", ControlInput), async (c) => {
         const { requirementIds, assetIds, companyId: requested, ...input } = c.req.valid("json");
-        const [ctl] = await db.insert(controls).values({ ...input, companyId: targetCompany(c, requested, "controls:write") }).returning();
+        const companyId = targetCompany(c, requested, "controls:write");
+        await assertLinkableAll(db, c, "assets", assetIds, companyId); // v1.152, ADR-242
+        const [ctl] = await db.insert(controls).values({ ...input, companyId }).returning();
         await setLinks(ctl!.id, { requirementIds, assetIds });
         await audit(db, { c, user: currentUser(c), action: "control.created", entityType: "control", entityId: ctl!.id, details: { name: ctl!.name } });
         return c.json(await detail(c, ctl!.id), 201);
@@ -521,6 +523,7 @@ export function controlRoutes(db: Db) {
         const input = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)) as Partial<typeof controls.$inferInsert>;
         if (!hasPerm(c, "controls:write") && ("ownerPositionId" in input || requirementIds))
           throw new HTTPException(403, { message: "Vlastníka a mapování na požadavky mění správce opatření" });
+        await assertLinkableAll(db, c, "assets", assetIds, cur.companyId);
         if (Object.keys(input).length) await db.update(controls).set({ ...input, updatedAt: new Date() }).where(eq(controls.id, id));
         await setLinks(id, { requirementIds, assetIds });
         await audit(db, { c, user: currentUser(c), action: "control.updated", entityType: "control", entityId: id, details: { ...input, requirementIds, assetIds } });

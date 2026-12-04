@@ -32,7 +32,7 @@ import { ackWombatManifest, removeWombatSource, saveWombatSource, syncWombat, wo
 import type { Config } from "../../config";
 import type { FetchLike } from "../discovery/connectors/wazuh";
 import { assets, orgUnits, processes, risks, supplierAssets, supplierContracts, supplierProcesses, supplierRisks, suppliers } from "../../db/schema";
-import { assertLinkable, assertUuids } from "../links/single";
+import { assertLinkable, assertLinkableAll, assertUuids } from "../links/single";
 
 type Ctx = Context<AppEnv>;
 type SupplierRow = typeof suppliers.$inferSelect;
@@ -219,6 +219,9 @@ export function supplierRoutes(db: Db, deps: { config?: Config; fetchImpl?: Fetc
         const { assetIds, processIds, riskIds, companyId: requested, ...input } = c.req.valid("json");
         const companyId = targetCompany(c, requested, "suppliers:write");
         await assertUnitOf(input.ownerUnitId, companyId);
+        await assertLinkableAll(db, c, "assets", assetIds, companyId);
+        await assertLinkableAll(db, c, "processes", processIds, companyId);
+        await assertLinkableAll(db, c, "risks", riskIds, companyId);
         const [s] = await db.insert(suppliers).values({ ...input, companyId, ico: input.ico || null }).returning();
         await setLinks(s!.id, { assetIds, processIds, riskIds });
         await audit(db, { c, user: currentUser(c), action: "supplier.created", entityType: "supplier", entityId: s!.id, details: { name: s!.name, significant: s!.significant } });
@@ -287,6 +290,9 @@ export function supplierRoutes(db: Db, deps: { config?: Config; fetchImpl?: Fetc
         const own = await owned(c, id);
         const { assetIds, processIds, riskIds, ...rest } = c.req.valid("json");
         await assertUnitOf(rest.ownerUnitId, own.companyId);
+        await assertLinkableAll(db, c, "assets", assetIds, own.companyId);
+        await assertLinkableAll(db, c, "processes", processIds, own.companyId);
+        await assertLinkableAll(db, c, "risks", riskIds, own.companyId);
         const input = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)) as Partial<SupplierRow>;
         if ("ico" in input) input.ico = input.ico || null;
         if (Object.keys(input).length) {

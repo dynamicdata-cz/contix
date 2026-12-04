@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.152.0",
+    items: [{ text: "Vazby jen v rámci společnosti: riziko, opatření, dodavatel, proces ani incident už nejde omylem navázat na záznam jiné společnosti skupiny (sdílená a holdingová aktiva zůstávají povolená)." }],
+  },
+  {
     version: "1.151.0",
     items: [{ text: "Vazby z obou stran: na aktivu přidáte a odeberete procesy, rizika, opatření a dodavatele, na procesu rizika a dodavatele (nová záložka Vazby), na riziku a opatření aktiva.", link: "/assets" }],
   },

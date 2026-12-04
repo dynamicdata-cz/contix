@@ -80,7 +80,7 @@ import {
   risks,
   users,
 } from "../../db/schema";
-import { assertLinkable, assertUuids } from "../links/single";
+import { assertLinkable, assertLinkableAll, assertUuids } from "../links/single";
 import { ApiError } from "../../lib/apiError";
 
 type Ctx = Context<AppEnv>;
@@ -954,6 +954,10 @@ export function riskRoutes(db: Db) {
         await assertCatalogKind(moreThreatIds, "threat");
         await assertCatalogKind(moreWeaknessIds, "weakness");
         const companyId = targetCompany(c, requested, "risks:write");
+        // vazby jen na záznamy stejné společnosti (aktiva i nadřazené nebo sdílená) – v1.152, ADR-242
+        await assertLinkableAll(db, c, "assets", assetIds, companyId);
+        await assertLinkableAll(db, c, "processes", processIds, companyId);
+        await assertLinkableAll(db, c, "controls", controlIds, companyId);
         const policy = (await settingsFor(db, c, companyId)).riskPolicy;
         assertScale(input, policy);
         const scored = [...SCORE_FIELDS, ...FACTOR_FIELDS].some((k) => input[k] != null);
@@ -1014,6 +1018,9 @@ export function riskRoutes(db: Db) {
         if (!(await canEdit(c, cur))) throw new HTTPException(403, { message: "Riziko může upravovat jen vlastník nebo správce rizik" });
         const { assetIds, processIds, cveIds, controlIds, reviewNote, moreThreatIds, moreWeaknessIds, ...rest } = c.req.valid("json");
         const input = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)) as Partial<RiskRow>;
+        await assertLinkableAll(db, c, "assets", assetIds, cur.companyId);
+        await assertLinkableAll(db, c, "processes", processIds, cur.companyId);
+        await assertLinkableAll(db, c, "controls", controlIds, cur.companyId);
         const policy = (await settingsFor(db, c, cur.companyId)).riskPolicy;
         assertScale(input, policy);
         // Změna hodnocení = nové hodnocení v aktuální stupnici metodiky (§ 8 odst. 1 písm. c).

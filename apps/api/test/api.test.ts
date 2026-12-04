@@ -2603,6 +2603,47 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect((await admin.req(`/api/companies/${co.body.id}`, { method: "DELETE" })).status).toBe(204);
   });
 
+  test("vazby jen v rámci společnosti: cizí aktivum, proces, opatření a riziko odmítnuty, sdílené a holdingové povoleny (v1.152)", async () => {
+    const root = ((await admin.json("/api/companies")).body as any[]).find((x) => !x.parentId);
+    const a = await admin.json("/api/companies", { method: "POST", json: { name: "Vazby A" } });
+    const b = await admin.json("/api/companies", { method: "POST", json: { name: "Vazby B" } });
+    const HA = { "x-contix-company": a.body.id };
+    const HB = { "x-contix-company": b.body.id };
+    const assetA = await admin.json("/api/assets", { method: "POST", headers: HA, json: { name: "Cizí server A", assetType: "server" } });
+    const procA = await admin.json("/api/processes", { method: "POST", headers: HA, json: { name: "Cizí proces A" } });
+    const ctlA = await admin.json("/api/controls", { method: "POST", headers: HA, json: { name: "Cizí opatření A", status: "planned" } });
+    const riskA = await admin.json("/api/risks", { method: "POST", headers: HA, json: { name: "Cizí riziko A" } });
+    // založení s cizí vazbou neprojde a nic nevznikne
+    expect((await admin.json("/api/risks", { method: "POST", headers: HB, json: { name: "Riziko B", assetIds: [assetA.body.id] } })).status).toBe(404);
+    expect(((await admin.json("/api/risks?limit=500", { headers: HB })).body.items as any[]).some((x) => x.name === "Riziko B")).toBe(false);
+    const riskB = await admin.json("/api/risks", { method: "POST", headers: HB, json: { name: "Riziko B" } });
+    expect(riskB.status).toBe(201);
+    for (const json of [{ assetIds: [assetA.body.id] }, { processIds: [procA.body.id] }, { controlIds: [ctlA.body.id] }])
+      expect((await admin.json(`/api/risks/${riskB.body.id}`, { method: "PATCH", headers: HB, json })).status).toBe(404);
+    expect((await admin.json(`/api/risks/${riskB.body.id}/assets/${assetA.body.id}`, { method: "POST", headers: HB })).status).toBe(404);
+    expect((await admin.json("/api/controls", { method: "POST", headers: HB, json: { name: "Opatření B", status: "planned", assetIds: [assetA.body.id] } })).status).toBe(404);
+    expect((await admin.json("/api/suppliers", { method: "POST", headers: HB, json: { name: "Dodavatel B", riskIds: [riskA.body.id] } })).status).toBe(404);
+    const supB = await admin.json("/api/suppliers", { method: "POST", headers: HB, json: { name: "Dodavatel B" } });
+    expect((await admin.json(`/api/suppliers/${supB.body.id}`, { method: "PATCH", headers: HB, json: { processIds: [procA.body.id] } })).status).toBe(404);
+    const procB = await admin.json("/api/processes", { method: "POST", headers: HB, json: { name: "Proces B" } });
+    // incident (v1.152): cizí riziko, opatření ani dodavatel
+    const incB = await admin.json("/api/incidents", { method: "POST", headers: HB, json: { title: "Incident B", kind: "incident", category: "dos", detectedAt: new Date().toISOString() } });
+    expect(incB.status).toBe(201);
+    for (const json of [{ riskIds: [riskA.body.id] }, { controlIds: [ctlA.body.id] }, { processIds: [procA.body.id] }])
+      expect((await admin.json(`/api/incidents/${incB.body.id}`, { method: "PATCH", headers: HB, json })).status).toBe(404);
+    expect((await admin.json(`/api/incidents/${incB.body.id}`, { method: "PATCH", headers: HB, json: { riskIds: [riskB.body.id], supplierIds: [supB.body.id] } })).status).toBe(200);
+    expect((await admin.json(`/api/processes/${procB.body.id}/assets`, { method: "PUT", headers: HB, json: { assetIds: [assetA.body.id] } })).status).toBe(404);
+    // sdílené aktivum (ADR-085) a aktivum nadřazené společnosti navázat lze
+    await admin.json(`/api/assets/${assetA.body.id}/companies`, { method: "PUT", headers: HA, json: { companyIds: [b.body.id] } });
+    expect((await admin.json(`/api/risks/${riskB.body.id}`, { method: "PATCH", headers: HB, json: { assetIds: [assetA.body.id] } })).status).toBe(200);
+    const rootAsset = await admin.json("/api/assets", { method: "POST", headers: { "x-contix-company": root.id }, json: { name: "Holdingový firewall", assetType: "network_device" } });
+    const linked = await admin.json(`/api/processes/${procB.body.id}/assets`, { method: "PUT", headers: HB, json: { assetIds: [rootAsset.body.id, assetA.body.id] } });
+    expect(linked.status).toBe(200);
+    expect((linked.body.assets as any[]).map((x) => x.id).sort()).toEqual([rootAsset.body.id, assetA.body.id].sort());
+    await admin.req(`/api/assets/${rootAsset.body.id}`, { method: "DELETE", headers: { "x-contix-company": root.id } });
+    for (const id of [a.body.id, b.body.id]) await admin.req(`/api/companies/${id}`, { method: "DELETE" });
+  });
+
   test("sdílené aktivum holdingu a scénář s více hrozbami a zranitelnostmi (ADR-085)", async () => {
     const root = ((await admin.json("/api/companies")).body as any[]).find((x) => !x.parentId);
     const a = await admin.json("/api/companies", { method: "POST", json: { name: "Dcera A" } });
@@ -11552,7 +11593,7 @@ describe.skipIf(!url)("API (integrace)", () => {
     await auditor.login("audit@test.cz", "Auditor-Heslo-2026!");
     expect((await auditor.json("/api/demo", { method: "DELETE" })).status).toBe(403);
     expect((await admin.json("/api/demo", { method: "DELETE" })).body.exists).toBe(false);
-  });
+  }, 15_000); // ~100 volání API; výchozích 5 s bylo na hraně (v1.152)
 
   test("oprávnění nových modulů doplněna do systémových rolí", async () => {
     const roles = (await admin.json("/api/admin/roles")).body as any[];

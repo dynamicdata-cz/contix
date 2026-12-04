@@ -50,6 +50,7 @@ import {
   suppliers,
   users,
 } from "../../db/schema";
+import { assertLinkableAll } from "../links/single";
 
 type Ctx = Context<AppEnv>;
 type IncidentRow = typeof incidents.$inferSelect;
@@ -401,6 +402,12 @@ ${body}${timeline}</body></html>`);
         const { assetIds, processIds, riskIds, controlIds, supplierIds, companyId: requested, ...input } = c.req.valid("json");
         const admin = hasPerm(c, "incidents:write");
         const companyId = targetCompany(c, requested);
+        // vazby jen na záznamy stejné společnosti (v1.152, ADR-242)
+        await assertLinkableAll(db, c, "assets", assetIds, companyId);
+        await assertLinkableAll(db, c, "processes", processIds, companyId);
+        await assertLinkableAll(db, c, "risks", riskIds, companyId);
+        await assertLinkableAll(db, c, "controls", controlIds, companyId);
+        await assertLinkableAll(db, c, "suppliers", supplierIds, companyId);
         const values = toRow(admin ? input : { title: input.title, description: input.description, category: input.category, detectedAt: input.detectedAt, occurredAt: input.occurredAt, reportedBy: input.reportedBy ?? currentUser(c).displayName });
         Object.assign(values, await doraStamp(companyId, { ...(values as Partial<IncidentRow>), kind: (values.kind as IncidentRow["kind"]) ?? "unassessed" }, null, input.doraClassifiedAt !== undefined));
         const [row] = await db
@@ -420,6 +427,11 @@ ${body}${timeline}</body></html>`);
         assertScope(c, cur.companyId, "Záznam nenalezen");
         if (!(await canEdit(c, cur.ownerPositionId))) throw new HTTPException(403, { message: "Incident upravuje odpovědná osoba nebo správce incidentů" });
         const { assetIds, processIds, riskIds, controlIds, supplierIds, ...rest } = c.req.valid("json");
+        await assertLinkableAll(db, c, "assets", assetIds, cur.companyId);
+        await assertLinkableAll(db, c, "processes", processIds, cur.companyId);
+        await assertLinkableAll(db, c, "risks", riskIds, cur.companyId);
+        await assertLinkableAll(db, c, "controls", controlIds, cur.companyId);
+        await assertLinkableAll(db, c, "suppliers", supplierIds, cur.companyId);
         const input = toRow(Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)));
         if (!hasPerm(c, "incidents:write")) {
           // odpovědná osoba neklasifikuje (incident / událost) ani nemění posouzení povinnosti hlásit

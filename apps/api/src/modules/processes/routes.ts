@@ -46,7 +46,7 @@ import {
   users,
   processVersions,
 } from "../../db/schema";
-import { assertLinkable, assertUuids } from "../links/single";
+import { assertLinkable, assertLinkableAll, assertUuids } from "../links/single";
 import { alias } from "drizzle-orm/pg-core";
 
 type Ctx = Context<AppEnv>;
@@ -422,8 +422,9 @@ export function processRoutes(db: Db) {
       /* ---------- kroky ---------- */
       .post("/:id/steps", requirePerm("processes:read"), zValidator("json", StepInput), async (c) => {
         const id = c.req.param("id");
-        await loadForEdit(c, id);
+        const pr = await loadForEdit(c, id);
         const { raci, assetIds, ...input } = c.req.valid("json");
+        await assertLinkableAll(db, c, "assets", assetIds, pr.companyId);
         const [m] = await db.select({ m: max(processSteps.order) }).from(processSteps).where(eq(processSteps.processId, id));
         const [s] = await db
           .insert(processSteps)
@@ -436,8 +437,9 @@ export function processRoutes(db: Db) {
       })
       .patch("/:id/steps/:stepId", requirePerm("processes:read"), zValidator("json", StepPatch), async (c) => {
         const { id, stepId } = c.req.param();
-        await loadForEdit(c, id);
+        const pr = await loadForEdit(c, id);
         const { raci, assetIds, ...rest } = c.req.valid("json");
+        await assertLinkableAll(db, c, "assets", assetIds, pr.companyId);
         const input = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
         const [s] = Object.keys(input).length
           ? await db
@@ -505,8 +507,9 @@ export function processRoutes(db: Db) {
       /* ---------- aktiva a dokumenty ---------- */
       .put("/:id/assets", requirePerm("processes:read"), zValidator("json", ProcessAssetsInput), async (c) => {
         const id = c.req.param("id");
-        await loadForEdit(c, id);
+        const p = await loadForEdit(c, id);
         const ids = [...new Set(c.req.valid("json").assetIds)];
+        await assertLinkableAll(db, c, "assets", ids, p.companyId); // v1.152, ADR-242
         await db.delete(processAssets).where(and(eq(processAssets.processId, id), isNull(processAssets.stepId)));
         if (ids.length) await db.insert(processAssets).values(ids.map((assetId) => ({ processId: id, assetId })));
         await touch(id);

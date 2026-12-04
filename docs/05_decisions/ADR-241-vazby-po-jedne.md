@@ -30,3 +30,7 @@ názvů v každém detailu) ukázala, že vazby se ukládají správně, ale:
 - Hromadný `PATCH` se seznamem vazeb (riziko, opatření, dodavatel) zatím neověřuje, že navázané záznamy patří stejné
   společnosti – ověřují to jen nové endpointy po jedné. Doplnit stejnou kontrolu do `PATCH` je samostatná úprava
   (s testem na dvou společnostech).
+
+## Doplnění v1.152
+
+Otevřený bod výše je vyřešený v ADR-242 (kontrola společnosti i u hromadných seznamů vazeb).
