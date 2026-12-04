@@ -2,6 +2,15 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.147.0
+
+Jednodušší ovládání modulů (z UX procházky).
+
+- Panel **Jak postupovat** je ve výchozím stavu sbalený do jednoho řádku (průběh a odkaz **Další krok**); rozbalený zůstává jen v modulu, kde ještě není hotový žádný krok. Volba rozbalení se dál pamatuje v prohlížeči.
+- **Rizika**: teplotní mapa, souhrn úrovní a návrhy ze zranitelností jsou v jedné liště **Přehled rizik** nad tabulkou (počty podle úrovní, bez ošetření, po termínu, k přehodnocení, návrhy). Kliknutím se rozbalí; stav se pamatuje.
+- **Opatření a aktiva** mají podsekce jako záložky pod nadpisem (stejně jako rizika): katalog, prohlášení o aplikovatelnosti, testy a důkazy, průběžné monitorování, shoda konfigurace, knihovna rámců; evidence aktiv, stanovený rozsah, graf vazeb, analýza odolnosti, certifikáty a TLS, mapy, bezpečnostní zóny, duplicity. Vpravo nahoře zůstávají jen akce (nové opatření, výchozí katalog, doplnit mapování, nové aktivum).
+- Podnavigace všech modulů má jednotný vzhled záložek s podtržením.
+
 ## 1.146.0
 
 Protiopatření MITRE ATT&CK propojená s opatřeními organizace.

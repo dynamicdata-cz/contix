@@ -3089,4 +3089,6 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Pokrytí ATT&CK v SOC bere v úvahu i zapnutá pravidla Wazuhu – technika s pravidlem, které nevystřelilo, už není slepé místo.": "SOC ATT&CK coverage now also considers enabled Wazuh rules – a technique with a rule that did not fire is no longer a blind spot.",
   "lbl:Neplatná technika ATT&CK": "Invalid ATT&CK technique",
   "lbl:Pokrytí ATT&CK: u techniky vidíte protiopatření MITRE a která vaše opatření je naplňují – nebo že žádné nemáte.": "ATT&CK coverage: a technique shows MITRE mitigations and which of your controls implement them – or that you have none.",
+  "lbl:Přehlednější moduly: panel Jak postupovat je sbalený do jednoho řádku s dalším krokem, rizika mají nad tabulkou jednu lištu s přehledem (teplotní mapa se rozbalí kliknutím).": "Tidier modules: the How to proceed panel collapses to one line with the next step, and risks have a single overview bar above the table (click to expand the heat map).",
+  "lbl:Opatření a aktiva mají podsekce (prohlášení o aplikovatelnosti, testy, zóny, certifikáty…) jako záložky pod nadpisem, stejně jako rizika.": "Controls and assets show their sub-sections (statement of applicability, tests, zones, certificates…) as tabs under the heading, just like risks.",
 };

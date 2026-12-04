@@ -1,3 +1,4 @@
+import { assetsNav } from "@/components/moduleNav";
 /** Analýza odolnosti (ADR-065): RTO / RPO z BIA přenesené po grafu závislostí, jediné body selhání a mezery v kontinuitě. */
 import { FrameworkBadge } from "@/components/frameworkBadge";
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorBox, PageHeader, Select, type Tone, Kpi } from "@/components/ui";
@@ -40,7 +41,7 @@ export function ResiliencePage() {
   const findings = d?.findings.filter((f) => !kind || f.kind === kind) ?? [];
   return (
     <>
-      <PageHeader badge={<FrameworkBadge />}
+      <PageHeader nav={assetsNav(t)} badge={<FrameworkBadge />}
         title={t("res.title")}
         subtitle={t("res.subtitle")}
         actions={

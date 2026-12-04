@@ -1,3 +1,4 @@
+import { assetsNav } from "@/components/moduleNav";
 /**
  * Graf vazeb aktiv (ADR-063): vrstvy (procesy → primární aktiva → aplikace → infrastruktura → síť → lidé a prostory),
  * hrany „závisí na“, překryvy (stav, kritičnost, zranitelnosti, alerty SOC, rizika), detail uzlu, okolí a analýza dopadu.
@@ -178,7 +179,7 @@ export function AssetGraphPage() {
 
   return (
     <>
-      <PageHeader title={t("ag.title")} subtitle={t("ag.subtitle")} />
+      <PageHeader nav={assetsNav(t)} title={t("ag.title")} subtitle={t("ag.subtitle")} />
       <ErrorBox error={q.error} />
       {data?.truncated && <p className="mb-3 text-sm text-amber-800">{t("ag.truncated", { n: data.nodes.filter((n) => n.kind === "asset").length })}</p>}
       <Card className="mb-4 p-4">

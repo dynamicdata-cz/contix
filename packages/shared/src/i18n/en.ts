@@ -11965,4 +11965,13 @@ export const EN: Record<keyof typeof CS, string> = {
   "soc.cov.decree": "decree",
   "soc.cov.more": "and {n} more",
   "soc.cov.mitigationsNote": "Mitigations per MITRE ATT&CK® v{v}. The assignment of mitigations to ISO 27001 controls is a CONTIX proposal, not an official MITRE or ISO mapping – verify it for your context.",
+  "ctl.nav.catalog": "Control catalog",
+  "ast.nav.inventory": "Asset inventory",
+  "rsk.sum.title": "Risk overview",
+  "rsk.sum.untreated": "{n} untreated",
+  "rsk.sum.overdue": "{n} overdue",
+  "rsk.sum.review": "{n} due for review",
+  "rsk.sum.vuln": "{n} suggestions from vulnerabilities",
+  "rsk.sum.show": "Heat map and summary",
+  "rsk.sum.hide": "Hide overview",
 };

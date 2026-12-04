@@ -11964,4 +11964,13 @@ export const CS = {
   "soc.cov.decree": "vyhláška",
   "soc.cov.more": "a dalších {n}",
   "soc.cov.mitigationsNote": "Protiopatření podle MITRE ATT&CK® v{v}. Přiřazení protiopatření k opatřením ISO 27001 je návrh CONTIX, ne oficiální mapování MITRE ani ISO – ověřte ho pro svůj kontext.",
+  "ctl.nav.catalog": "Katalog opatření",
+  "ast.nav.inventory": "Evidence aktiv",
+  "rsk.sum.title": "Přehled rizik",
+  "rsk.sum.untreated": "{n} bez ošetření",
+  "rsk.sum.overdue": "{n} po termínu",
+  "rsk.sum.review": "{n} k přehodnocení",
+  "rsk.sum.vuln": "{n} návrhů ze zranitelností",
+  "rsk.sum.show": "Teplotní mapa a souhrn",
+  "rsk.sum.hide": "Skrýt přehled",
 } as const;

@@ -1,3 +1,4 @@
+import { assetsNav } from "@/components/moduleNav";
 import { RegisterCard } from "@/components/registers";
 import { askConfirm } from "@/components/ui/overlay";
 /** Inventář certifikátů a TLS (ADR-070): koncové body, platnost, řetězec, klíč, podpis, zastaralé protokoly. */
@@ -31,7 +32,7 @@ export function CertificatesPage() {
   const d = q.data;
   return (
     <>
-      <PageHeader
+      <PageHeader nav={assetsNav(t)}
         title={t("tls.title")}
         subtitle={t("tls.subtitle")}
         actions={

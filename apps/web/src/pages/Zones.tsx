@@ -1,4 +1,5 @@
-import { Badge, Button, Card, CardHeader, ErrorBox, Field, Input, Modal, Select, SuccessBox, Textarea } from "@/components/ui";
+import { assetsNav } from "@/components/moduleNav";
+import { Badge, Button, Card, CardHeader, ErrorBox, Field, Input, Modal, Select, SubNav, SuccessBox, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
@@ -47,6 +48,7 @@ export function ZonesPage() {
             <Layers size={22} className="text-slate-400" /> {t("zn.title")}
           </h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-600">{t("zn.sub")}</p>
+          <SubNav items={assetsNav(t)} />
         </div>
         {write && d && d.zones.length > 0 && (
           <>

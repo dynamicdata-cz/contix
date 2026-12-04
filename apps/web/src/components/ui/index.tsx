@@ -277,14 +277,14 @@ export type SubNavItem = { to: string; label: string; icon?: ReactNode; exact?: 
 export function SubNav({ items }: { items: SubNavItem[] }) {
   const t = useT();
   return (
-    <nav aria-label={t("ui.sections")} className="-mb-1 mt-4 flex gap-1 overflow-x-auto pb-1" data-testid="subnav">
+    <nav aria-label={t("ui.sections")} className="mt-4 flex gap-1 overflow-x-auto border-b border-slate-200" data-testid="subnav">
       {items.map((x) => (
         <Link
           key={x.to}
           to={x.to as never}
           activeOptions={{ exact: x.exact ?? false }}
-          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
-          activeProps={{ className: "!bg-brand-600 !text-white" }}
+          className="-mb-px inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm text-slate-600 hover:border-slate-300 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
+          activeProps={{ className: "!border-brand-600 font-medium !text-brand-700", "aria-current": "page" }}
         >
           {x.icon}
           {x.label}

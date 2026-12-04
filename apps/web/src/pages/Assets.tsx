@@ -1,3 +1,4 @@
+import { assetsNav } from "@/components/moduleNav";
 import { BulkBar, RowCheck, useSelection } from "@/components/bulk";
 import { UnitSelect } from "@/components/pickers";
 import { Combobox } from "@/components/combobox";
@@ -26,7 +27,7 @@ import { HealthIndicator, VulnCounts } from "@/components/health";
 import { HEALTH_STATUSES, VULN_LABELS, type HealthStatus } from "@contix/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Copy, Map as MapIcon, MapPin, Network, Plus, Search, Share2, ShieldAlert, ShieldCheck , Layers, Target } from "lucide-react";
+import { MapPin, Plus, Search, Share2 } from "lucide-react";
 import { useState } from "react";
 
 const PAGE = 50;
@@ -70,46 +71,11 @@ export function AssetsPage() {
 
   return (
     <>
-      <PageHeader badge={<FrameworkBadge />}
+      <PageHeader nav={assetsNav(t)} badge={<FrameworkBadge />}
         title={t("ast.aktiva")}
         subtitle={t("ast.jednotnyInventarRucniZaznamyWazuh")}
         actions={
           <div className="flex gap-2">
-            <Link to="/assets/scope">
-              <Button variant="secondary">
-                <Target size={16} /> {t("scope.nav")}
-              </Button>
-            </Link>
-            <Link to="/assets/resilience">
-              <Button variant="secondary">
-                <ShieldAlert size={16} /> {t("res.title")}
-              </Button>
-            </Link>
-            <Link to="/assets/certificates">
-              <Button variant="secondary">
-                <ShieldCheck size={16} /> {t("tls.title")}
-              </Button>
-            </Link>
-            <Link to="/assets/maps">
-              <Button variant="secondary">
-                <MapIcon size={16} /> {t("map.title")}
-              </Button>
-            </Link>
-            <Link to="/assets/zones">
-              <Button variant="secondary">
-                <Layers size={16} /> {t("zn.title")}
-              </Button>
-            </Link>
-            <Link to="/assets/graph">
-              <Button variant="secondary">
-                <Network size={16} /> {t("ag.title")}
-              </Button>
-            </Link>
-            <Link to="/assets/duplicates">
-              <Button variant="secondary">
-                <Copy size={16} /> {t("ast.duplicity")}
-              </Button>
-            </Link>
             {can("assets:write", "assets:write_own") && (
               <Link to="/assets/new">
                 <Button>

@@ -1,3 +1,4 @@
+import { controlsNav } from "@/components/moduleNav";
 import { UnitSelect } from "@/components/pickers";
 import { BulkBar, RowCheck, useSelection } from "@/components/bulk";
 import { useUrlBatch, useUrlSort } from "@/lib/urlState";
@@ -18,7 +19,7 @@ import { cn, fmtDay } from "@/lib/utils";
 import { CONTROL_LABELS, CONTROL_STATUSES, FRAMEWORKS, sortRows, type FrameworkId } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Activity, ClipboardCheck, Library, FileCheck2, Link2, Plus, ShieldCheck, Wand2 } from "lucide-react";
+import { Link2, Plus, Wand2 } from "lucide-react";
 import { useState } from "react";
 
 export const fwShort = (id: FrameworkId) => FRAMEWORKS.find((f) => f.id === id)?.shortName ?? id;
@@ -48,36 +49,11 @@ export function ControlsPage() {
 
   return (
     <>
-      <PageHeader badge={<FrameworkBadge />}
+      <PageHeader nav={controlsNav(t)} badge={<FrameworkBadge />}
         title={t("ctl.opatreniAShoda")}
         subtitle={t("ctl.katalogBezpecnostnichOpatreniOrganizaceN")}
         actions={
           <>
-            <Link to="/controls/assurance">
-              <Button variant="secondary">
-                <ClipboardCheck size={16} /> {t("ctl.testyADukazy")}
-              </Button>
-            </Link>
-            <Link to="/controls/library">
-              <Button variant="secondary">
-                <Library size={16} /> {t("fwl.title")}
-              </Button>
-            </Link>
-            <Link to="/controls/monitoring">
-              <Button variant="secondary">
-                <Activity size={16} /> {t("mon.title")}
-              </Button>
-            </Link>
-            <Link to="/controls/sca">
-              <Button variant="secondary">
-                <ShieldCheck size={16} /> {t("sca.title")}
-              </Button>
-            </Link>
-            <Link to="/controls/soa" search={{ framework: selected }}>
-              <Button variant="secondary">
-                <FileCheck2 size={16} /> {t("ctl.prohlaseniOAplikovatelnosti")}
-              </Button>
-            </Link>
             {can("controls:write") && (
               <>
                 <Button variant="secondary" onClick={() => setGen(true)}>

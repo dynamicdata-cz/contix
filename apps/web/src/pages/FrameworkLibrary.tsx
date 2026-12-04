@@ -1,3 +1,4 @@
+import { controlsNav } from "@/components/moduleNav";
 /** Knihovna rámců (ADR-079): vestavěné a vlastní rámce podle země, import (CSV / XLSX / YAML / JSON / XML / OSCAL) a export. */
 import { Badge, Button, Card, Checkbox, EmptyState, ErrorBox, Field, Input, Modal, PageHeader, Select, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -45,7 +46,7 @@ export function FrameworkLibraryPage() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader nav={controlsNav(t)}
         title={t("fwl.title")}
         subtitle={t("fwl.subtitle")}
         actions={

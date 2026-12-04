@@ -1,3 +1,4 @@
+import { assetsNav } from "@/components/moduleNav";
 import { useT } from "@/lib/i18n";
 import { Badge, Button, Card, Checkbox, EmptyState, ErrorBox, Modal, PageHeader } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -22,7 +23,7 @@ export function AssetDuplicatesPage() {
   const pairs = q.data ?? [];
   return (
     <>
-      <PageHeader
+      <PageHeader nav={assetsNav(t)}
         title={t("ast.duplicityAktiv")}
         subtitle={t("ast.dvojiceAktivKtereJsouNejspis")}
       />

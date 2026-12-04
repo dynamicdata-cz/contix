@@ -1,3 +1,4 @@
+import { controlsNav } from "@/components/moduleNav";
 import { askConfirm } from "@/components/ui/overlay";
 import { Badge, Button, Card, CardHeader, Checkbox, EmptyState, ErrorBox, Field, Input, Modal, PageHeader, Select, type Tone, Kpi } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -57,7 +58,7 @@ export function MonitoringPage() {
   const count = (r: MonitorResult) => rows.filter((m) => m.enabled && m.lastResult === r).length;
   return (
     <>
-      <PageHeader
+      <PageHeader nav={controlsNav(t)}
         title={t("mon.title")}
         subtitle={t("mon.subtitle")}
         actions={

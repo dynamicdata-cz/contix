@@ -1,3 +1,4 @@
+import { controlsNav } from "@/components/moduleNav";
 import { askConfirm } from "@/components/ui/overlay";
 /** Shoda konfigurace – Wazuh SCA (ADR-064): skóre podle politik, nejčastěji selhávající kontroly, automatický test opatření, karta aktiva. */
 import { STATUS_COLORS } from "@/components/health";
@@ -52,7 +53,7 @@ export function ScaPage() {
   const d = q.data;
   return (
     <>
-      <PageHeader
+      <PageHeader nav={controlsNav(t)}
         title={t("sca.title")}
         subtitle={t("sca.subtitle")}
         actions={

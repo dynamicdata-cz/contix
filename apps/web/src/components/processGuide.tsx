@@ -14,8 +14,8 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight, Check, ChevronDown, UserRound } from "lucide-react";
 import { useState } from "react";
 
-export function useStoredFlag(key: string, def: boolean): [boolean, (v: boolean) => void] {
-  const [v, setV] = useState<boolean>(() => {
+export function useStoredFlag<D extends boolean | null>(key: string, def: D): [boolean | D, (v: boolean) => void] {
+  const [v, setV] = useState<boolean | D>(() => {
     try {
       const x = localStorage.getItem(key);
       return x == null ? def : x === "1";
@@ -55,7 +55,9 @@ export function ProcessGuide({ id }: { id: string }) {
   const t = useT();
   const gt = useGuideText();
   const q = useQuery({ queryKey: ["guides", id], queryFn: () => api.guides.get(id), retry: false, staleTime: 30_000 });
-  const [open, setOpen] = useStoredFlag(`contix.guide.${id}`, true);
+  // v1.147: výchozí stav sbalený do jednoho řádku (průběh + další krok), aby byl seznam pod panelem vidět hned;
+  // rozbalený jen u modulu, kde ještě není hotový žádný krok. Volba uživatele se pamatuje.
+  const [stored, setOpen] = useStoredFlag(`contix.guide.${id}`, null);
   const qc = useQueryClient();
   const [editOwner, setEditOwner] = useState(false);
   const owner = useMutation({
@@ -71,6 +73,7 @@ export function ProcessGuide({ id }: { id: string }) {
   const g = q.data;
   if (!g) return null;
   const done = g.steps.filter((s) => s.state === "done").length;
+  const open = stored ?? done === 0;
   const next = g.steps.find((s) => s.key === g.next);
   return (
     <Card className="mb-4" data-testid={`guide-${id}`}>

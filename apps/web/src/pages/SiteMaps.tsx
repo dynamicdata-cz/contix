@@ -1,3 +1,4 @@
+import { assetsNav } from "@/components/moduleNav";
 import { AssetPicker, type PickedAsset } from "@/components/pickers";
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorBox, Field, Input, Modal, PageHeader, type Tone } from "@/components/ui";
 import { askConfirm, toast } from "@/components/ui/overlay";
@@ -39,7 +40,7 @@ export function SiteMapsPage() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader nav={assetsNav(t)}
         title={t("map.title")}
         subtitle={t("map.subtitle")}
         actions={

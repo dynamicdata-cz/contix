@@ -1,7 +1,8 @@
 import { UnitSelect } from "@/components/pickers";
 import { BulkBar, RowCheck, useSelection } from "@/components/bulk";
 import { SavedViews, SortTh } from "@/components/listTools";
-import { ProcessGuide } from "@/components/processGuide";
+import { ProcessGuide, useStoredFlag } from "@/components/processGuide";
+import { RiskSummaryBar } from "./risk/RiskSummaryBar";
 import { useUrlBatch, useUrlSort } from "@/lib/urlState";
 type RiskSortKey = "name" | "level" | "residual" | "status" | "owner" | "due";
 import { useDebounced } from "@/lib/utils";
@@ -60,6 +61,8 @@ export function RisksPage() {
     return sortRows(rows, val, sort.dir);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list.data, sort?.key, sort?.dir]);
+  // v1.147: teplotní mapa, souhrn úrovní a návrhy ze zranitelností sbalené do jedné lišty nad tabulkou
+  const [sumOpen, setSumOpen] = useStoredFlag("contix.risks.summary", false);
   const overdue = (r: RiskListItem) => !!r.treatmentDue && r.treatmentDue < today && ["identified", "assessed", "treatment"].includes(r.status);
 
   return (
@@ -89,7 +92,8 @@ export function RisksPage() {
       <ProcessGuide id="risks" />
       <ErrorBox error={summary.error ?? list.error} />
 
-      {s && (
+      {s && <RiskSummaryBar s={s} open={sumOpen} onToggle={() => setSumOpen(!sumOpen)} />}
+      {s && sumOpen && (
         <div className="mb-6 grid gap-6 lg:grid-cols-[1.2fr_1fr]">
           {mk === BUILTIN_RISK_METHODOLOGY ? (
             <Card>
@@ -162,7 +166,7 @@ export function RisksPage() {
         </div>
       )}
 
-      <VulnSuggestions />
+      {sumOpen && <VulnSuggestions />}
 
       <Card className="overflow-hidden">
         <div className="flex flex-wrap gap-3 border-b border-slate-100 p-4">

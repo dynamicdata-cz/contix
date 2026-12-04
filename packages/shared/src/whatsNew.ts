@@ -13,6 +13,13 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.147.0",
+    items: [
+      { text: "Přehlednější moduly: panel Jak postupovat je sbalený do jednoho řádku s dalším krokem, rizika mají nad tabulkou jednu lištu s přehledem (teplotní mapa se rozbalí kliknutím).", link: "/risks" },
+      { text: "Opatření a aktiva mají podsekce (prohlášení o aplikovatelnosti, testy, zóny, certifikáty…) jako záložky pod nadpisem, stejně jako rizika.", link: "/controls" },
+    ],
+  },
+  {
     version: "1.146.0",
     items: [{ text: "Pokrytí ATT&CK: u techniky vidíte protiopatření MITRE a která vaše opatření je naplňují – nebo že žádné nemáte.", link: "/soc/coverage" }],
   },

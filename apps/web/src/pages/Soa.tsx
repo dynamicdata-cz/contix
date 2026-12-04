@@ -1,3 +1,4 @@
+import { controlsNav } from "@/components/moduleNav";
 import { FrameworkOptions } from "@/components/frameworkOptions";
 import { FrameworkBadge } from "@/components/frameworkBadge";
 import { useT } from "@/lib/i18n";
@@ -32,7 +33,7 @@ export function SoaPage() {
   if (group)
     return (
       <>
-        <PageHeader badge={<FrameworkBadge />} title={t("soa.prohlaseniOAplikovatelnosti")} />
+        <PageHeader nav={controlsNav(t)} badge={<FrameworkBadge />} title={t("soa.prohlaseniOAplikovatelnosti")} />
         <NeedsCompany what={t("soa.prohlaseniOAplikovatelnostiPrehledBezpec")}>{null}</NeedsCompany>
       </>
     );
@@ -66,7 +67,7 @@ function SoaInner() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader nav={controlsNav(t)}
         title={framework === "cz410" ? t("soa.overview") : t("soa.prohlaseniOAplikovatelnosti")}
         subtitle={
           framework === "cz410"

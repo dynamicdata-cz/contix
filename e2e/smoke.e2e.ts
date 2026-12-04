@@ -94,6 +94,30 @@ test("založení rizika", async () => {
   await expect(page.getByText("Ransomware na mzdovém serveru")).toBeVisible();
 });
 
+test("rizika: souhrnná lišta a záložky modulů (v1.147)", async () => {
+  await page.goto("/risks");
+  const bar = page.getByTestId("risk-summary-bar");
+  await expect(bar).toContainText("Přehled rizik");
+  // výchozí stav sbalený – tabulka je hned pod lištou
+  await expect(page.getByText("Rizika podle úrovně")).toBeHidden();
+  await bar.getByRole("button").click();
+  await expect(page.getByText("Rizika podle úrovně")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Rizika podle úrovně")).toBeVisible();
+  await page.getByTestId("risk-summary-bar").getByRole("button").click();
+  await expect(page.getByText("Rizika podle úrovně")).toBeHidden();
+  // opatření a aktiva: podsekce jako záložky pod nadpisem
+  await page.goto("/controls");
+  await page.getByTestId("subnav").getByRole("link", { name: "Testy a důkazy" }).click();
+  await expect(page).toHaveURL(/\/controls\/assurance/);
+  await expect(page.getByTestId("subnav").getByRole("link", { name: "Katalog opatření" })).toBeVisible();
+  await page.goto("/assets");
+  await page.getByTestId("subnav").getByRole("link", { name: "Bezpečnostní zóny" }).click();
+  await expect(page).toHaveURL(/\/assets\/zones/);
+  await expect(page.getByTestId("subnav").getByRole("link", { name: "Evidence aktiv" })).toBeVisible();
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("prohlášení o aplikovatelnosti se načte", async () => {
   await page.goto("/controls/soa");
   await expect(page.getByRole("heading", { name: "Prohlášení o aplikovatelnosti", level: 1 })).toBeVisible();
@@ -1363,7 +1387,7 @@ test("DORA registr informací: poskytovatel IKT, údaje smlouvy, kontrola úplno
 
 test("certifikáty a TLS: přidání koncového bodu, kontrola, detail, pravidla", async () => {
   await page.goto("/assets");
-  await page.getByRole("link", { name: "Certifikáty a TLS" }).click();
+  await page.getByTestId("subnav").getByRole("link", { name: "Certifikáty a TLS" }).click();
   await expect(page.getByRole("heading", { name: "Certifikáty a TLS" })).toBeVisible();
   await page.getByRole("button", { name: "Přidat koncový bod" }).click();
   const dlg = page.getByRole("dialog", { name: "Přidat koncový bod" });
@@ -2625,15 +2649,19 @@ test("cesta k souladu a panel Jak postupovat v modulech (v1.42)", async () => {
   await risks.getByRole("link", { name: "Řízení rizik" }).click();
   const g = page.getByTestId("guide-risks");
   await expect(g.getByText("Jak postupovat")).toBeVisible();
+  // v1.147: výchozí stav sbalený (jen průběh a další krok), dokud není hotový žádný krok rozbalený
+  await expect(g.getByRole("link", { name: /Další krok/ }).or(g.getByText("Vše hotovo"))).toBeVisible();
+  const toggle = g.getByRole("button", { name: /Jak postupovat/ });
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
   await expect(g.getByTestId("guide-step-owners")).toBeVisible();
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/guide-risks.png` });
-  // sbalení si pamatuje prohlížeč
-  await g.getByRole("button", { name: /Jak postupovat/ }).click();
-  await expect(g.getByTestId("guide-step-owners")).toBeHidden();
+  // rozbalení i sbalení si pamatuje prohlížeč
+  await page.reload();
+  await expect(page.getByTestId("guide-risks").getByTestId("guide-step-owners")).toBeVisible();
+  await page.getByTestId("guide-risks").getByRole("button", { name: /Jak postupovat/ }).click();
+  await expect(page.getByTestId("guide-risks").getByTestId("guide-step-owners")).toBeHidden();
   await page.reload();
   await expect(page.getByTestId("guide-risks").getByTestId("guide-step-owners")).toBeHidden();
-  await page.getByTestId("guide-risks").getByRole("button", { name: /Jak postupovat/ }).click();
-  await expect(page.getByTestId("guide-risks").getByTestId("guide-step-owners")).toBeVisible();
   await page.goto("/suppliers");
   await expect(page.getByTestId("guide-suppliers").getByText("Jak postupovat")).toBeVisible();
   for (const [url, id] of [["/assets", "assets"], ["/vulnerabilities", "vulnerabilities"], ["/policies", "policies"], ["/awareness", "awareness"], ["/identity", "identity"], ["/isms/changes", "changes"], ["/soc2", "soc2"], ["/trust", "trust"]]) {

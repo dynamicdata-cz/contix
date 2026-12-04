@@ -1,3 +1,4 @@
+import { assetsNav } from "@/components/moduleNav";
 /** Stanovený rozsah řízení kybernetické bezpečnosti (§ 12 zákona č. 264/2025 Sb., v1.138, ADR-227). */
 import { FrameworkBadge } from "@/components/frameworkBadge";
 import { SCOPE_TONE, SUPPORT_SCOPE_TONE } from "@/components/assetScope";
@@ -19,7 +20,7 @@ export function AssetScopePage() {
   const primary = d?.primary.filter((p) => !state || p.scopeState === state) ?? [];
   return (
     <>
-      <PageHeader
+      <PageHeader nav={assetsNav(t)}
         badge={<FrameworkBadge />}
         title={t("scope.title")}
         subtitle={t("scope.subtitle")}

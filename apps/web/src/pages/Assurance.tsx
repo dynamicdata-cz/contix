@@ -1,3 +1,4 @@
+import { controlsNav } from "@/components/moduleNav";
 import { FrameworkBadge } from "@/components/frameworkBadge";
 import { useT } from "@/lib/i18n";
 import {
@@ -98,7 +99,7 @@ export function AssurancePage() {
   );
   return (
     <>
-      <PageHeader badge={<FrameworkBadge />}
+      <PageHeader nav={controlsNav(t)} badge={<FrameworkBadge />}
         title={t("asr.testyADukazy")}
         subtitle={t("asr.overovaniUcinnostiOpatreniTestNavrhu")}
         actions={
