@@ -11709,6 +11709,99 @@ describe.skipIf(!url)("API (integrace)", () => {
     }
   });
 
+  test("Action1 (v1.155, ADR-245): zařízení → aktiva podle organizace, CVE → zranitelnosti, opravené se uzavřou", async () => {
+    const st = { vulnsA: true, tokenCalls: 0, unauthorized: 0, port: 0 };
+    const a1 = Bun.serve({
+      port: 0,
+      async fetch(req: Request): Promise<Response> {
+        const u = new URL(req.url);
+        const p = u.pathname.replace(/^\/api\/3\.0/, "");
+        const page = (items: unknown[], extra: Record<string, unknown> = {}) => Response.json({ items, total_items: items.length, ...extra });
+        if (p === "/oauth2/token" && req.method === "POST") {
+          st.tokenCalls++;
+          const f = new URLSearchParams(await req.text());
+          if (f.get("client_id") !== "a1-id" || f.get("client_secret") !== "a1-secret") return Response.json({ error: "invalid_client" }, { status: 401 });
+          return Response.json({ access_token: "jwt-1", refresh_token: "r", expires_in: 3600 });
+        }
+        if (req.headers.get("authorization") !== "Bearer jwt-1") {
+          st.unauthorized++;
+          return new Response("{}", { status: 401 });
+        }
+        // organizace: dvě stránky přes next_page (plná adresa)
+        if (p === "/organizations" && !u.searchParams.get("page")) return page([{ id: "org-a", name: "Zákazník A1" }], { total_items: 2, next_page: `http://localhost:${st.port}/api/3.0/organizations?limit=100&page=2` });
+        if (p === "/organizations") return page([{ id: "org-b", name: "Interní IT" }], { total_items: 2 });
+        if (p === "/endpoints/managed/org-a")
+          return page([{ id: "e1", name: "A1-PC-01", OS: "Windows 11 Pro", MAC: "00-11-22-33-44-a1", status: "Connected", last_seen: "2026-12-04_10-00-00", reboot_required: "No" }]);
+        // org-b: stránkování přes from/limit podle total_items
+        if (p === "/endpoints/managed/org-b") {
+          if (u.searchParams.get("limit") === "1") return Response.json({ items: [{ id: "e2" }], total_items: 2 });
+          return u.searchParams.get("from") === "1"
+            ? Response.json({ items: [{ id: "e3", name: "A1-MAC-01", OS: "macOS 15 Sequoia", status: "Connected" }], total_items: 2 })
+            : Response.json({ items: [{ id: "e2", name: "A1-SRV-01", OS: "Windows Server 2022", status: "Connected", reboot_required: "Yes" }], total_items: 2 });
+        }
+        if (p === "/vulnerabilities/org-a") return page(st.vulnsA ? [{ cve_id: "cve-2026-1111", cvss_score: 9.8, base_severity: "Critical", remediation_status: "Overdue" }] : []);
+        if (p === "/vulnerabilities/org-a/CVE-2026-1111/endpoints") return page([{ endpoint_id: "e1", endpoint_name: "A1-PC-01", software: [{ product_name: "7-Zip", versions: [{ version: "23.01" }], available_updates: [{ name: "7-Zip 24.08" }] }] }]);
+        if (p === "/vulnerabilities/org-b") return page([{ cve_id: "CVE-2026-2222", cvss_score: 5.5, base_severity: "Medium" }]);
+        if (p === "/vulnerabilities/org-b/CVE-2026-2222/endpoints") return page([{ endpoint_id: "e2", endpoint_name: "A1-SRV-01", software: [] }]);
+        return new Response("{}", { status: 404 });
+      },
+    });
+    st.port = a1.port ?? 0;
+    try {
+      const coA = (await admin.json("/api/companies", { method: "POST", json: { name: "Zákazník A1 (Action1) s.r.o." } })).body;
+      const form = { name: "Action1 EU", url: `http://localhost:${a1.port}/api/3.0`, clientId: "a1-id", clientSecret: "a1-secret", companyId: null, groupMap: [{ group: "Zákazník A1", companyId: coA.id }], autoSyncHours: 0 };
+      const ok = (await admin.json("/api/admin/connections/action1/test", { method: "POST", json: form })).body;
+      expect(ok).toMatchObject({ ok: true, details: { endpoints: 3 } });
+      expect(ok.details.organizations.map((o: any) => o.name)).toEqual(["Zákazník A1", "Interní IT"]);
+      const bad = (await admin.json("/api/admin/connections/action1/test", { method: "POST", json: { ...form, clientSecret: "spatne" } })).body;
+      expect(bad.ok).toBe(false);
+      expect(bad.message).toContain("Client ID a Client Secret");
+      expect((await admin.json("/api/admin/connections/action1", { method: "POST", json: { ...form, clientSecret: "" } })).status).toBe(400);
+      const id = (await admin.json("/api/admin/connections/action1", { method: "POST", json: form })).body.id;
+      expect(JSON.stringify((await admin.json("/api/admin/connections")).body)).not.toContain("a1-secret");
+      const connectors = (await admin.json("/api/discovery/connectors")).body as any[];
+      expect(connectors.find((x) => x.id === "action1")).toMatchObject({ enabled: true, connections: [{ id, name: "Action1 EU" }] });
+
+      const start = await admin.json("/api/discovery/action1", { method: "POST", json: { connectionId: id } });
+      expect(start.status).toBe(202);
+      const run = await waitRun(start.body.runId);
+      expect(run).toMatchObject({ status: "succeeded", connector: "action1" });
+      expect(run.stats).toMatchObject({ discovered: 3, created: 3 });
+      const pc = (await admin.json("/api/assets?q=A1-PC-01")).body.items[0];
+      expect(pc).toMatchObject({ assetType: "workstation", companyId: coA.id });
+      const pcD = (await admin.json(`/api/assets/${pc.id}`)).body;
+      expect(pcD).toMatchObject({ osName: "Windows 11 Pro", macAddresses: ["00:11:22:33:44:a1"] });
+      const srv = (await admin.json("/api/assets?q=A1-SRV-01")).body.items[0];
+      expect(srv.assetType).toBe("server");
+      expect(srv.companyId).not.toBe(coA.id);
+      expect((await admin.json("/api/assets?q=A1-MAC-01")).body.items[0].assetType).toBe("laptop");
+
+      // zranitelnosti: CVE na správném aktivu, závažnost a software
+      const vulns = await db.select().from(schema.assetVulnerabilities).where(eq(schema.assetVulnerabilities.sourceType, "action1"));
+      expect(vulns.map((v) => [v.cveId, v.assetId, v.severity, v.packageName, v.packageVersion, v.status]).sort()).toEqual(
+        [
+          ["CVE-2026-1111", pc.id, "critical", "7-Zip", "23.01", "open"],
+          ["CVE-2026-2222", srv.id, "medium", "", "", "open"],
+        ].sort(),
+      );
+      expect((await admin.json("/api/admin/connections")).body.action1[0]).toMatchObject({ assets: 3, hasSecret: true, vulnEnabled: true, lastSyncStatus: "succeeded" });
+
+      // druhá synchronizace: CVE na PC opraveno → vyřešeno, zbytek beze změny, aktiva se nezdvojí
+      st.vulnsA = false;
+      const run2 = await waitRun((await admin.json("/api/discovery/action1", { method: "POST", json: {} })).body.runId);
+      expect(run2.stats).toMatchObject({ discovered: 3, created: 0 });
+      const after = await db.select().from(schema.assetVulnerabilities).where(eq(schema.assetVulnerabilities.sourceType, "action1"));
+      expect(after.find((v) => v.cveId === "CVE-2026-1111")!.status).toBe("resolved");
+      expect(after.find((v) => v.cveId === "CVE-2026-2222")!.status).toBe("open");
+      expect(st.unauthorized).toBe(0);
+
+      expect((await admin.req(`/api/admin/connections/action1/${id}`, { method: "DELETE" })).status).toBe(200);
+      expect((await admin.json(`/api/assets/${pc.id}`)).status).toBe(200);
+    } finally {
+      a1.stop(true);
+    }
+  });
+
   test("ukázková data: fiktivní společnost přes API, opakované spuštění nic nepřidá (v1.15)", async () => {
     const call = (co?: string): DemoCall => async (method, path, body) => {
       const r = await admin.json(path, { method, json: body, headers: co ? { [COMPANY_HEADER]: co } : {} });

@@ -3112,4 +3112,13 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Běh už skončil": "The run has already finished",
   "lbl:Běh TscopiX se ruší v TscopiX (/security-tests/tscopix/runs/:id/cancel)": "A TscopiX run is cancelled in TscopiX (/security-tests/tscopix/runs/:id/cancel)",
   "lbl:Nálezy z TscopiX na účtech Active Directory se ukládají k řadiči domény a propojí se s účtem v modulu Identity – v detailu účtu uvidíte i nálezy testů.": "TscopiX findings on Active Directory accounts are stored on the domain controller and linked to the account in the Identity module – the account detail now shows test findings too.",
+  "lbl:Evropa": "Europe",
+  "lbl:Severní Amerika": "North America",
+  "lbl:Severní Amerika 2": "North America 2",
+  "lbl:Velká Británie": "United Kingdom",
+  "lbl:Austrálie": "Australia",
+  "lbl:Action1 není nastaven (Administrace → Konektory).": "Action1 is not configured (Administration → Connectors).",
+  "lbl:Synchronizace s Action1 už běží.": "Synchronization with Action1 is already running.",
+  "lbl:Zadejte Client Secret API credentials Action1": "Enter the Client Secret of the Action1 API credentials",
+  "lbl:Action1: spravovaná zařízení z Action1 se načtou jako aktiva a jejich zranitelnosti (CVE) do Zranitelností – Administrace → Konektory → Action1.": "Action1: managed endpoints from Action1 are loaded as assets and their vulnerabilities (CVEs) into Vulnerabilities – Administration → Connectors → Action1.",
 };

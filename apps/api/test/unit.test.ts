@@ -93,6 +93,7 @@ import {
   isReportable,
   coverageState,
 } from "@contix/shared";
+import { action1AssetType, action1Date } from "../src/modules/connections/action1";
 import { suggestImpact } from "../src/modules/risks/routes";
 import { describe, expect, test } from "bun:test";
 import { csvToAssets, parseCsv } from "../src/modules/discovery/connectors/csv";
@@ -4724,5 +4725,16 @@ describe("SOC – pokrytí ATT&CK a doby u incidentů (v1.143, ADR-233)", () => 
       ]),
     ).toEqual({ mttdHours: 4, mttdN: 2, mttrHours: 5.5, mttrN: 3 });
     expect(incidentTimes([])).toEqual({ mttdHours: null, mttdN: 0, mttrHours: null, mttrN: 0 });
+  });
+
+  test("Action1 (v1.155): datum last_seen a typ aktiva podle OS", () => {
+    expect(action1Date("2026-12-04_10-05-09")?.toISOString()).toBe("2026-12-04T10:05:09.000Z");
+    expect(action1Date("2026-12-04T10:05:09Z")?.toISOString()).toBe("2026-12-04T10:05:09.000Z");
+    expect(action1Date("")).toBeNull();
+    expect(action1Date("nikdy")).toBeNull();
+    expect(action1AssetType("Windows Server 2022 Standard")).toBe("server");
+    expect(action1AssetType("Windows 11 Pro")).toBe("workstation");
+    expect(action1AssetType("macOS 15 Sequoia")).toBe("laptop");
+    expect(action1AssetType("Ubuntu 24.04")).toBe("server");
   });
 });

@@ -2875,6 +2875,23 @@ test("cesta k souladu a panel Jak postupovat v modulech (v1.42)", async () => {
   await expect(page.getByTestId("netbox").getByRole("button", { name: "Přidat NetBox" })).toBeVisible();
   await page.getByTestId("jira").getByRole("button", { name: "Přidat JIRA" }).click();
   await expect(page.getByTestId("jira-new").getByLabel("Klíč projektu")).toBeVisible();
+  // Action1 (v1.155): uložení připojení (region, credentials), secret se nevrací, synchronizace v Discovery
+  await page.getByTestId("action1").getByRole("button", { name: "Přidat Action1" }).click();
+  const a1 = page.getByTestId("action1-new");
+  await expect(a1.getByLabel("Region účtu Action1")).toHaveValue("eu");
+  await a1.getByLabel("Client ID").fill("e2e-client-id");
+  await a1.getByLabel("Client Secret").fill("e2e-secret");
+  await a1.getByRole("button", { name: "Uložit" }).click();
+  const a1Saved = page.getByTestId("action1-Action1");
+  await expect(a1Saved).toBeVisible();
+  await expect(a1Saved.getByLabel("Client ID")).toHaveValue("e2e-client-id");
+  await expect(a1Saved.getByLabel("Client Secret")).toHaveValue("");
+  if (process.env.E2E_SHOTS) await page.getByTestId("action1").screenshot({ path: `${process.env.E2E_SHOTS}/action1-connector.png` });
+  await page.goto("/discovery");
+  await expect(page.getByTestId("action1-sync")).toContainText("Action1");
+  await page.goBack();
+  await page.getByTestId("action1-Action1").getByRole("button").last().click();
+  await expect(page.getByTestId("action1-Action1")).toHaveCount(0);
   // sběrač ze serverů (v1.51): připojení, token, hlášení serveru, inventář u aktiva
   const col = page.getByTestId("collectors");
   await col.getByLabel("Název").fill("Linux E2E");

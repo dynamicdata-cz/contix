@@ -1,5 +1,5 @@
 import type { AgentDto, ConcentratorConnectionDto } from "./agentProtocol";
-import type { CollectorConnectionDto, JiraConnectionDto, NetboxConnectionDto, WazuhConnectionDto } from "./connections";
+import type { Action1ConnectionDto, CollectorConnectionDto, JiraConnectionDto, NetboxConnectionDto, WazuhConnectionDto } from "./connections";
 import type { HostSummaryDto } from "./hostInventory";
 import type { OpsCheck } from "./ops";
 import type { ProbeConnectionDto } from "./securityTests";
@@ -22,7 +22,7 @@ export const MAP_HELLO_ERROR_MIN = 120;
 export const MAP_COLLECTOR_WARN_H = 13;
 export const MAP_COLLECTOR_ERROR_H = 48;
 
-export type MapNodeKind = "core" | "concentrator" | "agent" | "collector" | "host" | "wazuh" | "netbox" | "jira" | "probe" | "scan" | "identity" | "service";
+export type MapNodeKind = "core" | "concentrator" | "agent" | "collector" | "host" | "wazuh" | "netbox" | "action1" | "jira" | "probe" | "scan" | "identity" | "service";
 export type MapGroupKind = "zone" | "collectors" | "monitoring" | "records" | "services";
 
 /** Důvod stavu: kód (překlad `imap.r.<kód>`) a parametry. */
@@ -116,6 +116,8 @@ export interface IntegrationMapInput {
   hosts: MapHost[];
   wazuh: WazuhConnectionDto[];
   netbox: NetboxConnectionDto[];
+  /** Action1 (v1.155) – správa záplat: zařízení a zranitelnosti. */
+  action1?: Action1ConnectionDto[];
   jira: JiraConnectionDto[];
   probes: ProbeConnectionDto[];
   scan: { enabled: boolean; nmapFound: boolean; allowedCidrs: string[] } | null;
@@ -427,11 +429,17 @@ export function buildIntegrationMap(i: IntegrationMapInput): IntegrationMapDto {
   }
 
   /* ----- evidence a úkoly: NetBox, JIRA, AD / Entra ID ----- */
-  if (i.netbox.length || i.jira.length || i.identity.length) groups.push({ id: "records", kind: "records", side: "right", title: "", counts: { ok: 0, warn: 0, error: 0, off: 0 } });
+  const action1 = i.action1 ?? [];
+  if (i.netbox.length || action1.length || i.jira.length || i.identity.length) groups.push({ id: "records", kind: "records", side: "right", title: "", counts: { ok: 0, warn: 0, error: 0, off: 0 } });
   for (const n of i.netbox) {
     const reasons: MapReason[] = !n.enabled ? [{ code: "disabled", level: "off" }] : n.lastSyncStatus === "failed" ? [{ code: "sync_failed", level: "error" }] : !n.lastSyncAt ? [{ code: "never_synced", level: "warn" }] : [];
     const nn = node({ id: `netbox-${n.id}`, kind: "netbox", group: "records", parent: null, title: n.name, sub: "NetBox", reasons, off: !n.enabled, facts: [{ key: "url", value: hostOf(n.url) }, { key: "assets", value: String(n.assets) }, { key: "sync", value: n.lastSyncAt ?? "" }], links: [{ key: "connectors", link: { to: "/admin/connectors" } }], badge: String(n.assets) });
     edges.push({ from: "contix", to: nn.id, label: `API :${portOf(n.url, "443")}`, status: nn.status, msgs24h: null });
+  }
+  for (const n of action1) {
+    const reasons: MapReason[] = !n.enabled ? [{ code: "disabled", level: "off" }] : !n.hasSecret ? [{ code: "no_token", level: "error" }] : n.lastSyncStatus === "failed" ? [{ code: "sync_failed", level: "error" }] : !n.lastSyncAt ? [{ code: "never_synced", level: "warn" }] : [];
+    const an = node({ id: `action1-${n.id}`, kind: "action1", group: "records", parent: null, title: n.name, sub: "Action1", reasons, off: !n.enabled, facts: [{ key: "url", value: hostOf(n.url) }, { key: "assets", value: String(n.assets) }, { key: "sync", value: n.lastSyncAt ?? "" }], links: [{ key: "connectors", link: { to: "/admin/connectors" } }], badge: String(n.assets) });
+    edges.push({ from: "contix", to: an.id, label: "REST :443", status: an.status, msgs24h: null });
   }
   for (const j of i.jira) {
     const reasons: MapReason[] = !j.enabled ? [{ code: "disabled", level: "off" }] : !j.hasToken ? [{ code: "no_token", level: "error" }] : [];

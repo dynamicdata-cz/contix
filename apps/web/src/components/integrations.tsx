@@ -3,7 +3,7 @@ import { askConfirm } from "@/components/ui/overlay";
 import { api } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
-import type { CompanyDto, ConnectorTestResult, JiraConnectionDto, NetboxConnectionDto } from "@contix/shared";
+import { ACTION1_REGIONS, type Action1ConnectionDto, type Action1Region, type CompanyDto, type ConnectorTestResult, type JiraConnectionDto, type NetboxConnectionDto } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -27,6 +27,15 @@ export function NetboxJiraCards() {
             <NetboxForm key={n.id} n={n} companies={companies.data ?? []} />
           ))}
           <NetboxForm key={`new-${q.data?.netbox.length ?? 0}`} n={null} companies={companies.data ?? []} />
+        </div>
+      </Card>
+      <Card data-testid="action1">
+        <CardHeader title={t("a1.title")} subtitle={t("a1.subtitle")} />
+        <div className="space-y-4 p-5">
+          {(q.data?.action1 ?? []).map((n) => (
+            <Action1Form key={n.id} n={n} companies={companies.data ?? []} />
+          ))}
+          <Action1Form key={`new-${q.data?.action1?.length ?? 0}`} n={null} companies={companies.data ?? []} />
         </div>
       </Card>
       <Card data-testid="jira">
@@ -109,6 +118,115 @@ function NetboxForm({ n, companies }: { n: NetboxConnectionDto | null; companies
           {t("con.otestovatPripojeni")}
         </Button>
         <Button disabled={!f.url || !f.name.trim() || save.isPending} onClick={() => save.mutate()}>
+          {t("con.ulozit")}
+        </Button>
+        {n && (
+          <Button variant="ghost" className="ml-auto text-red-700" onClick={() => del.mutate()}>
+            <Trash2 size={14} />
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const regionOf = (url: string) => (Object.entries(ACTION1_REGIONS).find(([, r]) => r.url === url)?.[0] as Action1Region | undefined) ?? "custom";
+
+/** Action1 (v1.155, ADR-245): spravovaná zařízení → aktiva, CVE → zranitelnosti. Jen čtení (role Viewer). */
+function Action1Form({ n, companies }: { n: Action1ConnectionDto | null; companies: CompanyDto[] }) {
+  const t = useT();
+  const done = useSaved();
+  const [open, setOpen] = useState(!!n);
+  const [f, setF] = useState({
+    name: n?.name ?? "Action1",
+    url: n?.url ?? ACTION1_REGIONS.eu.url,
+    clientId: n?.clientId ?? "",
+    clientSecret: "",
+    companyId: n?.companyId ?? null,
+    vulnEnabled: n?.vulnEnabled ?? true,
+    autoSyncHours: (n?.autoSyncHours ?? 24) as 0 | 6 | 12 | 24,
+    enabled: n?.enabled ?? true,
+  });
+  const [map, setMap] = useState((n?.groupMap ?? []).map((m) => `${m.group}=${m.companyId}`).join("\n"));
+  const region = regionOf(f.url);
+  const data = () => ({ ...f, groupMap: f.companyId ? [] : map.split("\n").map((l) => l.split("=")).filter((x) => x[0]?.trim() && x[1]?.trim()).map(([g, c]) => ({ group: g!.trim(), companyId: c!.trim() })) });
+  const test = useMutation({ mutationFn: () => api.admin.testAction1({ ...data(), id: n?.id }) });
+  const save = useMutation({ mutationFn: () => api.admin.saveAction1(n?.id ?? null, data()), onSuccess: done });
+  const del = useMutation({ mutationFn: async () => n && (await askConfirm(t("cn.deleteConfirm", { name: n.name }), { danger: true })) && api.admin.deleteConnectionOf("action1", n.id), onSuccess: done });
+  const ready = !!f.url && !!f.clientId.trim() && (!!f.clientSecret || !!n?.hasSecret);
+  if (!open)
+    return (
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        {t("conn.add")} Action1
+      </Button>
+    );
+  return (
+    <div className="space-y-3 rounded-md border border-slate-200 p-4" data-testid={n ? `action1-${n.name}` : "action1-new"}>
+      {n && (
+        <div className="flex flex-wrap gap-2 text-xs">
+          <Badge tone={n.enabled ? "green" : "slate"}>{n.enabled ? t("con.zapnuto") : t("con.vypnuto")}</Badge>
+          <Badge>{t("nb.assets", { n: n.assets })}</Badge>
+        </div>
+      )}
+      <p className="text-xs text-slate-500">{t("a1.howto")}</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label={t("cn.name")}>
+          <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+        </Field>
+        <Field label={t("a1.region")}>
+          <Select value={region} onChange={(e) => setF({ ...f, url: e.target.value === "custom" ? f.url : ACTION1_REGIONS[e.target.value as Action1Region].url })}>
+            {Object.entries(ACTION1_REGIONS).map(([k, r]) => (
+              <option key={k} value={k}>
+                {t.lbl(r.label)}
+              </option>
+            ))}
+            <option value="custom">{t("a1.custom")}</option>
+          </Select>
+        </Field>
+        {region === "custom" && (
+          <Field label={t("a1.url")}>
+            <Input value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} placeholder="https://app.eu.action1.com/api/3.0" />
+          </Field>
+        )}
+        <Field label={t("a1.clientId")}>
+          <Input value={f.clientId} onChange={(e) => setF({ ...f, clientId: e.target.value })} autoComplete="off" />
+        </Field>
+        <Field label={t("a1.clientSecret")} hint={n?.hasSecret ? t("con.prazdnePonechatUlozene") : undefined}>
+          <Input type="password" value={f.clientSecret} onChange={(e) => setF({ ...f, clientSecret: e.target.value })} autoComplete="new-password" />
+        </Field>
+        <Field label={t("cn.scope")}>
+          <Select value={f.companyId ?? ""} onChange={(e) => setF({ ...f, companyId: e.target.value || null })}>
+            <option value="">{t("cn.scope.group")}</option>
+            {companies.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label={t("a1.auto")}>
+          <Select value={String(f.autoSyncHours)} onChange={(e) => setF({ ...f, autoSyncHours: Number(e.target.value) as 0 | 6 | 12 | 24 })}>
+            <option value="0">{t("a1.auto.off")}</option>
+            <option value="6">{t("a1.auto.h", { n: 6 })}</option>
+            <option value="12">{t("a1.auto.h", { n: 12 })}</option>
+            <option value="24">{t("a1.auto.h", { n: 24 })}</option>
+          </Select>
+        </Field>
+      </div>
+      {!f.companyId && (
+        <Field label={t("a1.orgMap")} hint={companies.map((c) => `${c.name}: ${c.id}`).join(" · ")}>
+          <textarea className="w-full rounded-md border border-slate-300 p-2 font-mono text-xs" rows={2} value={map} onChange={(e) => setMap(e.target.value)} placeholder="Zákazník A=<id společnosti>" />
+        </Field>
+      )}
+      <Checkbox checked={f.vulnEnabled} onChange={(v) => setF({ ...f, vulnEnabled: v })} label={t("a1.vulns")} />
+      <Checkbox checked={f.enabled} onChange={(v) => setF({ ...f, enabled: v })} label={t("a1.enabled")} />
+      <Result r={test.data} />
+      <ErrorBox error={test.error ?? save.error ?? del.error} />
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" disabled={!ready || test.isPending} onClick={() => test.mutate()}>
+          {t("con.otestovatPripojeni")}
+        </Button>
+        <Button disabled={!ready || !f.name.trim() || save.isPending} onClick={() => save.mutate()}>
           {t("con.ulozit")}
         </Button>
         {n && (

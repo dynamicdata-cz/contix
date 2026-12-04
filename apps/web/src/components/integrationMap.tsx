@@ -5,7 +5,7 @@ import { cn, fmtDate } from "@/lib/utils";
 import { mapProblems, MAP_STATUSES, type IntegrationMapDto, type MapEdgeDto, type MapGroupDto, type MapNodeDto, type MapNodeKind, type MapReason, type MapStatus } from "@contix/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { BellRing, Bot, Boxes, Crosshair, DatabaseBackup, FileType, Landmark, Maximize2, Minimize2, Network, Radar, Scale, Server, ShieldAlert, ShieldCheck, Ticket, Users, Waypoints, type LucideIcon } from "lucide-react";
+import { BellRing, Bot, Boxes, Crosshair, DatabaseBackup, FileType, Landmark, Maximize2, Minimize2, Network, Radar, Scale, Server, ShieldAlert, ShieldCheck, Ticket, Users, Waypoints, Wrench, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { WazuhAgentsSection } from "./wazuhAgents";
 
@@ -24,7 +24,7 @@ export const STATUS_CLS: Record<MapStatus, { box: string; dot: string; line: str
 const TONE: Record<MapStatus, "green" | "amber" | "red" | "slate"> = { ok: "green", warn: "amber", error: "red", off: "slate" };
 
 const SVC_ICON: Record<string, LucideIcon> = { ai: Bot, vuln_intel: ShieldAlert, legislation: Scale, notifications: BellRing, converter: FileType, backup: DatabaseBackup, alerts: ShieldAlert };
-const ICON: Record<MapNodeKind, LucideIcon> = { core: ShieldCheck, concentrator: Waypoints, agent: Server, collector: Boxes, host: Server, wazuh: ShieldCheck, netbox: Network, jira: Ticket, probe: Crosshair, scan: Radar, identity: Users, service: Landmark };
+const ICON: Record<MapNodeKind, LucideIcon> = { core: ShieldCheck, concentrator: Waypoints, agent: Server, collector: Boxes, host: Server, wazuh: ShieldCheck, netbox: Network, action1: Wrench, jira: Ticket, probe: Crosshair, scan: Radar, identity: Users, service: Landmark };
 const iconOf = (n: MapNodeDto) => (n.kind === "service" ? (SVC_ICON[n.id.slice(4)] ?? Landmark) : ICON[n.kind]);
 
 /* ---------- rozložení ---------- */

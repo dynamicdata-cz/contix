@@ -1,5 +1,6 @@
-import { AgentStatusInput, CollectorConnectionInput, CollectorInstallerInput, ConcentratorConnectionInput, ProbeConnectionInput, JiraConnectionInput, NetboxConnectionInput, WazuhConnectionInput, type ConnectorTestResult } from "@contix/shared";
+import { Action1ConnectionInput, AgentStatusInput, CollectorConnectionInput, CollectorInstallerInput, ConcentratorConnectionInput, ProbeConnectionInput, JiraConnectionInput, NetboxConnectionInput, WazuhConnectionInput, type ConnectorTestResult } from "@contix/shared";
 import { listNetbox, netboxDtos, saveNetbox, testNetbox } from "./netbox";
+import { action1Dtos, listAction1, saveAction1, testAction1 } from "./action1";
 import { jiraDtos, listJira, saveJira, testJira } from "./jira";
 import { zValidator } from "@hono/zod-validator";
 import { eq } from "drizzle-orm";
@@ -51,7 +52,7 @@ export function connectionAdminRoutes(deps: { db: Db; config: Config }) {
   });
 
   return new Hono<AppEnv>()
-    .get("/", requirePerm("admin:settings"), async (c) => c.json({ wazuh: await wazuhDtos(db, config), collectors: await collectorDtos(db), concentrators: await concentratorDtos(db), probes: await probeDtos(db), netbox: await netboxDtos(db, config), jira: await jiraDtos(db, config) }))
+    .get("/", requirePerm("admin:settings"), async (c) => c.json({ wazuh: await wazuhDtos(db, config), collectors: await collectorDtos(db), concentrators: await concentratorDtos(db), probes: await probeDtos(db), netbox: await netboxDtos(db, config), jira: await jiraDtos(db, config), action1: await action1Dtos(db, config) }))
 
     /* ---- NetBox a JIRA (v1.53, ADR-150) ---- */
     .post("/netbox", requirePerm("admin:settings"), zValidator("json", NetboxConnectionInput), async (c) => {
@@ -114,8 +115,40 @@ export function connectionAdminRoutes(deps: { db: Db; config: Config }) {
       }
       return c.json(result);
     })
-    /** Smazání připojení NetBox / JIRA (vazby aktiv a issue zaniknou, aktiva a úkoly zůstanou). */
-    .delete("/:kind{netbox|jira}/:id", requirePerm("admin:settings"), async (c) => {
+    /* ---- Action1 (v1.155, ADR-245) ---- */
+    .post("/action1", requirePerm("admin:settings"), zValidator("json", Action1ConnectionInput), async (c) => {
+      const i = c.req.valid("json");
+      if (!i.clientSecret) throw new HTTPException(400, { message: "Zadejte Client Secret API credentials Action1" });
+      await checkScope(i);
+      const id = await saveAction1(db, config, null, i);
+      await audit(db, { c, user: currentUser(c), action: "connection.created", entityType: "connection", entityId: id, details: { kind: "action1", name: i.name, url: i.url, clientId: i.clientId } });
+      return c.json({ id, action1: await action1Dtos(db, config) }, 201);
+    })
+    .put("/action1/:id", requirePerm("admin:settings"), zValidator("json", Action1ConnectionInput), async (c) => {
+      const id = c.req.param("id");
+      if (!(await listAction1(db, config)).some((x) => x.id === id)) throw new HTTPException(404, { message: "Připojení nenalezeno" });
+      const i = c.req.valid("json");
+      await checkScope(i);
+      await saveAction1(db, config, id, i);
+      await audit(db, { c, user: currentUser(c), action: "connection.updated", entityType: "connection", entityId: id, details: { kind: "action1", name: i.name, url: i.url, clientId: i.clientId, secretChanged: !!i.clientSecret } });
+      return c.json({ action1: await action1Dtos(db, config) });
+    })
+    .post("/action1/test", requirePerm("admin:settings"), zValidator("json", Action1ConnectionInput.extend({ id: z.string().uuid().optional() })), async (c) => {
+      const i = c.req.valid("json");
+      const clientSecret = i.clientSecret || (i.id ? (await listAction1(db, config)).find((x) => x.id === i.id)?.clientSecret : null);
+      if (!clientSecret) throw new HTTPException(400, { message: "Zadejte Client Secret API credentials Action1" });
+      let result: ConnectorTestResult;
+      try {
+        const r = await testAction1({ url: i.url.replace(/\/+$/, ""), clientId: i.clientId, clientSecret });
+        const orgs = r.organizations.map((o) => o.name).slice(0, 10).join(", ");
+        result = { ok: true, message: `Připojeno k Action1: ${r.organizations.length} ${r.organizations.length === 1 ? "organizace" : "organizací"}${orgs ? ` (${orgs})` : ""}, ${r.endpoints} spravovaných zařízení.`, details: r };
+      } catch (e) {
+        result = { ok: false, message: (e as Error).message };
+      }
+      return c.json(result);
+    })
+    /** Smazání připojení NetBox / JIRA / Action1 (vazby aktiv a issue zaniknou, aktiva a úkoly zůstanou). */
+    .delete("/:kind{netbox|jira|action1}/:id", requirePerm("admin:settings"), async (c) => {
       const [row] = await db.select().from(connections).where(and(eq(connections.id, c.req.param("id")), eq(connections.kind, c.req.param("kind"))));
       if (!row) throw new HTTPException(404, { message: "Připojení nenalezeno" });
       await db.delete(connections).where(eq(connections.id, row.id));

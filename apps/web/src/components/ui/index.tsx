@@ -108,7 +108,7 @@ export const Badge = ({ tone = "slate", children }: { tone?: Tone; children: Rea
 
 export const criticalityTone: Record<string, Tone> = { low: "slate", medium: "blue", high: "amber", critical: "red" };
 export const statusLabel: Record<string, string> = { queued: "ve frontě", running: "běží", succeeded: "hotovo", failed: "chyba" }; // překlad: t.lbl()
-export const connectorLabel: Record<string, string> = { wazuh: "Wazuh", network_scan: "Síťový sken", csv_import: "Import CSV", netbox: "NetBox" };
+export const connectorLabel: Record<string, string> = { wazuh: "Wazuh", network_scan: "Síťový sken", csv_import: "Import CSV", netbox: "NetBox", action1: "Action1" };
 export const statusTone: Record<string, Tone> = { queued: "slate", running: "blue", succeeded: "green", failed: "red" };
 
 /** Nadpis stránky mimo `PageHeader` (detaily s vlastním záhlavím): stejný styl a název pro drobečkovou navigaci. */

@@ -6,7 +6,7 @@ import { WazuhSettingsInput } from "./asset";
  * Teď Wazuh (inventář, zranitelnosti, SCA, alerty, hunting, reakce); každý typ může mít víc instancí.
  * ============================================================ */
 
-export const CONNECTION_KINDS = ["wazuh", "collector", "netbox", "jira", "probe", "concentrator"] as const;
+export const CONNECTION_KINDS = ["wazuh", "collector", "netbox", "jira", "probe", "concentrator", "action1"] as const;
 export type ConnectionKind = (typeof CONNECTION_KINDS)[number];
 
 export const ConnectionGroupMap = z
@@ -151,6 +151,52 @@ export interface NetboxConnectionDto {
   companyId: string | null;
   groupMap: { group: string; companyId: string }[];
   includeVms: boolean;
+  autoSyncHours: number;
+  assets: number;
+  lastSyncAt: string | null;
+  lastSyncStatus: string | null;
+}
+
+/* ---------- Action1 (v1.155, ADR-245): spravovaná zařízení → aktiva, zranitelnosti (CVE) → zranitelnosti aktiv ---------- */
+/** Regiony cloudu Action1 (adresy API podle modulu PSAction1 od Action1). */
+export const ACTION1_REGIONS = {
+  eu: { label: "Evropa", url: "https://app.eu.action1.com/api/3.0" },
+  na: { label: "Severní Amerika", url: "https://app.action1.com/api/3.0" },
+  na2: { label: "Severní Amerika 2", url: "https://app.na-2.action1.com/api/3.0" },
+  uk: { label: "Velká Británie", url: "https://app.uk.action1.com/api/3.0" },
+  au: { label: "Austrálie", url: "https://app.au.action1.com/api/3.0" },
+} as const;
+export type Action1Region = keyof typeof ACTION1_REGIONS;
+
+export const Action1ConnectionInput = z.object({
+  name: z.string().trim().min(1).max(120),
+  enabled: z.boolean().default(true),
+  /** Adresa API včetně /api/3.0 – podle regionu účtu Action1. */
+  url: z.string().trim().url("Zadejte adresu API Action1, např. https://app.eu.action1.com/api/3.0"),
+  /** Client ID API credentials (Configuration → Users & API Credentials). */
+  clientId: z.string().trim().min(1).max(300),
+  /** Client Secret; prázdné = ponechat uložený. */
+  clientSecret: z.string().max(500).optional(),
+  companyId: z.string().uuid().nullable().default(null),
+  /** Organizace Action1 (název nebo ID) → společnost. */
+  groupMap: ConnectionGroupMap,
+  /** Načítat i zranitelnosti (CVE) zařízení. */
+  vulnEnabled: z.boolean().default(true),
+  autoSyncHours: z.union([z.literal(0), z.literal(6), z.literal(12), z.literal(24)]).default(24),
+});
+export type Action1ConnectionInput = z.input<typeof Action1ConnectionInput>;
+
+export interface Action1ConnectionDto {
+  id: string;
+  kind: "action1";
+  name: string;
+  enabled: boolean;
+  url: string;
+  clientId: string;
+  hasSecret: boolean;
+  companyId: string | null;
+  groupMap: { group: string; companyId: string }[];
+  vulnEnabled: boolean;
   autoSyncHours: number;
   assets: number;
   lastSyncAt: string | null;

@@ -14,14 +14,22 @@ const LAST_SYNC_KEY = "vuln.lastSync";
  *  - dříve vyřešené, které se znovu objevily, znovu otevře,
  *  - CVE, které se v této synchronizaci na aktivu z Wazuhu už neobjevily, označí jako vyřešené.
  */
-export async function syncVulnerabilities(db: Db, records: AsyncIterable<VulnRecord>, log: (m: string) => void, connectionId?: string, meta?: VulnStreamMeta) {
+export async function syncVulnerabilities(
+  db: Db,
+  records: AsyncIterable<VulnRecord>,
+  log: (m: string) => void,
+  connectionId?: string,
+  meta?: VulnStreamMeta,
+  /** Zdroj (v1.155): Wazuh, nebo Action1 – párování přes `asset_sources` a uzavírání jen vlastních záznamů. */
+  sourceType: "wazuh" | "action1" = "wazuh",
+) {
   const syncStart = new Date();
   const map = new Map(
     (
       await db
         .select({ ref: assetSources.sourceRef, assetId: assetSources.assetId })
         .from(assetSources)
-        .where(and(eq(assetSources.sourceType, "wazuh"), connectionId ? eq(assetSources.connectionId, connectionId) : undefined))
+        .where(and(eq(assetSources.sourceType, sourceType), connectionId ? eq(assetSources.connectionId, connectionId) : undefined))
     ).map((r) => [r.ref, r.assetId]),
   );
 
@@ -68,7 +76,7 @@ export async function syncVulnerabilities(db: Db, records: AsyncIterable<VulnRec
         .set({ status: "resolved", resolvedAt: syncStart })
         .where(
           and(
-            eq(assetVulnerabilities.sourceType, "wazuh"),
+            eq(assetVulnerabilities.sourceType, sourceType),
             lt(assetVulnerabilities.lastSeenAt, syncStart),
             inArray(assetVulnerabilities.status, ["open", "accepted", "suppressed"]),
             inArray(assetVulnerabilities.assetId, assetIds.slice(i, i + 1000)),
@@ -103,7 +111,7 @@ export async function syncVulnerabilities(db: Db, records: AsyncIterable<VulnRec
       reference: r.reference,
       publishedAt: r.publishedAt,
       detectedAt: r.detectedAt,
-      sourceType: "wazuh",
+      sourceType,
       firstSeenAt: syncStart,
       lastSeenAt: syncStart,
     });
@@ -186,7 +194,7 @@ export async function recomputeHealth(db: Db, now = new Date()): Promise<Record<
       .from(assetVulnerabilities)
       .where(eq(assetVulnerabilities.status, "open"))
       .groupBy(assetVulnerabilities.assetId, assetVulnerabilities.severity),
-    db.selectDistinct({ assetId: assetSources.assetId }).from(assetSources).where(eq(assetSources.sourceType, "wazuh")),
+    db.selectDistinct({ assetId: assetSources.assetId }).from(assetSources).where(inArray(assetSources.sourceType, ["wazuh", "action1"])),
     db.select({ primaryId: assetLinks.primaryId, supportingId: assetLinks.supportingId }).from(assetLinks),
     lastVulnSync(db),
     // zranitelnosti priority P1 (KEV / EPSS, ADR-050)

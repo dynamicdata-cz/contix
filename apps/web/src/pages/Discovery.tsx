@@ -33,6 +33,7 @@ export function DiscoveryPage() {
   const [wazuhConn, setWazuhConn] = useState("");
   const wazuh = useMutation({ mutationFn: () => api.discovery.wazuh(wazuhConn || undefined), onSuccess: refresh });
   const netbox = useMutation({ mutationFn: () => api.discovery.netbox(), onSuccess: refresh });
+  const action1 = useMutation({ mutationFn: () => api.discovery.action1(), onSuccess: refresh });
   const [targets, setTargets] = useState("");
   const [profile, setProfile] = useState<"ping" | "standard" | "os_detect">("standard");
   const scan = useMutation({
@@ -136,6 +137,19 @@ export function DiscoveryPage() {
             <ErrorBox error={netbox.error} />
             <Button disabled={netbox.isPending} onClick={() => netbox.mutate()}>
               <RefreshCw size={15} /> {t("nb.sync")}
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      {enabled("action1") && (
+        <Card className="mb-6" data-testid="action1-sync">
+          <div className="flex flex-wrap items-center gap-3 px-5 py-4">
+            <span className="font-semibold text-slate-900">Action1</span>
+            <span className="flex-1 truncate text-sm text-slate-500">{detail("action1")}</span>
+            <ErrorBox error={action1.error} />
+            <Button disabled={action1.isPending} onClick={() => action1.mutate()}>
+              <RefreshCw size={15} /> {t("a1.sync")}
             </Button>
           </div>
         </Card>

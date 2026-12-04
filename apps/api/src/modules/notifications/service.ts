@@ -4,6 +4,7 @@ import { autoSbomSourceSync } from "../cra/sbomSource";
 import { closeResolvedSourceTasks } from "../findings/sourceTasks";
 import { processDefectDojo } from "../vulnerabilities/defectdojo";
 import { autoNetboxSync } from "../connections/netbox";
+import { autoAction1Sync } from "../connections/action1";
 import { syncJiraIssues } from "../connections/jira";
 import { processMonitors } from "../controls/monitors";
 import { processInfoService } from "../infoservice/routes";
@@ -620,6 +621,7 @@ export function startNotificationScheduler(db: Db, config: Config, intervalMs = 
       });
       // NetBox (aktiva) a stav issue v JIRA – v1.53, ADR-150
       await autoNetboxSync(db, config).catch((e) => console.error("NetBox:", (e as Error).message));
+      await autoAction1Sync(db, config).catch((e) => console.error("Action1:", (e as Error).message));
       await syncJiraIssues(db, config).catch((e) => console.error("JIRA:", (e as Error).message));
       // převody souborů dokumentace (PDF, text) – dávka s časovým limitem
       await processPendingFiles(db, Math.min(5 * 60_000, intervalMs / 3)).catch((e) => {

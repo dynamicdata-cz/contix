@@ -13,6 +13,7 @@ import { collectorDtos, hostSummaries } from "../collector/service";
 import { getScanConfig, nmapInfo } from "../connectors/config";
 import { jiraDtos } from "../connections/jira";
 import { netboxDtos } from "../connections/netbox";
+import { action1Dtos } from "../connections/action1";
 import { wazuhDtos } from "../connections/wazuh";
 import { tFor } from "../i18n/service";
 import { systemStatus } from "../ops/routes";
@@ -94,7 +95,7 @@ export async function loadIntegrationMap(db: Db, config: Config, o: { admin: boo
   const { admin, scope } = o;
   const inCo = (id: string | null | undefined) => admin || !scope || !id || scope.includes(id);
   const since = new Date(Date.now() - 86_400_000);
-  const [concentrators, agents, collectors, hosts, wazuh, netbox, jira, probes, scanCfg, idSrc, msgs, coverage] = await Promise.all([
+  const [concentrators, agents, collectors, hosts, wazuh, netbox, jira, probes, scanCfg, idSrc, msgs, coverage, action1] = await Promise.all([
     concentratorDtos(db),
     agentDtos(db),
     collectorDtos(db),
@@ -107,6 +108,7 @@ export async function loadIntegrationMap(db: Db, config: Config, o: { admin: boo
     db.select().from(identitySources),
     db.select({ id: agentEvents.agentId, n: count() }).from(agentEvents).where(gte(agentEvents.receivedAt, since)).groupBy(agentEvents.agentId),
     serverCoverage(db, admin ? null : scope),
+    action1Dtos(db, config),
   ]);
   const nmap = scanCfg.enabled ? await nmapInfo(scanCfg.nmapPath) : { found: null };
   // stav agentů Wazuhu (v1.93) – jen aktiva v rozsahu uživatele
@@ -123,6 +125,7 @@ export async function loadIntegrationMap(db: Db, config: Config, o: { admin: boo
     wazuh: wz,
     wazuhAgents: Object.fromEntries([...wzAgents].map(([id, r]) => [id, summarize(r.items)])),
     netbox: netbox.filter((k) => inCo(k.companyId)),
+    action1: action1.filter((k) => inCo(k.companyId)),
     jira: jira.filter((k) => inCo(k.companyId)),
     probes: probes.filter((k) => inCo(k.companyId)),
     scan: admin ? { enabled: scanCfg.enabled, nmapFound: !!nmap.found, allowedCidrs: scanCfg.allowedCidrs } : null,

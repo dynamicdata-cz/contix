@@ -1558,6 +1558,13 @@ The **connection map** (Connectors, Discovery → Connection map, the *Data coll
 **NetBox**: a connection with an API token (view permission only) loads devices and virtual machines as assets – name, manufacturer, model, serial number, site, IP address, platform and tags; a NetBox tenant can be assigned to a company. Synchronization runs on its interval or via the button in Discovery & import.
 **JIRA**: on a task (Actions and tasks) the **Create in JIRA** button creates an issue in the given project (title, description, due date). The scheduler reads the issue status once an hour; a status from the "done" list closes the task in CONTIX. Cloud signs in with an e-mail and API token, Data Center with a personal access token.
 
+## Action1
+**Action1** (patch management) – a connection with API credentials loads managed endpoints as assets (name, OS, MAC address, agent status, last seen, reboot pending) and their **vulnerabilities (CVEs)** into Vulnerabilities, including the affected software and version; CVEs that Action1 no longer reports are closed on the next synchronization. An Action1 organization (name or ID) can be assigned to a company.
+1. In the Action1 console open **Configuration → Users & API Credentials → + New API Credentials** and choose the **Viewer** role (read-only). The Client Secret is shown only once – copy it right away.
+2. In **Administration → Connectors → Action1** choose the account region (Europe: app.eu.action1.com), fill in the Client ID and Client Secret and **Test the connection**.
+3. Save and synchronize in **Discovery & import** (or automatically at the chosen interval).
+Action1 records every API call (reads included) in its audit log under these credentials.
+
 ## Network scan (nmap)
 Active discovery of devices without an agent (network devices, printers, IoT). Scanning is allowed only in the **allowed ranges (allow-list)**; it is started in **Discovery & import**.
 

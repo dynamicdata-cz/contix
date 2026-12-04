@@ -13,6 +13,7 @@ import { assertTargetsAllowed, createNmapConnector } from "./connectors/nmap";
 import { getScanConfig, nmapInfo, scanReady } from "../connectors/config";
 import { listWazuh, wazuhApiReady } from "../connections/wazuh";
 import { listNetbox, netboxRunning, startNetboxSync } from "../connections/netbox";
+import { action1Running, listAction1, startAction1Sync } from "../connections/action1";
 import { startRun } from "./runner";
 import { currentUser, requireModule, requirePerm } from "../../auth/middleware";
 import { audit, type AppEnv } from "../../auth/service";
@@ -56,6 +57,18 @@ export function discoveryRoutes(db: Db, config: Config) {
         ...(await listNetbox(db, config)).filter((n) => n.enabled && n.token).length
           ? [{ id: "netbox", label: "NetBox", enabled: true, detail: (await listNetbox(db, config)).filter((n) => n.enabled && n.token).map((n) => n.url).join(", "), connections: (await listNetbox(db, config)).filter((n) => n.enabled && n.token).map((n) => ({ id: n.id, name: n.name, url: n.url })) }]
           : [],
+        // Action1 (v1.155): spravovaná zařízení a jejich zranitelnosti
+        ...(await listAction1(db, config))
+          .filter((n) => n.enabled && n.clientSecret && (!n.companyId || scopeOf(c).ids.includes(n.companyId)))
+          .reduce<{ id: string; label: string; enabled: boolean; detail: string; connections: { id: string; name: string; url: string }[] }[]>(
+            (acc, n) => {
+              const one = acc[0] ?? { id: "action1", label: "Action1", enabled: true, detail: "", connections: [] };
+              one.connections.push({ id: n.id, name: n.name, url: n.url });
+              one.detail = one.connections.map((x) => x.name).join(", ");
+              return [one];
+            },
+            [],
+          ),
       ]);
     })
 
@@ -106,6 +119,24 @@ export function discoveryRoutes(db: Db, config: Config) {
         runIds.push(runId);
       }
       if (!runIds.length) throw new HTTPException(409, { message: "Synchronizace s NetBoxem už běží." });
+      return c.json({ runId: runIds[0], runIds }, 202);
+    })
+
+    /** Action1 (v1.155, ADR-245): synchronizace jednoho připojení, jinak všech v rozsahu. */
+    .post("/action1", requirePerm("discovery:run"), async (c) => {
+      const body = ((await c.req.json().catch(() => ({}))) ?? {}) as { connectionId?: unknown };
+      const wanted = typeof body.connectionId === "string" ? body.connectionId : null;
+      const ids = scopeOf(c).ids;
+      const list = (await listAction1(db, config)).filter((n) => n.enabled && n.clientSecret && (!n.companyId || ids.includes(n.companyId)) && (!wanted || n.id === wanted));
+      if (!list.length) throw new HTTPException(400, { message: "Action1 není nastaven (Administrace → Konektory)." });
+      const runIds: string[] = [];
+      for (const n of list) {
+        if (await action1Running(db, n.id)) continue;
+        const { runId } = await startAction1Sync(db, n, targetCompany(c), "manual");
+        await audit(db, { c, user: currentUser(c), action: "discovery.started", entityType: "discovery_run", entityId: runId, details: { connector: "action1", connection: n.name } });
+        runIds.push(runId);
+      }
+      if (!runIds.length) throw new HTTPException(409, { message: "Synchronizace s Action1 už běží." });
       return c.json({ runId: runIds[0], runIds }, 202);
     })
 

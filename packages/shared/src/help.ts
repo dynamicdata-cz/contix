@@ -1796,6 +1796,13 @@ Agent **0.3 a novější** posílá navíc **kontejnery** Dockeru / Podmanu s be
 **NetBox**: připojení s API tokenem (jen právo view) načítá zařízení a virtuální stroje jako aktiva – název, výrobce, model, sériové číslo, lokalita, IP adresa, platforma a štítky; tenant NetBoxu lze přiřadit ke společnosti. Synchronizace běží podle intervalu nebo tlačítkem v Discovery & import.
 **JIRA**: u úkolu (Akce a úkoly) tlačítko **Založit v JIRA** vytvoří issue v zadaném projektu (název, popis, termín). Plánovač jednou za hodinu čte stav issue; stav ze seznamu „hotovo“ úkol v CONTIXu uzavře. Cloud se přihlašuje e-mailem a API tokenem, Data Center osobním přístupovým tokenem.
 
+## Action1
+**Action1** (správa záplat) – připojení s API credentials načítá spravovaná zařízení jako aktiva (název, OS, MAC adresa, stav agenta, poslední spojení, čeká na restart) a jejich **zranitelnosti (CVE)** do Zranitelností včetně dotčeného softwaru a verze; CVE, které Action1 už nehlásí, se při další synchronizaci uzavřou. Organizaci Action1 (název nebo ID) lze přiřadit ke společnosti.
+1. V konzoli Action1 otevřete **Configuration → Users & API Credentials → + New API Credentials** a zvolte roli **Viewer** (jen čtení). Client Secret se zobrazí jen jednou – zkopírujte ho hned.
+2. V **Administrace → Konektory → Action1** vyberte region účtu (Evropa: app.eu.action1.com), vyplňte Client ID a Client Secret a **Otestujte připojení**.
+3. Uložte a synchronizujte v **Discovery & import** (nebo automaticky podle intervalu).
+Každé volání API (i čtení) Action1 zapisuje do svého audit logu pod tyto credentials.
+
 ## Síťový sken (nmap)
 Aktivní vyhledání zařízení bez agenta (síťové prvky, tiskárny, IoT). Sken je povolen jen v **povolených rozsazích (allow-list)**; spouští se v **Discovery & import**.
 

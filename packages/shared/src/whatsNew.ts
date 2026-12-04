@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.155.0",
+    items: [{ text: "Action1: spravovaná zařízení z Action1 se načtou jako aktiva a jejich zranitelnosti (CVE) do Zranitelností – Administrace → Konektory → Action1.", link: "/admin/connectors" }],
+  },
+  {
     version: "1.154.0",
     items: [{ text: "Nálezy z TscopiX na účtech Active Directory se ukládají k řadiči domény a propojí se s účtem v modulu Identity – v detailu účtu uvidíte i nálezy testů.", link: "/security-tests" }],
   },

@@ -2,6 +2,18 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.155.0
+
+Konektor **Action1** (správa záplat, cloud) – jen čtení přes REST API Action1 (OAuth 2.0, bez příplatku).
+
+- **Administrace → Konektory → Action1**: region účtu (Evropa, Severní Amerika, Severní Amerika 2, Velká Británie, Austrálie, případně jiná adresa API), Client ID a Client Secret (uloží se šifrovaně a nevrací se), rozsah na společnost nebo přiřazení **organizace Action1** (název nebo ID) ke společnosti, zranitelnosti zapnout/vypnout, automatická synchronizace (vypnuto, 6, 12, 24 h), **Otestovat připojení** (počet organizací a spravovaných zařízení). Návod k vytvoření credentials s rolí Viewer je přímo ve formuláři i v nápovědě.
+- **Zařízení → aktiva**: název, operační systém (typ aktiva podle OS: server, pracovní stanice, notebook s macOS), MAC adresa, stav agenta, poslední spojení, čeká na restart. Párování s existujícími aktivy jako u ostatních zdrojů (zdroj `action1`, klíč `organizace:zařízení`).
+- **Zranitelnosti (CVE) → Zranitelnosti aktiv**: závažnost a CVSS z Action1, dotčený software a verze; CVE, které Action1 na zařízení už nehlásí, se při další synchronizaci uzavřou. Semafor aktiv bere Action1 jako zdroj dat o zranitelnostech (stejně jako Wazuh).
+- **Discovery & import**: tlačítko **Synchronizovat Action1**; mapa propojení ukazuje připojení Action1.
+- Stránkování API (`next_page`, případně `from`/`limit`), obnova tokenu po vypršení, srozumitelné chyby (špatné credentials, region, chybějící role, limit dotazů).
+- Cesty a pole API podle oficiálního modulu PSAction1 od Action1 (ADR-245). Chybějící aktualizace (počty a seznam KB) zatím nenačítáme – tvar odpovědi těchto endpointů jsme neměli jak ověřit.
+- Migrace `0156_action1_connector` (nový zdroj aktiv a konektor).
+
 ## 1.154.0
 
 Nálezy TscopiX na účtech Active Directory (kontrola `adcheck` hlásí účty `sAMAccountName`, ne síťové cíle).
