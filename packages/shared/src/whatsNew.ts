@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.157.0",
+    items: [{ text: "Katalog vektorů TscopiX: definice vektorů (kroky, nástroje, parametry, invazivní kroky) spravujete v CONTIXu a sondy si je stahují – Bezpečnostní testy → TscopiX.", link: "/security-tests?tab=tscopix" }],
+  },
+  {
     version: "1.156.0",
     items: [{ text: "TscopiX za firewallem: sonda bez adresy control API si úlohy z CONTIXu vyzvedává sama a invazivní kroky schvalujete přímo u běhu (Bezpečnostní testy → TscopiX).", link: "/security-tests?tab=tscopix" }],
   },

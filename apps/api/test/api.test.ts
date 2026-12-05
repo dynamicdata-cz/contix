@@ -7403,8 +7403,9 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect((await sonda("POST", "/heartbeat", { sondaId: "S-1", version: "tscopix 0.9", status: "idle", vektory: ["VEC-AD-HYGIENA", "VEC-NOVY"] })).status).toBe(200);
     const c1 = ((await admin.json("/api/security-tests/tscopix/connections")).body as any[]).find((x) => x.id === conn.body.connection.id);
     expect(c1).toMatchObject({ mode: "pull", sonda: { id: "S-1", version: "tscopix 0.9", status: "idle", online: true } });
-    expect(c1.vektors.map((v: any) => v.id)).toEqual(["VEC-AD-HYGIENA", "VEC-NOVY"]);
-    expect(c1.vektors[0].name).toBe("Hygiena Active Directory");
+    // v1.157: katalog drží CONTIX – vektory hlášené sondou se jen evidují
+    expect(c1.vektors.map((v: any) => v.id)).toEqual(["VEC-AD-HYGIENA", "VEC-PERIMETR-EXT"]);
+    expect(c1.sonda.vektors).toEqual(["VEC-AD-HYGIENA", "VEC-NOVY"]);
 
     // nic ve frontě → 204
     expect((await sonda("GET", "/jobs/next?wait=0")).status).toBe(204);
@@ -7416,7 +7417,7 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(jobId).toMatch(/^JOB-[0-9A-F]{16}$/);
     const next = await sonda("GET", "/jobs/next?wait=0");
     expect(next.status).toBe(200);
-    expect(await next.json()).toEqual({ jobId, engagementId: "ENG-PULL", authorizationRef: "LOA-PULL", vektorId: "VEC-AD-HYGIENA", targets: ["dc01.pull.test"], windowTo: "2099-12-31T21:59:59Z" });
+    expect(await next.json()).toEqual({ jobId, engagementId: "ENG-PULL", authorizationRef: "LOA-PULL", vektorId: "VEC-AD-HYGIENA", vektorVersion: "1.0", catalogVersion: expect.stringMatching(/^c-[0-9a-f]{16}$/), targets: ["dc01.pull.test"], windowTo: "2099-12-31T21:59:59Z" });
     expect((await sonda("GET", "/jobs/next?wait=0")).status).toBe(204); // podruhé se nevydá
     const runOf = async () => ((await admin.json("/api/security-tests/runs", { headers: H })).body as any[]).find((r) => r.externalId === jobId);
     expect(await runOf()).toMatchObject({ status: "running", tscopix: { sondaId: "S-1" } });
@@ -7483,6 +7484,82 @@ describe.skipIf(!url)("API (integrace)", () => {
     await db.update(schema.secTestScopes).set({ approvedAt: null }).where(eq(schema.secTestScopes.id, scope.body.id));
     expect((await sonda("GET", "/jobs/next?wait=0")).status).toBe(204);
     expect(((await admin.json("/api/security-tests/runs", { headers: H })).body as any[]).find((r) => r.id === q5.id)).toMatchObject({ status: "failed", error: expect.stringContaining("není schválený") });
+    await admin.req(`/api/security-tests/tscopix/connections/${conn.body.connection.id}`, { method: "DELETE" });
+  });
+
+  test("TscopiX v1.157 (ADR-247): katalog vektorů v CONTIXu – úpravy, validace, verze, ETag pro sondu, výběr pro připojení, nástroje sondy", async () => {
+    const root = ((await admin.json("/api/companies")).body as any[]).find((x) => !x.parentId);
+    const H = { "x-contix-company": root.id };
+    // výchozí katalog podle vzorových configs TscopiX
+    const cat0 = (await admin.json("/api/security-tests/tscopix/vektors", { headers: H })).body as any[];
+    expect(cat0.map((v) => v.vektorId)).toEqual(expect.arrayContaining(["VEC-AD-HYGIENA", "VEC-PERIMETR-EXT"]));
+    expect(cat0.find((v) => v.vektorId === "VEC-PERIMETR-EXT")).toMatchObject({ version: "1.0", invasive: false, steps: [{ tool: "nmap", params: { ports: "1-1024" }, invasive: false }, { tool: "nuclei", params: { severity: "high,critical" }, invasive: false }] });
+    // validace: neznámý nástroj, cizí parametr, špatná hodnota, ID, prázdné kroky
+    const bad = async (json: any) => (await admin.json("/api/security-tests/tscopix/vektors", { method: "POST", headers: H, json })).status;
+    expect(await bad({ id: "VEC-X", name: "X", steps: [{ tool: "metasploit" }] })).toBe(400);
+    expect(await bad({ id: "VEC-X", name: "X", steps: [{ tool: "adcheck", params: { ports: "80" } }] })).toBe(400);
+    expect(await bad({ id: "VEC-X", name: "X", steps: [{ tool: "nmap", params: { ports: "80; rm -rf /" } }] })).toBe(400);
+    expect(await bad({ id: "VEC-X", name: "X", steps: [{ tool: "nuclei", params: { severity: "urgent" } }] })).toBe(400);
+    expect(await bad({ id: "VEC X!", name: "X", steps: [{ tool: "nmap" }] })).toBe(400);
+    expect(await bad({ id: "VEC-X", name: "X", steps: [] })).toBe(400);
+    expect(await bad({ id: "VEC-AD-HYGIENA", name: "dup", steps: [{ tool: "adcheck" }] })).toBe(409);
+    const web = await admin.json("/api/security-tests/tscopix/vektors", { method: "POST", headers: H, json: { id: "VEC-WEB-INTRUZIVNI", name: "Web – intruzivní šablony", description: "nuclei intruzivní", steps: [{ tool: "nuclei", params: { tags: "cve,exposure", severity: "", invasive: undefined }, invasive: true }] } });
+    expect(web.status).toBe(201);
+    expect(web.body).toMatchObject({ vektorId: "VEC-WEB-INTRUZIVNI", version: "1.0", invasive: true, steps: [{ tool: "nuclei", params: { tags: "cve,exposure" }, invasive: true }] });
+
+    // sonda: katalog s ETagem, 304 beze změny
+    const conn = await admin.json("/api/security-tests/tscopix/connections", { method: "POST", json: { name: "Sonda katalog", companyId: root.id } });
+    const token = conn.body.token as string;
+    const get = (etag?: string, tok = token) => app.request("/api/v1/sondy/vektory", { headers: { authorization: `Bearer ${tok}`, ...(etag ? { "if-none-match": etag } : {}) } });
+    expect((await get(undefined, "ctxt_nic")).status).toBe(401);
+    const r1 = await get();
+    expect(r1.status).toBe(200);
+    const b1 = (await r1.json()) as any;
+    expect(r1.headers.get("etag")).toBe(`"${b1.catalogVersion}"`);
+    expect(b1.vektory.find((v: any) => v.id === "VEC-WEB-INTRUZIVNI")).toEqual({ id: "VEC-WEB-INTRUZIVNI", name: "Web – intruzivní šablony", version: "1.0", description: "nuclei intruzivní", steps: [{ tool: "nuclei", params: { tags: "cve,exposure" }, invasive: true }] });
+    expect(b1.vektory.find((v: any) => v.id === "VEC-AD-HYGIENA")).toEqual({ id: "VEC-AD-HYGIENA", name: "AD hygiena", version: "1.0", description: expect.any(String), steps: [{ tool: "adcheck", params: {}, invasive: false }] });
+    expect((await get(r1.headers.get("etag")!)).status).toBe(304);
+    expect((await get(b1.catalogVersion)).status).toBe(304);
+    // heartbeat s verzí katalogu
+    const hb = async (body: any) => (await (await app.request("/api/v1/sondy/heartbeat", { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ sondaId: "S-KAT", status: "idle", ...body }) })).json()) as any;
+    expect(await hb({})).toEqual({ ok: true });
+    expect(await hb({ catalogVersion: b1.catalogVersion })).toEqual({ ok: true, catalogStale: false });
+
+    // změna kroků bez změny verze → verze 1.1, nový ETag, heartbeat hlásí zastaralý katalog
+    const ed = await admin.json(`/api/security-tests/tscopix/vektors/${web.body.id}`, { method: "PUT", headers: H, json: { id: "VEC-WEB-INTRUZIVNI", name: "Web – intruzivní šablony", version: "1.0", description: "nuclei intruzivní", steps: [{ tool: "nmap", params: { ports: "80,443" } }, { tool: "nuclei", params: { tags: "cve,exposure" }, invasive: true }] } });
+    expect(ed.body).toMatchObject({ version: "1.1", invasive: true });
+    expect((await admin.json(`/api/security-tests/tscopix/vektors/${web.body.id}`, { method: "PUT", headers: H, json: { id: "VEC-JINE", name: "x", steps: [{ tool: "nmap" }] } })).status).toBe(400);
+    expect((await get(r1.headers.get("etag")!)).status).toBe(200);
+    expect(await hb({ catalogVersion: b1.catalogVersion })).toEqual({ ok: true, catalogStale: true });
+    // přejmenování bez změny kroků verzi nemění
+    expect((await admin.json(`/api/security-tests/tscopix/vektors/${web.body.id}`, { method: "PUT", headers: H, json: { id: "VEC-WEB-INTRUZIVNI", name: "Web – intruzivní", version: "1.1", steps: ed.body.steps } })).body.version).toBe("1.1");
+
+    // výběr vektorů pro připojení a nástroje sondy
+    expect((await admin.json(`/api/security-tests/tscopix/connections/${conn.body.connection.id}`, { method: "PUT", json: { name: "Sonda katalog", companyId: root.id, vektorIds: ["VEC-NEEXISTUJE"] } })).status).toBe(400);
+    const upd = await admin.json(`/api/security-tests/tscopix/connections/${conn.body.connection.id}`, { method: "PUT", json: { name: "Sonda katalog", companyId: root.id, vektorIds: ["VEC-AD-HYGIENA", "VEC-WEB-INTRUZIVNI"] } });
+    expect(upd.body).toMatchObject({ vektorIds: ["VEC-AD-HYGIENA", "VEC-WEB-INTRUZIVNI"] });
+    expect(upd.body.vektors.map((v: any) => v.id)).toEqual(["VEC-AD-HYGIENA", "VEC-WEB-INTRUZIVNI"]);
+    await hb({ tools: ["adcheck", "nuclei"] }); // sonda neumí nmap → web vektor (nmap + nuclei) nedostane
+    const b3 = (await (await get()).json()) as any;
+    expect(b3.vektory.map((v: any) => v.id)).toEqual(["VEC-AD-HYGIENA"]);
+    // spustit nejde vektor mimo katalog sondy
+    const scope = await admin.json("/api/security-tests/scopes", { method: "POST", headers: H, json: { name: "Katalog lab", targets: ["dc.kat.test"], validFrom: "2026-01-01", validTo: "2099-12-31", authorization: "Pověření", engagementCode: "ENG-KAT", authorizationRef: "LOA-KAT" } });
+    await admin.json(`/api/security-tests/scopes/${scope.body.id}/approve`, { method: "POST", headers: H });
+    const run = (v: string) => admin.json("/api/security-tests/tscopix/runs", { method: "POST", headers: H, json: { connectionId: conn.body.connection.id, scopeId: scope.body.id, vektorId: v, targets: ["dc.kat.test"] } });
+    expect((await run("VEC-PERIMETR-EXT")).status).toBe(400);
+    expect((await run("VEC-WEB-INTRUZIVNI")).status).toBe(400);
+    const ok = await run("VEC-AD-HYGIENA");
+    expect(ok.status).toBe(201);
+    // vektor vypnutý mezi zařazením a vyzvednutím → úloha se nepředá
+    const ad = cat0.find((v) => v.vektorId === "VEC-AD-HYGIENA");
+    await admin.json(`/api/security-tests/tscopix/vektors/${ad.id}`, { method: "PUT", headers: H, json: { id: "VEC-AD-HYGIENA", name: ad.name, version: ad.version, description: ad.description, enabled: false, steps: ad.steps } });
+    expect((await app.request("/api/v1/sondy/jobs/next?wait=0", { headers: { authorization: `Bearer ${token}` } })).status).toBe(204);
+    expect(((await admin.json("/api/security-tests/runs", { headers: H })).body as any[]).find((r) => r.id === ok.body.id)).toMatchObject({ status: "failed", error: expect.stringContaining("už není v katalogu") });
+    await admin.json(`/api/security-tests/tscopix/vektors/${ad.id}`, { method: "PUT", headers: H, json: { id: "VEC-AD-HYGIENA", name: ad.name, version: ad.version, description: ad.description, enabled: true, steps: ad.steps } });
+    // smazání a audit
+    expect((await admin.req(`/api/security-tests/tscopix/vektors/${web.body.id}`, { method: "DELETE", headers: H })).status).toBe(200);
+    const log = (await admin.json("/api/admin/audit-log?limit=40")).body as any[];
+    expect(log.map((x) => x.action)).toEqual(expect.arrayContaining(["sectest.tscopix_vektor_created", "sectest.tscopix_vektor_updated", "sectest.tscopix_vektor_deleted"]));
     await admin.req(`/api/security-tests/tscopix/connections/${conn.body.connection.id}`, { method: "DELETE" });
   });
 

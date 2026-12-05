@@ -260,6 +260,8 @@ import type {
   SecTestScopeDto,
   TscopixConnectionDto,
   TscopixConnectionInput,
+  TscopixVektorDefDto,
+  TscopixVektorDefInput,
   TscopixRunInput,
   SecTestScopeInput,
   SecTestRunDto,
@@ -2104,6 +2106,10 @@ export const api = {
     /** TscopiX (v1.153, ADR-243): připojení, běhy vektorů, přijaté dávky evidence. */
     tscopix: {
       connections: () => request<TscopixConnectionDto[]>("/security-tests/tscopix/connections"),
+      vektors: (companyId: string) => request<TscopixVektorDefDto[]>(`/security-tests/tscopix/vektors?companyId=${companyId}`),
+      createVektor: (companyId: string, d: TscopixVektorDefInput) => post<TscopixVektorDefDto>(`/security-tests/tscopix/vektors?companyId=${companyId}`, d),
+      updateVektor: (id: string, d: TscopixVektorDefInput) => request<TscopixVektorDefDto>(`/security-tests/tscopix/vektors/${id}`, { method: "PUT", body: JSON.stringify(d) }),
+      deleteVektor: (id: string) => request<unknown>(`/security-tests/tscopix/vektors/${id}`, { method: "DELETE" }),
       create: (d: TscopixConnectionInput) => post<{ connection: TscopixConnectionDto; token: string }>("/security-tests/tscopix/connections", d),
       update: (id: string, d: TscopixConnectionInput) => request<TscopixConnectionDto>(`/security-tests/tscopix/connections/${id}`, { method: "PUT", body: JSON.stringify(d) }),
       rotate: (id: string) => post<{ token: string }>(`/security-tests/tscopix/connections/${id}/token`),

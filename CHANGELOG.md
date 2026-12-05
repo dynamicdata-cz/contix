@@ -2,6 +2,16 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.157.0
+
+Katalog vektorů TscopiX v CONTIXu – podle handoffu „katalog vektorů“ z repozitáře TscopiX. CONTIX je autoritativní zdroj definic vektorů, sonda si je stahuje odchozím HTTPS (lokální `configs/` v TscopiX zůstanou jako offline záloha).
+
+- **Bezpečnostní testy → TscopiX → Katalog vektorů** (katalog společnosti): ID (`[A-Za-z0-9._-]`, 1–100, po založení neměnné), název, verze, popis, zapnuto, kroky v pořadí. Krok: nástroj **nmap** (`ports`), **nuclei** (`tags`, `severity`) nebo **adcheck** (bez parametrů), hodnoty parametrů se kontrolují; příznak **invazivní** je závazný – na něm stojí ochrana v TscopiX (invazivní krok jen po schválení u běhu). Změna kroků bez ruční změny verze verzi zvýší (1.0 → 1.1). Úpravy smí správce (`admin:settings`), každá změna jde do auditu. Nová společnost dostane výchozí katalog podle vzorových `configs` TscopiX (Externí perimetr, AD hygiena).
+- `GET /api/v1/sondy/vektory` (servisní token sondy): `{ catalogVersion, vektory: [{ id, name, version, description?, steps: [{ tool, params, invasive }] }] }`, `ETag` = `"<catalogVersion>"`, `If-None-Match` → `304`. `catalogVersion` = otisk obsahu (`c-` + 16 hex). Sonda dostane jen zapnuté vektory, omezené výběrem u připojení a nástroji, které hlásí v heartbeatu.
+- Heartbeat: volitelně `catalogVersion` (odpověď `catalogStale`) a `tools` (nástroje sondy). Seznam `vektory` od sondy se jen eviduje – katalog už nepřepisuje (změna oproti 1.156).
+- **Připojení**: výběr vektorů pro sondu (všechny zapnuté, nebo jen vybrané) místo ručního seznamu; u sondy v režimu pull je vidět, zda má aktuální katalog, a její nástroje. Spustit vektor jde jen z katalogu připojení; vektor vypnutý nebo smazaný před vyzvednutím úlohy → úloha se sondě nepředá. Úloha nese `vektorVersion` a `catalogVersion`.
+- Migrace `0158_tscopix_catalog` (tabulka `tscopix_vektors`). ADR-247.
+
 ## 1.156.1
 
 Oprava CI (běh „CONTIX 1.155.0“, úloha `check`): test grafu vazeb aktiv si bral „první“ vazbu aktiv bez řazení. PostgreSQL mohl vrátit vazbu na sdílené aktivum holdingu (primární aktivum v dceřiné společnosti, podpůrné v holdingu) – primární aktivum pak v grafu společnosti podpůrného aktiva není a test spadl (`undefined is not an object … .layer`). Test teď vybírá deterministicky vazbu v rámci jedné společnosti (nejstarší, aktiva v provozu). Chování aplikace se nemění.

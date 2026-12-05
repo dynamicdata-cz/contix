@@ -952,6 +952,89 @@ export const TSCOPIX_DEFAULT_VEKTORS = [
   { id: "VEC-AD-HYGIENA", name: "Hygiena Active Directory" },
 ];
 
+/* ---------- katalog vektorů (v1.157, ADR-247): CONTIX je autoritativní zdroj definic, sonda si je stahuje ---------- */
+
+/** Nástroje, které TscopiX umí, a jejich parametry (podle handoffu TscopiX „katalog vektorů“). */
+export const TSCOPIX_TOOLS = {
+  nmap: { label: "nmap – sken portů", target: "host / CIDR", params: { ports: { label: "Porty", placeholder: "1-1024 nebo 80,443", re: /^[0-9]{1,5}(-[0-9]{1,5})?(,[0-9]{1,5}(-[0-9]{1,5})?)*$/ } } },
+  nuclei: {
+    label: "nuclei – šablony zranitelností",
+    target: "URL / host",
+    params: {
+      tags: { label: "Tagy šablon", placeholder: "cve,exposure", re: /^[a-z0-9_-]+(,[a-z0-9_-]+)*$/ },
+      severity: { label: "Závažnost", placeholder: "high,critical", re: /^(info|low|medium|high|critical)(,(info|low|medium|high|critical))*$/ },
+    },
+  },
+  adcheck: { label: "adcheck – Active Directory (LDAP, čtení)", target: "doména / řadič domény", params: {} },
+} as const;
+export type TscopixTool = keyof typeof TSCOPIX_TOOLS;
+export const TSCOPIX_TOOL_IDS = Object.keys(TSCOPIX_TOOLS) as TscopixTool[];
+export const TSCOPIX_VEKTOR_ID_RE = /^[A-Za-z0-9._-]{1,100}$/;
+
+export const TscopixStep = z
+  .object({
+    tool: z.enum(TSCOPIX_TOOL_IDS as [TscopixTool, ...TscopixTool[]]),
+    params: z.record(z.string(), z.string().trim().max(200)).default({}),
+    /** Autoritativní příznak: invazivní krok sonda bez schválení v CONTIXu neprovede. */
+    invasive: z.boolean().default(false),
+  })
+  .superRefine((s, ctx) => {
+    const spec = TSCOPIX_TOOLS[s.tool].params as Record<string, { label: string; re: RegExp }>;
+    for (const [k, v] of Object.entries(s.params)) {
+      if (!spec[k]) ctx.addIssue({ code: "custom", path: ["params", k], message: `Nástroj ${s.tool} nemá parametr „${k}“` });
+      else if (v && !spec[k]!.re.test(v)) ctx.addIssue({ code: "custom", path: ["params", k], message: `${spec[k]!.label}: neplatná hodnota „${v}“` });
+    }
+  })
+  .transform((s) => ({ ...s, params: Object.fromEntries(Object.entries(s.params).filter(([, v]) => v !== "")) }));
+export type TscopixStep = z.output<typeof TscopixStep>;
+
+export const TscopixVektorDefInput = z.object({
+  id: z.string().trim().regex(TSCOPIX_VEKTOR_ID_RE, "ID vektoru: jen písmena, číslice, . _ - (1–100 znaků)"),
+  name: z.string().trim().min(1).max(200),
+  /** Prázdné = CONTIX při změně kroků zvýší verzi sám (1.0 → 1.1). */
+  version: z.string().trim().max(30).regex(/^[0-9A-Za-z.+-]*$/, "Verze: např. 1.0").default(""),
+  description: z.string().trim().max(2000).default(""),
+  enabled: z.boolean().default(true),
+  steps: z.array(TscopixStep).min(1, "Vektor musí mít aspoň jeden krok").max(30),
+});
+export type TscopixVektorDefInput = z.input<typeof TscopixVektorDefInput>;
+
+export interface TscopixVektorDefDto {
+  id: string;
+  /** ID vektoru (VEC-…). */
+  vektorId: string;
+  companyId: string;
+  name: string;
+  version: string;
+  description: string;
+  enabled: boolean;
+  steps: TscopixStep[];
+  invasive: boolean;
+  updatedAt: string;
+  updatedBy: string | null;
+}
+
+/** Výchozí katalog nové společnosti – odpovídá vzorovým `configs/vektor-*.json` v TscopiX. */
+export const TSCOPIX_DEFAULT_CATALOG: { id: string; name: string; version: string; description: string; steps: { tool: TscopixTool; params: Record<string, string>; invasive: boolean }[] }[] = [
+  {
+    id: "VEC-PERIMETR-EXT",
+    name: "Externí perimetr",
+    version: "1.0",
+    description: "Recon a skenování zranitelností na externím perimetru.",
+    steps: [
+      { tool: "nmap", params: { ports: "1-1024" }, invasive: false },
+      { tool: "nuclei", params: { severity: "high,critical" }, invasive: false },
+    ],
+  },
+  {
+    id: "VEC-AD-HYGIENA",
+    name: "AD hygiena",
+    version: "1.0",
+    description: "Kontroly Active Directory: toxické kombinace, nepoužité účty, slabá nastavení (jen čtení).",
+    steps: [{ tool: "adcheck", params: {}, invasive: false }],
+  },
+];
+
 export const TscopixConnectionInput = z.object({
   name: z.string().trim().min(1).max(120),
   companyId: z.string().uuid(),
@@ -962,7 +1045,8 @@ export const TscopixConnectionInput = z.object({
   controlToken: z.string().trim().max(500).optional(),
   /** Neověřovat certifikát TscopiX – jen laboratoř bez interní CA. */
   insecure: z.boolean().default(false),
-  vektors: z.array(TscopixVektor).max(100).default(TSCOPIX_DEFAULT_VEKTORS),
+  /** Vektory z katalogu společnosti, které sonda smí spouštět; null = všechny zapnuté (v1.157). */
+  vektorIds: z.array(z.string().trim().regex(TSCOPIX_VEKTOR_ID_RE)).max(100).nullable().default(null),
 });
 export type TscopixConnectionInput = z.input<typeof TscopixConnectionInput>;
 
@@ -975,13 +1059,18 @@ export interface TscopixConnectionDto {
   insecure: boolean;
   hasControlToken: boolean;
   tokenPrefix: string;
+  /** Vektory, které připojení smí spouštět (zapnuté vektory katalogu, případně omezené výběrem). */
   vektors: { id: string; name: string }[];
+  /** Výběr vektorů pro připojení; null = všechny zapnuté (v1.157). */
+  vektorIds: string[] | null;
+  /** Verze katalogu pro tuto sondu (ETag) a verze, kterou sonda naposledy hlásila. */
+  catalogVersion: string;
   lastSubmissionAt: string | null;
   submissions: number;
   /** push = CONTIX volá control API TscopiX (adresa vyplněná), pull = sonda si úlohy vyzvedává sama (v1.156, ADR-246). */
   mode: "push" | "pull";
   /** Poslední heartbeat sondy (pull). */
-  sonda: { id: string; version: string | null; status: string; vektors: string[]; lastSeenAt: string; online: boolean } | null;
+  sonda: { id: string; version: string | null; status: string; vektors: string[]; tools: string[] | null; catalogVersion: string | null; lastSeenAt: string; online: boolean } | null;
 }
 
 export const TscopixRunInput = z.object({
@@ -1006,7 +1095,11 @@ export const TscopixHeartbeat = z.object({
   sondaId: z.string().trim().min(1).max(120),
   version: z.string().trim().max(100).optional(),
   status: z.enum(["idle", "running"]).default("idle"),
-  vektory: z.array(z.string().trim().min(1).max(60).regex(/^[A-Za-z0-9._-]+$/)).max(100).optional(),
+  vektory: z.array(z.string().trim().min(1).max(100).regex(/^[A-Za-z0-9._-]+$/)).max(100).optional(),
+  /** v1.157: verze katalogu, kterou sonda má (odpověď nese `catalogStale`). */
+  catalogVersion: z.string().trim().max(100).optional(),
+  /** v1.157: nástroje, které sonda umí – CONTIX jí pošle jen vektory s těmito nástroji. */
+  tools: z.array(z.string().trim().min(1).max(40)).max(50).optional(),
 });
 export type TscopixHeartbeat = z.infer<typeof TscopixHeartbeat>;
 

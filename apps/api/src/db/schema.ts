@@ -889,6 +889,26 @@ export const tscopixSubmissions = pgTable(
   (t) => [uniqueIndex("tscopix_submissions_key_uq").on(t.connectionId, t.idempotencyKey), index("tscopix_submissions_company_idx").on(t.companyId, t.createdAt)],
 );
 
+/** Katalog vektorů TscopiX společnosti (v1.157, ADR-247): definice, které si sondy stahují; `invasive` je autoritativní. */
+export const tscopixVektors = pgTable(
+  "tscopix_vektors",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+    vektorId: varchar("vektor_id", { length: 100 }).notNull(),
+    name: varchar("name", { length: 200 }).notNull(),
+    version: varchar("version", { length: 30 }).notNull().default("1.0"),
+    description: text("description").notNull().default(""),
+    enabled: boolean("enabled").notNull().default(true),
+    steps: jsonb("steps").$type<{ tool: string; params: Record<string, string>; invasive: boolean }[]>().notNull(),
+    updatedById: uuid("updated_by_id").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("tscopix_vektors_company_uq").on(t.companyId, t.vektorId)],
+);
+
 /** Nález testu – jeden řádek na (společnost, test, hostitel, port, pravidlo); opakovaný běh ho aktualizuje. */
 export const secTestFindings = pgTable(
   "sec_test_findings",

@@ -4,10 +4,10 @@ import { api } from "@/lib/api";
 import { useCan, useMe } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { fmtDate } from "@/lib/utils";
-import { TSCOPIX_DEFAULT_VEKTORS, type SecTestRunDto, type TscopixConnectionDto } from "@contix/shared";
+import { TSCOPIX_TOOL_IDS, TSCOPIX_TOOLS, type SecTestRunDto, type TscopixConnectionDto, type TscopixTool, type TscopixVektorDefDto } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Check, Copy, KeyRound, Pencil, Play, Plus, RefreshCw, Square, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Copy, KeyRound, Pencil, Play, Plus, RefreshCw, ShieldAlert, Square, Trash2, X } from "lucide-react";
 import { useState } from "react";
 
 /* ============================================================
@@ -16,6 +16,8 @@ import { useState } from "react";
  * Nálezy z TscopiX jsou mezi ostatními nálezy (záložka Nálezy, detail aktiva, zranitelnosti).
  * v1.156 (ADR-246): připojení bez adresy control API = pull – sonda si úlohy vyzvedává sama (heartbeat, fronta,
  * stav, schválení invazivního kroku, zrušení); stav sondy a schvalování kroků jsou tady.
+ * v1.157 (ADR-247): katalog vektorů společnosti (definice kroků, nástroje, parametry, invazivnost) – sonda si ho
+ * stahuje; u připojení výběr vektorů, které smí spouštět.
  * ============================================================ */
 
 const RUN_TONE = { queued: "slate", running: "blue", done: "green", failed: "red", cancelled: "slate" } as const;
@@ -91,7 +93,17 @@ export function TscopixTab({ runs }: { runs: SecTestRunDto[] }) {
                     {c.mode === "push" && ` · ${c.hasControlToken ? t("tsx.controlTokenSet") : t("tsx.controlTokenMissing")}`} · {t("tsx.submissions", { n: c.submissions })}
                     {c.lastSubmissionAt ? ` · ${t("tsx.last")} ${fmtDate(c.lastSubmissionAt)}` : ""}
                   </div>
-                  <div className="mt-1 text-xs text-slate-500">{t("tsx.vektors")} {c.vektors.map((v) => v.id).join(", ") || "—"}</div>
+                  <div className="mt-1 text-xs text-slate-500">
+                    {t("tsx.vektors")} {c.vektors.map((v) => v.id).join(", ") || "—"}
+                    {c.vektorIds && ` · ${t("tsx.cat.selected")}`}
+                    {c.mode === "pull" && c.sonda?.catalogVersion && (
+                      <span data-testid="tsx-cat-sync" className={c.sonda.catalogVersion === c.catalogVersion ? "text-green-700" : "text-amber-700"}>
+                        {" · "}
+                        {c.sonda.catalogVersion === c.catalogVersion ? t("tsx.cat.synced") : t("tsx.cat.stale")}
+                      </span>
+                    )}
+                    {c.mode === "pull" && c.sonda?.tools && ` · ${t("tsx.cat.tools", { tools: c.sonda.tools.join(", ") })}`}
+                  </div>
                 </div>
                 {can("admin:settings") && (
                   <div className="flex gap-1">
@@ -167,6 +179,8 @@ export function TscopixTab({ runs }: { runs: SecTestRunDto[] }) {
           </table>
         )}
       </Card>
+
+      <CatalogCard />
 
       <Card>
         <CardHeader title={t("tsx.received")} subtitle={t("tsx.receivedSub")} />
@@ -270,7 +284,8 @@ function ConnectionForm({ c, onClose, onToken }: { c: TscopixConnectionDto | nul
   const [controlToken, setControlToken] = useState("");
   const [insecure, setInsecure] = useState(c?.insecure ?? false);
   const [enabled, setEnabled] = useState(c?.enabled ?? true);
-  const [vektors, setVektors] = useState((c?.vektors ?? TSCOPIX_DEFAULT_VEKTORS).map((v) => `${v.id}${v.name ? ` | ${v.name}` : ""}`).join("\n"));
+  const [vektorIds, setVektorIds] = useState<string[] | null>(c?.vektorIds ?? null);
+  const catalog = useQuery({ queryKey: ["sectests", "tscopix-vektors", companyId], queryFn: () => api.secTests.tscopix.vektors(companyId), enabled: !!companyId });
   const save = useMutation({
     mutationFn: async () => {
       const body = {
@@ -280,14 +295,7 @@ function ConnectionForm({ c, onClose, onToken }: { c: TscopixConnectionDto | nul
         insecure,
         enabled,
         ...(controlToken.trim() ? { controlToken: controlToken.trim() } : {}),
-        vektors: vektors
-          .split("\n")
-          .map((l) => l.trim())
-          .filter(Boolean)
-          .map((l) => {
-            const [id, ...rest] = l.split("|");
-            return { id: id!.trim(), name: rest.join("|").trim() };
-          }),
+        vektorIds,
       };
       if (c) return { token: null, conn: await api.secTests.tscopix.update(c.id, body) };
       const r = await api.secTests.tscopix.create(body);
@@ -337,14 +345,225 @@ function ConnectionForm({ c, onClose, onToken }: { c: TscopixConnectionDto | nul
         <Field label={t("tsx.controlToken")} hint={c?.hasControlToken ? t("tsx.controlTokenKeep") : t("tsx.controlTokenHint")}>
           <Input type="password" autoComplete="off" value={controlToken} onChange={(e) => setControlToken(e.target.value)} />
         </Field>
-        <Field label={t("tsx.vektorsLabel")} hint={t("tsx.vektorsHint")}>
-          <Textarea rows={4} value={vektors} onChange={(e) => setVektors(e.target.value)} className="font-mono text-xs" />
+        <Field label={t("tsx.cat.forConn")} hint={t("tsx.cat.forConnHint")}>
+          <div className="space-y-1.5" data-testid="tsx-conn-vektors">
+            <Checkbox checked={vektorIds === null} onChange={(v) => setVektorIds(v ? null : (catalog.data ?? []).filter((x) => x.enabled).map((x) => x.vektorId))} label={t("tsx.cat.all")} />
+            {vektorIds !== null && (
+              <div className="grid gap-1 pl-6 sm:grid-cols-2">
+                {(catalog.data ?? []).map((v) => (
+                  <Checkbox
+                    key={v.id}
+                    checked={vektorIds.includes(v.vektorId)}
+                    onChange={(on) => setVektorIds(on ? [...vektorIds, v.vektorId] : vektorIds.filter((x) => x !== v.vektorId))}
+                    label={`${v.vektorId} – ${v.name}${v.enabled ? "" : ` (${t("tsx.cat.off")})`}`}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
         </Field>
         <div className="flex flex-wrap gap-4">
           <Checkbox checked={enabled} onChange={setEnabled} label={t("tsx.enabledLabel")} />
           <Checkbox checked={insecure} onChange={setInsecure} label={t("tsx.insecureLabel")} />
         </div>
         {!c && <p className="text-xs text-slate-500">{t("tsx.tokenWillShow")}</p>}
+        <ErrorBox error={save.error} />
+      </div>
+    </Modal>
+  );
+}
+
+/** Katalog vektorů společnosti (v1.157, ADR-247): co sondy smí spouštět a jak; `invasive` je autoritativní. */
+function CatalogCard() {
+  const t = useT();
+  const me = useMe();
+  const can = useCan();
+  const qc = useQueryClient();
+  const [companyId, setCompany] = useState(me.activeCompanyId ?? me.companies[0]?.id ?? "");
+  const q = useQuery({ queryKey: ["sectests", "tscopix-vektors", companyId], queryFn: () => api.secTests.tscopix.vektors(companyId), enabled: !!companyId });
+  const [edit, setEdit] = useState<TscopixVektorDefDto | "new" | null>(null);
+  const del = useMutation({
+    mutationFn: async (v: TscopixVektorDefDto) => (await askConfirm(t("tsx.cat.deleteConfirm", { id: v.vektorId }), { danger: true })) && api.secTests.tscopix.deleteVektor(v.id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["sectests"] }),
+  });
+  const editable = can("admin:settings");
+  return (
+    <Card data-testid="tsx-catalog">
+      <CardHeader
+        title={t("tsx.cat.title")}
+        subtitle={t("tsx.cat.sub")}
+        action={
+          <div className="flex gap-2">
+            {me.companies.length > 1 && (
+              <Select value={companyId} onChange={(e) => setCompany(e.target.value)} aria-label={t("tsx.company")}>
+                {me.companies.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+            {editable && (
+              <Button variant="secondary" className="shrink-0 whitespace-nowrap" onClick={() => setEdit("new")}>
+                <Plus size={15} /> {t("tsx.cat.add")}
+              </Button>
+            )}
+          </div>
+        }
+      />
+      <ErrorBox error={q.error ?? del.error} />
+      <ul className="divide-y divide-slate-100">
+        {(q.data ?? []).map((v) => (
+          <li key={v.id} className="flex flex-wrap items-start gap-3 px-5 py-3 text-sm" data-testid={`tsx-vektor-${v.vektorId}`}>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <code className="text-xs">{v.vektorId}</code>
+                <span className="font-medium">{v.name}</span>
+                <Badge tone="slate">v{v.version}</Badge>
+                {!v.enabled && <Badge tone="slate">{t("tsx.cat.off")}</Badge>}
+                {v.invasive && (
+                  <Badge tone="red">
+                    <ShieldAlert size={11} className="mr-1 inline" />
+                    {t("tsx.cat.invasive")}
+                  </Badge>
+                )}
+              </div>
+              {v.description && <p className="mt-0.5 text-xs text-slate-500">{v.description}</p>}
+              <ol className="mt-1 list-decimal pl-5 text-xs text-slate-600">
+                {v.steps.map((st, i) => (
+                  <li key={i}>
+                    <code>{st.tool}</code>
+                    {Object.entries(st.params).map(([k, val]) => ` ${k}=${val}`)}
+                    {st.invasive && <span className="text-red-700"> · {t("tsx.cat.invasiveStep")}</span>}
+                  </li>
+                ))}
+              </ol>
+              <p className="mt-0.5 text-xs text-slate-400">{t("tsx.cat.updated", { date: fmtDate(v.updatedAt), by: v.updatedBy ?? "CONTIX" })}</p>
+            </div>
+            {editable && (
+              <div className="flex gap-1">
+                <Button variant="ghost" className="px-2" onClick={() => setEdit(v)} aria-label={t("tsx.cat.edit")} title={t("tsx.cat.edit")}>
+                  <Pencil size={14} />
+                </Button>
+                <Button variant="ghost" className="px-2 text-red-700" onClick={() => del.mutate(v)} aria-label={t("tsx.cat.delete")} title={t("tsx.cat.delete")}>
+                  <Trash2 size={14} />
+                </Button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      {edit && <VektorForm v={edit === "new" ? null : edit} companyId={companyId} onClose={() => setEdit(null)} />}
+    </Card>
+  );
+}
+
+type StepDraft = { tool: TscopixTool; params: Record<string, string>; invasive: boolean };
+
+function VektorForm({ v, companyId, onClose }: { v: TscopixVektorDefDto | null; companyId: string; onClose: () => void }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const [id, setId] = useState(v?.vektorId ?? "VEC-");
+  const [name, setName] = useState(v?.name ?? "");
+  const [version, setVersion] = useState(v?.version ?? "1.0");
+  const [description, setDescription] = useState(v?.description ?? "");
+  const [enabled, setEnabled] = useState(v?.enabled ?? true);
+  const [steps, setSteps] = useState<StepDraft[]>(v?.steps.map((s) => ({ tool: s.tool as TscopixTool, params: { ...s.params }, invasive: s.invasive })) ?? [{ tool: "nmap", params: {}, invasive: false }]);
+  const set = (i: number, p: Partial<StepDraft>) => setSteps(steps.map((s, j) => (j === i ? { ...s, ...p } : s)));
+  const move = (i: number, d: -1 | 1) => {
+    const n = [...steps];
+    [n[i], n[i + d]] = [n[i + d]!, n[i]!];
+    setSteps(n);
+  };
+  const save = useMutation({
+    mutationFn: () => {
+      const body = { id: id.trim(), name, version: version.trim(), description, enabled, steps };
+      return v ? api.secTests.tscopix.updateVektor(v.id, body) : api.secTests.tscopix.createVektor(companyId, body);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["sectests"] });
+      onClose();
+    },
+  });
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={v ? t("tsx.cat.editTitle", { id: v.vektorId }) : t("tsx.cat.newTitle")}
+      wide
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            {t("st.cancel")}
+          </Button>
+          <Button disabled={save.isPending || !name.trim() || !id.trim() || !steps.length} onClick={() => save.mutate()}>
+            {t("st.save")}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3" data-testid="tsx-vektor-form">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label={t("tsx.cat.id")} hint={v ? t("tsx.cat.idLocked") : undefined}>
+            <Input value={id} disabled={!!v} onChange={(e) => setId(e.target.value)} className="font-mono" />
+          </Field>
+          <Field label={t("tsx.cat.name")}>
+            <Input value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          <Field label={t("tsx.cat.version")} hint={t("tsx.cat.versionHint")}>
+            <Input value={version} onChange={(e) => setVersion(e.target.value)} />
+          </Field>
+        </div>
+        <Field label={t("tsx.cat.description")}>
+          <Textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
+        </Field>
+        <div className="space-y-2">
+          <p className="text-sm font-medium">{t("tsx.cat.steps")}</p>
+          {steps.map((s, i) => {
+            const spec = TSCOPIX_TOOLS[s.tool].params as Record<string, { label: string; placeholder: string }>;
+            return (
+              <div key={i} className={`rounded-md border p-3 ${s.invasive ? "border-red-200 bg-red-50/40" : "border-slate-200"}`} data-testid={`tsx-step-${i}`}>
+                <div className="flex flex-wrap items-end gap-2">
+                  <span className="pb-2 text-xs text-slate-500">{i + 1}.</span>
+                  <Field label={t("tsx.cat.tool")} className="min-w-[16rem] flex-1">
+                    <Select value={s.tool} onChange={(e) => set(i, { tool: e.target.value as TscopixTool, params: {} })}>
+                      {TSCOPIX_TOOL_IDS.map((k) => (
+                        <option key={k} value={k}>
+                          {t.lbl(TSCOPIX_TOOLS[k].label)}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  {Object.entries(spec).map(([k, p]) => (
+                    <Field key={k} label={t.lbl(p.label)}>
+                      <Input value={s.params[k] ?? ""} placeholder={p.placeholder} onChange={(e) => set(i, { params: { ...s.params, [k]: e.target.value } })} className="font-mono text-xs" />
+                    </Field>
+                  ))}
+                  <div className="flex gap-1 pb-1">
+                    <Button variant="ghost" className="px-2" disabled={i === 0} onClick={() => move(i, -1)} aria-label={t("tsx.cat.up")}>
+                      <ArrowUp size={14} />
+                    </Button>
+                    <Button variant="ghost" className="px-2" disabled={i === steps.length - 1} onClick={() => move(i, 1)} aria-label={t("tsx.cat.down")}>
+                      <ArrowDown size={14} />
+                    </Button>
+                    <Button variant="ghost" className="px-2 text-red-700" disabled={steps.length === 1} onClick={() => setSteps(steps.filter((_, j) => j !== i))} aria-label={t("tsx.cat.removeStep")}>
+                      <Trash2 size={14} />
+                    </Button>
+                  </div>
+                </div>
+                <p className="mt-1 text-xs text-slate-500">{t("tsx.cat.target", { target: t.lbl(TSCOPIX_TOOLS[s.tool].target) })}</p>
+                <div className="mt-1">
+                  <Checkbox checked={s.invasive} onChange={(on) => set(i, { invasive: on })} label={t("tsx.cat.invasiveLabel")} />
+                </div>
+              </div>
+            );
+          })}
+          <Button variant="secondary" onClick={() => setSteps([...steps, { tool: "nmap", params: {}, invasive: false }])}>
+            <Plus size={14} /> {t("tsx.cat.addStep")}
+          </Button>
+        </div>
+        <Checkbox checked={enabled} onChange={setEnabled} label={t("tsx.cat.enabled")} />
+        <p className="text-xs text-slate-500">{t("tsx.cat.invasiveNote")}</p>
         <ErrorBox error={save.error} />
       </div>
     </Modal>

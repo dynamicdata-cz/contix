@@ -3155,6 +3155,21 @@ test("TscopiX: připojení, servisní token a přijatá evidence (v1.153)", asyn
   const decision = await page.request.get(`/api/v1/sondy/jobs/${job.externalId}/approvals/e2e-step?wait=0`, { headers: sonda });
   expect(decision.status()).toBe(200);
   expect(await decision.json()).toMatchObject({ approve: true });
+  // v1.157: katalog vektorů – nový vektor s invazivním krokem v UI, sonda ho stáhne s příznakem invasive
+  const catalog = page.getByTestId("tsx-catalog");
+  await expect(catalog.getByTestId("tsx-vektor-VEC-AD-HYGIENA")).toBeVisible();
+  await catalog.getByRole("button", { name: "Nový vektor" }).click();
+  const vf = page.getByTestId("tsx-vektor-form");
+  await vf.getByLabel("ID vektoru").fill("VEC-E2E-WEB");
+  await vf.getByLabel("Název", { exact: true }).fill("E2E web");
+  await vf.getByTestId("tsx-step-0").getByLabel("Nástroj").selectOption("nuclei");
+  await vf.getByTestId("tsx-step-0").getByLabel("Tagy šablon").fill("cve");
+  await vf.getByTestId("tsx-step-0").getByText("Invazivní krok").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Uložit" }).click();
+  await expect(catalog.getByTestId("tsx-vektor-VEC-E2E-WEB")).toContainText("obsahuje invazivní krok");
+  if (process.env.E2E_SHOTS) await catalog.screenshot({ path: `${process.env.E2E_SHOTS}/tscopix-catalog.png` });
+  const cat = await (await page.request.get("/api/v1/sondy/vektory", { headers: sonda })).json();
+  expect(cat.vektory.find((v: any) => v.id === "VEC-E2E-WEB")).toEqual({ id: "VEC-E2E-WEB", name: "E2E web", version: "1.0", steps: [{ tool: "nuclei", params: { tags: "cve" }, invasive: true }] });
   expect(asset.id).toBeTruthy();
   expect(errors, errors.join("\n")).toEqual([]);
 });

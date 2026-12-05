@@ -10,7 +10,6 @@
  * ============================================================ */
 import {
   SECTEST_SEVERITIES,
-  TSCOPIX_DEFAULT_VEKTORS,
   TSCOPIX_ONLINE_SEC,
   TSCOPIX_STATUS_TIMEOUT_MIN,
   TSCOPIX_TEST_ID,
@@ -45,6 +44,7 @@ import { recomputeHealth } from "../vulnerabilities/service";
 import { hostMatcher } from "../vulnerabilities/scans";
 import { mirrorSecTestCves } from "./cves";
 import { findingKey, runDtos, scopeStatus } from "./service";
+import { catalogForConn, catalogRows, tscopixCatalogRoutes } from "./tscopixCatalog";
 
 const KIND = "tscopix";
 export const TSCOPIX_TOKEN_PREFIX = "ctxt_";
@@ -59,16 +59,20 @@ export function newTscopixToken() {
   return { token, hash: sha256(token), prefix: token.slice(0, 12) };
 }
 
-type Sonda = { id: string; version: string | null; status: string; vektors: string[]; lastSeenAt: string };
-const cfg = (r: ConnRow) => r.config as { url?: string; insecure?: boolean; tokenHash?: string; tokenPrefix?: string; vektors?: { id: string; name: string }[]; sonda?: Sonda };
+type Sonda = { id: string; version: string | null; status: string; vektors: string[]; tools?: string[] | null; catalogVersion?: string | null; lastSeenAt: string };
+const cfg = (r: ConnRow) => r.config as { url?: string; insecure?: boolean; tokenHash?: string; tokenPrefix?: string; vektorIds?: string[] | null; sonda?: Sonda };
 
 export async function tscopixDtos(db: Db, companyIds: string[]): Promise<TscopixConnectionDto[]> {
   const rows = await db.select().from(connections).where(and(eq(connections.kind, KIND), inArray(connections.companyId, companyIds.length ? companyIds : ["00000000-0000-0000-0000-000000000000"]))).orderBy(connections.createdAt);
   const subs = rows.length
     ? await db.select({ id: tscopixSubmissions.connectionId, n: count(), last: max(tscopixSubmissions.createdAt) }).from(tscopixSubmissions).where(inArray(tscopixSubmissions.connectionId, rows.map((r) => r.id))).groupBy(tscopixSubmissions.connectionId)
     : [];
+  const catalogs = new Map<string, Awaited<ReturnType<typeof catalogRows>>>();
+  for (const co of new Set(rows.map((r) => r.companyId!))) catalogs.set(co, await catalogRows(db, co));
   return rows.map((r) => {
     const s = subs.find((x) => x.id === r.id);
+    const cat = catalogForConn(r, catalogs.get(r.companyId!) ?? []);
+    const sonda = cfg(r).sonda;
     return {
       id: r.id,
       name: r.name,
@@ -78,11 +82,13 @@ export async function tscopixDtos(db: Db, companyIds: string[]): Promise<Tscopix
       insecure: !!cfg(r).insecure,
       hasControlToken: !!r.secrets?.controlToken,
       tokenPrefix: cfg(r).tokenPrefix ?? "",
-      vektors: cfg(r).vektors ?? TSCOPIX_DEFAULT_VEKTORS,
+      vektors: cat.vektory.map((v) => ({ id: v.id, name: v.name })),
+      vektorIds: cfg(r).vektorIds ?? null,
+      catalogVersion: cat.catalogVersion,
       lastSubmissionAt: s?.last ? new Date(s.last).toISOString() : null,
       submissions: s?.n ?? 0,
       mode: cfg(r).url ? "push" : "pull",
-      sonda: cfg(r).sonda ? { ...cfg(r).sonda!, online: Date.now() - Date.parse(cfg(r).sonda!.lastSeenAt) < TSCOPIX_ONLINE_SEC * 1000 } : null,
+      sonda: sonda ? { ...sonda, tools: sonda.tools ?? null, catalogVersion: sonda.catalogVersion ?? null, online: Date.now() - Date.parse(sonda.lastSeenAt) < TSCOPIX_ONLINE_SEC * 1000 } : null,
     };
   });
 }
@@ -328,8 +334,11 @@ export function tscopixEvidenceRoutes(db: Db) {
                   return no ? `${t}: ${no}` : null;
                 }).find(Boolean);
       const now = new Date();
-      if (why) {
-        await db.update(secTestRuns).set({ status: "failed", error: `Úloha nepředána sondě: ${why}`, finishedAt: now, updatedAt: now }).where(and(eq(secTestRuns.id, r.id), eq(secTestRuns.status, "queued")));
+      const cat = catalogForConn(conn, await catalogRows(db, conn.companyId!));
+      const vek = vektorOf(r.testId);
+      const whyAll = why || (!cat.vektory.some((v) => v.id === vek) ? `vektor ${vek} už není v katalogu sondy (vypnutý, smazaný nebo nepovolený pro připojení)` : null);
+      if (whyAll) {
+        await db.update(secTestRuns).set({ status: "failed", error: `Úloha nepředána sondě: ${whyAll}`, finishedAt: now, updatedAt: now }).where(and(eq(secTestRuns.id, r.id), eq(secTestRuns.status, "queued")));
         continue;
       }
       const c0 = ctl(r);
@@ -340,7 +349,8 @@ export function tscopixEvidenceRoutes(db: Db) {
         .returning();
       if (!taken) continue; // převzala ji souběžná výzva
       await audit(db, { action: "sectest.tscopix_job_dispatched", entityType: "sec_test_run", entityId: r.id, details: { job: r.externalId, sonda: cfg(conn).sonda?.id ?? null, connection: conn.name } });
-      return { jobId: r.externalId!, engagementId: scope!.engagementCode!, authorizationRef: scope!.authorizationRef!, vektorId: vektorOf(r.testId), targets: r.targets, windowTo: windowTo(scope!.validTo) };
+      const v = cat.vektory.find((x) => x.id === vek)!;
+      return { jobId: r.externalId!, engagementId: scope!.engagementCode!, authorizationRef: scope!.authorizationRef!, vektorId: vek, vektorVersion: v.version, catalogVersion: cat.catalogVersion, targets: r.targets, windowTo: windowTo(scope!.validTo) };
     }
     return null;
   };
@@ -368,13 +378,34 @@ export function tscopixEvidenceRoutes(db: Db) {
       if (!p.success) return c.json({ code: "invalid-heartbeat", message: "Tělo neodpovídá heartbeatu (sondaId, status, vektory)" }, 400);
       const h = p.data;
       const prev = cfg(conn);
-      const known = new Map((prev.vektors ?? TSCOPIX_DEFAULT_VEKTORS).map((v) => [v.id, v.name]));
-      const sonda: Sonda = { id: h.sondaId, version: h.version ?? null, status: h.status, vektors: h.vektory ?? [], lastSeenAt: new Date().toISOString() };
-      // katalog vektorů od sondy nahradí ruční seznam (názvy, které CONTIX zná, zůstanou)
-      const vektors = h.vektory?.length ? h.vektory.map((id) => ({ id, name: known.get(id) ?? "" })) : prev.vektors;
-      await db.update(connections).set({ config: { ...prev, sonda, ...(vektors ? { vektors } : {}) }, updatedAt: new Date() }).where(eq(connections.id, conn.id));
+      // v1.157: katalog vektorů drží CONTIX; `vektory` od sondy se jen evidují (co má sonda lokálně), `tools` filtrují katalog
+      const sonda: Sonda = {
+        id: h.sondaId,
+        version: h.version ?? null,
+        status: h.status,
+        vektors: h.vektory ?? prev.sonda?.vektors ?? [],
+        tools: h.tools ?? prev.sonda?.tools ?? null,
+        catalogVersion: h.catalogVersion ?? null,
+        lastSeenAt: new Date().toISOString(),
+      };
+      const next = { ...conn, config: { ...prev, sonda } };
+      await db.update(connections).set({ config: next.config, updatedAt: new Date() }).where(eq(connections.id, conn.id));
       if (!prev.sonda || prev.sonda.id !== h.sondaId) await audit(db, { action: "sectest.tscopix_sonda_registered", entityType: "connection", entityId: conn.id, details: { sonda: h.sondaId, version: h.version, previous: prev.sonda?.id ?? null } });
-      return c.json({ ok: true });
+      if (h.catalogVersion === undefined) return c.json({ ok: true });
+      const cat = catalogForConn(next, await catalogRows(db, conn.companyId!));
+      return c.json({ ok: true, catalogStale: cat.catalogVersion !== h.catalogVersion });
+    })
+    /** Katalog vektorů pro sondu (v1.157, ADR-247): ETag = catalogVersion, 304 beze změny. */
+    .get("/sondy/vektory", async (c) => {
+      const conn = await sondaOf(db, c.req.header("authorization"));
+      if (!conn) return unauthorized(c);
+      const cat = catalogForConn(conn, await catalogRows(db, conn.companyId!));
+      const etag = `"${cat.catalogVersion}"`;
+      c.header("etag", etag);
+      c.header("cache-control", "no-cache");
+      const inm = (c.req.header("if-none-match") ?? "").split(",").map((x) => x.trim().replace(/^W\//, ""));
+      if (inm.includes(etag) || inm.includes(cat.catalogVersion) || inm.includes("*")) return c.body(null, 304);
+      return c.json(cat);
     })
     .get("/sondy/jobs/next", async (c) => {
       const conn = await sondaOf(db, c.req.header("authorization"));
@@ -502,9 +533,20 @@ export function tscopixRoutes(deps: { db: Db; config: Config; fetchImpl?: FetchL
     }
   };
 
+  /** Výběr vektorů pro připojení: jen ID z katalogu společnosti; null = všechny zapnuté. */
+  const checkVektorIds = async (companyId: string, ids: string[] | null | undefined) => {
+    if (!ids) return null;
+    const known = new Set((await catalogRows(db, companyId)).map((r) => r.vektorId));
+    const bad = ids.filter((x) => !known.has(x));
+    if (bad.length) throw new HTTPException(400, { message: `Vektor není v katalogu společnosti: ${bad.join(", ")}` });
+    return [...new Set(ids)];
+  };
+
   return (
     new Hono<AppEnv>()
       .use("*", requireModule(db, "sectests"))
+      /* ---- katalog vektorů (v1.157, ADR-247) ---- */
+      .route("/vektors", tscopixCatalogRoutes(db))
       /* ---- připojení (správce) ---- */
       .get("/connections", requirePerm("sectests:read"), async (c) => c.json(await tscopixDtos(db, ids(c))))
       .post("/connections", requirePerm("admin:settings"), zValidator("json", TscopixConnectionInput), async (c) => {
@@ -518,7 +560,7 @@ export function tscopixRoutes(deps: { db: Db; config: Config; fetchImpl?: FetchL
             name: i.name,
             enabled: i.enabled,
             companyId: i.companyId,
-            config: { url: i.url, insecure: i.insecure, vektors: i.vektors, tokenHash: t.hash, tokenPrefix: t.prefix },
+            config: { url: i.url, insecure: i.insecure, vektorIds: await checkVektorIds(i.companyId, i.vektorIds), tokenHash: t.hash, tokenPrefix: t.prefix },
             secrets: i.controlToken ? { controlToken: encrypt(i.controlToken, appSecret(config)) } : {},
           })
           .returning({ id: connections.id });
@@ -534,7 +576,7 @@ export function tscopixRoutes(deps: { db: Db; config: Config; fetchImpl?: FetchL
           .set({
             name: i.name,
             enabled: i.enabled,
-            config: { ...cfg(cur), url: i.url, insecure: i.insecure, vektors: i.vektors },
+            config: { ...cfg(cur), url: i.url, insecure: i.insecure, vektorIds: await checkVektorIds(cur.companyId!, i.vektorIds) },
             secrets: i.controlToken ? { ...cur.secrets, controlToken: encrypt(i.controlToken, appSecret(config)) } : cur.secrets,
             updatedAt: new Date(),
           })
@@ -577,13 +619,14 @@ export function tscopixRoutes(deps: { db: Db; config: Config; fetchImpl?: FetchL
           const why = scopeAllows({ targets: scope.targets, exclusions: scope.exclusions }, t);
           if (why) throw new HTTPException(400, { message: `${t}: ${why}` });
         }
-        if (!(cfg(conn).vektors ?? TSCOPIX_DEFAULT_VEKTORS).some((v) => v.id === i.vektorId)) throw new HTTPException(400, { message: `Vektor ${i.vektorId} není v katalogu připojení` });
+        const vek = catalogForConn(conn, await catalogRows(db, conn.companyId!)).vektory.find((v) => v.id === i.vektorId);
+        if (!vek) throw new HTTPException(400, { message: `Vektor ${i.vektorId} není v katalogu připojení` });
         // pull (v1.156, ADR-246): bez adresy control API úlohu vydá CONTIX a sonda si ji vyzvedne sama
         if (!cfg(conn).url) {
           const jobId = `JOB-${randomBytes(8).toString("hex").toUpperCase()}`;
           const [r] = await db
             .insert(secTestRuns)
-            .values({ companyId: scope.companyId, scopeId: scope.id, testId: `${TSCOPIX_TEST_ID}:${i.vektorId}`.slice(0, 40), targets: i.targets, source: KIND, externalId: jobId, probeId: conn.id, status: "queued", requestedById: currentUser(c).id, control: { mode: "pull", approvals: {}, cancelRequested: false } })
+            .values({ companyId: scope.companyId, scopeId: scope.id, testId: `${TSCOPIX_TEST_ID}:${i.vektorId}`.slice(0, 40), targets: i.targets, source: KIND, externalId: jobId, probeId: conn.id, status: "queued", requestedById: currentUser(c).id, control: { mode: "pull", approvals: {}, cancelRequested: false, vektorVersion: vek.version } })
             .returning({ id: secTestRuns.id });
           await audit(db, { c, user: currentUser(c), action: "sectest.tscopix_job_queued", entityType: "sec_test_run", entityId: r!.id, details: { vektor: i.vektorId, engagement: scope.engagementCode, targets: i.targets.slice(0, 20), job: jobId, connection: conn.name } });
           return c.json((await runDtos(db, eq(secTestRuns.id, r!.id), 1))[0], 201);
