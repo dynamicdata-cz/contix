@@ -637,6 +637,8 @@ export interface SecTestRunDto {
   summary: SecTestRunSummary | null;
   /** Ověření opravy nálezu (v1.63). */
   retestFindingId: string | null;
+  /** Řízení běhu TscopiX (v1.156): režim, sonda, krok čekající na schválení, žádost o zrušení. */
+  tscopix: TscopixRunControl | null;
 }
 
 export const SECTEST_FINDING_STATUSES = ["open", "fixed", "accepted", "false_positive"] as const;
@@ -976,6 +978,10 @@ export interface TscopixConnectionDto {
   vektors: { id: string; name: string }[];
   lastSubmissionAt: string | null;
   submissions: number;
+  /** push = CONTIX volá control API TscopiX (adresa vyplněná), pull = sonda si úlohy vyzvedává sama (v1.156, ADR-246). */
+  mode: "push" | "pull";
+  /** Poslední heartbeat sondy (pull). */
+  sonda: { id: string; version: string | null; status: string; vektors: string[]; lastSeenAt: string; online: boolean } | null;
 }
 
 export const TscopixRunInput = z.object({
@@ -987,6 +993,48 @@ export const TscopixRunInput = z.object({
 export type TscopixRunInput = z.input<typeof TscopixRunInput>;
 
 /** Stav běhu v TscopiX → stav běhu v CONTIXu. */
+/* ---------- pull protokol sondy (v1.156, ADR-246): sonda volá CONTIX jen odchozími spojeními ---------- */
+
+/** Sonda je online, když poslala heartbeat v posledních 3 minutách (heartbeat posílá každou minutu). */
+export const TSCOPIX_ONLINE_SEC = 180;
+/** Převzatý běh bez hlášení stavu déle než 15 minut CONTIX ukončí jako selhaný (výpadek sondy). */
+export const TSCOPIX_STATUS_TIMEOUT_MIN = 15;
+/** Nejdelší long-poll (`wait`) v sekundách. */
+export const TSCOPIX_WAIT_MAX = 30;
+
+export const TscopixHeartbeat = z.object({
+  sondaId: z.string().trim().min(1).max(120),
+  version: z.string().trim().max(100).optional(),
+  status: z.enum(["idle", "running"]).default("idle"),
+  vektory: z.array(z.string().trim().min(1).max(60).regex(/^[A-Za-z0-9._-]+$/)).max(100).optional(),
+});
+export type TscopixHeartbeat = z.infer<typeof TscopixHeartbeat>;
+
+export const TSCOPIX_JOB_STATES = ["running", "awaiting-approval", "done", "failed", "cancelled"] as const;
+export const TscopixJobStatus = z.object({
+  state: z.enum(TSCOPIX_JOB_STATES),
+  steps: z.number().int().min(0).optional(),
+  findings: z.number().int().min(0).optional(),
+  error: z.string().max(2000).optional(),
+  pendingStep: z.object({ id: z.string().trim().min(1).max(120), description: z.string().max(1000).default("") }).optional(),
+});
+export type TscopixJobStatus = z.infer<typeof TscopixJobStatus>;
+
+export const TscopixApprovalInput = z.object({ approve: z.boolean(), note: z.string().trim().max(500).optional() });
+export type TscopixApprovalInput = z.infer<typeof TscopixApprovalInput>;
+
+export interface TscopixRunControl {
+  mode: "push" | "pull";
+  sondaId: string | null;
+  dispatchedAt: string | null;
+  lastStatusAt: string | null;
+  /** Stav podle sondy (včetně awaiting-approval). */
+  state: string | null;
+  pendingStep: { id: string; description: string } | null;
+  approvals: Record<string, { approve: boolean; by: string; note: string | null; at: string }>;
+  cancelRequested: boolean;
+}
+
 export function tscopixState(s: string): SecTestRunStatus {
   return s === "done" ? "done" : s === "failed" ? "failed" : s === "cancelled" ? "cancelled" : s === "running" ? "running" : "queued";
 }

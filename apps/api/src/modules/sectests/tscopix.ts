@@ -11,8 +11,14 @@
 import {
   SECTEST_SEVERITIES,
   TSCOPIX_DEFAULT_VEKTORS,
+  TSCOPIX_ONLINE_SEC,
+  TSCOPIX_STATUS_TIMEOUT_MIN,
   TSCOPIX_TEST_ID,
+  TSCOPIX_WAIT_MAX,
+  TscopixApprovalInput,
   TscopixConnectionInput,
+  TscopixHeartbeat,
+  TscopixJobStatus,
   TscopixRunInput,
   TscopixSubmission,
   parseTarget,
@@ -24,7 +30,7 @@ import {
 } from "@contix/shared";
 import { zValidator } from "@hono/zod-validator";
 import { createHash, randomBytes } from "node:crypto";
-import { and, count, desc, eq, inArray, max, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, lt, max, sql } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { currentUser, requireModule, requirePerm } from "../../auth/middleware";
@@ -53,7 +59,8 @@ export function newTscopixToken() {
   return { token, hash: sha256(token), prefix: token.slice(0, 12) };
 }
 
-const cfg = (r: ConnRow) => r.config as { url?: string; insecure?: boolean; tokenHash?: string; tokenPrefix?: string; vektors?: { id: string; name: string }[] };
+type Sonda = { id: string; version: string | null; status: string; vektors: string[]; lastSeenAt: string };
+const cfg = (r: ConnRow) => r.config as { url?: string; insecure?: boolean; tokenHash?: string; tokenPrefix?: string; vektors?: { id: string; name: string }[]; sonda?: Sonda };
 
 export async function tscopixDtos(db: Db, companyIds: string[]): Promise<TscopixConnectionDto[]> {
   const rows = await db.select().from(connections).where(and(eq(connections.kind, KIND), inArray(connections.companyId, companyIds.length ? companyIds : ["00000000-0000-0000-0000-000000000000"]))).orderBy(connections.createdAt);
@@ -74,6 +81,8 @@ export async function tscopixDtos(db: Db, companyIds: string[]): Promise<Tscopix
       vektors: cfg(r).vektors ?? TSCOPIX_DEFAULT_VEKTORS,
       lastSubmissionAt: s?.last ? new Date(s.last).toISOString() : null,
       submissions: s?.n ?? 0,
+      mode: cfg(r).url ? "push" : "pull",
+      sonda: cfg(r).sonda ? { ...cfg(r).sonda!, online: Date.now() - Date.parse(cfg(r).sonda!.lastSeenAt) < TSCOPIX_ONLINE_SEC * 1000 } : null,
     };
   });
 }
@@ -243,26 +252,189 @@ async function adAccountMatcher(db: Db, companyId: string, needed: boolean): Pro
   };
 }
 
-/** Veřejná trasa /api/v1 (servisní token v hlavičce, bez session a CSRF). */
+type Ctl = { mode?: "pull" | "push"; sondaId?: string | null; dispatchedAt?: string | null; lastStatusAt?: string | null; state?: string | null; pendingStep?: { id: string; description: string } | null; approvals?: Record<string, { approve: boolean; by: string; note: string | null; at: string }>; cancelRequested?: boolean };
+const ctl = (r: typeof secTestRuns.$inferSelect) => (r.control ?? {}) as Ctl;
+const TERMINAL = new Set(["done", "failed", "cancelled"]);
+const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
+/** Konec platnosti rozsahu pro sondu: 21:59:59 UTC dne `validTo` – vždy před půlnocí v Praze (zimní i letní čas). */
+const windowTo = (validTo: string) => `${validTo}T21:59:59Z`;
+const vektorOf = (testId: string) => (testId.startsWith(`${TSCOPIX_TEST_ID}:`) ? testId.slice(TSCOPIX_TEST_ID.length + 1) : testId);
+
+/**
+ * Výpadek sondy (v1.156, ADR-246): převzatý běh v režimu pull, který neohlásil stav déle než `TSCOPIX_STATUS_TIMEOUT_MIN`,
+ * skončí jako selhaný. Volá plánovač a sonda při vyzvedávání úloh.
+ */
+export async function expireTscopixRuns(db: Db, now = new Date()) {
+  const limit = new Date(now.getTime() - TSCOPIX_STATUS_TIMEOUT_MIN * 60_000).toISOString();
+  const rows = await db
+    .update(secTestRuns)
+    .set({ status: "failed", error: `Sonda TscopiX nehlásí stav déle než ${TSCOPIX_STATUS_TIMEOUT_MIN} minut – běh ukončen (výpadek sondy nebo spojení).`, finishedAt: now, updatedAt: now })
+    .where(
+      and(
+        eq(secTestRuns.source, KIND),
+        eq(secTestRuns.status, "running"),
+        sql`${secTestRuns.control}->>'mode' = 'pull'`,
+        sql`${secTestRuns.control}->>'dispatchedAt' is not null`,
+        sql`coalesce(${secTestRuns.control}->>'lastStatusAt', ${secTestRuns.control}->>'dispatchedAt') < ${limit}`,
+      ),
+    )
+    .returning({ id: secTestRuns.id, externalId: secTestRuns.externalId });
+  for (const r of rows) await audit(db, { action: "sectest.tscopix_run_timeout", entityType: "sec_test_run", entityId: r.id, details: { job: r.externalId } });
+  return rows.length;
+}
+
+/** Servisní token z hlavičky → připojení (sonda). */
+async function sondaOf(db: Db, header: string | undefined) {
+  const m = (header ?? "").match(/^Bearer\s+(\S+)$/i);
+  const conn = m ? await tscopixByToken(db, m[1]!) : null;
+  return conn && conn.companyId ? conn : null;
+}
+const unauthorized = (c: Context) => {
+  c.header("www-authenticate", 'Bearer realm="contix"');
+  return c.json({ code: "unauthorized", message: "Neplatný nebo vypnutý servisní token" }, 401);
+};
+const waitOf = (c: Context) => Math.min(TSCOPIX_WAIT_MAX, Math.max(0, Math.floor(Number(c.req.query("wait") ?? 0) || 0)));
+
+/** Veřejné trasy /api/v1 (servisní token v hlavičce, bez session a CSRF): evidence a pull protokol sondy. */
 export function tscopixEvidenceRoutes(db: Db) {
-  return new Hono().post("/evidence:submit", async (c) => {
-    const m = (c.req.header("authorization") ?? "").match(/^Bearer\s+(\S+)$/i);
-    const conn = m ? await tscopixByToken(db, m[1]!) : null;
-    if (!conn || !conn.companyId) {
-      c.header("www-authenticate", 'Bearer realm="contix"');
-      return c.json({ code: "unauthorized", message: "Neplatný nebo vypnutý servisní token" }, 401);
+  const jobOf = async (conn: ConnRow, jobId: string) => {
+    const [r] = await db.select().from(secTestRuns).where(and(eq(secTestRuns.companyId, conn.companyId!), eq(secTestRuns.source, KIND), eq(secTestRuns.externalId, jobId), eq(secTestRuns.probeId, conn.id)));
+    return r && ctl(r).mode === "pull" ? r : null;
+  };
+  const noJob = (c: Context) => c.json({ code: "unknown-job", message: "Úloha neexistuje nebo nepatří této sondě" }, 404);
+
+  /** Převezme nejstarší čekající úlohu sondy; úlohu s neplatným rozsahem ukončí jako selhanou. */
+  const claim = async (conn: ConnRow) => {
+    for (let i = 0; i < 20; i++) {
+      const [r] = await db
+        .select()
+        .from(secTestRuns)
+        .where(and(eq(secTestRuns.probeId, conn.id), eq(secTestRuns.source, KIND), eq(secTestRuns.status, "queued"), sql`${secTestRuns.control}->>'mode' = 'pull'`))
+        .orderBy(asc(secTestRuns.createdAt))
+        .limit(1);
+      if (!r) return null;
+      const [scope] = await db.select().from(secTestScopes).where(eq(secTestScopes.id, r.scopeId));
+      const day = new Date().toISOString().slice(0, 10);
+      const why = !scope
+        ? "rozsah testů byl smazán"
+        : scopeStatus(scope) !== "approved"
+          ? "rozsah testů není schválený nebo vypršel"
+          : day < scope.validFrom
+            ? `rozsah platí od ${scope.validFrom}`
+            : !scope.engagementCode || !scope.authorizationRef
+              ? "rozsah nemá ID engagementu a doklad autorizace"
+              : r.targets.map((t) => {
+                  const no = scopeAllows({ targets: scope.targets, exclusions: scope.exclusions }, t);
+                  return no ? `${t}: ${no}` : null;
+                }).find(Boolean);
+      const now = new Date();
+      if (why) {
+        await db.update(secTestRuns).set({ status: "failed", error: `Úloha nepředána sondě: ${why}`, finishedAt: now, updatedAt: now }).where(and(eq(secTestRuns.id, r.id), eq(secTestRuns.status, "queued")));
+        continue;
+      }
+      const c0 = ctl(r);
+      const [taken] = await db
+        .update(secTestRuns)
+        .set({ status: "running", startedAt: now, updatedAt: now, control: { ...c0, sondaId: cfg(conn).sonda?.id ?? null, dispatchedAt: now.toISOString(), lastStatusAt: now.toISOString(), state: "dispatched" } })
+        .where(and(eq(secTestRuns.id, r.id), eq(secTestRuns.status, "queued")))
+        .returning();
+      if (!taken) continue; // převzala ji souběžná výzva
+      await audit(db, { action: "sectest.tscopix_job_dispatched", entityType: "sec_test_run", entityId: r.id, details: { job: r.externalId, sonda: cfg(conn).sonda?.id ?? null, connection: conn.name } });
+      return { jobId: r.externalId!, engagementId: scope!.engagementCode!, authorizationRef: scope!.authorizationRef!, vektorId: vektorOf(r.testId), targets: r.targets, windowTo: windowTo(scope!.validTo) };
     }
-    if (Number(c.req.header("content-length") ?? 0) > MAX_BYTES) return c.json({ code: "too-large", message: "Dávka je větší než 16 MB" }, 413);
-    const text = await c.req.text();
-    let raw: unknown;
-    try {
-      raw = JSON.parse(text);
-    } catch {
-      return c.json({ code: "invalid-json", message: "Neplatný JSON" }, 400);
-    }
-    const r = await processSubmission(db, conn, raw, c.req.header("idempotency-key")?.trim(), text);
-    return c.json(r.body, r.status);
-  });
+    return null;
+  };
+
+  return new Hono()
+    .post("/evidence:submit", async (c) => {
+      const conn = await sondaOf(db, c.req.header("authorization"));
+      if (!conn) return unauthorized(c);
+      if (Number(c.req.header("content-length") ?? 0) > MAX_BYTES) return c.json({ code: "too-large", message: "Dávka je větší než 16 MB" }, 413);
+      const text = await c.req.text();
+      let raw: unknown;
+      try {
+        raw = JSON.parse(text);
+      } catch {
+        return c.json({ code: "invalid-json", message: "Neplatný JSON" }, 400);
+      }
+      const r = await processSubmission(db, conn, raw, c.req.header("idempotency-key")?.trim(), text);
+      return c.json(r.body, r.status);
+    })
+    /* ---- pull protokol sondy (v1.156, ADR-246) ---- */
+    .post("/sondy/heartbeat", async (c) => {
+      const conn = await sondaOf(db, c.req.header("authorization"));
+      if (!conn) return unauthorized(c);
+      const p = TscopixHeartbeat.safeParse(await c.req.json().catch(() => null));
+      if (!p.success) return c.json({ code: "invalid-heartbeat", message: "Tělo neodpovídá heartbeatu (sondaId, status, vektory)" }, 400);
+      const h = p.data;
+      const prev = cfg(conn);
+      const known = new Map((prev.vektors ?? TSCOPIX_DEFAULT_VEKTORS).map((v) => [v.id, v.name]));
+      const sonda: Sonda = { id: h.sondaId, version: h.version ?? null, status: h.status, vektors: h.vektory ?? [], lastSeenAt: new Date().toISOString() };
+      // katalog vektorů od sondy nahradí ruční seznam (názvy, které CONTIX zná, zůstanou)
+      const vektors = h.vektory?.length ? h.vektory.map((id) => ({ id, name: known.get(id) ?? "" })) : prev.vektors;
+      await db.update(connections).set({ config: { ...prev, sonda, ...(vektors ? { vektors } : {}) }, updatedAt: new Date() }).where(eq(connections.id, conn.id));
+      if (!prev.sonda || prev.sonda.id !== h.sondaId) await audit(db, { action: "sectest.tscopix_sonda_registered", entityType: "connection", entityId: conn.id, details: { sonda: h.sondaId, version: h.version, previous: prev.sonda?.id ?? null } });
+      return c.json({ ok: true });
+    })
+    .get("/sondy/jobs/next", async (c) => {
+      const conn = await sondaOf(db, c.req.header("authorization"));
+      if (!conn) return unauthorized(c);
+      const deadline = Date.now() + waitOf(c) * 1000;
+      await expireTscopixRuns(db).catch(() => undefined);
+      for (;;) {
+        const job = await claim(conn);
+        if (job) return c.json(job);
+        if (Date.now() + 1000 > deadline) return c.body(null, 204);
+        await sleep(1000);
+      }
+    })
+    .post("/sondy/jobs/:jobId/status", async (c) => {
+      const conn = await sondaOf(db, c.req.header("authorization"));
+      if (!conn) return unauthorized(c);
+      const r = await jobOf(conn, c.req.param("jobId"));
+      if (!r) return noJob(c);
+      const p = TscopixJobStatus.safeParse(await c.req.json().catch(() => null));
+      if (!p.success) return c.json({ code: "invalid-status", message: "Tělo neodpovídá hlášení stavu (state, steps, findings, error, pendingStep)" }, 400);
+      const s = p.data;
+      const c0 = ctl(r);
+      const now = new Date();
+      const control: Ctl = { ...c0, lastStatusAt: now.toISOString(), state: s.state, pendingStep: s.state === "awaiting-approval" ? (s.pendingStep ?? c0.pendingStep ?? null) : null };
+      const stats = { ...(r.stats as Record<string, number>), ...(s.steps !== undefined ? { steps: s.steps } : {}), ...(s.findings !== undefined ? { reported: s.findings } : {}) };
+      // ukončený běh (evidence, zrušení, časový limit) stav sondy nevrací zpět; jen se poznamená poslední hlášení
+      const status = TERMINAL.has(r.status) ? r.status : s.state === "awaiting-approval" ? "running" : tscopixState(s.state);
+      const ending = !TERMINAL.has(r.status) && TERMINAL.has(status);
+      await db
+        .update(secTestRuns)
+        .set({ status, control, stats, ...(ending ? { finishedAt: now, error: s.state === "failed" ? (s.error ?? "Sonda ohlásila selhání").slice(0, 2000) : s.state === "cancelled" ? "Zrušeno" : null } : {}), updatedAt: now })
+        .where(eq(secTestRuns.id, r.id));
+      if (s.state === "awaiting-approval" && control.pendingStep && c0.pendingStep?.id !== control.pendingStep.id)
+        await audit(db, { action: "sectest.tscopix_step_awaiting", entityType: "sec_test_run", entityId: r.id, details: { job: r.externalId, step: control.pendingStep.id, description: control.pendingStep.description.slice(0, 300) } });
+      return c.json({ ok: true, cancelRequested: !!c0.cancelRequested });
+    })
+    .get("/sondy/jobs/:jobId/approvals/:stepId", async (c) => {
+      const conn = await sondaOf(db, c.req.header("authorization"));
+      if (!conn) return unauthorized(c);
+      const deadline = Date.now() + waitOf(c) * 1000;
+      const stepId = c.req.param("stepId");
+      for (;;) {
+        const r = await jobOf(conn, c.req.param("jobId"));
+        if (!r) return noJob(c);
+        const c0 = ctl(r);
+        const d = c0.approvals?.[stepId];
+        if (d) return c.json({ approve: d.approve, by: d.by, ...(d.note ? { note: d.note } : {}) });
+        // zrušený nebo ukončený běh: invazivní krok nesmí proběhnout
+        if (c0.cancelRequested || TERMINAL.has(r.status)) return c.json({ approve: false, by: "CONTIX", note: c0.cancelRequested ? "Běh byl zrušen" : "Běh už skončil" });
+        if (Date.now() + 1000 > deadline) return c.body(null, 204);
+        await sleep(1000);
+      }
+    })
+    .get("/sondy/jobs/:jobId/control", async (c) => {
+      const conn = await sondaOf(db, c.req.header("authorization"));
+      if (!conn) return unauthorized(c);
+      const r = await jobOf(conn, c.req.param("jobId"));
+      if (!r) return noJob(c);
+      return c.json({ cancelRequested: !!ctl(r).cancelRequested || r.status === "cancelled" });
+    });
 }
 
 /* ---------- ovládání běhů (CONTIX → TscopiX) ---------- */
@@ -310,6 +482,8 @@ export function tscopixRoutes(deps: { db: Db; config: Config; fetchImpl?: FetchL
     return { r, conn: await connRow(c, r.probeId, "sectests:run") };
   };
   const refresh = async (r: typeof secTestRuns.$inferSelect, conn: ConnRow) => {
+    // pull: stav hlásí sonda sama, CONTIX jen ukončí běh, který se dlouho neozval
+    if (ctl(r).mode === "pull") return void (await expireTscopixRuns(db));
     const j = await callTscopix(conn, config, fetchImpl, `/api/v1/runs/${encodeURIComponent(r.externalId!)}`);
     const status = tscopixState(String(j.state ?? ""));
     // stav z TscopiX nepřepíše běh, do kterého už přišla evidence (ta je směrodatná)
@@ -404,6 +578,16 @@ export function tscopixRoutes(deps: { db: Db; config: Config; fetchImpl?: FetchL
           if (why) throw new HTTPException(400, { message: `${t}: ${why}` });
         }
         if (!(cfg(conn).vektors ?? TSCOPIX_DEFAULT_VEKTORS).some((v) => v.id === i.vektorId)) throw new HTTPException(400, { message: `Vektor ${i.vektorId} není v katalogu připojení` });
+        // pull (v1.156, ADR-246): bez adresy control API úlohu vydá CONTIX a sonda si ji vyzvedne sama
+        if (!cfg(conn).url) {
+          const jobId = `JOB-${randomBytes(8).toString("hex").toUpperCase()}`;
+          const [r] = await db
+            .insert(secTestRuns)
+            .values({ companyId: scope.companyId, scopeId: scope.id, testId: `${TSCOPIX_TEST_ID}:${i.vektorId}`.slice(0, 40), targets: i.targets, source: KIND, externalId: jobId, probeId: conn.id, status: "queued", requestedById: currentUser(c).id, control: { mode: "pull", approvals: {}, cancelRequested: false } })
+            .returning({ id: secTestRuns.id });
+          await audit(db, { c, user: currentUser(c), action: "sectest.tscopix_job_queued", entityType: "sec_test_run", entityId: r!.id, details: { vektor: i.vektorId, engagement: scope.engagementCode, targets: i.targets.slice(0, 20), job: jobId, connection: conn.name } });
+          return c.json((await runDtos(db, eq(secTestRuns.id, r!.id), 1))[0], 201);
+        }
         const j = await callTscopix(conn, config, fetchImpl, "/api/v1/runs", { engagementId: scope.engagementCode, authorizationRef: scope.authorizationRef, vektorId: i.vektorId, targets: i.targets });
         const extId = String(j.runId ?? "");
         if (!extId) throw new HTTPException(502, { message: "TscopiX nevrátil ID běhu" });
@@ -423,9 +607,32 @@ export function tscopixRoutes(deps: { db: Db; config: Config; fetchImpl?: FetchL
       .post("/runs/:id/cancel", requirePerm("sectests:run"), async (c) => {
         const { r, conn } = await runRow(c, c.req.param("id"));
         if (r.status !== "queued" && r.status !== "running") throw new HTTPException(400, { message: "Běh už skončil" });
+        if (ctl(r).mode === "pull") {
+          const now = new Date();
+          // nevyzvednutá úloha se zruší hned, převzatou zastaví sonda (vidí cancelRequested a ohlásí cancelled)
+          if (r.status === "queued") await db.update(secTestRuns).set({ status: "cancelled", error: "Zrušeno před převzetím sondou", finishedAt: now, control: { ...ctl(r), cancelRequested: true }, updatedAt: now }).where(eq(secTestRuns.id, r.id));
+          else await db.update(secTestRuns).set({ control: { ...ctl(r), cancelRequested: true }, updatedAt: now }).where(eq(secTestRuns.id, r.id));
+          await audit(db, { c, user: currentUser(c), action: "sectest.tscopix_run_cancelled", entityType: "sec_test_run", entityId: r.id, details: { job: r.externalId, mode: "pull", dispatched: r.status !== "queued" } });
+          return c.json((await runDtos(db, eq(secTestRuns.id, r.id), 1))[0]);
+        }
         await callTscopix(conn, config, fetchImpl, `/api/v1/runs/${encodeURIComponent(r.externalId!)}/cancel`, {});
         await audit(db, { c, user: currentUser(c), action: "sectest.tscopix_run_cancelled", entityType: "sec_test_run", entityId: r.id, details: { externalId: r.externalId } });
         await refresh(r, conn).catch(() => undefined);
+        return c.json((await runDtos(db, eq(secTestRuns.id, r.id), 1))[0]);
+      })
+      /** Schválení invazivního kroku (pull, v1.156): rozhoduje kdo smí schvalovat rozsah testů; sonda si rozhodnutí vyzvedne. */
+      .post("/runs/:id/approvals/:stepId", requirePerm("sectests:approve"), zValidator("json", TscopixApprovalInput), async (c) => {
+        const [r] = await db.select().from(secTestRuns).where(and(eq(secTestRuns.id, c.req.param("id")), eq(secTestRuns.source, KIND)));
+        if (!r || !hasPermIn(c, "sectests:approve", r.companyId)) throw new HTTPException(404, { message: "Běh nenalezen" });
+        const c0 = ctl(r);
+        const stepId = c.req.param("stepId");
+        if (c0.mode !== "pull" || r.status !== "running" || c0.pendingStep?.id !== stepId) throw new HTTPException(409, { message: "Tento krok na schválení nečeká" });
+        if (c0.approvals?.[stepId]) throw new HTTPException(409, { message: "O kroku už je rozhodnuto" });
+        const i = c.req.valid("json");
+        const user = currentUser(c);
+        const decision = { approve: i.approve, by: user.displayName, note: i.note || null, at: new Date().toISOString() };
+        await db.update(secTestRuns).set({ control: { ...c0, approvals: { ...(c0.approvals ?? {}), [stepId]: decision } }, updatedAt: new Date() }).where(eq(secTestRuns.id, r.id));
+        await audit(db, { c, user, action: i.approve ? "sectest.tscopix_step_approved" : "sectest.tscopix_step_rejected", entityType: "sec_test_run", entityId: r.id, details: { job: r.externalId, step: stepId, description: c0.pendingStep.description.slice(0, 300), note: i.note } });
         return c.json((await runDtos(db, eq(secTestRuns.id, r.id), 1))[0]);
       })
   );

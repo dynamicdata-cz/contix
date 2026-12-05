@@ -84,6 +84,12 @@ const INLINE_GUARDED = new Set([
   "modules/sectests/routes.ts POST /result",
   // evidence z TscopiX: servisní token připojení ověřený v handleru (v1.153, ADR-243)
   "modules/sectests/tscopix.ts POST /evidence:submit",
+  // pull protokol sondy TscopiX: servisní token ověřený v handleru (v1.156, ADR-246)
+  "modules/sectests/tscopix.ts POST /sondy/heartbeat",
+  "modules/sectests/tscopix.ts GET /sondy/jobs/next",
+  "modules/sectests/tscopix.ts POST /sondy/jobs/:jobId/status",
+  "modules/sectests/tscopix.ts GET /sondy/jobs/:jobId/approvals/:stepId",
+  "modules/sectests/tscopix.ts GET /sondy/jobs/:jobId/control",
   "modules/controls/monitors.ts POST /result",
   "modules/consultant/routes.ts POST /report",
   // webhook z Harboru (v1.113): token webhooku (hash v nastavení) ověřený v handleru

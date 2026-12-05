@@ -2,6 +2,21 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.156.0
+
+Pull protokol pro sondu TscopiX za NAT/firewallem – podle handoffu „pull protokol pro sondu“ z repozitáře TscopiX. Všechna spojení iniciuje sonda (odchozí HTTPS), CONTIX vystaví frontu úloh, příjem stavu a výdej rozhodnutí.
+
+- **Režim pull** = připojení TscopiX bez adresy control API (s adresou zůstává push jako v 1.153). Sonda se ověřuje servisním tokenem připojení `ctxt_…` (Bearer).
+- `POST /api/v1/sondy/heartbeat` (`sondaId`, `version`, `status`, `vektory`) – u připojení *sonda online/offline* (online = heartbeat do 3 minut), verze a poslední heartbeat; seznam vektorů od sondy nahradí ruční katalog.
+- `GET /api/v1/sondy/jobs/next?wait=0–30` (long-poll) – vydá nejstarší čekající úlohu sondy: `jobId` (`JOB-…`, vydává CONTIX), `engagementId`, `authorizationRef`, `vektorId`, `targets`, `windowTo` (21:59:59 UTC posledního dne platnosti rozsahu = před půlnocí v Praze). Rozsah se ověří znovu při vydání (schválený, platný, cíle v rozsahu); jinak úloha skončí jako selhaná a sondě se nepředá. `204` = nic.
+- `POST /api/v1/sondy/jobs/{jobId}/status` (`running`, `awaiting-approval` s `pendingStep`, `done`, `failed`, `cancelled`, `steps`, `findings`, `error`) – odpověď nese `cancelRequested`. Ukončený běh (evidence, zrušení, časový limit) pozdní hlášení nevrátí zpět.
+- `GET /api/v1/sondy/jobs/{jobId}/approvals/{stepId}?wait=0–30` – rozhodnutí o invazivním kroku (`approve`, `by`, `note`), `204` = nerozhodnuto; u zrušeného nebo ukončeného běhu vždy `approve: false`.
+- `GET /api/v1/sondy/jobs/{jobId}/control` – `cancelRequested`.
+- Evidence beze změny (`POST /api/v1/evidence:submit`); `run.id` = `jobId` připojí nálezy k téže úloze (jeden běh).
+- **Bezpečnostní testy → TscopiX**: Spustit vektor i pro připojení v režimu pull; u běhu *Čeká na sondu*, *Čeká na schválení* s tlačítky **Schválit** / **Zamítnout** (oprávnění schvalovat rozsah testů, záznam v auditu), *Požádáno o zrušení*. Zastavit u nevyzvednuté úlohy zruší hned, u převzaté nastaví `cancelRequested`.
+- **Výpadek sondy**: převzatý běh, který 15 minut nehlásí stav, plánovač ukončí jako selhaný (i při vyzvedávání úloh).
+- Migrace `0157_tscopix_pull` (řízení běhu `sec_test_runs.control`).
+
 ## 1.155.0
 
 Konektor **Action1** (správa záplat, cloud) – jen čtení přes REST API Action1 (OAuth 2.0, bez příplatku).

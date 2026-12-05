@@ -7385,6 +7385,107 @@ describe.skipIf(!url)("API (integrace)", () => {
     await admin.req(`/api/security-tests/tscopix/connections/${conn.body.connection.id}`, { method: "DELETE" });
   });
 
+  test("TscopiX v1.156 (ADR-246): pull protokol sondy – heartbeat, úloha, stav, schválení kroku, zrušení, evidence k úloze, výpadek", async () => {
+    const root = ((await admin.json("/api/companies")).body as any[]).find((x) => !x.parentId);
+    const H = { "x-contix-company": root.id };
+    const dc = await admin.json("/api/assets", { method: "POST", headers: H, json: { name: "pull-dc01", assetType: "server", hostname: "dc01.pull.test" } });
+    const scope = await admin.json("/api/security-tests/scopes", { method: "POST", headers: H, json: { name: "Pull lab", targets: ["dc01.pull.test"], validFrom: "2026-01-01", validTo: "2099-12-31", authorization: "Pověření LOA-PULL", engagementCode: "ENG-PULL", authorizationRef: "LOA-PULL" } });
+    await admin.json(`/api/security-tests/scopes/${scope.body.id}/approve`, { method: "POST", headers: H });
+    // připojení bez adresy control API = pull
+    const conn = await admin.json("/api/security-tests/tscopix/connections", { method: "POST", json: { name: "Sonda pull", companyId: root.id } });
+    expect(conn.body.connection).toMatchObject({ mode: "pull", sonda: null });
+    const token = conn.body.token as string;
+    const sonda = (method: string, path: string, body?: unknown, tok = token) =>
+      app.request(`/api/v1/sondy${path}`, { method, headers: { authorization: `Bearer ${tok}`, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+
+    expect((await sonda("POST", "/heartbeat", { sondaId: "S-1", status: "idle" }, "ctxt_spatny")).status).toBe(401);
+    expect((await sonda("POST", "/heartbeat", { status: "idle" })).status).toBe(400);
+    expect((await sonda("POST", "/heartbeat", { sondaId: "S-1", version: "tscopix 0.9", status: "idle", vektory: ["VEC-AD-HYGIENA", "VEC-NOVY"] })).status).toBe(200);
+    const c1 = ((await admin.json("/api/security-tests/tscopix/connections")).body as any[]).find((x) => x.id === conn.body.connection.id);
+    expect(c1).toMatchObject({ mode: "pull", sonda: { id: "S-1", version: "tscopix 0.9", status: "idle", online: true } });
+    expect(c1.vektors.map((v: any) => v.id)).toEqual(["VEC-AD-HYGIENA", "VEC-NOVY"]);
+    expect(c1.vektors[0].name).toBe("Hygiena Active Directory");
+
+    // nic ve frontě → 204
+    expect((await sonda("GET", "/jobs/next?wait=0")).status).toBe(204);
+    // úloha z CONTIXu: zařadí se, sonda ji převezme
+    const queued = await admin.json("/api/security-tests/tscopix/runs", { method: "POST", headers: H, json: { connectionId: conn.body.connection.id, scopeId: scope.body.id, vektorId: "VEC-AD-HYGIENA", targets: ["dc01.pull.test"] } });
+    expect(queued.status).toBe(201);
+    expect(queued.body).toMatchObject({ status: "queued", source: "tscopix", tscopix: { mode: "pull", dispatchedAt: null, cancelRequested: false } });
+    const jobId = queued.body.externalId as string;
+    expect(jobId).toMatch(/^JOB-[0-9A-F]{16}$/);
+    const next = await sonda("GET", "/jobs/next?wait=0");
+    expect(next.status).toBe(200);
+    expect(await next.json()).toEqual({ jobId, engagementId: "ENG-PULL", authorizationRef: "LOA-PULL", vektorId: "VEC-AD-HYGIENA", targets: ["dc01.pull.test"], windowTo: "2099-12-31T21:59:59Z" });
+    expect((await sonda("GET", "/jobs/next?wait=0")).status).toBe(204); // podruhé se nevydá
+    const runOf = async () => ((await admin.json("/api/security-tests/runs", { headers: H })).body as any[]).find((r) => r.externalId === jobId);
+    expect(await runOf()).toMatchObject({ status: "running", tscopix: { sondaId: "S-1" } });
+
+    // stav a invazivní krok čekající na schválení
+    expect((await sonda("POST", `/jobs/JOB-NEZNAMY/status`, { state: "running" })).status).toBe(404);
+    expect((await sonda("POST", `/jobs/${jobId}/status`, { state: "hotovo" })).status).toBe(400);
+    const st = await sonda("POST", `/jobs/${jobId}/status`, { state: "awaiting-approval", steps: 2, findings: 1, pendingStep: { id: "step-3", description: "Kerberoasting proti dc01" } });
+    expect(await st.json()).toEqual({ ok: true, cancelRequested: false });
+    expect(await runOf()).toMatchObject({ status: "running", tscopix: { state: "awaiting-approval", pendingStep: { id: "step-3", description: "Kerberoasting proti dc01" } } });
+    expect((await sonda("GET", `/jobs/${jobId}/approvals/step-3?wait=0`)).status).toBe(204);
+    // schvaluje uživatel s právem schvalovat rozsah; jiný krok nejde
+    expect((await admin.json(`/api/security-tests/tscopix/runs/${queued.body.id}/approvals/step-9`, { method: "POST", headers: H, json: { approve: true } })).status).toBe(409);
+    const ap = await admin.json(`/api/security-tests/tscopix/runs/${queued.body.id}/approvals/step-3`, { method: "POST", headers: H, json: { approve: true, note: "v okně údržby" } });
+    expect(ap.status).toBe(200);
+    expect((await admin.json(`/api/security-tests/tscopix/runs/${queued.body.id}/approvals/step-3`, { method: "POST", headers: H, json: { approve: false } })).status).toBe(409);
+    const dec = await sonda("GET", `/jobs/${jobId}/approvals/step-3?wait=0`);
+    expect(dec.status).toBe(200);
+    expect(await dec.json()).toMatchObject({ approve: true, note: "v okně údržby" });
+    expect((await sonda("GET", `/jobs/${jobId}/control`)).status).toBe(200);
+    expect(await (await sonda("GET", `/jobs/${jobId}/control`)).json()).toEqual({ cancelRequested: false });
+    // hotovo + evidence s run.id = jobId → jeden běh, nálezy u řadiče domény
+    await sonda("POST", `/jobs/${jobId}/status`, { state: "done", steps: 4, findings: 1 });
+    const at = new Date().toISOString();
+    const ev = await app.request("/api/v1/evidence:submit", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}`, "idempotency-key": `tscopix-${jobId}` },
+      body: JSON.stringify({ schemaVersion: "1.1", engagement: { id: "ENG-PULL", authorizationRef: "LOA-PULL" }, run: { id: jobId, startedAt: at, finishedAt: at }, findings: [{ id: "F1", tool: "adcheck", target: "dc01.pull.test", title: "účet nevyžaduje heslo", severity: "high", ref: "AD-PASSWD_NOTREQD", subject: { kind: "ad-account", id: "pull-jdoe" }, observedAt: at }], summary: { total: 1, bySeverity: { high: 1 } } }),
+    });
+    expect(ev.status).toBe(202);
+    const runs = ((await admin.json("/api/security-tests/runs", { headers: H })).body as any[]).filter((r) => r.externalId === jobId);
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({ status: "done", stats: { findings: 1, high: 1 } });
+    // pozdní hlášení „running“ ukončený běh nevrátí
+    await sonda("POST", `/jobs/${jobId}/status`, { state: "running" });
+    expect((await runOf()).status).toBe("done");
+    expect(((await admin.json(`/api/security-tests/asset/${dc.body.id}`, { headers: H })).body as any[]).length).toBe(1);
+
+    // zrušení: nevyzvednutá úloha hned, převzatá přes cancelRequested
+    const q2 = (await admin.json("/api/security-tests/tscopix/runs", { method: "POST", headers: H, json: { connectionId: conn.body.connection.id, scopeId: scope.body.id, vektorId: "VEC-AD-HYGIENA", targets: ["dc01.pull.test"] } })).body;
+    expect((await admin.json(`/api/security-tests/tscopix/runs/${q2.id}/cancel`, { method: "POST", headers: H })).body).toMatchObject({ status: "cancelled" });
+    expect((await sonda("GET", "/jobs/next?wait=0")).status).toBe(204);
+    const q3 = (await admin.json("/api/security-tests/tscopix/runs", { method: "POST", headers: H, json: { connectionId: conn.body.connection.id, scopeId: scope.body.id, vektorId: "VEC-AD-HYGIENA", targets: ["dc01.pull.test"] } })).body;
+    expect(((await (await sonda("GET", "/jobs/next?wait=0")).json()) as any).jobId).toBe(q3.externalId);
+    await sonda("POST", `/jobs/${q3.externalId}/status`, { state: "awaiting-approval", pendingStep: { id: "s1", description: "invazivní krok" } });
+    expect((await admin.json(`/api/security-tests/tscopix/runs/${q3.id}/cancel`, { method: "POST", headers: H })).body).toMatchObject({ status: "running", tscopix: { cancelRequested: true } });
+    expect(await (await sonda("GET", `/jobs/${q3.externalId}/control`)).json()).toEqual({ cancelRequested: true });
+    expect(await (await sonda("GET", `/jobs/${q3.externalId}/approvals/s1?wait=0`)).json()).toMatchObject({ approve: false, by: "CONTIX" });
+    expect(await (await sonda("POST", `/jobs/${q3.externalId}/status`, { state: "cancelled" })).json()).toEqual({ ok: true, cancelRequested: true });
+    expect(((await admin.json("/api/security-tests/runs", { headers: H })).body as any[]).find((r) => r.id === q3.id)).toMatchObject({ status: "cancelled" });
+
+    // výpadek sondy: převzatý běh bez hlášení stavu > 15 min → selhal
+    const q4 = (await admin.json("/api/security-tests/tscopix/runs", { method: "POST", headers: H, json: { connectionId: conn.body.connection.id, scopeId: scope.body.id, vektorId: "VEC-AD-HYGIENA", targets: ["dc01.pull.test"] } })).body;
+    await sonda("GET", "/jobs/next?wait=0");
+    const { expireTscopixRuns } = await import("../src/modules/sectests/tscopix");
+    expect(await expireTscopixRuns(db as any, new Date(Date.now() + 5 * 60_000))).toBe(0);
+    expect(await expireTscopixRuns(db as any, new Date(Date.now() + 16 * 60_000))).toBe(1);
+    const failed = ((await admin.json("/api/security-tests/runs", { headers: H })).body as any[]).find((r) => r.id === q4.id);
+    expect(failed.status).toBe("failed");
+    expect(failed.error).toContain("nehlásí stav");
+
+    // neplatný rozsah v okamžiku vydání: úloha se sondě nepředá
+    const q5 = (await admin.json("/api/security-tests/tscopix/runs", { method: "POST", headers: H, json: { connectionId: conn.body.connection.id, scopeId: scope.body.id, vektorId: "VEC-AD-HYGIENA", targets: ["dc01.pull.test"] } })).body;
+    await db.update(schema.secTestScopes).set({ approvedAt: null }).where(eq(schema.secTestScopes.id, scope.body.id));
+    expect((await sonda("GET", "/jobs/next?wait=0")).status).toBe(204);
+    expect(((await admin.json("/api/security-tests/runs", { headers: H })).body as any[]).find((r) => r.id === q5.id)).toMatchObject({ status: "failed", error: expect.stringContaining("není schválený") });
+    await admin.req(`/api/security-tests/tscopix/connections/${conn.body.connection.id}`, { method: "DELETE" });
+  });
+
   test("SOC VII: úspěšnost SOC a AI – metriky za období, kapitola ve zprávě pro vedení", async () => {
     const m = await admin.json("/api/soc/metrics?days=30");
     expect(m.status).toBe(200);

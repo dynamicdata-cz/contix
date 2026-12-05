@@ -3121,4 +3121,7 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Synchronizace s Action1 už běží.": "Synchronization with Action1 is already running.",
   "lbl:Zadejte Client Secret API credentials Action1": "Enter the Client Secret of the Action1 API credentials",
   "lbl:Action1: spravovaná zařízení z Action1 se načtou jako aktiva a jejich zranitelnosti (CVE) do Zranitelností – Administrace → Konektory → Action1.": "Action1: managed endpoints from Action1 are loaded as assets and their vulnerabilities (CVEs) into Vulnerabilities – Administration → Connectors → Action1.",
+  "lbl:Tento krok na schválení nečeká": "This step is not awaiting approval",
+  "lbl:O kroku už je rozhodnuto": "This step has already been decided",
+  "lbl:TscopiX za firewallem: sonda bez adresy control API si úlohy z CONTIXu vyzvedává sama a invazivní kroky schvalujete přímo u běhu (Bezpečnostní testy → TscopiX).": "TscopiX behind a firewall: a probe without a control API address picks up jobs from CONTIX itself and you approve invasive steps right at the run (Security tests → TscopiX).",
 };

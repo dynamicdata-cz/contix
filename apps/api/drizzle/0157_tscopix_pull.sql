@@ -1,0 +1,1 @@
+ALTER TABLE "sec_test_runs" ADD COLUMN "control" jsonb;

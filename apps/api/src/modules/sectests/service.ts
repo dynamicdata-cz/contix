@@ -240,7 +240,23 @@ export async function runDtos(db: Db, where: SQL | undefined, limit = 200): Prom
     warnings: r.warnings,
     summary: (r.summary as unknown as SecTestRunDto["summary"]) ?? null,
     retestFindingId: r.retestFindingId,
+    tscopix: r.source === "tscopix" ? tscopixControlDto(r.control) : null,
   }));
+}
+
+/** Řízení běhu TscopiX z `control` (v1.156); starší běhy bez něj = push. */
+export function tscopixControlDto(c: Record<string, unknown> | null | undefined): SecTestRunDto["tscopix"] {
+  const v = (c ?? {}) as Record<string, any>;
+  return {
+    mode: v.mode === "pull" ? "pull" : "push",
+    sondaId: v.sondaId ?? null,
+    dispatchedAt: v.dispatchedAt ?? null,
+    lastStatusAt: v.lastStatusAt ?? null,
+    state: v.state ?? null,
+    pendingStep: v.pendingStep ?? null,
+    approvals: v.approvals ?? {},
+    cancelRequested: !!v.cancelRequested,
+  };
 }
 
 export const findingKey = (testId: string, code: string, host: string, port: number | null) => sha256([testId, code, host.toLowerCase(), port ?? ""].join("\u0000")).slice(0, 64);

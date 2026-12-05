@@ -863,6 +863,8 @@ export const secTestRuns = pgTable(
     summary: jsonb("summary").$type<Record<string, unknown>>(),
     /** ID běhu v externím nástroji (TscopiX, v1.153) – párování stavu a evidence. */
     externalId: varchar("external_id", { length: 120 }),
+    /** Řízení běhu TscopiX (v1.156, ADR-246): pull/push, převzetí sondou, krok ke schválení, rozhodnutí, zrušení. */
+    control: jsonb("control").$type<Record<string, unknown>>(),
     ...timestamps,
   },
   (t) => [index("sec_test_runs_company_idx").on(t.companyId, t.createdAt), index("sec_test_runs_status_idx").on(t.status), uniqueIndex("sec_test_runs_external_uq").on(t.companyId, t.source, t.externalId)],

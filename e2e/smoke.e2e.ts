@@ -3137,6 +3137,24 @@ test("TscopiX: připojení, servisní token a přijatá evidence (v1.153)", asyn
   await expect(page.getByTestId("st-finding-subject").filter({ hasText: "e2e-jdoe" })).toBeVisible();
   await page.getByText("E2E účet bez hesla").first().click();
   await expect(page.getByTestId("st-finding-account")).toContainText("účet není v modulu Identity");
+  // v1.156: pull – sonda bez adresy control API: heartbeat, úloha z CONTIXu, schválení kroku v UI, rozhodnutí pro sondu
+  const sonda = { authorization: `Bearer ${token}` };
+  expect((await page.request.post("/api/v1/sondy/heartbeat", { data: { sondaId: "E2E-SONDA", version: "tscopix e2e", status: "idle", vektory: ["VEC-PERIMETR-EXT"] }, headers: sonda })).status()).toBe(200);
+  const conn = ((await (await page.request.get("/api/security-tests/tscopix/connections")).json()) as any[]).find((c) => c.name === "E2E TscopiX");
+  const job = await (await page.request.post("/api/security-tests/tscopix/runs", { data: { connectionId: conn.id, scopeId: scope.id, vektorId: "VEC-PERIMETR-EXT", targets: ["10.66.6.10"] }, headers: H })).json();
+  const picked = await (await page.request.get("/api/v1/sondy/jobs/next?wait=0", { headers: sonda })).json();
+  expect(picked).toMatchObject({ jobId: job.externalId, engagementId: "ENG-E2E-1", authorizationRef: "LOA-E2E-1" });
+  await page.request.post(`/api/v1/sondy/jobs/${job.externalId}/status`, { data: { state: "awaiting-approval", steps: 1, pendingStep: { id: "e2e-step", description: "E2E invazivní krok" } }, headers: sonda });
+  await page.goto("/security-tests?tab=tscopix");
+  await expect(page.getByTestId("tsx-sonda-state")).toContainText("sonda online");
+  const approval = page.getByTestId("tsx-approval");
+  await expect(approval).toContainText("E2E invazivní krok");
+  if (process.env.E2E_SHOTS) await page.getByTestId("tscopix").screenshot({ path: `${process.env.E2E_SHOTS}/tscopix-pull.png` });
+  await approval.getByRole("button", { name: "Schválit" }).click();
+  await expect(approval).toContainText("Schválil");
+  const decision = await page.request.get(`/api/v1/sondy/jobs/${job.externalId}/approvals/e2e-step?wait=0`, { headers: sonda });
+  expect(decision.status()).toBe(200);
+  expect(await decision.json()).toMatchObject({ approve: true });
   expect(asset.id).toBeTruthy();
   expect(errors, errors.join("\n")).toEqual([]);
 });

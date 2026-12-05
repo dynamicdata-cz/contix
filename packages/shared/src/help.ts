@@ -1361,6 +1361,8 @@ Tlačítko **Zpráva (PDF)** / **Word** u sady nebo v nálezech připraví zprá
 
 ## TscopiX – evidence a spouštění vektorů
 **TscopiX** je samostatný nástroj DynamicData pro autorizované testy (vektory = připravené sady kroků, např. perimetr, hygiena AD). Propojuje se jen přes API. Na záložce **TscopiX** založte připojení: CONTIX vydá **servisní token** (zobrazí se jednou) a zadáte adresu a token **control API** TscopiX. Engagement je **rozsah testů** s vyplněným **ID engagementu** a **dokladem autorizace (LOA)** – evidence s jiným ID nebo dokladem, mimo platnost rozsahu nebo k neschválenému rozsahu se odmítne. Nálezy se zapíší mezi nálezy testů (aktivum podle IP/názvu, CVE do zranitelností, úkoly, opatření); cíle mimo rozsah se neuloží, nálezy bez aktiva čekají na ruční přiřazení. Tlačítkem **Spustit vektor** spustíte běh v TscopiX na cíle v rozsahu; stav načtete a běh zastavíte z přehledu běhů.
+
+**Sonda za firewallem (pull).** Když připojení nemá adresu control API, CONTIX se k sondě nepřipojuje – sonda volá CONTIX sama odchozím HTTPS se svým servisním tokenem: posílá heartbeat (u připojení vidíte *sonda online* a její katalog vektorů), vyzvedává si úlohy, hlásí stav a posílá evidenci k téže úloze. Když sonda narazí na **invazivní krok**, běh ukáže *Čeká na schválení* s tlačítky **Schválit** a **Zamítnout** (může jen uživatel s oprávněním schvalovat rozsah testů; rozhodnutí je v auditním logu). **Zastavit** u nevyzvednuté úlohy ji zruší hned, u běžící požádá sondu o zastavení. Sonda, která 15 minut nehlásí stav, běh ukončí jako selhaný; úloha k rozsahu, který mezitím přestal platit, se sondě nepředá.
 `,
   },
   {

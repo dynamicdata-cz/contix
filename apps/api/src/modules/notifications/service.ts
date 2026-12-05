@@ -622,6 +622,8 @@ export function startNotificationScheduler(db: Db, config: Config, intervalMs = 
       // NetBox (aktiva) a stav issue v JIRA – v1.53, ADR-150
       await autoNetboxSync(db, config).catch((e) => console.error("NetBox:", (e as Error).message));
       await autoAction1Sync(db, config).catch((e) => console.error("Action1:", (e as Error).message));
+      // TscopiX pull (v1.156): převzaté běhy, u kterých sonda přestala hlásit stav
+      await import("../sectests/tscopix").then((m) => m.expireTscopixRuns(db)).catch((e) => console.error("TscopiX:", (e as Error).message));
       await syncJiraIssues(db, config).catch((e) => console.error("JIRA:", (e as Error).message));
       // převody souborů dokumentace (PDF, text) – dávka s časovým limitem
       await processPendingFiles(db, Math.min(5 * 60_000, intervalMs / 3)).catch((e) => {

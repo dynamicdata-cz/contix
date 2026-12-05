@@ -2112,6 +2112,7 @@ export const api = {
       start: (d: TscopixRunInput) => post<SecTestRunDto>("/security-tests/tscopix/runs", d),
       refresh: (id: string) => post<SecTestRunDto>(`/security-tests/tscopix/runs/${id}/refresh`),
       cancel: (id: string) => post<SecTestRunDto>(`/security-tests/tscopix/runs/${id}/cancel`),
+      decide: (id: string, stepId: string, d: { approve: boolean; note?: string }) => post<SecTestRunDto>(`/security-tests/tscopix/runs/${id}/approvals/${encodeURIComponent(stepId)}`, d),
     },
     importOutput: (d: SecTestImportInput) => post<SecTestRunDto>("/security-tests/import", d),
     summary: (id: string) => post<SecTestRunDto>(`/security-tests/runs/${id}/summary`),

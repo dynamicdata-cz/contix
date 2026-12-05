@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.156.0",
+    items: [{ text: "TscopiX za firewallem: sonda bez adresy control API si úlohy z CONTIXu vyzvedává sama a invazivní kroky schvalujete přímo u běhu (Bezpečnostní testy → TscopiX).", link: "/security-tests?tab=tscopix" }],
+  },
+  {
     version: "1.155.0",
     items: [{ text: "Action1: spravovaná zařízení z Action1 se načtou jako aktiva a jejich zranitelnosti (CVE) do Zranitelností – Administrace → Konektory → Action1.", link: "/admin/connectors" }],
   },

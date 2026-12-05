@@ -48,3 +48,4 @@ stav a zrušení běhu, vypnutý token. E2E: založení připojení v UI, servis
 ## Doplnění
 
 - v1.154.0 (ADR-244): kontrakt 1.1 – volitelný subjekt nálezu (účet AD), vazba na modul Identity; účty nejsou aktiva.
+- v1.156.0 (ADR-246): pull protokol pro sondu za firewallem (heartbeat, fronta úloh, stav, schválení kroků, zrušení).
