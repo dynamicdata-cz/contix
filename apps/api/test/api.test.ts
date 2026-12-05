@@ -8277,7 +8277,13 @@ describe.skipIf(!url)("API (integrace)", () => {
   });
 
   test("graf vazeb aktiv: uzly ve vrstvách, vazby, technické závislosti, překryvy, oprávnění", async () => {
-    const [l] = (await db.execute(sql`select l.primary_id, l.supporting_id, a.company_id from asset_links l join assets a on a.id = l.supporting_id limit 1`)) as any[];
+    // vazba v rámci jedné společnosti, deterministicky (bez ORDER BY mohl PostgreSQL vrátit vazbu na sdílené aktivum holdingu,
+    // jehož primární aktivum v grafu dceřiné společnosti není – v1.156.1)
+    const [l] = (await db.execute(
+      sql`select l.primary_id, l.supporting_id, a.company_id from asset_links l join assets a on a.id = l.supporting_id join assets p on p.id = l.primary_id
+          where p.company_id = a.company_id and p.lifecycle_status not in ('retired', 'disposed') and a.lifecycle_status not in ('retired', 'disposed')
+          order by l.created_at limit 1`,
+    )) as any[];
     expect(l).toBeTruthy();
     const H = { "x-contix-company": l.company_id };
     const g0 = (await admin.json("/api/assets/graph", { headers: H })).body;

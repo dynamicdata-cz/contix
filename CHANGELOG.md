@@ -2,6 +2,10 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.156.1
+
+Oprava CI (běh „CONTIX 1.155.0“, úloha `check`): test grafu vazeb aktiv si bral „první“ vazbu aktiv bez řazení. PostgreSQL mohl vrátit vazbu na sdílené aktivum holdingu (primární aktivum v dceřiné společnosti, podpůrné v holdingu) – primární aktivum pak v grafu společnosti podpůrného aktiva není a test spadl (`undefined is not an object … .layer`). Test teď vybírá deterministicky vazbu v rámci jedné společnosti (nejstarší, aktiva v provozu). Chování aplikace se nemění.
+
 ## 1.156.0
 
 Pull protokol pro sondu TscopiX za NAT/firewallem – podle handoffu „pull protokol pro sondu“ z repozitáře TscopiX. Všechna spojení iniciuje sonda (odchozí HTTPS), CONTIX vystaví frontu úloh, příjem stavu a výdej rozhodnutí.
