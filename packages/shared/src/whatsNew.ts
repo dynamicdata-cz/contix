@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.161.0",
+    items: [{ text: "Nový rámec OWASP ASVS 5.0 – požadavky na bezpečnost aplikací s cílovou úrovní L1–L3.", link: "/controls/soa?framework=asvs5" }],
+  },
+  {
     version: "1.160.0",
     items: [{ text: "Nový rámec NIST CSF 2.0 (oficiální jádro s příklady implementace) a u zranitelností název slabiny CWE s odkazem na MITRE.", link: "/controls/soa?framework=csf2" }],
   },

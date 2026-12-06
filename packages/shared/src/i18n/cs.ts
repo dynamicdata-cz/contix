@@ -12168,4 +12168,9 @@ export const CS = {
   "tsx.webhook.info": "Webhook stavu běhů: v TscopiX nastavte CONTIX_WEBHOOK_URL={url} a CONTIX_WEBHOOK_TOKEN = servisní token tohoto připojení.",
   "tsx.webhook.last": "Poslední webhook {at}.",
   "tsx.webhook.never": "Webhook zatím nepřišel (stav se načítá dotazem).",
+  "srv.ctl.asvsOutOfScope": "Nad zvolenou cílovou úrovní OWASP ASVS (L{level}) – nastavení společnosti",
+  "fw.asvsLevel": "Cílová úroveň OWASP ASVS:",
+  "fw.asvsLevel1": "L1 – základní ověření (70 požadavků)",
+  "fw.asvsLevel2": "L2 – L1 + většina aplikací (253 požadavků)",
+  "fw.asvsLevel3": "L3 – všechny požadavky (345)",
 } as const;

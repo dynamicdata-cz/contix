@@ -4937,6 +4937,22 @@ describe.skipIf(!url)("API (integrace)", () => {
     cis = (await admin.json("/api/controls/requirements?framework=cis8", { headers: HR })).body as any[];
     expect(cis.filter((r) => r.applicable).length).toBe(130);
     expect((await admin.json("/api/admin/settings", { method: "PATCH", json: { cisIg: 4 } })).status).toBe(400);
+    // OWASP ASVS 5.0 (v1.161): požadavky nad cílovou úrovní jsou neaplikovatelné
+    expect((await admin.json("/api/admin/settings", { method: "PATCH", json: { frameworks: ["asvs5"], asvsLevel: 1 } })).status).toBe(200);
+    let asvs = (await admin.json("/api/controls/requirements?framework=asvs5", { headers: HR })).body as any[];
+    expect(asvs.length).toBe(345);
+    expect(asvs.filter((r) => r.applicable).length).toBe(70);
+    const l2 = asvs.find((r) => r.level === "L2");
+    expect(l2).toMatchObject({ applicable: false, compliance: "not_applicable" });
+    expect(l2.justification).toContain("L1");
+    expect((await admin.json("/api/admin/settings", { method: "PATCH", json: { asvsLevel: 2 } })).status).toBe(200);
+    asvs = (await admin.json("/api/controls/requirements?framework=asvs5", { headers: HR })).body as any[];
+    expect(asvs.filter((r) => r.applicable).length).toBe(253);
+    expect((await admin.json("/api/admin/settings", { method: "PATCH", json: { asvsLevel: 0 } })).status).toBe(400);
+    // NIST CSF 2.0 (v1.160): všechny subkategorie aplikovatelné, vodítko s příklady implementace
+    const csf = (await admin.json("/api/controls/requirements?framework=csf2", { headers: HR })).body as any[];
+    expect(csf.length).toBe(106);
+    expect(csf.find((r) => r.id === "csf2:DE.CM-01")).toMatchObject({ applicable: true, section: "DE.CM" });
     expect((await admin.json("/api/admin/settings", { method: "PATCH", json: { frameworks: null, cisIg: 1 } })).status).toBe(200);
   });
 

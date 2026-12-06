@@ -32,12 +32,31 @@ export function CisIgSelect({ value, onChange }: { value: number; onChange: (v: 
   );
 }
 
+/** Cílová úroveň OWASP ASVS (v1.161) – požadavky vyšších úrovní jsou neaplikovatelné. */
+export function AsvsLevelSelect({ value, onChange }: { value: number; onChange: (v: 1 | 2 | 3) => void }) {
+  const t = useT();
+  return (
+    <label className="flex flex-wrap items-center gap-2 text-sm text-slate-700" data-testid="asvs-level">
+      <span>{t("fw.asvsLevel")}</span>
+      <Select className="w-auto" value={String(value)} onChange={(e) => onChange(Number(e.target.value) as 1 | 2 | 3)}>
+        {[1, 2, 3].map((n) => (
+          <option key={n} value={n}>
+            {t(`fw.asvsLevel${n}` as "fw.asvsLevel1")}
+          </option>
+        ))}
+      </Select>
+    </label>
+  );
+}
+
 export function FrameworkScope({
   profile,
   value,
   onChange,
   cisIg,
   onCisIg,
+  asvsLevel,
+  onAsvsLevel,
 }: {
   /** Regulatorní profil (zákon + hlavní rámec se sledují vždy). */
   profile: { law: FrameworkId | null; primary: FrameworkId | null };
@@ -45,6 +64,8 @@ export function FrameworkScope({
   onChange: (v: OptionalFramework[] | null) => void;
   cisIg?: number;
   onCisIg?: (v: 1 | 2 | 3) => void;
+  asvsLevel?: number;
+  onAsvsLevel?: (v: 1 | 2 | 3) => void;
 }) {
   const t = useT();
   const fixed = frameworksInScope(profile, []).map(nameOf);
@@ -54,6 +75,7 @@ export function FrameworkScope({
       <Checkbox checked={value !== null} onChange={(on) => onChange(on ? (value ?? []) : null)} label={t("fw.manual")} hint={t("fw.manualHint")} />
       {value !== null && <FrameworkPicker value={value} onChange={onChange} />}
       {value?.includes("cis8") && onCisIg && <CisIgSelect value={cisIg ?? 1} onChange={onCisIg} />}
+      {value?.includes("asvs5") && onAsvsLevel && <AsvsLevelSelect value={asvsLevel ?? 1} onChange={onAsvsLevel} />}
     </div>
   );
 }

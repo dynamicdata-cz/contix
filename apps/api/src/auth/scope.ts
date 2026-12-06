@@ -161,6 +161,7 @@ export function companySettings(base: Settings, all: CompanyRow[], companyId: st
     if (o.soc2Scope !== undefined) merged.soc2Scope = o.soc2Scope;
     if (o.frameworks !== undefined) merged.frameworks = o.frameworks;
     if (o.cisIg !== undefined) merged.cisIg = o.cisIg;
+    if (o.asvsLevel !== undefined) merged.asvsLevel = o.asvsLevel;
   }
   const co = all.find((x) => x.id === companyId);
   if (co) {

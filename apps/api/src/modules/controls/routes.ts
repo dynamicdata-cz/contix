@@ -2,6 +2,7 @@ import { controlSignals, requirementFindingSignals } from "./signals";
 import { unitPositionsSql } from "../org/hierarchy";
 import { findingsOtherSql, findingsSeriousSql } from "./findings";
 import { profileOf, allRequirements,
+  asvsLevelOf,
   cisIgOf,
   frameworksInScope,
   catalogRelated,
@@ -131,12 +132,13 @@ export async function loadRequirementRows(db: Db, companyId: string, fw?: Framew
   for (const d of direct) addEv(d.requirementId, d.evidenceId);
   for (const l of shown) for (const v of viaCtl) if (v.controlId === l.id) addEv(l.requirementId, v.evidenceId);
   // SOC 2: volitelné kategorie mimo rozsah zprávy jsou bez výslovného posouzení neaplikovatelné
-  const st = reqs.some((r) => r.framework === "soc2" || r.framework === "cis8") ? await settingsFor(db, null, companyId) : null;
+  const st = reqs.some((r) => r.framework === "soc2" || r.framework === "cis8" || r.framework === "asvs5") ? await settingsFor(db, null, companyId) : null;
   const soc2Scope = new Set<string>(st?.soc2Scope ?? []);
   const cisIg = st?.cisIg ?? 3;
+  const asvsLevel = st?.asvsLevel ?? 3;
   // SOC 2: volitelné kategorie mimo rozsah zprávy; CIS: dílčí opatření vyšší implementační skupiny než zvolená
   const outOfScope = (r: { id: string; framework: string; section: string }) =>
-    (r.framework === "soc2" && !r.section.startsWith("CC") && !soc2Scope.has(r.section)) || (r.framework === "cis8" && (cisIgOf(r.id) ?? 1) > cisIg);
+    (r.framework === "soc2" && !r.section.startsWith("CC") && !soc2Scope.has(r.section)) || (r.framework === "cis8" && (cisIgOf(r.id) ?? 1) > cisIg) || (r.framework === "asvs5" && (asvsLevelOf(r.id) ?? 1) > asvsLevel);
   return reqs.map((r): RequirementRow => {
     const a = aMap.get(r.id);
     const ctl = byReq.get(r.id) ?? [];
@@ -157,7 +159,7 @@ export async function loadRequirementRows(db: Db, companyId: string, fw?: Framew
       ...(r.guidance ? { guidance: r.guidance } : {}),
       ...(r.level ? { level: r.level } : {}),
       applicable,
-      justification: a?.a.justification ?? (outOfScope(r) ? (r.framework === "cis8" ? t("srv.ctl.cisOutOfScope", { ig: cisIg }) : t("srv.ctl.soc2OutOfScope")) : null),
+      justification: a?.a.justification ?? (outOfScope(r) ? (r.framework === "cis8" ? t("srv.ctl.cisOutOfScope", { ig: cisIg }) : r.framework === "asvs5" ? t("srv.ctl.asvsOutOfScope", { level: asvsLevel }) : t("srv.ctl.soc2OutOfScope")) : null),
       compensating: a?.a.compensating ?? null,
       implementationNote: a?.a.implementationNote ?? null,
       manualCompliance: manual,

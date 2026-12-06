@@ -3,7 +3,7 @@ import { TOPBAR_COLORS, TOPBAR_LABELS, type TopbarColor } from "@contix/shared";
 import { AresLookup } from "@/components/ares";
 import { BrandingCard } from "@/components/branding";
 import { CompanyRegulationCard } from "@/components/regulation";
-import { CisIgSelect, FrameworkPicker, FrameworkScope } from "@/components/frameworkScope";
+import { AsvsLevelSelect, CisIgSelect, FrameworkPicker, FrameworkScope } from "@/components/frameworkScope";
 import { ProfilePicker } from "@/components/profilePicker";
 import { useT } from "@/lib/i18n";
 import { Soc2Scope } from "./Settings";
@@ -157,6 +157,7 @@ function CompanyModal({ company, all, onClose }: { company: CompanyDto | null; a
     ownFrameworks: company?.overrides.frameworks !== undefined,
     frameworks: (company?.overrides.frameworks ?? []) as OptionalFramework[],
     cisIg: (company?.overrides.cisIg ?? 1) as 1 | 2 | 3,
+    asvsLevel: (company?.overrides.asvsLevel ?? 1) as 1 | 2 | 3,
     topbarColor: (company?.overrides.topbarColor ?? "") as TopbarColor | "",
     ownCriteria: company?.overrides.changeCriteria !== undefined,
     changeCriteria: (company?.overrides.changeCriteria ?? []).join("\n"),
@@ -165,10 +166,10 @@ function CompanyModal({ company, all, onClose }: { company: CompanyDto | null; a
   // kořenová společnost: sledované rámce jsou nastavení celé skupiny (Administrace → Nastavení)
   const can = useCan();
   const rootSettings = useQuery({ queryKey: ["admin", "settings"], queryFn: api.admin.settings, enabled: isRoot && can("admin:settings") });
-  const [rootFw, setRootFw] = useState<{ frameworks: OptionalFramework[] | null; cisIg: 1 | 2 | 3 } | null>(null);
+  const [rootFw, setRootFw] = useState<{ frameworks: OptionalFramework[] | null; cisIg: 1 | 2 | 3; asvsLevel: 1 | 2 | 3 } | null>(null);
   useEffect(() => {
     const st = rootSettings.data?.settings;
-    if (st && !rootFw) setRootFw({ frameworks: st.frameworks as OptionalFramework[] | null, cisIg: st.cisIg as 1 | 2 | 3 });
+    if (st && !rootFw) setRootFw({ frameworks: st.frameworks as OptionalFramework[] | null, cisIg: st.cisIg as 1 | 2 | 3, asvsLevel: st.asvsLevel as 1 | 2 | 3 });
   }, [rootSettings.data, rootFw]);
   const done = () => {
     qc.invalidateQueries({ queryKey: ["companies"] });
@@ -195,6 +196,7 @@ function CompanyModal({ company, all, onClose }: { company: CompanyDto | null; a
       ...(f.ownSoc2 ? { soc2Scope: f.soc2Scope } : {}),
       ...(f.ownFrameworks ? { frameworks: f.frameworks } : {}),
       ...(f.ownFrameworks && f.frameworks.includes("cis8") ? { cisIg: f.cisIg } : {}),
+      ...(f.ownFrameworks && f.frameworks.includes("asvs5") ? { asvsLevel: f.asvsLevel } : {}),
       ...(f.topbarColor ? { topbarColor: f.topbarColor } : {}),
       ...(f.ownCriteria ? { changeCriteria: f.changeCriteria.split("\n").map((x) => x.trim()).filter(Boolean) } : {}),
     },
@@ -203,7 +205,7 @@ function CompanyModal({ company, all, onClose }: { company: CompanyDto | null; a
     mutationFn: async () => {
       const r = company ? await api.companies.update(company.id, body()) : await api.companies.create(body());
       if (isRoot && rootFw) {
-        await api.admin.updateSettings({ frameworks: rootFw.frameworks, cisIg: rootFw.cisIg });
+        await api.admin.updateSettings({ frameworks: rootFw.frameworks, cisIg: rootFw.cisIg, asvsLevel: rootFw.asvsLevel });
         qc.invalidateQueries({ queryKey: ["admin", "settings"] });
         qc.invalidateQueries({ queryKey: ["frameworks"] });
       }
@@ -310,7 +312,7 @@ function CompanyModal({ company, all, onClose }: { company: CompanyDto | null; a
         <div className="mb-1.5 text-sm font-medium text-slate-700">{t("fw.title")}</div>
         {isRoot ? (
           rootFw ? (
-            <FrameworkScope profile={profileOf(f)} value={rootFw.frameworks} onChange={(v) => setRootFw({ ...rootFw, frameworks: v })} cisIg={rootFw.cisIg} onCisIg={(v) => setRootFw({ ...rootFw, cisIg: v })} />
+            <FrameworkScope profile={profileOf(f)} value={rootFw.frameworks} onChange={(v) => setRootFw({ ...rootFw, frameworks: v })} cisIg={rootFw.cisIg} onCisIg={(v) => setRootFw({ ...rootFw, cisIg: v })} asvsLevel={rootFw.asvsLevel} onAsvsLevel={(v) => setRootFw({ ...rootFw, asvsLevel: v })} />
           ) : (
             <p className="text-xs text-slate-500">{can("admin:settings") ? t("common.loading") : t("fw.rootNoPerm")}</p>
           )
@@ -319,6 +321,7 @@ function CompanyModal({ company, all, onClose }: { company: CompanyDto | null; a
             <Checkbox checked={f.ownFrameworks} onChange={(v) => set("ownFrameworks", v)} label={t("fw.ownForCompany")} hint={t("fw.ownForCompanyHint")} />
             {f.ownFrameworks ? <FrameworkPicker value={f.frameworks} onChange={(v) => set("frameworks", v)} /> : <p className="text-xs text-slate-500">{t("fw.inherited")}</p>}
             {f.ownFrameworks && f.frameworks.includes("cis8") && <CisIgSelect value={f.cisIg} onChange={(v) => set("cisIg", v)} />}
+            {f.ownFrameworks && f.frameworks.includes("asvs5") && <AsvsLevelSelect value={f.asvsLevel} onChange={(v) => set("asvsLevel", v)} />}
           </div>
         )}
       </div>

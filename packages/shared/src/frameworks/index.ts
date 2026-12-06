@@ -9,6 +9,7 @@
  * - ISO 9001:2015 – čísla kapitol a vlastní stručné popisky CONTIX (systém managementu kvality, bez textu normy)
  * - SOC 2: AICPA Trust Services Criteria – jen ID kritérií a vlastní popisky CONTIX (text je chráněn autorským právem)
  * - NIST CSF 2.0: oficiální OSCAL katalog NIST, původní anglické znění včetně příkladů implementace (dílo vlády USA)
+ * - OWASP ASVS 5.0.0: původní anglické znění z repozitáře OWASP (CC BY-SA 4.0)
  */
 import { CZ409 } from "./data/cz409";
 import { CZ410, ZKB12 } from "./data/cz410";
@@ -17,12 +18,13 @@ import { NIS2_DIRECTIVE, NIS2_IR } from "./data/nis2";
 import { SOC2_CATEGORIES, SOC2_CRITERIA, SOC2_SECTIONS } from "./data/soc2";
 import { CIS_CONTROLS, CIS_SAFEGUARDS } from "./data/cis";
 import { CSF_CATEGORIES, CSF_FUNCTIONS, CSF_SUBCATEGORIES } from "./data/csf";
+import { ASVS_CHAPTERS, ASVS_REQUIREMENTS, ASVS_SECTIONS } from "./data/asvs";
 import { z } from "zod";
 
 export { SOC2_CATEGORIES, SOC2_CRITERIA, SOC2_SECTIONS };
 
 /** Vestavěné rámce (data v kódu). Vlastní rámce z knihovny mají ID „x-<klíč>“ (ADR-079). */
-export const FRAMEWORK_IDS = ["zkb", "cz409", "cz410", "iso27001", "dora", "nis2", "soc2", "iso9001", "cis8", "csf2"] as const;
+export const FRAMEWORK_IDS = ["zkb", "cz409", "cz410", "iso27001", "dora", "nis2", "soc2", "iso9001", "cis8", "csf2", "asvs5"] as const;
 export type BuiltinFrameworkId = (typeof FRAMEWORK_IDS)[number];
 export type CustomFrameworkId = `x-${string}`;
 export type FrameworkId = BuiltinFrameworkId | CustomFrameworkId;
@@ -54,7 +56,7 @@ export function frameworksInScope(
 ): FrameworkId[] {
   // regulatorní profil (ADR-080): zákon + hlavní rámec; řetězec = český režim (zpětná kompatibilita)
   const base = typeof profile === "string" ? (decreeFor(profile) ? (["zkb", decreeFor(profile)!] as FrameworkId[]) : []) : [profile.law, profile.primary, profile.sector ?? null].filter((x): x is FrameworkId => !!x);
-  const extra = (selected ?? assessed).filter((f) => ["iso27001", "dora", "nis2", "soc2", "iso9001", "cis8", "csf2"].includes(f) || (isCustomFrameworkId(f) && frameworkExists(f)));
+  const extra = (selected ?? assessed).filter((f) => ["iso27001", "dora", "nis2", "soc2", "iso9001", "cis8", "csf2", "asvs5"].includes(f) || (isCustomFrameworkId(f) && frameworkExists(f)));
   return [...new Set([...base, ...FRAMEWORKS.map((f) => f.id).filter((f) => extra.includes(f))])];
 }
 
@@ -209,6 +211,18 @@ const BUILTIN_META: BuiltinMeta[] = [
     shortName: "NIST CSF 2.0",
     description: "Jádro CSF 2.0: 6 funkcí (Govern, Identify, Protect, Detect, Respond, Recover), 22 kategorií a 106 subkategorií (výsledků) s příklady implementace. Původní anglické znění NIST.",
     source: "NIST CSWP 29 – oficiální OSCAL katalog (github.com/usnistgov/oscal-content), dílo vlády USA",
+    fullText: true,
+    language: "en",
+  },
+  {
+    id: "asvs5",
+    jurisdiction: "INT",
+    kind: "standard",
+    version: "5.0.0",
+    name: "OWASP Application Security Verification Standard (ASVS) 5.0",
+    shortName: "OWASP ASVS 5.0",
+    description: "Požadavky na ověření bezpečnosti aplikací: 17 kapitol, 345 požadavků v úrovních L1–L3. Původní anglické znění OWASP.",
+    source: "github.com/OWASP/ASVS (5.0.0) – © OWASP Foundation, CC BY-SA 4.0",
     fullText: true,
     language: "en",
   },
@@ -467,6 +481,18 @@ function csf2(): Requirement[] {
 
 export { CSF_CATEGORIES, CSF_FUNCTIONS };
 
+/** OWASP ASVS 5.0 (v1.161): oddíl = kapitola (V1 …), kontext = oddíl kapitoly, úroveň L1–L3. */
+function asvs5(): Requirement[] {
+  return ASVS_REQUIREMENTS.map(([id, level, text], i) => {
+    const ch = id.split(".")[0]!;
+    const sec = id.split(".").slice(0, 2).join(".");
+    return { id: `asvs5:${id}`, framework: "asvs5" as const, section: ch, sectionTitle: ASVS_CHAPTERS[ch] ?? ch, ref: `${id} · L${level}`, text, points: [], lead: `${sec} ${ASVS_SECTIONS[sec] ?? ""}`.trim(), order: i, level: `L${level}` };
+  });
+}
+const ASVS_LEVEL: Record<string, 1 | 2 | 3> = Object.fromEntries(ASVS_REQUIREMENTS.map(([id, l]) => [`asvs5:${id}`, l]));
+/** Úroveň ASVS (1–3), od které požadavek platí. */
+export const asvsLevelOf = (requirementId: string): 1 | 2 | 3 | null => ASVS_LEVEL[requirementId] ?? null;
+
 export const DORA_CHAPTERS: Record<string, string> = {
   "Kap. II": "Řízení rizika v oblasti IKT",
   "Kap. III": "Incidenty související s IKT",
@@ -485,7 +511,7 @@ let mapped = new Map<string, string[]>();
 export let frameworkRegistryVersion = 0;
 
 function rebuild() {
-  builtin ??= [...parseDecree("zkb", ZKB12), ...parseDecree("cz409", CZ409), ...parseDecree("cz410", CZ410), ...iso(), ...dora(), ...nis2(), ...soc2(), ...iso9001(), ...cis8(), ...csf2()];
+  builtin ??= [...parseDecree("zkb", ZKB12), ...parseDecree("cz409", CZ409), ...parseDecree("cz410", CZ410), ...iso(), ...dora(), ...nis2(), ...soc2(), ...iso9001(), ...cis8(), ...csf2(), ...asvs5()];
   cache = [...builtin, ...custom];
   byId = new Map(cache.map((r) => [r.id, r]));
   byFw = new Map();

@@ -74,7 +74,7 @@ export function AdminSettingsPage() {
             </div>
             <div>
               <div className="mb-1.5 text-sm font-medium text-slate-700">{t("fw.title")}</div>
-              <FrameworkScope profile={profileOf(s)} value={s.frameworks} onChange={(v) => setS({ ...s, frameworks: v })} cisIg={s.cisIg} onCisIg={(v) => setS({ ...s, cisIg: v })} />
+              <FrameworkScope profile={profileOf(s)} value={s.frameworks} onChange={(v) => setS({ ...s, frameworks: v })} cisIg={s.cisIg} onCisIg={(v) => setS({ ...s, cisIg: v })} asvsLevel={s.asvsLevel} onAsvsLevel={(v) => setS({ ...s, asvsLevel: v })} />
             </div>
             <Field
               label={t("set.unosnaMiraUjmyZIncidentu")}

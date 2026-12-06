@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.161.0
+
+Nový rámec OWASP ASVS 5.0 (druhá část doplnění veřejných zdrojů).
+
+- **OWASP Application Security Verification Standard 5.0.0** (`asvs5`): 345 požadavků na ověření bezpečnosti aplikací v 17 kapitolách, původní anglické znění z repozitáře OWASP (`OWASP/ASVS`, © OWASP Foundation, CC BY-SA 4.0 – uvedení autora a licence v popisu rámce a v přehledu zdrojů dat). Oddíl = kapitola (V1–V17), kontext = oddíl kapitoly, úroveň L1–L3.
+- **Cílová úroveň ASVS** u sledovaného rámce (Administrace → Nastavení, Společnosti – i vlastní pro dceřinou společnost): L1 (70 požadavků), L2 (253) nebo L3 (345); požadavky nad cílovou úrovní jsou bez výslovného posouzení neaplikovatelné s odůvodněním (stejně jako implementační skupiny CIS). Nastavení `asvsLevel`.
+- Přehled zdrojů dat doplněn o ASVS.
+
 ## 1.160.0
 
 Nový rámec NIST CSF 2.0 a názvy CWE u zranitelností (první část doplnění veřejných zdrojů; další: OWASP ASVS, MITRE D3FEND, MITRE ATLAS a OWASP Top 10 pro LLM).

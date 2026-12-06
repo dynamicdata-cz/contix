@@ -10,7 +10,7 @@ import { TlsPolicy } from "./certificates";
 /** Volitelné kategorie SOC 2 (oddíly rámce soc2). */
 export const SOC2_OPTIONAL = ["A1", "C1", "PI1", "P"] as const;
 /** Rámce, které si společnost volí navíc k zákonu a vyhlášce podle režimu (ADR-074). */
-export const OPTIONAL_FRAMEWORKS = ["iso27001", "dora", "nis2", "soc2", "iso9001", "cis8", "csf2"] as const;
+export const OPTIONAL_FRAMEWORKS = ["iso27001", "dora", "nis2", "soc2", "iso9001", "cis8", "csf2", "asvs5"] as const;
 /** Volitelný rámec: vestavěný nebo vlastní z knihovny („x-…“, ADR-079). */
 export type OptionalFramework = (typeof OPTIONAL_FRAMEWORKS)[number] | `x-${string}`;
 export const OptionalFrameworkSchema = z.union([z.enum(OPTIONAL_FRAMEWORKS), z.string().regex(/^x-[a-z0-9][a-z0-9-]{1,39}$/) as unknown as z.ZodType<`x-${string}`>]);
@@ -326,6 +326,8 @@ export const SettingsSchema = z.object({
   frameworks: z.array(OptionalFrameworkSchema).max(20).nullable().default(null),
   /** Implementační skupina CIS Controls (1 = IG1 … 3 = IG3); dílčí opatření vyšších skupin jsou neaplikovatelná. */
   cisIg: z.number().int().min(1).max(3).default(1),
+  /** Cílová úroveň OWASP ASVS (1 = L1 … 3 = L3); požadavky vyšších úrovní jsou neaplikovatelné (v1.161). */
+  asvsLevel: z.number().int().min(1).max(3).default(1),
   /** Kritéria pro určení významných změn (§ 11 odst. 1 písm. a vyhl. 409/2025) – stanoví povinná osoba. */
   changeCriteria: z.array(z.string().trim().min(1).max(500)).max(50).default(DEFAULT_CHANGE_CRITERIA),
   sessionTimeoutMinutes: z.number().int().min(5).max(24 * 60).default(60),

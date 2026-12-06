@@ -36,8 +36,9 @@ export const CompanyOverrides = z.object({
   incidentTolerance: z.string().trim().max(3000).optional(),
   trustServiceProvider: z.boolean().optional(),
   soc2Scope: z.array(z.enum(["A1", "C1", "PI1", "P"])).optional(),
-  frameworks: z.array(z.union([z.enum(["iso27001", "dora", "nis2", "soc2", "iso9001", "cis8", "csf2"]), z.string().regex(/^x-[a-z0-9][a-z0-9-]{1,39}$/) as unknown as z.ZodType<`x-${string}`>])).max(20).optional(),
+  frameworks: z.array(z.union([z.enum(["iso27001", "dora", "nis2", "soc2", "iso9001", "cis8", "csf2", "asvs5"]), z.string().regex(/^x-[a-z0-9][a-z0-9-]{1,39}$/) as unknown as z.ZodType<`x-${string}`>])).max(20).optional(),
   cisIg: z.number().int().min(1).max(3).optional(),
+  asvsLevel: z.number().int().min(1).max(3).optional(),
 });
 export type CompanyOverrides = z.infer<typeof CompanyOverrides>;
 

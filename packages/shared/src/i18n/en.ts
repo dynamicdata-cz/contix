@@ -12169,4 +12169,9 @@ export const EN: Record<keyof typeof CS, string> = {
   "tsx.webhook.info": "Run status webhook: in TscopiX set CONTIX_WEBHOOK_URL={url} and CONTIX_WEBHOOK_TOKEN = this connection's service token.",
   "tsx.webhook.last": "Last webhook {at}.",
   "tsx.webhook.never": "No webhook yet (status is polled).",
+  "srv.ctl.asvsOutOfScope": "Above the selected OWASP ASVS target level (L{level}) – company settings",
+  "fw.asvsLevel": "OWASP ASVS target level:",
+  "fw.asvsLevel1": "L1 – baseline verification (70 requirements)",
+  "fw.asvsLevel2": "L2 – L1 + most applications (253 requirements)",
+  "fw.asvsLevel3": "L3 – all requirements (345)",
 };

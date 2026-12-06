@@ -14,6 +14,15 @@ dat aktualizujte i tento přehled.
 - **Mapování** na jiné rámce (např. ISO/IEC 27001:2022) zatím není – oficiální informativní reference NIST (OLIR) nejsou
   v repozitáři OSCAL; doplnit lze z exportu NIST CSF 2.0 Informative References.
 
+## OWASP ASVS 5.0 – od v1.161
+
+- **Co:** OWASP Application Security Verification Standard 5.0.0 – 17 kapitol, 80 oddílů, 345 požadavků s úrovní
+  L1–L3, původní anglické znění beze změn; rámec `asvs5` (`packages/shared/src/frameworks/data/asvs.ts`).
+- **Zdroj:** `github.com/OWASP/ASVS`, `5.0/docs_en/OWASP_Application_Security_Verification_Standard_5.0.0_en.json`.
+- **Podmínky:** © OWASP Foundation, **Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)**,
+  https://creativecommons.org/licenses/by-sa/4.0/. Uvedení autora a licence je v datovém souboru, v popisu rámce
+  a zde; převzatá data podléhají téže licenci (CC BY-SA 4.0 je jednosměrně kompatibilní s GPLv3, CONTIX je AGPL-3.0).
+
 ## MITRE CWE – od v1.160
 
 - **Co:** čísla a názvy slabin a kategorií CWE (bez zastaralých) pro zobrazení u zranitelností

@@ -4758,4 +4758,15 @@ describe("SOC – pokrytí ATT&CK a doby u incidentů (v1.143, ADR-233)", () => 
     expect(cweName(null)).toBeNull();
     expect(CWE_VERSION).toBe("4.14");
   });
+
+  test("v1.161: OWASP ASVS 5.0 – 17 kapitol, 345 požadavků, úrovně L1–L3", async () => {
+    const { requirementsOf, asvsLevelOf, FRAMEWORKS, OPTIONAL_FRAMEWORKS } = await import("@contix/shared");
+    const a = requirementsOf("asvs5");
+    expect(a).toHaveLength(345);
+    expect(new Set(a.map((r) => r.section)).size).toBe(17);
+    expect(a.find((r) => r.id === "asvs5:V1.1.1")).toMatchObject({ section: "V1", sectionTitle: "Encoding and Sanitization", ref: "V1.1.1 · L2", level: "L2", lead: "V1.1 Encoding and Sanitization Architecture" });
+    expect([1, 2, 3].map((l) => a.filter((r) => asvsLevelOf(r.id) === l).length)).toEqual([70, 183, 92]);
+    expect(FRAMEWORKS.find((f) => f.id === "asvs5")).toMatchObject({ language: "en", fullText: true, shortName: "OWASP ASVS 5.0" });
+    expect(OPTIONAL_FRAMEWORKS).toContain("asvs5");
+  });
 });
