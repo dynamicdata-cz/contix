@@ -2,7 +2,7 @@ import { Button, Card, CardHeader, ErrorBox, Field, Input, Modal, PageHeader, Se
 import { api } from "@/lib/api";
 import { useCan, useMe } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
-import { cn, fmtDate, fmtDay } from "@/lib/utils";
+import { cn, fmtDate, fmtDay, formatLocale } from "@/lib/utils";
 import { DEADLINE_BASIS_LABELS, FINDING_LABELS, DEADLINE_BASES, type CalendarItemDto, type DeadlineBasis, type UnifiedFindingDto } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -34,9 +34,15 @@ function BasisTag({ b }: { b: DeadlineBasis }) {
   return <span className={cn("inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset", BASIS_CLS[b])}>{t.lbl(DEADLINE_BASIS_LABELS[b])}</span>;
 }
 
-function DueText({ i }: { i: CalendarItemDto }) {
-  const d = i.due.length > 10 ? fmtDate(i.due) : fmtDay(i.due);
-  return <span className={cn("whitespace-nowrap text-sm tabular-nums", i.urgency === "overdue" ? "font-semibold text-red-700" : i.urgency === "today" ? "font-semibold text-amber-700" : "text-slate-600")}>{d}</span>;
+/** Termín: den stejně jako u ostatních dat (31. 12. 2026), u termínu s časem navíc hodina v místním čase. */
+function DueText({ i, compact }: { i: CalendarItemDto; compact?: boolean }) {
+  let d = fmtDay(i.due);
+  if (i.due.length > 10) {
+    const dt = new Date(i.due);
+    const day = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+    d = `${fmtDay(day)} ${dt.toLocaleTimeString(formatLocale(), { hour: "2-digit", minute: "2-digit" })}`;
+  }
+  return <span className={cn("whitespace-nowrap tabular-nums", compact ? "w-32 shrink-0 pt-px text-xs" : "text-sm", i.urgency === "overdue" ? "font-semibold text-red-700" : i.urgency === "today" ? "font-semibold text-amber-700" : "text-slate-600")}>{d}</span>;
 }
 
 export function CalendarPage() {
@@ -125,9 +131,13 @@ function ItemList({ items, compact }: { items: CalendarItemDto[]; compact?: bool
   return (
     <ul className="divide-y divide-slate-100">
       {items.map((i) => (
-        <li key={i.key} className={cn("flex flex-wrap items-center gap-x-3 gap-y-1", compact ? "px-4 py-2" : "px-5 py-3")} data-testid="cal-item">
-          <DueText i={i} />
-          <Link to={i.link} className="min-w-0 flex-1 font-medium text-slate-900 hover:text-brand-700 hover:underline">
+        <li key={i.key} className={cn("flex gap-x-3 gap-y-1", compact ? "items-start px-4 py-2 text-sm" : "flex-wrap items-center px-5 py-3")} data-testid="cal-item">
+          <DueText i={i} compact={compact} />
+          <Link
+            to={i.link}
+            title={compact ? i.title : undefined}
+            className={cn("min-w-0 flex-1 text-slate-900 [overflow-wrap:anywhere] hover:text-brand-700 hover:underline", compact ? "line-clamp-2" : "font-medium")}
+          >
             {i.title}
           </Link>
           {!compact && <BasisTag b={i.basis} />}

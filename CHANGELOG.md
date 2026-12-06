@@ -2,6 +2,12 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.163.1
+
+Oprava zobrazení na Přehledu.
+
+- **Co mám udělat tento týden → Zákonné lhůty**: názvy lhůt měly větší písmo než ostatní sloupce a dlouhý text bez mezer (např. DN objektu z Active Directory v názvu incidentu) přetékal do vedlejšího sloupce. Teď mají stejnou velikost písma jako ostatní sloupce, zalamují se i uvnitř dlouhých slov a zkracují se na dva řádky (celý název v bublině). Datum má pevnou šířku a stejný formát jako jinde (`15. 10. 2026 14:43` místo `15.10.2026 14:43`); totéž formátování data s časem platí v Kalendáři lhůt.
+
 ## 1.163.0
 
 Katalog hrozeb AI pro analýzu rizik: OWASP Top 10 pro aplikace s LLM a MITRE ATLAS (poslední část doplnění veřejných zdrojů).
