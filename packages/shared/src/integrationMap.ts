@@ -2,7 +2,7 @@ import type { AgentDto, ConcentratorConnectionDto } from "./agentProtocol";
 import type { Action1ConnectionDto, CollectorConnectionDto, JiraConnectionDto, NetboxConnectionDto, WazuhConnectionDto } from "./connections";
 import type { HostSummaryDto } from "./hostInventory";
 import type { OpsCheck } from "./ops";
-import type { ProbeConnectionDto } from "./securityTests";
+import type { ProbeConnectionDto, TscopixConnectionDto } from "./securityTests";
 
 /* ============================================================
  * Mapa propojení (v1.86, ADR-181): co komunikuje s čím, po zónách a se stavy. Výpočet je čistá funkce nad přehledy
@@ -22,7 +22,7 @@ export const MAP_HELLO_ERROR_MIN = 120;
 export const MAP_COLLECTOR_WARN_H = 13;
 export const MAP_COLLECTOR_ERROR_H = 48;
 
-export type MapNodeKind = "core" | "concentrator" | "agent" | "collector" | "host" | "wazuh" | "netbox" | "action1" | "jira" | "probe" | "scan" | "identity" | "service";
+export type MapNodeKind = "core" | "concentrator" | "agent" | "collector" | "host" | "wazuh" | "netbox" | "action1" | "jira" | "probe" | "tscopix" | "scan" | "identity" | "service";
 export type MapGroupKind = "zone" | "collectors" | "monitoring" | "records" | "services";
 
 /** Důvod stavu: kód (překlad `imap.r.<kód>`) a parametry. */
@@ -120,6 +120,8 @@ export interface IntegrationMapInput {
   action1?: Action1ConnectionDto[];
   jira: JiraConnectionDto[];
   probes: ProbeConnectionDto[];
+  /** Připojení TscopiX – orchestrátor autorizovaných bezpečnostních testů (v1.164). */
+  tscopix?: TscopixConnectionDto[];
   scan: { enabled: boolean; nmapFound: boolean; allowedCidrs: string[] } | null;
   identity: MapIdentitySource[];
   /** Vybrané kontroly provozu (`systemStatus`) jako služby, se kterými CONTIX komunikuje. */
@@ -348,7 +350,7 @@ export function buildIntegrationMap(i: IntegrationMapInput): IntegrationMapDto {
   const orphans = i.hosts.filter((h) => !known.has(h.connectionId));
 
   /* ----- bezpečnostní monitoring: Wazuh, sondy, síťový sken ----- */
-  if (i.wazuh.length || i.probes.length || i.scan?.enabled) groups.push({ id: "monitoring", kind: "monitoring", side: "right", title: "", counts: { ok: 0, warn: 0, error: 0, off: 0 } });
+  if (i.wazuh.length || i.probes.length || i.tscopix?.length || i.scan?.enabled) groups.push({ id: "monitoring", kind: "monitoring", side: "right", title: "", counts: { ok: 0, warn: 0, error: 0, off: 0 } });
   for (const w of i.wazuh) {
     const reasons: MapReason[] = [];
     if (!w.enabled) reasons.push({ code: "disabled", level: "off" });
@@ -409,6 +411,39 @@ export function buildIntegrationMap(i: IntegrationMapInput): IntegrationMapDto {
       badge: p.queued ? String(p.queued) : null,
     });
     edges.push({ from: pn.id, to: "contix", label: "HTTPS · token", status: pn.status, msgs24h: null });
+  }
+  for (const x of i.tscopix ?? []) {
+    const reasons: MapReason[] = [];
+    if (!x.enabled) reasons.push({ code: "disabled", level: "off" });
+    else if (x.mode === "pull") {
+      // sonda se hlásí heartbeatem; bez něj nevíme, že běží
+      freshness(x.sonda?.lastSeenAt, now, MAP_HELLO_WARN_MIN, 24 * 60, reasons);
+      if (x.sonda?.catalogVersion && x.sonda.catalogVersion !== x.catalogVersion) reasons.push({ code: "tscopix_catalog_old", level: "warn" });
+    } else if (!x.hasControlToken) reasons.push({ code: "tscopix_no_control", level: "warn" });
+    if (x.enabled && !x.vektors.length) reasons.push({ code: "tscopix_no_vektors", level: "warn" });
+    const tn = node({
+      id: `tscopix-${x.id}`,
+      kind: "tscopix",
+      group: "monitoring",
+      parent: null,
+      title: x.name,
+      sub: x.mode === "push" ? hostOf(x.url) : (x.sonda?.id ?? null),
+      reasons,
+      off: !x.enabled,
+      facts: [
+        { key: "mode", value: x.mode },
+        ...(x.mode === "push" ? [{ key: "url", value: x.url }, { key: "webhook", value: x.lastWebhookAt ?? "" }] : [{ key: "seen", value: x.sonda?.lastSeenAt ?? "" }, { key: "version", value: x.sonda?.version ?? "—" }]),
+        { key: "vektors", value: x.vektors.map((v) => v.name).join(", ") || "—" },
+        { key: "evidence", value: x.lastSubmissionAt ?? "" },
+        { key: "submissions", value: String(x.submissions) },
+        { key: "token", value: `${x.tokenPrefix}…` },
+      ],
+      links: [{ key: "sectests", link: { to: "/security-tests" } }],
+      badge: x.submissions ? String(x.submissions) : null,
+    });
+    // push: CONTIX volá control API a TscopiX vrací webhook + evidenci; pull: sonda se ptá CONTIXu sama
+    if (x.mode === "push") edges.push({ from: "contix", to: tn.id, label: `HTTPS :${portOf(x.url, "443")} · webhook`, status: tn.status, msgs24h: null });
+    else edges.push({ from: tn.id, to: "contix", label: "HTTPS · token", status: tn.status, msgs24h: null });
   }
   if (i.scan?.enabled) {
     const reasons: MapReason[] = i.scan.nmapFound ? [] : [{ code: "nmap_missing", level: "error" }];

@@ -4026,6 +4026,36 @@ describe("mapa propojení: zóny, stavy a vazby (v1.86, ADR-181)", () => {
     expect(m.nodes[0]).toMatchObject({ id: "contix", status: "warn", reasons: [{ code: "uncovered", params: { n: 1 } }] });
     expect(m.groups.map((g) => g.kind)).toEqual(["monitoring", "records", "services"]);
   });
+
+  test("TscopiX v mapě: push s webhookem, pull se sondou a stáří heartbeatu (v1.164)", () => {
+    const tx = (id: string, extra: Record<string, unknown> = {}) =>
+      ({ id, name: `TscopiX ${id}`, companyId: "c", enabled: true, url: "", insecure: false, hasControlToken: false, tokenPrefix: "ctxt_ab", vektors: [{ id: "v1", name: "Port scan" }], vektorIds: null, lastWebhookAt: null, catalogVersion: "7", lastSubmissionAt: null, submissions: 0, mode: "pull", sonda: null, ...extra }) as unknown as NonNullable<In["tscopix"]>[number];
+    const sonda = (min: number, catalogVersion = "7") => ({ id: "lab-1", version: "0.4.0", status: "idle", vektors: ["v1"], tools: null, catalogVersion, lastSeenAt: ago(min), online: min < 3 });
+    const m = buildIntegrationMap(base({
+      tscopix: [
+        tx("push", { mode: "push", url: "https://tscopix.lab:8443", hasControlToken: true, lastWebhookAt: ago(2), submissions: 4 }),
+        tx("nocontrol", { mode: "push", url: "https://tscopix.lab" }),
+        tx("pull", { sonda: sonda(1) }),
+        tx("old", { sonda: sonda(1, "6") }),
+        tx("silent", { sonda: sonda(3 * 24 * 60) }),
+        tx("never"),
+        tx("off", { enabled: false }),
+        tx("novek", { sonda: sonda(1), vektors: [] }),
+      ],
+    }));
+    const n = (id: string) => m.nodes.find((x) => x.id === `tscopix-${id}`)!;
+    expect(n("push")).toMatchObject({ kind: "tscopix", group: "monitoring", status: "ok", sub: "tscopix.lab:8443", badge: "4" });
+    expect(m.edges.find((e) => e.to === "tscopix-push")).toMatchObject({ from: "contix", label: "HTTPS :8443 · webhook" });
+    expect(n("nocontrol").reasons.map((r) => r.code)).toEqual(["tscopix_no_control"]);
+    expect(n("pull")).toMatchObject({ status: "ok", sub: "lab-1" });
+    expect(m.edges.find((e) => e.from === "tscopix-pull")).toMatchObject({ to: "contix", label: "HTTPS · token" });
+    expect(n("old").reasons.map((r) => r.code)).toEqual(["tscopix_catalog_old"]);
+    expect(n("silent").status).toBe("error");
+    expect(n("never").reasons.map((r) => r.code)).toEqual(["never_seen"]);
+    expect(n("off").status).toBe("off");
+    expect(n("novek").reasons.map((r) => r.code)).toEqual(["tscopix_no_vektors"]);
+    expect(m.groups.map((g) => g.kind)).toEqual(["monitoring"]);
+  });
 });
 
 describe("provozní skripty (v1.95, ADR-189)", () => {

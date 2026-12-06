@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.164.0",
+    items: [{ text: "TscopiX je v mapě propojení: režim, poslední webhook nebo hlášení sondy, vektory a evidence – a upozornění, když se sonda neozývá.", link: "/admin/connectors" }],
+  },
+  {
     version: "1.163.0",
     items: [{ text: "Katalog hrozeb AI: tlačítkem Hrozby AI doplníte do katalogu rizika OWASP Top 10 pro aplikace s LLM 2026 a techniky MITRE ATLAS.", link: "/risks/catalog" }],
   },

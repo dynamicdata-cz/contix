@@ -4,7 +4,7 @@ import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { Config } from "../../config";
 import type { Db } from "../../db/client";
-import { agentEvents, assets, assetSources, connections, hostInventories, identityComputers, identitySources, monitoringFindings } from "../../db/schema";
+import { agentEvents, assets, assetSources, companies, connections, hostInventories, identityComputers, identitySources, monitoringFindings } from "../../db/schema";
 import { currentUser, hasPerm, requirePerm } from "../../auth/middleware";
 import type { AppEnv } from "../../auth/service";
 import { hasPermIn, inScope, scopeOf } from "../../auth/scope";
@@ -18,6 +18,7 @@ import { wazuhDtos } from "../connections/wazuh";
 import { tFor } from "../i18n/service";
 import { systemStatus } from "../ops/routes";
 import { probeDtos } from "../sectests/service";
+import { tscopixDtos } from "../sectests/tscopix";
 import { writeXlsx } from "../import/table";
 import { summarize, wazuhAgents, wazuhAgentsDto } from "./wazuhAgents";
 import { setMonitoringStatus } from "./monitoringFindings";
@@ -111,6 +112,8 @@ export async function loadIntegrationMap(db: Db, config: Config, o: { admin: boo
     action1Dtos(db, config),
   ]);
   const nmap = scanCfg.enabled ? await nmapInfo(scanCfg.nmapPath) : { found: null };
+  // TscopiX (v1.164) – připojení firem v rozsahu (správa systému: všech firem)
+  const tscopix = await tscopixDtos(db, o.scope ?? (await db.select({ id: companies.id }).from(companies)).map((r) => r.id));
   // stav agentů Wazuhu (v1.93) – jen aktiva v rozsahu uživatele
   const wz = wazuh.filter((k) => inCo(k.companyId));
   const wzAgents = await wazuhAgents(db, wz.map((k) => k.id), admin || !scope ? undefined : inArray(assets.companyId, scope.length ? scope : ["00000000-0000-0000-0000-000000000000"]));
@@ -128,6 +131,7 @@ export async function loadIntegrationMap(db: Db, config: Config, o: { admin: boo
     action1: action1.filter((k) => inCo(k.companyId)),
     jira: jira.filter((k) => inCo(k.companyId)),
     probes: probes.filter((k) => inCo(k.companyId)),
+    tscopix: tscopix.filter((k) => inCo(k.companyId)),
     scan: admin ? { enabled: scanCfg.enabled, nmapFound: !!nmap.found, allowedCidrs: scanCfg.allowedCidrs } : null,
     identity: idSrc
       .filter((s) => inCo(s.companyId))

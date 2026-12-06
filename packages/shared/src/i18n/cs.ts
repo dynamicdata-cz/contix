@@ -12187,4 +12187,13 @@ export const CS = {
   "rsk.ai.allSources": "Všechny zdroje",
   "rsk.ai.srcDecree": "Vyhláška (výchozí)",
   "rsk.ai.srcOwn": "Vlastní",
+  "imap.k.tscopix": "TscopiX – bezpečnostní testy",
+  "imap.r.tscopix_catalog_old": "Sonda má starší katalog vektorů, než nabízí CONTIX – načte si ho při příštím dotazu.",
+  "imap.r.tscopix_no_control": "Chybí token control API – CONTIX nemůže spouštět běhy ani posílat schválení.",
+  "imap.r.tscopix_no_vektors": "Připojení nemá žádný povolený vektor – testy nelze spustit.",
+  "imap.f.mode": "Režim",
+  "imap.f.webhook": "Poslední webhook",
+  "imap.f.vektors": "Povolené vektory",
+  "imap.f.evidence": "Poslední evidence",
+  "imap.f.submissions": "Odeslání evidence",
 } as const;

@@ -2,6 +2,16 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.164.0
+
+TscopiX v mapě propojení.
+
+- **Mapa propojení** (Konektory, Discovery, dlaždice v Přehledu) ukazuje připojení **TscopiX** ve skupině Bezpečnostní monitoring – dosud v ní chyběla.
+  - **Režim push**: čára CONTIX → TscopiX (`HTTPS :port · webhook`), údaje: adresa control API, poslední webhook stavu běhu.
+  - **Režim pull**: čára sonda → CONTIX (`HTTPS · token`), údaje: ID a verze sondy, poslední heartbeat.
+  - U obou: povolené vektory, poslední evidence a počet odeslání (odznak), prefix tokenu; odkaz na Bezpečnostní testy.
+- **Stavy a důvody**: sonda se zatím neozvala / neozývá déle než 35 min (upozornění) nebo 24 h (chyba), sonda má starší katalog vektorů, chybí token control API (push), připojení nemá žádný povolený vektor, vypnuto. Adresa a token se uživatelům bez správy systému nezobrazují jako u ostatních konektorů.
+
 ## 1.163.1
 
 Oprava zobrazení na Přehledu.

@@ -12188,4 +12188,13 @@ export const EN: Record<keyof typeof CS, string> = {
   "rsk.ai.allSources": "All sources",
   "rsk.ai.srcDecree": "Decree (default)",
   "rsk.ai.srcOwn": "Custom",
+  "imap.k.tscopix": "TscopiX – security testing",
+  "imap.r.tscopix_catalog_old": "The probe has an older vector catalog than CONTIX offers – it will fetch it on its next request.",
+  "imap.r.tscopix_no_control": "The control API token is missing – CONTIX cannot start runs or send approvals.",
+  "imap.r.tscopix_no_vektors": "The connection has no allowed vector – tests cannot be run.",
+  "imap.f.mode": "Mode",
+  "imap.f.webhook": "Last webhook",
+  "imap.f.vektors": "Allowed vectors",
+  "imap.f.evidence": "Last evidence",
+  "imap.f.submissions": "Evidence submissions",
 };

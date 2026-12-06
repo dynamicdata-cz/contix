@@ -12352,6 +12352,13 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(m.coverage.agent).toBeGreaterThan(0);
     expect(m.nodes.some((n: any) => n.kind === "service")).toBe(true); // správce vidí služby
     expect(Object.values(m.totals).reduce((a: number, b: any) => a + b, 0)).toBe(m.nodes.length - 1);
+    // v1.164: připojení TscopiX je v mapě (skupina bezpečnostního monitoringu)
+    const root = ((await admin.json("/api/companies")).body as any[]).find((x) => !x.parentId);
+    const tsx = await admin.json("/api/security-tests/tscopix/connections", { method: "POST", json: { name: "TscopiX mapa", companyId: root.id } });
+    const tn = (await admin.json("/api/integrations/map")).body.nodes.find((n: any) => n.id === `tscopix-${tsx.body.connection.id}`);
+    expect(tn).toMatchObject({ kind: "tscopix", group: "monitoring", title: "TscopiX mapa", status: "warn", reasons: [{ code: "never_seen" }] });
+    expect(tn.facts.find((f: any) => f.key === "mode").value).toBe("pull");
+    await admin.req(`/api/security-tests/tscopix/connections/${tsx.body.connection.id}`, { method: "DELETE" });
     // čtenář bez discovery / SOC / správy mapu nedostane
     const viewer = browser();
     await admin.json("/api/admin/users", { method: "POST", json: { email: "map.viewer@test.cz", displayName: "Čtenář mapy", password: PW, roleIds: [await roleId("viewer")] } });
