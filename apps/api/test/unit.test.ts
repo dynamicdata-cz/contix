@@ -2,6 +2,11 @@ import {
   mitigationRequirements,
   techniqueMitigations,
   mitigationD3fend,
+  LLM_TOP10,
+  ATLAS_TACTICS,
+  ATLAS_TECHNIQUES,
+  AI_SOURCE_ATLAS,
+  aiCatalogRows,
   MITIGATION_D3FEND,
   D3FEND_TECHNIQUES,
   D3FEND_TACTICS,
@@ -4718,6 +4723,41 @@ describe("SOC – pokrytí ATT&CK a doby u incidentů (v1.143, ADR-233)", () => 
     expect(mfa.controls.map((c) => [c.id, c.match])).toEqual([["c1", "iso"], ["c2", "decree"]]);
     expect(d.mitigations.every((m) => !m.controls.some((c) => c.id === "c3"))).toBe(true);
     expect(techniqueMitigations("T9999", [], "20.1").mitigations).toEqual([]);
+  });
+
+  test("katalog hrozeb AI: OWASP LLM Top 10 2026 a MITRE ATLAS (v1.163, ADR-252)", () => {
+    const tactics = new Set(ATLAS_TACTICS.map((x) => x.id));
+    expect(LLM_TOP10.map((x) => x.code)).toEqual(["LLM01", "LLM02", "LLM03", "LLM04", "LLM05", "LLM06", "LLM07", "LLM08", "LLM09", "LLM10"]);
+    for (const x of LLM_TOP10) {
+      expect(x.description.length, x.code).toBeGreaterThan(50);
+      expect(x.mitigations.length, x.code).toBeGreaterThan(0);
+      expect(x.atlas.some((a) => a.primary), x.code).toBe(true);
+      for (const a of x.atlas) expect(tactics.has(a.id), `${x.code} ${a.id}`).toBe(true);
+    }
+    // kontrolní vzorek z OWASP Appendix A (MITRE ATLAS)
+    expect(LLM_TOP10[0]!.atlas.filter((a) => a.primary).map((a) => a.id)).toEqual(["AML.TA0004", "AML.TA0005", "AML.TA0006", "AML.TA0007", "AML.TA0010"]);
+    expect(LLM_TOP10.find((x) => x.code === "LLM08")!.name).toBe("Hidden Context Exposure");
+    expect(ATLAS_TECHNIQUES.length).toBeGreaterThan(100);
+    for (const t of ATLAS_TECHNIQUES) {
+      expect(t.id).toMatch(/^AML\.T\d{4}$/);
+      expect(t.tactics.length, t.id).toBeGreaterThan(0);
+      for (const ta of t.tactics) expect(tactics.has(ta), `${t.id} ${ta}`).toBe(true);
+    }
+    expect(ATLAS_TECHNIQUES.find((t) => t.id === "AML.T0051")).toMatchObject({ name: "LLM Prompt Injection", tactics: ["AML.TA0005"] });
+    // řádky katalogu: unikátní kódy, délky podle omezení katalogu
+    const rows = aiCatalogRows(["llm", "atlas"]);
+    expect(rows.length).toBe(LLM_TOP10.length + ATLAS_TECHNIQUES.length);
+    expect(new Set(rows.map((r) => r.code)).size).toBe(rows.length);
+    for (const r of rows) {
+      expect(r.code.length).toBeLessThanOrEqual(50);
+      expect(r.name.length).toBeLessThanOrEqual(500);
+      expect(r.category.length).toBeLessThanOrEqual(200);
+      expect(r.description.length, r.code).toBeLessThanOrEqual(5000);
+    }
+    expect(aiCatalogRows(["llm"]).map((r) => r.code)[0]).toBe("LLM01:2026");
+    expect(aiCatalogRows(["llm"]).every((r) => r.isActive)).toBe(true);
+    expect(aiCatalogRows(["atlas"]).some((r) => r.isActive)).toBe(false);
+    expect(aiCatalogRows(["atlas"]).every((r) => r.source === AI_SOURCE_ATLAS && r.description.includes("https://atlas.mitre.org/techniques/"))).toBe(true);
   });
 
   test("MITRE D3FEND: protiopatření ATT&CK → obranné techniky podle vztahu stanoveného MITRE (v1.162, ADR-251)", () => {

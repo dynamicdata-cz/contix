@@ -3495,6 +3495,22 @@ test("průvodce prvním nastavením (v1.73): postup, síťový rozsah, dokončen
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("katalog hrozeb AI (v1.163): doplnění OWASP LLM Top 10 a filtr podle zdroje", async () => {
+  await page.goto("/risks/catalog");
+  await page.getByTestId("risk-catalog-ai").click();
+  const dlg = page.getByTestId("risk-catalog-ai-dialog");
+  await expect(dlg).toContainText("OWASP Top 10 for LLM Applications 2026");
+  await expect(dlg).toContainText("MITRE ATLAS");
+  await page.getByTestId("risk-catalog-ai-import").click();
+  await expect(page.getByTestId("risk-catalog-ai-result")).toContainText("Doplněno 10 hrozeb");
+  await page.getByRole("button", { name: "Zavřít" }).last().click();
+  await page.getByTestId("risk-catalog-source").selectOption("llm");
+  await expect(page.locator("tbody tr")).toHaveCount(10);
+  await expect(page.locator("tbody")).toContainText("LLM01:2026");
+  await expect(page.locator("tbody")).toContainText("Prompt Injection");
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("náhledy vzhledu (světlý a tmavý režim)", async () => {
   test.skip(!process.env.E2E_SHOTS, "jen s E2E_SHOTS");
   const dir = process.env.E2E_SHOTS!;

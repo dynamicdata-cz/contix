@@ -2,6 +2,9 @@ import { unitPositionsSql } from "../org/hierarchy";
 import { findingsOtherSql, findingsSeriousSql } from "../controls/findings";
 import { methodologyMatrix, ACTION_STATUSES,
   BUILTIN_THREATS,
+  AiThreatImportInput,
+  aiCatalogRows,
+  type AiThreatImportDto,
   BUILTIN_WEAKNESSES,
   CATALOG_SOURCE_409,
   CATALOG_SOURCE_82,
@@ -528,6 +531,18 @@ export function riskRoutes(db: Db) {
         if (!x) throw new ApiError(409, "err.risks.catalogCodeExists", { code: String(input.code) });
         await audit(db, { c, user: currentUser(c), action: "risk.catalog_created", entityType: "risk_catalog", entityId: x.id, details: { kind, name: x.name } });
         return c.json(x, 201);
+      })
+      /* katalog hrozeb AI – OWASP LLM Top 10 a MITRE ATLAS na pokyn (v1.163, ADR-252) */
+      .post("/catalog/ai-threats", requirePerm("risks:catalog"), zValidator("json", AiThreatImportInput), async (c) => {
+        const { sets } = c.req.valid("json");
+        const rows = aiCatalogRows([...new Set(sets)]);
+        const added = await db
+          .insert(riskCatalog)
+          .values(rows.map((r) => ({ ...r, kind: "threat" as const, isBuiltin: false })))
+          .onConflictDoNothing()
+          .returning({ id: riskCatalog.id });
+        await audit(db, { c, user: currentUser(c), action: "risk.catalog_ai_imported", entityType: "risk_catalog", details: { sets, added: added.length } });
+        return c.json({ added: added.length, existing: rows.length - added.length } satisfies AiThreatImportDto);
       })
       .patch("/catalog/item/:id", requirePerm("risks:catalog"), zValidator("json", CatalogPatch), async (c) => {
         const id = c.req.param("id");

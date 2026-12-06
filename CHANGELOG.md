@@ -2,6 +2,18 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.163.0
+
+Katalog hrozeb AI pro analýzu rizik: OWASP Top 10 pro aplikace s LLM a MITRE ATLAS (poslední část doplnění veřejných zdrojů).
+
+- **Rizika → Katalog → Hrozby AI**: na pokyn doplní do katalogu hrozeb (původní anglické znění)
+  - **OWASP Top 10 for LLM Applications 2026** – 10 rizik (`LLM01:2026` … `LLM10:2026`) s popisem, **opatřeními podle OWASP** a **taktikami MITRE ATLAS**, které k riziku přiřadil OWASP (hlavní / podpůrné, příloha A publikace). Vydání 2026 (srpen 2026) nahradilo verzi 2025 – pořadí i obsah se liší (např. nové LLM08 Hidden Context Exposure).
+  - **MITRE ATLAS 2026.11** – 137 technik útoků na systémy AI (`AML.T…`) s taktikami, zralostí a odkazem na atlas.mitre.org – doplní se jako **neaktivní** knihovna; aktivujte jen ty, které chcete posuzovat (aktivní hrozby se v pokrytí katalogu hrozeb posuzují u každého primárního aktiva).
+  Položky se doplňují idempotentně podle kódu (existující se nemění), nejsou výchozí (rizika OWASP jsou po doplnění aktivní) – nepotřebné lze deaktivovat nebo smazat. Ohrožené složky C/I/A u rizik OWASP jsou návrh CONTIX, u technik ATLAS všechny tři. Hrozby pak jde použít v riziku, pokrytí katalogu hrozeb i modelování jako ostatní položky katalogu.
+- Katalog: filtr **Zdroj** (vyhláška / OWASP LLM Top 10 / MITRE ATLAS / vlastní), štítek zdroje u položek AI, delší popis zkrácený na tři řádky.
+- API: `POST /api/risks/catalog/ai-threats` (`{ sets: ["llm", "atlas"] }` → `{ added, existing }`), oprávnění `risks:catalog`, audit.
+- Licence: OWASP © OWASP Foundation, CC BY-SA 4.0 (uvedení u každé položky); ATLAS © MITRE, Apache 2.0. Generátor `infra/scripts/ai-threats.py`, přehled zdrojů dat doplněn. ADR-252.
+
 ## 1.162.0
 
 MITRE D3FEND v SOC (třetí část doplnění veřejných zdrojů).

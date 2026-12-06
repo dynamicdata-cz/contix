@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.163.0",
+    items: [{ text: "Katalog hrozeb AI: tlačítkem Hrozby AI doplníte do katalogu rizika OWASP Top 10 pro aplikace s LLM 2026 a techniky MITRE ATLAS.", link: "/risks/catalog" }],
+  },
+  {
     version: "1.162.0",
     items: [{ text: "U technik ATT&CK v SOC (Pokrytí ATT&CK) jsou k protiopatřením i obranné techniky MITRE D3FEND s odkazem – a vaše opatření, která je naplňují.", link: "/soc/coverage" }],
   },

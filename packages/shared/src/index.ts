@@ -75,6 +75,8 @@ export * from "./socMetrics";
 export * from "./socCoverage";
 export * from "./attackControls";
 export * from "./d3fend";
+export * from "./aiThreats";
+export * from "./aiThreatCatalog";
 export * from "./socIoc";
 export * from "./socResponse";
 export * from "./incidentSoc";

@@ -544,6 +544,8 @@ A risk scenario has a **main threat and vulnerability** and, as needed, **furthe
 ## Threat and vulnerability catalog
 **Risks → Catalog** contains threats and vulnerabilities (weaknesses) from the Annex to the Decree with their impact on confidentiality, integrity and availability. Add your own items with **New threat / New vulnerability**; deactivate unused items (they remain on older risks).
 
+For AI systems, the **AI threats** button adds a threat catalog from public sources (original English wording): the **OWASP Top 10 for LLM Applications 2026** (10 risks with OWASP mitigations and the MITRE ATLAS tactics OWASP assigned to them) and **MITRE ATLAS techniques** (attacks on AI systems) – these are added as an inactive library, activate only the ones you want to assess (active threats are assessed for every primary asset in catalogue coverage). Items already in the catalog are not changed; deactivate or delete the ones you do not need. The affected C/I/A components of OWASP risks are a CONTIX proposal. The **Source** filter narrows the list to the decree, OWASP, ATLAS or custom items.
+
 ## Risk treatment plan
 **Risks → Treatment plan** summarises the actions of all risks: link to controls, implementation method, responsibility, due date, human, technical and financial resources and costs. Overdue actions are highlighted and appear in **My obligations** of the responsible positions. The approved plan is stored as an ISMS document (print, Word).
 

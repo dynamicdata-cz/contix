@@ -13825,6 +13825,32 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(await ensureSelfProduct(db)).toBe(null);
   });
 
+  test("katalog hrozeb AI: OWASP LLM Top 10 a MITRE ATLAS na pokyn, idempotentně (v1.163, ADR-252)", async () => {
+    expect((await admin.json("/api/risks/catalog/ai-threats", { method: "POST", json: { sets: [] } })).status).toBe(400);
+    expect((await admin.json("/api/risks/catalog/ai-threats", { method: "POST", json: { sets: ["x"] } })).status).toBe(400);
+    const r1 = await admin.json("/api/risks/catalog/ai-threats", { method: "POST", json: { sets: ["llm"] } });
+    expect(r1.status).toBe(200);
+    expect(r1.body).toEqual({ added: 10, existing: 0 });
+    expect((await admin.json("/api/risks/catalog/ai-threats", { method: "POST", json: { sets: ["llm"] } })).body).toEqual({ added: 0, existing: 10 });
+    const rows = ((await admin.json("/api/risks/catalog?kind=threat")).body as any[]).filter((x) => x.source?.startsWith("OWASP Top 10 for LLM"));
+    expect(rows.length).toBe(10);
+    const pi = rows.find((x) => x.code === "LLM01:2026");
+    expect(pi).toMatchObject({ name: "Prompt Injection", category: "AI – OWASP LLM Top 10", isBuiltin: false, isActive: true, affectsC: true });
+    expect(pi.description).toContain("AML.TA0004 Initial Access");
+    expect(rows.find((x) => x.code === "LLM06:2026")).toMatchObject({ affectsC: false, affectsI: false, affectsA: true });
+    // techniky ATLAS se doplní neaktivní (knihovna k výběru)
+    const r2 = await admin.json("/api/risks/catalog/ai-threats", { method: "POST", json: { sets: ["llm", "atlas"] } });
+    expect(r2.body.existing).toBe(10);
+    expect(r2.body.added).toBeGreaterThan(100);
+    const atlas = ((await admin.json("/api/risks/catalog?kind=threat")).body as any[]).filter((x) => x.source?.startsWith("MITRE ATLAS"));
+    expect(atlas.length).toBe(r2.body.added);
+    expect(atlas.every((x) => !x.isActive)).toBe(true);
+    expect(atlas.find((x) => x.code === "AML.T0051")).toMatchObject({ name: "LLM Prompt Injection" });
+    // úklid – položky bez rizik lze smazat
+    for (const x of rows) expect((await admin.json(`/api/risks/catalog/item/${x.id}`, { method: "DELETE" })).status).toBe(204);
+    await db.delete(schema.riskCatalog).where(inArray(schema.riskCatalog.id, atlas.map((x) => x.id)));
+  });
+
   test("revize: žádná odpověď API ani auditní záznam neobsahuje hash hesla, tajemství ani hash tokenu", async () => {
     expect(secretLeaks).toEqual([]);
     const rows = await db.execute(sql`select action, details::text as d from audit_log where details::text ~ '(passwordHash|tokenHash|[a-zA-Z]+Enc|_enc)"\s*:\s*"'`);

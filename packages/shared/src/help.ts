@@ -547,6 +547,8 @@ Rizikový scénář má **hlavní hrozbu a zranitelnost** a podle potřeby **dal
 ## Katalog hrozeb a zranitelností
 **Rizika → Katalog** obsahuje hrozby a zranitelnosti (slabá místa) podle přílohy vyhlášky s dopadem na důvěrnost, integritu a dostupnost. Vlastní položky přidáte tlačítkem **Nová hrozba / Nová zranitelnost**; nepoužívané položky deaktivujte (zůstanou u starších rizik).
 
+Pro systémy umělé inteligence doplníte tlačítkem **Hrozby AI** katalog hrozeb z veřejných zdrojů (původní anglické znění): **OWASP Top 10 pro aplikace s LLM 2026** (10 rizik s opatřeními podle OWASP a taktikami MITRE ATLAS, které k nim přiřadil OWASP) a **techniky MITRE ATLAS** (útoky na systémy AI) – ty se doplní jako neaktivní knihovna, aktivujte jen ty, které chcete posuzovat (aktivní hrozby se v pokrytí katalogu posuzují u každého primárního aktiva). Položky, které už v katalogu jsou, se nemění; nepotřebné deaktivujte nebo smažte. Ohrožené složky C/I/A u rizik OWASP jsou návrh CONTIX. Filtr **Zdroj** zúží seznam na vyhlášku, OWASP, ATLAS nebo vlastní položky.
+
 ## Plán zvládání rizik
 **Rizika → Plán zvládání** shrnuje akce všech rizik: vazbu na opatření, způsob realizace, odpovědnost, termín, lidské, technické a finanční zdroje a náklady. Akce po termínu jsou zvýrazněné a objeví se v **Moje povinnosti** odpovědných míst. Schválený plán se ukládá jako dokument ISMS (tisk, Word).
 

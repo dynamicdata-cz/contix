@@ -3149,4 +3149,5 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Nový rámec NIST CSF 2.0 (oficiální jádro s příklady implementace) a u zranitelností název slabiny CWE s odkazem na MITRE.": "New NIST CSF 2.0 framework (official Core with implementation examples) and the CWE weakness name with a link to MITRE on vulnerabilities.",
   "lbl:Nový rámec OWASP ASVS 5.0 – požadavky na bezpečnost aplikací s cílovou úrovní L1–L3.": "New OWASP ASVS 5.0 framework – application security requirements with target level L1–L3.",
   "lbl:U technik ATT&CK v SOC (Pokrytí ATT&CK) jsou k protiopatřením i obranné techniky MITRE D3FEND s odkazem – a vaše opatření, která je naplňují.": "Under ATT&CK techniques in SOC (ATT&CK coverage), mitigations now also list MITRE D3FEND defensive techniques with links – together with your controls that implement them.",
+  "lbl:Katalog hrozeb AI: tlačítkem Hrozby AI doplníte do katalogu rizika OWASP Top 10 pro aplikace s LLM 2026 a techniky MITRE ATLAS.": "AI threat catalog: the AI threats button adds the OWASP Top 10 for LLM Applications 2026 risks and MITRE ATLAS techniques to the catalog.",
 };

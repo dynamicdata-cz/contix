@@ -23,6 +23,45 @@ dat aktualizujte i tento přehled.
   https://creativecommons.org/licenses/by-sa/4.0/. Uvedení autora a licence je v datovém souboru, v popisu rámce
   a zde; převzatá data podléhají téže licenci (CC BY-SA 4.0 je jednosměrně kompatibilní s GPLv3, CONTIX je AGPL-3.0).
 
+## OWASP Top 10 pro aplikace s LLM 2026 – od v1.163
+
+- **Co:** 10 rizik aplikací s LLM – název, první odstavec popisu, opatření (názvy / první věty bodů) a taktiky MITRE ATLAS,
+  které k rizikům přiřadil OWASP (příloha A, primární / podpůrné) – `packages/shared/src/aiThreats.ts`, generuje
+  `infra/scripts/ai-threats.py`. Do katalogu hrozeb se doplňují na pokyn (Rizika → Katalog → Hrozby AI).
+- **Zdroj:** OWASP GenAI Security Project, repozitář `GenAI-Security-Project/GenAI-LLM-Top10` (commit `9253e38`),
+  `2026/final/LLM*.md` a `Appendix_A_Related_Framework_Mappings.md` (ATLAS content v2026.06). Vydání 2026 (4. 8. 2026)
+  nahradilo verzi 2025.
+- **Podmínky:** © OWASP Foundation, licence Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0),
+  https://creativecommons.org/licenses/by-sa/4.0/. Text je převzatý zkráceně (první odstavec, názvy opatření) – to je
+  úprava díla; uvedení autora, licence a odkazu je u každé položky katalogu (popis) a zde. Ohrožené složky C/I/A jsou
+  návrh CONTIX, ne OWASP.
+
+## MITRE ATLAS – od v1.163
+
+- **Co:** taktiky (16) a techniky bez subtechnik (137) – název, taktiky, zralost a první odstavec popisu
+  (`packages/shared/src/aiThreats.ts`). Do katalogu hrozeb se doplňují na pokyn jako hrozby s kódem `AML.T…`.
+- **Zdroj:** MITRE ATLAS 2026.11 (27. 11. 2026), repozitář `mitre-atlas/atlas-data` (commit `1d789c0`),
+  `dist/ATLAS-latest.yaml` (formát 6.2.0); pořadí taktik podle vztahu `sequences` matice, taktiky technik podle vztahu
+  `achieves`.
+- **Podmínky:** Apache License 2.0 (níže, plné znění https://www.apache.org/licenses/LICENSE-2.0); převzaté popisy jsou
+  zkrácené (první odstavec). ATLAS™ je ochranná známka The MITRE Corporation.
+
+```
+Copyright 2021-2026 MITRE
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+```
+
 ## MITRE D3FEND – od v1.162
 
 - **Co:** obranné techniky D3FEND (ID, název, taktika, identifikátor stránky) a vztah protiopatření ATT&CK (M…) →

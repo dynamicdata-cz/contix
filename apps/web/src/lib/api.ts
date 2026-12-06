@@ -447,6 +447,8 @@ import type {
   SocMetricsDto,
   AttackCoverageDto,
   TechniqueMitigationsDto,
+  AiThreatImportInput,
+  AiThreatImportDto,
   TiStatusDto,
   SavedViewDto,
   VulnCveDetail,
@@ -1347,6 +1349,7 @@ export const api = {
     createCatalog: (kind: "threat" | "weakness", data: CatalogItemInput) => post(`/risks/catalog/${kind}`, data),
     updateCatalog: (id: string, data: Partial<CatalogItemInput>) => patch(`/risks/catalog/item/${id}`, data),
     deleteCatalog: (id: string) => del(`/risks/catalog/item/${id}`),
+    importAiThreats: (sets: AiThreatImportInput["sets"]) => post<AiThreatImportDto>(`/risks/catalog/ai-threats`, { sets }),
   },
 
   exceptions: {
