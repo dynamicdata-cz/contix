@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.158.0",
+    items: [{ text: "TscopiX: katalog vektorů zná nástroje httpcheck (web), hostaudit (Linux přes SSH) a mailcheck (e-mail/DNS) a vzorové vektory pro web, webovou aplikaci, Linux a e-mail – chybějící doplníte jedním tlačítkem.", link: "/security-tests?tab=tscopix" }],
+  },
+  {
     version: "1.157.0",
     items: [{ text: "Katalog vektorů TscopiX: definice vektorů (kroky, nástroje, parametry, invazivní kroky) spravujete v CONTIXu a sondy si je stahují – Bezpečnostní testy → TscopiX.", link: "/security-tests?tab=tscopix" }],
   },

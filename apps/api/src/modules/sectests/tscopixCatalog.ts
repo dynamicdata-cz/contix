@@ -102,6 +102,20 @@ export function tscopixCatalogRoutes(db: Db) {
       const companyId = targetCompany(c, c.req.query("companyId") || null);
       return c.json(await dtos(db, await catalogRows(db, companyId)));
     })
+    /** Doplní do katalogu společnosti vzorové vektory, které v něm chybějí (v1.158) – existující nemění. */
+    .post("/defaults", requirePerm("admin:settings"), async (c) => {
+      const companyId = targetCompany(c, c.req.query("companyId") || null);
+      if (!hasPermIn(c, "admin:settings", companyId)) throw new HTTPException(404, { message: "Společnost nenalezena" });
+      await ensureCatalog(db, companyId);
+      const user = currentUser(c);
+      const added = await db
+        .insert(tscopixVektors)
+        .values(TSCOPIX_DEFAULT_CATALOG.map((v) => ({ companyId, vektorId: v.id, name: v.name, version: v.version, description: v.description, steps: v.steps, updatedById: user.id })))
+        .onConflictDoNothing()
+        .returning({ vektorId: tscopixVektors.vektorId });
+      if (added.length) await audit(db, { c, user, action: "sectest.tscopix_catalog_defaults_added", entityType: "company", entityId: companyId, details: { vektors: added.map((a) => a.vektorId) } });
+      return c.json({ added: added.map((a) => a.vektorId) });
+    })
     .post("/", requirePerm("admin:settings"), zValidator("json", TscopixVektorDefInput), async (c) => {
       const companyId = targetCompany(c, c.req.query("companyId") || null);
       if (!hasPermIn(c, "admin:settings", companyId)) throw new HTTPException(404, { message: "Společnost nenalezena" });

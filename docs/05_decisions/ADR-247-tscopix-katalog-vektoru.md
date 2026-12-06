@@ -45,3 +45,8 @@ API test: výchozí katalog, validace (nástroj, parametr, hodnota, ID, prázdn�
 `401`/`200`/`304` s ETag, heartbeat `catalogStale`, zvýšení verze, neměnné ID, výběr u připojení (i neplatné ID),
 filtrování podle nástrojů sondy, spuštění jen z katalogu, vypnutý vektor před vyzvednutím, smazání a audit.
 E2E: založení vektoru s invazivním krokem v UI a jeho stažení sondou.
+
+## Doplnění
+
+- v1.158.0: nástroje `httpcheck`, `hostaudit`, `mailcheck` (bez parametrů) a vzorové vektory VEC-WEB-ZAKLAD, VEC-WEB-APP,
+  VEC-LINUX-HARDENING, VEC-MAIL-DNS; existující katalog lze doplnit o chybějící vzorové vektory (upravené se nemění).

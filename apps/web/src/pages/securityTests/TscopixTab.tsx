@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 import { useCan, useMe } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { fmtDate } from "@/lib/utils";
-import { TSCOPIX_TOOL_IDS, TSCOPIX_TOOLS, type SecTestRunDto, type TscopixConnectionDto, type TscopixTool, type TscopixVektorDefDto } from "@contix/shared";
+import { TSCOPIX_DEFAULT_CATALOG, TSCOPIX_TOOL_IDS, TSCOPIX_TOOLS, type SecTestRunDto, type TscopixConnectionDto, type TscopixTool, type TscopixVektorDefDto } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, Check, Copy, KeyRound, Pencil, Play, Plus, RefreshCw, ShieldAlert, Square, Trash2, X } from "lucide-react";
@@ -387,6 +387,8 @@ function CatalogCard() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["sectests"] }),
   });
   const editable = can("admin:settings");
+  const defaults = useMutation({ mutationFn: () => api.secTests.tscopix.addDefaultVektors(companyId), onSuccess: () => qc.invalidateQueries({ queryKey: ["sectests"] }) });
+  const missing = TSCOPIX_DEFAULT_CATALOG.filter((d) => q.data && !q.data.some((v) => v.vektorId === d.id));
   return (
     <Card data-testid="tsx-catalog">
       <CardHeader
@@ -411,7 +413,15 @@ function CatalogCard() {
           </div>
         }
       />
-      <ErrorBox error={q.error ?? del.error} />
+      <ErrorBox error={q.error ?? del.error ?? defaults.error} />
+      {editable && missing.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 bg-slate-50 px-5 py-2.5 text-xs text-slate-600" data-testid="tsx-cat-defaults">
+          <span className="flex-1">{t("tsx.cat.missingDefaults", { list: missing.map((d) => d.id).join(", ") })}</span>
+          <Button variant="secondary" className="shrink-0 px-2 py-1 text-xs" disabled={defaults.isPending} onClick={() => defaults.mutate()}>
+            <Plus size={13} /> {t("tsx.cat.addDefaults")}
+          </Button>
+        </div>
+      )}
       <ul className="divide-y divide-slate-100">
         {(q.data ?? []).map((v) => (
           <li key={v.id} className="flex flex-wrap items-start gap-3 px-5 py-3 text-sm" data-testid={`tsx-vektor-${v.vektorId}`}>

@@ -3137,4 +3137,11 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:doména / řadič domény": "domain / domain controller",
   "lbl:Vektor musí mít aspoň jeden krok": "A vector must have at least one step",
   "lbl:Katalog vektorů TscopiX: definice vektorů (kroky, nástroje, parametry, invazivní kroky) spravujete v CONTIXu a sondy si je stahují – Bezpečnostní testy → TscopiX.": "TscopiX vector catalog: manage vector definitions (steps, tools, parameters, invasive steps) in CONTIX and probes download them – Security tests → TscopiX.",
+  "lbl:httpcheck – TLS certifikát a bezpečnostní hlavičky webu": "httpcheck – web TLS certificate and security headers",
+  "lbl:hostaudit – hardening Linuxu přes SSH (čtení)": "hostaudit – Linux hardening over SSH (read-only)",
+  "lbl:mailcheck – e-mail a DNS (MX, SPF, DMARC, DKIM)": "mailcheck – e-mail and DNS (MX, SPF, DMARC, DKIM)",
+  "lbl:host / URL": "host / URL",
+  "lbl:host": "host",
+  "lbl:doména": "domain",
+  "lbl:TscopiX: katalog vektorů zná nástroje httpcheck (web), hostaudit (Linux přes SSH) a mailcheck (e-mail/DNS) a vzorové vektory pro web, webovou aplikaci, Linux a e-mail – chybějící doplníte jedním tlačítkem.": "TscopiX: the vector catalog knows the httpcheck (web), hostaudit (Linux over SSH) and mailcheck (e-mail/DNS) tools and sample vectors for web, web application, Linux and e-mail – add the missing ones with one button.",
 };

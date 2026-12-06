@@ -12163,4 +12163,6 @@ export const CS = {
   "tsx.cat.synced": "katalog synchronizován",
   "tsx.cat.stale": "sonda má starší katalog",
   "tsx.cat.tools": "nástroje sondy: {tools}",
+  "tsx.cat.missingDefaults": "V katalogu chybí vzorové vektory TscopiX: {list}.",
+  "tsx.cat.addDefaults": "Doplnit vzorové vektory",
 } as const;

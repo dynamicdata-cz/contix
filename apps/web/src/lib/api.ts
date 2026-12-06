@@ -2110,6 +2110,7 @@ export const api = {
       createVektor: (companyId: string, d: TscopixVektorDefInput) => post<TscopixVektorDefDto>(`/security-tests/tscopix/vektors?companyId=${companyId}`, d),
       updateVektor: (id: string, d: TscopixVektorDefInput) => request<TscopixVektorDefDto>(`/security-tests/tscopix/vektors/${id}`, { method: "PUT", body: JSON.stringify(d) }),
       deleteVektor: (id: string) => request<unknown>(`/security-tests/tscopix/vektors/${id}`, { method: "DELETE" }),
+      addDefaultVektors: (companyId: string) => post<{ added: string[] }>(`/security-tests/tscopix/vektors/defaults?companyId=${companyId}`, {}),
       create: (d: TscopixConnectionInput) => post<{ connection: TscopixConnectionDto; token: string }>("/security-tests/tscopix/connections", d),
       update: (id: string, d: TscopixConnectionInput) => request<TscopixConnectionDto>(`/security-tests/tscopix/connections/${id}`, { method: "PUT", body: JSON.stringify(d) }),
       rotate: (id: string) => post<{ token: string }>(`/security-tests/tscopix/connections/${id}/token`),

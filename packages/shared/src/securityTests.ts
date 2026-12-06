@@ -966,6 +966,10 @@ export const TSCOPIX_TOOLS = {
     },
   },
   adcheck: { label: "adcheck – Active Directory (LDAP, čtení)", target: "doména / řadič domény", params: {} },
+  /* v1.158: další nástroje TscopiX (handoffy httpcheck, hostaudit, mailcheck) – bez parametrů, vždy jen čtení */
+  httpcheck: { label: "httpcheck – TLS certifikát a bezpečnostní hlavičky webu", target: "host / URL", params: {} },
+  hostaudit: { label: "hostaudit – hardening Linuxu přes SSH (čtení)", target: "host", params: {} },
+  mailcheck: { label: "mailcheck – e-mail a DNS (MX, SPF, DMARC, DKIM)", target: "doména", params: {} },
 } as const;
 export type TscopixTool = keyof typeof TSCOPIX_TOOLS;
 export const TSCOPIX_TOOL_IDS = Object.keys(TSCOPIX_TOOLS) as TscopixTool[];
@@ -1032,6 +1036,39 @@ export const TSCOPIX_DEFAULT_CATALOG: { id: string; name: string; version: strin
     version: "1.0",
     description: "Kontroly Active Directory: toxické kombinace, nepoužité účty, slabá nastavení (jen čtení).",
     steps: [{ tool: "adcheck", params: {}, invasive: false }],
+  },
+  /* v1.158: vzorové vektory TscopiX pro web, webovou aplikaci, Linux a e-mail */
+  {
+    id: "VEC-WEB-ZAKLAD",
+    name: "Web základní hygiena",
+    version: "1.0",
+    description: "Neinvazivní kontrola webu: platnost TLS certifikátu, bezpečnostní hlavičky a přesměrování HTTP→HTTPS.",
+    steps: [{ tool: "httpcheck", params: {}, invasive: false }],
+  },
+  {
+    id: "VEC-WEB-APP",
+    name: "Webová aplikace (recon + zranitelnosti)",
+    version: "1.0",
+    description: "Kombinovaný web audit: otevřené porty (nmap), zranitelnosti a misconfigurace (nuclei), TLS a bezpečnostní hlavičky (httpcheck).",
+    steps: [
+      { tool: "nmap", params: { ports: "80,443,8080,8443" }, invasive: false },
+      { tool: "nuclei", params: { tags: "cve,exposure,misconfiguration", severity: "medium,high,critical" }, invasive: false },
+      { tool: "httpcheck", params: {}, invasive: false },
+    ],
+  },
+  {
+    id: "VEC-LINUX-HARDENING",
+    name: "Linux server hardening",
+    version: "1.0",
+    description: "Neinvazivní hardening audit Linux serveru přes SSH: SSH konfigurace, účty s UID 0, firewall, verze jádra.",
+    steps: [{ tool: "hostaudit", params: {}, invasive: false }],
+  },
+  {
+    id: "VEC-MAIL-DNS",
+    name: "E-mail/DNS bezpečnost",
+    version: "1.0",
+    description: "Neinvazivní kontrola e-mailové bezpečnosti domény přes DNS: MX, SPF, DMARC politika, běžné DKIM selektory.",
+    steps: [{ tool: "mailcheck", params: {}, invasive: false }],
   },
 ];
 

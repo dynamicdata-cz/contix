@@ -2,6 +2,13 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.158.0
+
+Nové nástroje TscopiX v katalogu vektorů – podle handoffů `httpcheck`, `hostaudit` a `mailcheck` z repozitáře TscopiX.
+
+- `TSCOPIX_TOOLS`: **httpcheck** (platnost TLS certifikátu, verze TLS, bezpečnostní hlavičky, přesměrování HTTP→HTTPS; cíl host/URL), **hostaudit** (hardening Linuxu přes SSH jen pro čtení; cíl host; přístup SSH účtem sondy, ne přes CONTIX), **mailcheck** (MX, SPF, DMARC, DKIM přes DNS; cíl doména). Všechny bez parametrů – jiný klíč v `params` = `400`.
+- Vzorové vektory (stejné jako `configs/` TscopiX): **VEC-WEB-ZAKLAD** (httpcheck), **VEC-WEB-APP** (nmap 80,443,8080,8443 + nuclei cve,exposure,misconfiguration medium–critical + httpcheck), **VEC-LINUX-HARDENING** (hostaudit), **VEC-MAIL-DNS** (mailcheck). Nová společnost je dostane rovnou; existující katalog nabídne **Doplnit vzorové vektory** (doplní jen chybějící, upravené vektory nemění; `POST /api/security-tests/tscopix/vektors/defaults`, audit).
+
 ## 1.157.0
 
 Katalog vektorů TscopiX v CONTIXu – podle handoffu „katalog vektorů“ z repozitáře TscopiX. CONTIX je autoritativní zdroj definic vektorů, sonda si je stahuje odchozím HTTPS (lokální `configs/` v TscopiX zůstanou jako offline záloha).

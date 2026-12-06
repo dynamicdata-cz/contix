@@ -12164,4 +12164,6 @@ export const EN: Record<keyof typeof CS, string> = {
   "tsx.cat.synced": "catalog in sync",
   "tsx.cat.stale": "probe has an older catalog",
   "tsx.cat.tools": "probe tools: {tools}",
+  "tsx.cat.missingDefaults": "The catalog is missing TscopiX sample vectors: {list}.",
+  "tsx.cat.addDefaults": "Add sample vectors",
 };

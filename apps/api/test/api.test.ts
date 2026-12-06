@@ -7404,7 +7404,7 @@ describe.skipIf(!url)("API (integrace)", () => {
     const c1 = ((await admin.json("/api/security-tests/tscopix/connections")).body as any[]).find((x) => x.id === conn.body.connection.id);
     expect(c1).toMatchObject({ mode: "pull", sonda: { id: "S-1", version: "tscopix 0.9", status: "idle", online: true } });
     // v1.157: katalog drží CONTIX – vektory hlášené sondou se jen evidují
-    expect(c1.vektors.map((v: any) => v.id)).toEqual(["VEC-AD-HYGIENA", "VEC-PERIMETR-EXT"]);
+    expect(c1.vektors.map((v: any) => v.id)).toEqual(["VEC-AD-HYGIENA", "VEC-LINUX-HARDENING", "VEC-MAIL-DNS", "VEC-PERIMETR-EXT", "VEC-WEB-APP", "VEC-WEB-ZAKLAD"]);
     expect(c1.sonda.vektors).toEqual(["VEC-AD-HYGIENA", "VEC-NOVY"]);
 
     // nic ve frontě → 204
@@ -7503,6 +7503,16 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(await bad({ id: "VEC X!", name: "X", steps: [{ tool: "nmap" }] })).toBe(400);
     expect(await bad({ id: "VEC-X", name: "X", steps: [] })).toBe(400);
     expect(await bad({ id: "VEC-AD-HYGIENA", name: "dup", steps: [{ tool: "adcheck" }] })).toBe(409);
+    // v1.158: nástroje httpcheck, hostaudit, mailcheck – bez parametrů; vzorové vektory web, web-app, Linux, e-mail
+    expect(cat0.find((v) => v.vektorId === "VEC-WEB-APP").steps.map((x: any) => x.tool)).toEqual(["nmap", "nuclei", "httpcheck"]);
+    expect(cat0.find((v) => v.vektorId === "VEC-LINUX-HARDENING").steps).toEqual([{ tool: "hostaudit", params: {}, invasive: false }]);
+    expect(cat0.find((v) => v.vektorId === "VEC-MAIL-DNS").steps).toEqual([{ tool: "mailcheck", params: {}, invasive: false }]);
+    expect(await bad({ id: "VEC-X", name: "X", steps: [{ tool: "httpcheck", params: { url: "https://x" } }] })).toBe(400);
+    // doplnění chybějících vzorových vektorů existující společnosti (smazaný se vrátí, upravené zůstanou)
+    const mail = cat0.find((v) => v.vektorId === "VEC-MAIL-DNS");
+    await admin.req(`/api/security-tests/tscopix/vektors/${mail.id}`, { method: "DELETE", headers: H });
+    expect((await admin.json(`/api/security-tests/tscopix/vektors/defaults?companyId=${root.id}`, { method: "POST", json: {} })).body).toEqual({ added: ["VEC-MAIL-DNS"] });
+    expect((await admin.json(`/api/security-tests/tscopix/vektors/defaults?companyId=${root.id}`, { method: "POST", json: {} })).body).toEqual({ added: [] });
     const web = await admin.json("/api/security-tests/tscopix/vektors", { method: "POST", headers: H, json: { id: "VEC-WEB-INTRUZIVNI", name: "Web – intruzivní šablony", description: "nuclei intruzivní", steps: [{ tool: "nuclei", params: { tags: "cve,exposure", severity: "", invasive: undefined }, invasive: true }] } });
     expect(web.status).toBe(201);
     expect(web.body).toMatchObject({ vektorId: "VEC-WEB-INTRUZIVNI", version: "1.0", invasive: true, steps: [{ tool: "nuclei", params: { tags: "cve,exposure" }, invasive: true }] });
