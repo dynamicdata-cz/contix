@@ -7670,6 +7670,11 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(mt.body).toMatchObject({ technique: "T1110", version: expect.any(String) });
     expect(mt.body.mitigations.map((m: any) => m.id)).toContain("M1032");
     expect(mt.body.mitigations.find((m: any) => m.id === "M1032")).toMatchObject({ name: "Multi-factor Authentication", iso: ["A.8.5"], controls: expect.any(Array) });
+    // v1.162: obranné techniky D3FEND u protiopatření
+    expect(mt.body.d3fendVersion).toEqual(expect.any(String));
+    expect(mt.body.mitigations.find((m: any) => m.id === "M1032").d3fend).toEqual([
+      expect.objectContaining({ id: "D3-MFA", tactic: "Harden", url: expect.stringContaining("d3fend.mitre.org/technique/") }),
+    ]);
     expect((await admin.json("/api/soc/coverage/xyz")).status).toBe(400);
     expect((await admin.json("/api/soc/coverage?days=3")).status).toBe(400);
   });

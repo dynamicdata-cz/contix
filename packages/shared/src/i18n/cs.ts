@@ -12173,4 +12173,6 @@ export const CS = {
   "fw.asvsLevel1": "L1 – základní ověření (70 požadavků)",
   "fw.asvsLevel2": "L2 – L1 + většina aplikací (253 požadavků)",
   "fw.asvsLevel3": "L3 – všechny požadavky (345)",
+  "soc.cov.d3fend": "Obranné techniky D3FEND",
+  "soc.cov.d3fendNote": "Obranné techniky podle MITRE D3FEND™ v{v} – vztah protiopatření ATT&CK → technika D3FEND stanovil MITRE (d3fend.mitre.org/mappings/attack-mitigations).",
 } as const;

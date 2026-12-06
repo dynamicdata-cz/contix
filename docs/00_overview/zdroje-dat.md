@@ -23,6 +23,40 @@ dat aktualizujte i tento přehled.
   https://creativecommons.org/licenses/by-sa/4.0/. Uvedení autora a licence je v datovém souboru, v popisu rámce
   a zde; převzatá data podléhají téže licenci (CC BY-SA 4.0 je jednosměrně kompatibilní s GPLv3, CONTIX je AGPL-3.0).
 
+## MITRE D3FEND – od v1.162
+
+- **Co:** obranné techniky D3FEND (ID, název, taktika, identifikátor stránky) a vztah protiopatření ATT&CK (M…) →
+  technika D3FEND (`packages/shared/src/d3fend.ts`, generuje `infra/scripts/d3fend.py`).
+- **Zdroj:** ontologie MITRE D3FEND 1.6.0 (release 2026-08-31), repozitář `d3fend/d3fend-ontology`, soubor
+  `src/ontology/d3fend-protege.ttl` (commit `d8fefc4`). Použit jen výslovně uvedený vztah `d3f:related` u protiopatření
+  ATT&CK; ověřeno proti tabulce https://d3fend.mitre.org/mappings/attack-mitigations. Odvozené vztahy přes digitální
+  artefakty nejsou převzaté.
+- **Podmínky:** licence MIT (níže). D3FEND™ a ATT&CK® jsou ochranné známky The MITRE Corporation.
+
+```
+MIT License
+
+Copyright (c) 2022 The MITRE Corporation
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## MITRE CWE – od v1.160
 
 - **Co:** čísla a názvy slabin a kategorií CWE (bez zastaralých) pro zobrazení u zranitelností

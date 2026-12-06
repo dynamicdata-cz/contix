@@ -12174,4 +12174,6 @@ export const EN: Record<keyof typeof CS, string> = {
   "fw.asvsLevel1": "L1 – baseline verification (70 requirements)",
   "fw.asvsLevel2": "L2 – L1 + most applications (253 requirements)",
   "fw.asvsLevel3": "L3 – all requirements (345)",
+  "soc.cov.d3fend": "D3FEND defensive techniques",
+  "soc.cov.d3fendNote": "Defensive techniques per MITRE D3FEND™ v{v} – the ATT&CK mitigation → D3FEND technique relation is defined by MITRE (d3fend.mitre.org/mappings/attack-mitigations).",
 };

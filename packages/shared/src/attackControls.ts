@@ -5,6 +5,7 @@
  * ============================================================ */
 import { ATTACK_MITIGATIONS, ATTACK_TECHNIQUE_MITIGATIONS } from "./attackMitigations";
 import { CROSSWALK_409, allRequirements } from "./frameworks";
+import { D3FEND_TECHNIQUES, D3FEND_VERSION, MITIGATION_D3FEND, d3fendUrl, type D3fendTactic } from "./d3fend";
 
 export { ATTACK_DATA_VERSION, ATTACK_MITIGATIONS, ATTACK_TECHNIQUE_MITIGATIONS } from "./attackMitigations";
 
@@ -45,10 +46,26 @@ export interface TechniqueControlDto {
   match: "iso" | "decree";
 }
 
+/** Obranná technika MITRE D3FEND navázaná na protiopatření ATT&CK (v1.162, ADR-251). */
+export interface D3fendRefDto {
+  id: string;
+  name: string;
+  tactic: D3fendTactic;
+  url: string;
+}
+
 export interface TechniqueMitigationsDto {
   technique: string;
   version: string;
-  mitigations: { id: string; name: string; iso: string[]; controls: TechniqueControlDto[] }[];
+  d3fendVersion: string;
+  mitigations: { id: string; name: string; iso: string[]; d3fend: D3fendRefDto[]; controls: TechniqueControlDto[] }[];
+}
+
+/** Obranné techniky D3FEND k protiopatření ATT&CK (vztah stanovený MITRE, seřazené podle taktiky). */
+export function mitigationD3fend(mitigation: string): D3fendRefDto[] {
+  return (MITIGATION_D3FEND[mitigation] ?? [])
+    .map((id) => ({ id, ...D3FEND_TECHNIQUES[id]! }))
+    .map(({ id, name, tactic }) => ({ id, name, tactic, url: d3fendUrl(id)! }));
 }
 
 /** Protiopatření techniky s opatřeními organizace; `links` = opatření s navázanými ID požadavků. */
@@ -62,6 +79,7 @@ export function techniqueMitigations(
   return {
     technique: base,
     version,
+    d3fendVersion: D3FEND_VERSION,
     mitigations: (ATTACK_TECHNIQUE_MITIGATIONS[base] ?? [])
       .filter((m) => (ATTACK_MITIGATIONS[m]?.iso.length ?? 0) > 0)
       .map((m) => {
@@ -74,7 +92,7 @@ export function techniqueMitigations(
           if (match) found.push({ id: c.id, companyId: c.companyId, code: c.code, name: c.name, status: c.status, effectiveness: c.effectiveness, match });
         }
         found.sort((a, b) => rank(a) - rank(b) || (a.code ?? a.name).localeCompare(b.code ?? b.name, "cs", { numeric: true }));
-        return { id: m, name: ATTACK_MITIGATIONS[m]!.name, iso: [...ATTACK_MITIGATIONS[m]!.iso], controls: found };
+        return { id: m, name: ATTACK_MITIGATIONS[m]!.name, iso: [...ATTACK_MITIGATIONS[m]!.iso], d3fend: mitigationD3fend(m), controls: found };
       }),
   };
 }

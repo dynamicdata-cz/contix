@@ -1,6 +1,11 @@
 import {
   mitigationRequirements,
   techniqueMitigations,
+  mitigationD3fend,
+  MITIGATION_D3FEND,
+  D3FEND_TECHNIQUES,
+  D3FEND_TACTICS,
+  D3FEND_VERSION,
   ATTACK_MITIGATIONS,
   ATTACK_TECHNIQUE_MITIGATIONS,
   ATTACK_TECHNIQUES,
@@ -4713,6 +4718,27 @@ describe("SOC – pokrytí ATT&CK a doby u incidentů (v1.143, ADR-233)", () => 
     expect(mfa.controls.map((c) => [c.id, c.match])).toEqual([["c1", "iso"], ["c2", "decree"]]);
     expect(d.mitigations.every((m) => !m.controls.some((c) => c.id === "c3"))).toBe(true);
     expect(techniqueMitigations("T9999", [], "20.1").mitigations).toEqual([]);
+  });
+
+  test("MITRE D3FEND: protiopatření ATT&CK → obranné techniky podle vztahu stanoveného MITRE (v1.162, ADR-251)", () => {
+    // každé ID v mapování má techniku s taktikou a odkazem; protiopatření existují v datech ATT&CK
+    for (const [m, ids] of Object.entries(MITIGATION_D3FEND)) {
+      expect(ATTACK_MITIGATIONS[m], m).toBeDefined();
+      for (const id of ids) {
+        expect(D3FEND_TECHNIQUES[id], id).toBeDefined();
+        expect(D3FEND_TACTICS).toContain(D3FEND_TECHNIQUES[id]!.tactic);
+      }
+    }
+    // kontrolní vzorek z d3fend.mitre.org/mappings/attack-mitigations
+    expect(MITIGATION_D3FEND.M1032).toEqual(["D3-MFA"]);
+    expect([...MITIGATION_D3FEND.M1015!].sort()).toEqual(["D3-ANCI", "D3-DTP", "D3-UAP"]);
+    expect(mitigationD3fend("M1032")).toEqual([
+      { id: "D3-MFA", name: "Multi-factor Authentication", tactic: "Harden", url: "https://d3fend.mitre.org/technique/d3f:Multi-factorAuthentication/" },
+    ]);
+    expect(mitigationD3fend("M9999")).toEqual([]);
+    const d = techniqueMitigations("T1110", [], "20.1");
+    expect(d.d3fendVersion).toBe(D3FEND_VERSION);
+    expect(d.mitigations.find((m) => m.id === "M1032")!.d3fend.map((x) => x.id)).toEqual(["D3-MFA"]);
   });
 
   test("doby: medián vznik → zjištění a zjištění → vyřešení, chybné a neznámé údaje se vynechají", () => {

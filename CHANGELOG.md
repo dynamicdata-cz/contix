@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.162.0
+
+MITRE D3FEND v SOC (třetí část doplnění veřejných zdrojů).
+
+- **Obranné techniky MITRE D3FEND u protiopatření ATT&CK**: v SOC → Pokrytí ATT&CK u techniky má každé protiopatření MITRE (M…) i obranné techniky D3FEND (ID, název, taktika Harden / Detect / Isolate / Deceive / Evict, odkaz na d3fend.mitre.org). Řetězec technika → protiopatření → technika D3FEND → opatření ISO 27001 → **vaše opatření** je tak v jednom místě. API: `d3fend` u protiopatření a `d3fendVersion` v `GET /api/soc/coverage/{technika}`.
+- Data z ontologie D3FEND 1.6.0 (`d3fend/d3fend-ontology`, © MITRE, licence MIT) – jen vztah protiopatření ATT&CK → technika D3FEND, který MITRE v ontologii výslovně uvádí (shodný s tabulkou d3fend.mitre.org/mappings/attack-mitigations; vynechána je jen jedna dvojice, kterou web označuje jako „potenciálně související“). **Odvozené vztahy přes digitální artefakty** (sekce „Inferred Relationships“ na webu D3FEND) zatím nejsou – MITRE nezveřejnil dotazy, kterými je počítá, a jejich soubor s výsledky není z prostředí vývoje dostupný, takže je nešlo ověřit.
+- Generátor `infra/scripts/d3fend.py`, přehled zdrojů dat doplněn o D3FEND. ADR-251.
+
 ## 1.161.0
 
 Nový rámec OWASP ASVS 5.0 (druhá část doplnění veřejných zdrojů).

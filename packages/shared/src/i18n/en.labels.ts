@@ -3148,4 +3148,5 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:TscopiX s control API posílá stav běhů webhookem – v CONTIXu ho uvidíte hned a invazivní krok schválíte přímo u běhu (Bezpečnostní testy → TscopiX).": "TscopiX with a control API sends run status by webhook – CONTIX shows it at once and you approve an invasive step right at the run (Security tests → TscopiX).",
   "lbl:Nový rámec NIST CSF 2.0 (oficiální jádro s příklady implementace) a u zranitelností název slabiny CWE s odkazem na MITRE.": "New NIST CSF 2.0 framework (official Core with implementation examples) and the CWE weakness name with a link to MITRE on vulnerabilities.",
   "lbl:Nový rámec OWASP ASVS 5.0 – požadavky na bezpečnost aplikací s cílovou úrovní L1–L3.": "New OWASP ASVS 5.0 framework – application security requirements with target level L1–L3.",
+  "lbl:U technik ATT&CK v SOC (Pokrytí ATT&CK) jsou k protiopatřením i obranné techniky MITRE D3FEND s odkazem – a vaše opatření, která je naplňují.": "Under ATT&CK techniques in SOC (ATT&CK coverage), mitigations now also list MITRE D3FEND defensive techniques with links – together with your controls that implement them.",
 };

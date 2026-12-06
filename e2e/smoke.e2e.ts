@@ -858,6 +858,7 @@ test("SOC: ruční alert, převzetí, playbook, ATT&CK, eskalace na incident", a
   await expect(cov.getByTestId("soc-coverage-detail")).toContainText("Pravidla SIEM");
   await expect(cov.getByTestId("soc-coverage-rules")).toBeVisible();
   await expect(cov.getByTestId("soc-coverage-mitigations")).toContainText("M1032 Multi-factor Authentication");
+  await expect(cov.getByTestId("soc-coverage-mitigations")).toContainText("D3-MFA");
   // v1.148: záložky ve skupinách; taktiky za 30 dní jsou u pokrytí a kliknutí otevře filtrovanou frontu
   for (const g of ["Provoz", "Detekce", "Výkonnost"]) await expect(page.locator(`[data-tab-group="${g}"]`)).toBeVisible();
   await page.locator('button[title^="TA0006 "]').click();

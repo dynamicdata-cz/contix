@@ -175,6 +175,25 @@ function TechniqueMitigations({ technique }: { technique: string }) {
                 </a>{" "}
                 {m.name} <span className="text-xs text-slate-500">· ISO 27001 {m.iso.join(", ")}</span>
               </div>
+              {m.d3fend.length > 0 && (
+                <div className="mt-1 flex flex-wrap items-center gap-1.5" data-testid="soc-coverage-d3fend">
+                  <span className="text-[11px] text-slate-500">{t("soc.cov.d3fend")}:</span>
+                  {m.d3fend.map((x) => (
+                    <a
+                      key={x.id}
+                      href={x.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded border border-indigo-100 bg-indigo-50 px-1.5 py-0.5 text-xs text-indigo-800 hover:border-indigo-300"
+                      title={`${x.id} · ${x.tactic}`}
+                    >
+                      <span className="font-mono text-[10px]">{x.id}</span>
+                      {x.name}
+                      <span className="text-[10px] text-indigo-500">{x.tactic}</span>
+                    </a>
+                  ))}
+                </div>
+              )}
               {m.controls.length === 0 ? (
                 <div className="mt-1 text-xs text-amber-700">{t("soc.cov.noControl")}</div>
               ) : (
@@ -201,6 +220,7 @@ function TechniqueMitigations({ technique }: { technique: string }) {
         </ul>
       )}
       {d && <p className="mt-3 text-[11px] text-slate-500">{t("soc.cov.mitigationsNote", { v: d.version })}</p>}
+      {d && <p className="mt-1 text-[11px] text-slate-500">{t("soc.cov.d3fendNote", { v: d.d3fendVersion })}</p>}
     </div>
   );
 }

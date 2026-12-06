@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.162.0",
+    items: [{ text: "U technik ATT&CK v SOC (Pokrytí ATT&CK) jsou k protiopatřením i obranné techniky MITRE D3FEND s odkazem – a vaše opatření, která je naplňují.", link: "/soc/coverage" }],
+  },
+  {
     version: "1.161.0",
     items: [{ text: "Nový rámec OWASP ASVS 5.0 – požadavky na bezpečnost aplikací s cílovou úrovní L1–L3.", link: "/controls/soa?framework=asvs5" }],
   },
