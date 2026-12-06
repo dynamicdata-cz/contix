@@ -12166,4 +12166,7 @@ export const EN: Record<keyof typeof CS, string> = {
   "tsx.cat.tools": "probe tools: {tools}",
   "tsx.cat.missingDefaults": "The catalog is missing TscopiX sample vectors: {list}.",
   "tsx.cat.addDefaults": "Add sample vectors",
+  "tsx.webhook.info": "Run status webhook: in TscopiX set CONTIX_WEBHOOK_URL={url} and CONTIX_WEBHOOK_TOKEN = this connection's service token.",
+  "tsx.webhook.last": "Last webhook {at}.",
+  "tsx.webhook.never": "No webhook yet (status is polled).",
 };

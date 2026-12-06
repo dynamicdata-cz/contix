@@ -60,7 +60,7 @@ export function newTscopixToken() {
 }
 
 type Sonda = { id: string; version: string | null; status: string; vektors: string[]; tools?: string[] | null; catalogVersion?: string | null; lastSeenAt: string };
-const cfg = (r: ConnRow) => r.config as { url?: string; insecure?: boolean; tokenHash?: string; tokenPrefix?: string; vektorIds?: string[] | null; sonda?: Sonda };
+const cfg = (r: ConnRow) => r.config as { url?: string; insecure?: boolean; tokenHash?: string; tokenPrefix?: string; vektorIds?: string[] | null; sonda?: Sonda; lastWebhookAt?: string };
 
 export async function tscopixDtos(db: Db, companyIds: string[]): Promise<TscopixConnectionDto[]> {
   const rows = await db.select().from(connections).where(and(eq(connections.kind, KIND), inArray(connections.companyId, companyIds.length ? companyIds : ["00000000-0000-0000-0000-000000000000"]))).orderBy(connections.createdAt);
@@ -84,6 +84,7 @@ export async function tscopixDtos(db: Db, companyIds: string[]): Promise<Tscopix
       tokenPrefix: cfg(r).tokenPrefix ?? "",
       vektors: cat.vektory.map((v) => ({ id: v.id, name: v.name })),
       vektorIds: cfg(r).vektorIds ?? null,
+      lastWebhookAt: cfg(r).lastWebhookAt ?? null,
       catalogVersion: cat.catalogVersion,
       lastSubmissionAt: s?.last ? new Date(s.last).toISOString() : null,
       submissions: s?.n ?? 0,
@@ -370,6 +371,19 @@ export function tscopixEvidenceRoutes(db: Db) {
       const r = await processSubmission(db, conn, raw, c.req.header("idempotency-key")?.trim(), text);
       return c.json(r.body, r.status);
     })
+    /* ---- webhook stavu běhu z control API (v1.159, ADR-248): push režim, servisní token připojení ---- */
+    .post("/tscopix/runs/webhook", async (c) => {
+      const conn = await sondaOf(db, c.req.header("authorization"));
+      if (!conn) return unauthorized(c);
+      if (Number(c.req.header("content-length") ?? 0) > 65_536) return c.json({ code: "too-large", message: "Tělo webhooku je větší než 64 kB" }, 413);
+      const j = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+      if (!j || typeof j.id !== "string" || !j.id || typeof j.state !== "string") return c.json({ code: "invalid-webhook", message: "Tělo neodpovídá stavu běhu (id, state)" }, 400);
+      const [r] = await db.select().from(secTestRuns).where(and(eq(secTestRuns.companyId, conn.companyId!), eq(secTestRuns.source, KIND), eq(secTestRuns.externalId, j.id.slice(0, 120)), eq(secTestRuns.probeId, conn.id)));
+      if (!r || ctl(r).mode === "pull") return c.json({ code: "unknown-run", message: "Běh neexistuje nebo nepatří tomuto připojení" }, 404);
+      await applyPushState(db, r, j);
+      await db.update(connections).set({ config: { ...cfg(conn), lastWebhookAt: new Date().toISOString() } }).where(eq(connections.id, conn.id));
+      return c.json({ ok: true });
+    })
     /* ---- pull protokol sondy (v1.156, ADR-246) ---- */
     .post("/sondy/heartbeat", async (c) => {
       const conn = await sondaOf(db, c.req.header("authorization"));
@@ -470,6 +484,43 @@ export function tscopixEvidenceRoutes(db: Db) {
 
 /* ---------- ovládání běhů (CONTIX → TscopiX) ---------- */
 
+/**
+ * Stav běhu z control API TscopiX (push) – z pollingu (`GET /api/v1/runs/{id}`) i z webhooku (v1.159, ADR-248);
+ * oba nesou stejný objekt. Evidence je směrodatná: hotový běh stav z TscopiX nepřepíše. Krok čekající na schválení
+ * se uloží do řízení běhu (schvaluje se v CONTIXu, rozhodnutí jde přes control API).
+ */
+export async function applyPushState(db: Db, r: typeof secTestRuns.$inferSelect, j: Record<string, unknown>) {
+  const state = String(j.state ?? "");
+  const status = state === "awaiting-approval" ? "running" : tscopixState(state);
+  const c0 = ctl(r);
+  const ps = j.pendingStep as { id?: unknown; description?: unknown } | undefined;
+  const pendingStep = state === "awaiting-approval" && ps && typeof ps.id === "string" && ps.id ? { id: ps.id.slice(0, 120), description: String(ps.description ?? "").slice(0, 1000) } : null;
+  const control: Ctl & { evidence?: string | null } = { ...c0, mode: "push", state: state.slice(0, 40) || null, pendingStep, lastStatusAt: new Date().toISOString(), evidence: j.evidence ? String(j.evidence).slice(0, 300) : null };
+  const keepDone = r.status === "done" && status !== "done";
+  const date = (v: unknown, d: Date | null) => {
+    const x = v ? new Date(String(v)) : null;
+    return x && !Number.isNaN(x.getTime()) && x.getUTCFullYear() > 1 ? x : d;
+  };
+  await db
+    .update(secTestRuns)
+    .set({
+      control,
+      ...(keepDone || (r.status === "done" && status === "done")
+        ? {}
+        : {
+            status,
+            error: j.error ? String(j.error).slice(0, 2000) : null,
+            startedAt: date(j.startedAt, r.startedAt),
+            finishedAt: date(j.finishedAt, r.finishedAt),
+            stats: { ...(r.stats as Record<string, number>), steps: Number(j.steps ?? 0) || 0, reported: Number(j.findings ?? 0) || 0 },
+          }),
+      updatedAt: new Date(),
+    })
+    .where(eq(secTestRuns.id, r.id));
+  if (pendingStep && c0.pendingStep?.id !== pendingStep.id)
+    await audit(db, { action: "sectest.tscopix_step_awaiting", entityType: "sec_test_run", entityId: r.id, details: { run: r.externalId, step: pendingStep.id, description: pendingStep.description.slice(0, 300), mode: "push" } });
+}
+
 async function callTscopix(conn: ConnRow, config: Config, fetchImpl: FetchLike, path: string, body?: unknown) {
   const url = (cfg(conn).url ?? "").replace(/\/+$/, "");
   if (!url) throw new HTTPException(400, { message: "U připojení TscopiX chybí adresa control API" });
@@ -516,21 +567,7 @@ export function tscopixRoutes(deps: { db: Db; config: Config; fetchImpl?: FetchL
     // pull: stav hlásí sonda sama, CONTIX jen ukončí běh, který se dlouho neozval
     if (ctl(r).mode === "pull") return void (await expireTscopixRuns(db));
     const j = await callTscopix(conn, config, fetchImpl, `/api/v1/runs/${encodeURIComponent(r.externalId!)}`);
-    const status = tscopixState(String(j.state ?? ""));
-    // stav z TscopiX nepřepíše běh, do kterého už přišla evidence (ta je směrodatná)
-    if (r.status !== "done" || status !== "done") {
-      await db
-        .update(secTestRuns)
-        .set({
-          status,
-          error: j.error ? String(j.error).slice(0, 2000) : null,
-          startedAt: j.startedAt ? new Date(String(j.startedAt)) : r.startedAt,
-          finishedAt: j.finishedAt ? new Date(String(j.finishedAt)) : r.finishedAt,
-          stats: r.status === "done" ? r.stats : { ...(r.stats as Record<string, number>), steps: Number(j.steps ?? 0), reported: Number(j.findings ?? 0) },
-          updatedAt: new Date(),
-        })
-        .where(eq(secTestRuns.id, r.id));
-    }
+    await applyPushState(db, r, j);
   };
 
   /** Výběr vektorů pro připojení: jen ID z katalogu společnosti; null = všechny zapnuté. */
@@ -669,11 +706,17 @@ export function tscopixRoutes(deps: { db: Db; config: Config; fetchImpl?: FetchL
         if (!r || !hasPermIn(c, "sectests:approve", r.companyId)) throw new HTTPException(404, { message: "Běh nenalezen" });
         const c0 = ctl(r);
         const stepId = c.req.param("stepId");
-        if (c0.mode !== "pull" || r.status !== "running" || c0.pendingStep?.id !== stepId) throw new HTTPException(409, { message: "Tento krok na schválení nečeká" });
+        if (r.status !== "running" || c0.state !== "awaiting-approval" || c0.pendingStep?.id !== stepId) throw new HTTPException(409, { message: "Tento krok na schválení nečeká" });
         if (c0.approvals?.[stepId]) throw new HTTPException(409, { message: "O kroku už je rozhodnuto" });
         const i = c.req.valid("json");
         const user = currentUser(c);
         const decision = { approve: i.approve, by: user.displayName, note: i.note || null, at: new Date().toISOString() };
+        // push (v1.159): rozhodnutí jde hned do control API TscopiX; uloží se, jen když ho TscopiX přijal
+        if (c0.mode !== "pull") {
+          const [conn] = r.probeId ? await db.select().from(connections).where(and(eq(connections.id, r.probeId), eq(connections.kind, KIND))) : [];
+          if (!conn) throw new HTTPException(409, { message: "Připojení TscopiX k běhu už neexistuje" });
+          await callTscopix(conn, config, fetchImpl, `/api/v1/runs/${encodeURIComponent(r.externalId!)}/approvals/${encodeURIComponent(stepId)}`, { approve: i.approve, by: user.displayName, note: i.note ?? "" });
+        }
         await db.update(secTestRuns).set({ control: { ...c0, approvals: { ...(c0.approvals ?? {}), [stepId]: decision } }, updatedAt: new Date() }).where(eq(secTestRuns.id, r.id));
         await audit(db, { c, user, action: i.approve ? "sectest.tscopix_step_approved" : "sectest.tscopix_step_rejected", entityType: "sec_test_run", entityId: r.id, details: { job: r.externalId, step: stepId, description: c0.pendingStep.description.slice(0, 300), note: i.note } });
         return c.json((await runDtos(db, eq(secTestRuns.id, r.id), 1))[0]);

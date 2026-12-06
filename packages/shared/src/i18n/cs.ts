@@ -12165,4 +12165,7 @@ export const CS = {
   "tsx.cat.tools": "nástroje sondy: {tools}",
   "tsx.cat.missingDefaults": "V katalogu chybí vzorové vektory TscopiX: {list}.",
   "tsx.cat.addDefaults": "Doplnit vzorové vektory",
+  "tsx.webhook.info": "Webhook stavu běhů: v TscopiX nastavte CONTIX_WEBHOOK_URL={url} a CONTIX_WEBHOOK_TOKEN = servisní token tohoto připojení.",
+  "tsx.webhook.last": "Poslední webhook {at}.",
+  "tsx.webhook.never": "Webhook zatím nepřišel (stav se načítá dotazem).",
 } as const;

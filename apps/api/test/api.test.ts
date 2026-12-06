@@ -673,6 +673,10 @@ describe.skipIf(!url)("API (integrace)", () => {
     tscopixCalls.push({ url, method: init?.method ?? "GET", auth: h.get("authorization"), body: init?.body ? JSON.parse(String(init.body)) : null });
     if (!url.startsWith("https://tscopix.test")) throw new Error("connect ECONNREFUSED");
     if (h.get("authorization") !== "Bearer tsx-control-token") return Response.json({ error: "neplatný nebo chybějící token" }, { status: 401 });
+    // v1.159: druhý běh (webhook, schválení kroku v push režimu)
+    if (url.endsWith("/api/v1/runs") && init?.method === "POST" && JSON.parse(String(init.body)).vektorId === "VEC-WEB-APP") return Response.json({ runId: "RUN-WH", state: "pending" }, { status: 202 });
+    if (url.endsWith("/api/v1/runs/RUN-WH/approvals/step-2") && init?.method === "POST") return Response.json({ ok: true });
+    if (url.endsWith("/api/v1/runs/RUN-WH/approvals/step-9")) return Response.json({ error: "krok nečeká" }, { status: 409 });
     if (url.endsWith("/api/v1/runs") && init?.method === "POST") return Response.json({ runId: "RUN-1", state: "pending" }, { status: 202 });
     if (url.endsWith("/api/v1/runs/RUN-1/cancel")) return Response.json({ runId: "RUN-1", state: "cancelling" }, { status: 202 });
     if (url.endsWith("/api/v1/runs/RUN-1")) return Response.json({ id: "RUN-1", state: "running", steps: 2, findings: 1, startedAt: "2026-12-04T10:00:00Z" });
@@ -7570,6 +7574,39 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect((await admin.req(`/api/security-tests/tscopix/vektors/${web.body.id}`, { method: "DELETE", headers: H })).status).toBe(200);
     const log = (await admin.json("/api/admin/audit-log?limit=40")).body as any[];
     expect(log.map((x) => x.action)).toEqual(expect.arrayContaining(["sectest.tscopix_vektor_created", "sectest.tscopix_vektor_updated", "sectest.tscopix_vektor_deleted"]));
+    await admin.req(`/api/security-tests/tscopix/connections/${conn.body.connection.id}`, { method: "DELETE" });
+  });
+
+  test("TscopiX v1.159 (ADR-248): webhook stavu běhu z control API (push) a schválení kroku přes control API", async () => {
+    const root = ((await admin.json("/api/companies")).body as any[]).find((x) => !x.parentId);
+    const H = { "x-contix-company": root.id };
+    const scope = await admin.json("/api/security-tests/scopes", { method: "POST", headers: H, json: { name: "Webhook lab", targets: ["web.wh.test"], validFrom: "2026-01-01", validTo: "2099-12-31", authorization: "Pověření", engagementCode: "ENG-WH", authorizationRef: "LOA-WH" } });
+    await admin.json(`/api/security-tests/scopes/${scope.body.id}/approve`, { method: "POST", headers: H });
+    const conn = await admin.json("/api/security-tests/tscopix/connections", { method: "POST", json: { name: "TscopiX push", companyId: root.id, url: "https://tscopix.test", controlToken: "tsx-control-token" } });
+    expect(conn.body.connection).toMatchObject({ mode: "push", lastWebhookAt: null });
+    const token = conn.body.token as string;
+    const run = await admin.json("/api/security-tests/tscopix/runs", { method: "POST", headers: H, json: { connectionId: conn.body.connection.id, scopeId: scope.body.id, vektorId: "VEC-WEB-APP", targets: ["web.wh.test"] } });
+    expect(run.body).toMatchObject({ externalId: "RUN-WH", status: "queued" });
+    const hook = (body: unknown, tok = token) => app.request("/api/v1/tscopix/runs/webhook", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${tok}` }, body: JSON.stringify(body) });
+    const base = { id: "RUN-WH", engagementId: "ENG-WH", vektorId: "VEC-WEB-APP", startedAt: "2026-12-06T09:00:00Z" };
+    expect((await hook({ ...base, state: "running" }, "ctxt_spatny")).status).toBe(401);
+    expect((await hook({ state: "running" })).status).toBe(400);
+    expect((await hook({ ...base, id: "RUN-CIZI", state: "running" })).status).toBe(404);
+    // běh, schválení kroku (rozhodnutí jde do control API), hotovo
+    expect(await (await hook({ ...base, state: "running", steps: 1, findings: 0 })).json()).toEqual({ ok: true });
+    const runOf = async () => ((await admin.json("/api/security-tests/runs", { headers: H })).body as any[]).find((r) => r.externalId === "RUN-WH");
+    expect(await runOf()).toMatchObject({ status: "running", stats: { steps: 1 }, tscopix: { mode: "push", state: "running" } });
+    await hook({ ...base, state: "awaiting-approval", steps: 2, findings: 1, pendingStep: { id: "step-2", description: "nuclei intruzivní šablony" } });
+    expect(await runOf()).toMatchObject({ status: "running", tscopix: { state: "awaiting-approval", pendingStep: { id: "step-2", description: "nuclei intruzivní šablony" } } });
+    const ap = await admin.json(`/api/security-tests/tscopix/runs/${run.body.id}/approvals/step-2`, { method: "POST", headers: H, json: { approve: true, note: "okno údržby" } });
+    expect(ap.status).toBe(200);
+    expect(tscopixCalls.find((x) => x.url.endsWith("/api/v1/runs/RUN-WH/approvals/step-2"))).toMatchObject({ method: "POST", auth: "Bearer tsx-control-token", body: { approve: true, note: "okno údržby" } });
+    expect(ap.body.tscopix.approvals["step-2"]).toMatchObject({ approve: true });
+    expect((await admin.json(`/api/security-tests/tscopix/runs/${run.body.id}/approvals/step-2`, { method: "POST", headers: H, json: { approve: false } })).status).toBe(409);
+    await hook({ ...base, state: "done", steps: 3, findings: 2, finishedAt: "2026-12-06T09:20:00Z", evidence: "sent" });
+    expect(await runOf()).toMatchObject({ status: "done", stats: { steps: 3, reported: 2 }, tscopix: { state: "done", pendingStep: null } });
+    const conn2 = ((await admin.json("/api/security-tests/tscopix/connections")).body as any[]).find((x) => x.id === conn.body.connection.id);
+    expect(conn2.lastWebhookAt).toBeTruthy();
     await admin.req(`/api/security-tests/tscopix/connections/${conn.body.connection.id}`, { method: "DELETE" });
   });
 

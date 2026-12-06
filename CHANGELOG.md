@@ -2,6 +2,16 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.159.0
+
+Webhook stavu běhu TscopiX (režim push, control API) – podle handoffu `contix-webhook-handoff.md` z repozitáře TscopiX. Polling zůstává jako záložní zdroj pravdy.
+
+- `POST /api/v1/tscopix/runs/webhook` – tělo = objekt běhu jako `GET /api/v1/runs/{id}` (`id`, `state`, `startedAt`, `finishedAt`, `steps`, `findings`, `error`, `evidence`, `pendingStep`). Ověření **servisním tokenem připojení** (`Authorization: Bearer ctxt_…`, tj. `CONTIX_WEBHOOK_TOKEN` = servisní token); běh se páruje podle `id` jen v rámci připojení tokenu. Odpovědi: `200 { ok: true }`, `401`, `400 invalid-webhook`, `404 unknown-run`, `413` (> 64 kB). Mimo session a CSRF.
+- Webhook i polling zpracovává stejná logika: stav, kroky, nálezy, chyba, časy; běh, do kterého už přišla evidence, se nepřepíše. Stav `awaiting-approval` uloží čekající krok.
+- **Schválení invazivního kroku i v režimu push**: u běhu *Čeká na schválení* → **Schválit / Zamítnout** (oprávnění schvalovat rozsah testů); rozhodnutí CONTIX pošle do control API `POST /api/v1/runs/{id}/approvals/{stepId}` (`approve`, `by`, `note`) a uloží ho, až ho TscopiX přijme. Audit.
+- U připojení v režimu push: adresa webhooku k nastavení v TscopiX a čas posledního webhooku.
+- ADR-248.
+
 ## 1.158.0
 
 Nové nástroje TscopiX v katalogu vektorů – podle handoffů `httpcheck`, `hostaudit` a `mailcheck` z repozitáře TscopiX.

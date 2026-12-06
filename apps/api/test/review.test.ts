@@ -91,6 +91,7 @@ const INLINE_GUARDED = new Set([
   "modules/sectests/tscopix.ts GET /sondy/jobs/:jobId/approvals/:stepId",
   "modules/sectests/tscopix.ts GET /sondy/jobs/:jobId/control",
   "modules/sectests/tscopix.ts GET /sondy/vektory",
+  "modules/sectests/tscopix.ts POST /tscopix/runs/webhook",
   "modules/controls/monitors.ts POST /result",
   "modules/consultant/routes.ts POST /report",
   // webhook z Harboru (v1.113): token webhooku (hash v nastavení) ověřený v handleru

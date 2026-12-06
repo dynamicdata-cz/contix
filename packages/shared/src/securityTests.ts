@@ -1100,6 +1100,8 @@ export interface TscopixConnectionDto {
   vektors: { id: string; name: string }[];
   /** Výběr vektorů pro připojení; null = všechny zapnuté (v1.157). */
   vektorIds: string[] | null;
+  /** Poslední webhook stavu běhu z control API (push, v1.159). */
+  lastWebhookAt: string | null;
   /** Verze katalogu pro tuto sondu (ETag) a verze, kterou sonda naposledy hlásila. */
   catalogVersion: string;
   lastSubmissionAt: string | null;

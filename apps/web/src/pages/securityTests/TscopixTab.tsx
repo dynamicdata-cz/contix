@@ -18,6 +18,7 @@ import { useState } from "react";
  * stav, schválení invazivního kroku, zrušení); stav sondy a schvalování kroků jsou tady.
  * v1.157 (ADR-247): katalog vektorů společnosti (definice kroků, nástroje, parametry, invazivnost) – sonda si ho
  * stahuje; u připojení výběr vektorů, které smí spouštět.
+ * v1.159 (ADR-248): v režimu push posílá TscopiX stav běhu webhookem; krok čekající na schválení se schvaluje i tady.
  * ============================================================ */
 
 const RUN_TONE = { queued: "slate", running: "blue", done: "green", failed: "red", cancelled: "slate" } as const;
@@ -82,6 +83,12 @@ export function TscopixTab({ runs }: { runs: SecTestRunDto[] }) {
                         <Badge tone="amber">{t("tsx.sonda.never")}</Badge>
                       ))}
                   </div>
+                  {c.mode === "push" && (
+                    <div className="text-xs text-slate-500" data-testid="tsx-webhook">
+                      {t("tsx.webhook.info", { url: `${typeof window !== "undefined" ? window.location.origin : ""}/api/v1/tscopix/runs/webhook` })}{" "}
+                      {c.lastWebhookAt ? t("tsx.webhook.last", { at: fmtDate(c.lastWebhookAt) }) : t("tsx.webhook.never")}
+                    </div>
+                  )}
                   {c.mode === "pull" && c.sonda && (
                     <div className="text-xs text-slate-500" data-testid="tsx-sonda">
                       {t("tsx.sonda.info", { id: c.sonda.id, version: c.sonda.version ?? "—", status: c.sonda.status, at: fmtDate(c.sonda.lastSeenAt) })}
@@ -152,7 +159,7 @@ export function TscopixTab({ runs }: { runs: SecTestRunDto[] }) {
                     <div className="truncate text-xs text-slate-500">
                       {r.externalId} · {r.scopeName} · {r.targets.join(", ") || "—"}
                     </div>
-                    {r.tscopix?.mode === "pull" && <PullState r={r} canApprove={can("sectests:approve")} busy={decide.isPending} onDecide={(approve) => r.tscopix?.pendingStep && decide.mutate({ id: r.id, stepId: r.tscopix.pendingStep.id, approve })} />}
+                    {r.tscopix && (r.tscopix.mode === "pull" || r.tscopix.state === "awaiting-approval") && <PullState r={r} canApprove={can("sectests:approve")} busy={decide.isPending} onDecide={(approve) => r.tscopix?.pendingStep && decide.mutate({ id: r.id, stepId: r.tscopix.pendingStep.id, approve })} />}
                   </td>
                   <td className="px-3 py-2 text-xs text-slate-500">{fmtDate(r.createdAt)}</td>
                   <td className="px-3 py-2">
@@ -224,7 +231,7 @@ function PullState({ r, canApprove, busy, onDecide }: { r: SecTestRunDto; canApp
   const decided = step ? x.approvals[step.id] : undefined;
   return (
     <div className="mt-1 space-y-1 text-xs" data-testid="tsx-pull-state">
-      {r.status === "queued" && <p className="text-slate-500">{t("tsx.pull.waiting")}</p>}
+      {r.status === "queued" && x.mode === "pull" && <p className="text-slate-500">{t("tsx.pull.waiting")}</p>}
       {r.status === "running" && x.state === "awaiting-approval" && step && (
         <div className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-amber-900" data-testid="tsx-approval">
           <p>

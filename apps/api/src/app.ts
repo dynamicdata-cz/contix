@@ -353,7 +353,7 @@ export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams
   // Ochrana proti CSRF: změnové požadavky musí mít Origin naší aplikace (+ SameSite=Lax cookie).
   // výjimka: příjem alertů z jiných nástrojů – autentizace tokenem v hlavičce, bez cookies (ADR-052)
   const csrfMw = csrf({ origin: origins });
-  app.use("/api/*", (c, next) => (c.req.path === "/api/public/soc/ingest" || c.req.path === "/api/public/vulnerabilities/scans" || c.req.path === "/api/public/monitors/result" || c.req.path === "/api/public/harbor/webhook" || c.req.path === "/api/public/consultant/report" || c.req.path === "/api/public/hosts/inventory" || c.req.path.startsWith("/api/public/agent/v1/") || c.req.path === "/api/v1/evidence:submit" || c.req.path.startsWith("/api/v1/sondy/") ? next() : csrfMw(c, next)));
+  app.use("/api/*", (c, next) => (c.req.path === "/api/public/soc/ingest" || c.req.path === "/api/public/vulnerabilities/scans" || c.req.path === "/api/public/monitors/result" || c.req.path === "/api/public/harbor/webhook" || c.req.path === "/api/public/consultant/report" || c.req.path === "/api/public/hosts/inventory" || c.req.path.startsWith("/api/public/agent/v1/") || c.req.path === "/api/v1/evidence:submit" || c.req.path === "/api/v1/tscopix/runs/webhook" || c.req.path.startsWith("/api/v1/sondy/") ? next() : csrfMw(c, next)));
   app.use("/api/*", sessionMiddleware(db));
   app.route("/api", api);
   selfRequest = (path, init) => Promise.resolve(app.request(path, init));

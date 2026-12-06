@@ -3144,4 +3144,6 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:host": "host",
   "lbl:doména": "domain",
   "lbl:TscopiX: katalog vektorů zná nástroje httpcheck (web), hostaudit (Linux přes SSH) a mailcheck (e-mail/DNS) a vzorové vektory pro web, webovou aplikaci, Linux a e-mail – chybějící doplníte jedním tlačítkem.": "TscopiX: the vector catalog knows the httpcheck (web), hostaudit (Linux over SSH) and mailcheck (e-mail/DNS) tools and sample vectors for web, web application, Linux and e-mail – add the missing ones with one button.",
+  "lbl:Připojení TscopiX k běhu už neexistuje": "The TscopiX connection of this run no longer exists",
+  "lbl:TscopiX s control API posílá stav běhů webhookem – v CONTIXu ho uvidíte hned a invazivní krok schválíte přímo u běhu (Bezpečnostní testy → TscopiX).": "TscopiX with a control API sends run status by webhook – CONTIX shows it at once and you approve an invasive step right at the run (Security tests → TscopiX).",
 };
