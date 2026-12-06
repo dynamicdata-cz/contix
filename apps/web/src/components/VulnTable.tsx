@@ -222,7 +222,22 @@ export function VulnTable({
                   {v.title && <div className="mt-0.5 max-w-72 text-xs text-slate-600">{v.title}</div>}
                   {(v.relatedCves.length > 0 || v.cwe) && (
                     <div className="text-[11px] text-slate-400">
-                      {[v.relatedCves.length ? t("vs.moreCves", { n: v.relatedCves.length }) : null, v.cwe ? `CWE-${v.cwe}` : null].filter(Boolean).join(" · ")}
+                      {v.relatedCves.length > 0 && t("vs.moreCves", { n: v.relatedCves.length })}
+                      {v.relatedCves.length > 0 && v.cwe && " · "}
+                      {v.cwe && (
+                        <a
+                          href={`https://cwe.mitre.org/data/definitions/${v.cwe}.html`}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                          className="hover:text-brand-700 hover:underline"
+                          title={v.cweName ? `CWE-${v.cwe}: ${v.cweName}` : `CWE-${v.cwe}`}
+                          data-testid="vuln-cwe"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          CWE-{v.cwe}
+                          {v.cweName && `: ${v.cweName}`}
+                        </a>
+                      )}
                     </div>
                   )}
                   {(v.kev || v.epss != null) && (

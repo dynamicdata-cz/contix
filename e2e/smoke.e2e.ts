@@ -1766,6 +1766,11 @@ test("výběr rámce: sledované rámce nahoře", async () => {
   const sel = page.locator("select").filter({ has: page.locator('optgroup[label="Sledované rámce"]') }).first();
   await expect(sel).toBeVisible();
   await expect(sel.locator('optgroup[label="Další rámce"] option').first()).toBeAttached();
+  // v1.160: NIST CSF 2.0 – oficiální anglické znění s kategoriemi a příklady implementace
+  await page.goto("/controls/soa?framework=csf2");
+  if (await pick.count()) await pick.click();
+  await expect(page.getByText("The organizational mission is understood and informs cybersecurity risk management").first()).toBeVisible();
+  if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/soa-csf2.png` });
   expect(errors, errors.join("\n")).toEqual([]);
 });
 

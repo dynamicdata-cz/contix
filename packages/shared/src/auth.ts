@@ -10,7 +10,7 @@ import { TlsPolicy } from "./certificates";
 /** Volitelné kategorie SOC 2 (oddíly rámce soc2). */
 export const SOC2_OPTIONAL = ["A1", "C1", "PI1", "P"] as const;
 /** Rámce, které si společnost volí navíc k zákonu a vyhlášce podle režimu (ADR-074). */
-export const OPTIONAL_FRAMEWORKS = ["iso27001", "dora", "nis2", "soc2", "iso9001", "cis8"] as const;
+export const OPTIONAL_FRAMEWORKS = ["iso27001", "dora", "nis2", "soc2", "iso9001", "cis8", "csf2"] as const;
 /** Volitelný rámec: vestavěný nebo vlastní z knihovny („x-…“, ADR-079). */
 export type OptionalFramework = (typeof OPTIONAL_FRAMEWORKS)[number] | `x-${string}`;
 export const OptionalFrameworkSchema = z.union([z.enum(OPTIONAL_FRAMEWORKS), z.string().regex(/^x-[a-z0-9][a-z0-9-]{1,39}$/) as unknown as z.ZodType<`x-${string}`>]);

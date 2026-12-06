@@ -6439,6 +6439,8 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(s1.lastStats).toMatchObject({ findings: 2, created: 2, unmatched: 0 });
     const dd = (await admin.json(`/api/vulnerabilities?scanner=defectdojo&limit=50`, { headers: H })).body.items as any[];
     expect(dd.map((v) => `${v.assetName}|${v.cveId}|${v.endpoint}`).sort()).toEqual(["Eshop-Produkce-X|CVE-2099-0201|package-lock.json", "Web01 skenovaný|defectdojo:DD-501|443 /admin"]);
+    // v1.160: název CWE z katalogu MITRE
+    expect(dd.find((v) => v.cveId === "defectdojo:DD-501")).toMatchObject({ cwe: 326, cweName: "Inadequate Encryption Strength" });
     ddMock.findings = ddMock.findings.slice(0, 1);
     expect((await admin.json("/api/vulnerabilities/defectdojo/sync", { method: "POST" })).body.lastStats).toMatchObject({ created: 0, updated: 1, closed: 1 });
     // chyby: přesměrování na cizí server, odmítnutý klíč – zapíše se ke konektoru

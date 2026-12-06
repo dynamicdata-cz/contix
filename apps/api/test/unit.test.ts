@@ -4737,4 +4737,25 @@ describe("SOC – pokrytí ATT&CK a doby u incidentů (v1.143, ADR-233)", () => 
     expect(action1AssetType("macOS 15 Sequoia")).toBe("laptop");
     expect(action1AssetType("Ubuntu 24.04")).toBe("server");
   });
+
+  test("v1.160: NIST CSF 2.0 – oficiální jádro (6 funkcí, 22 kategorií, 106 subkategorií) a názvy CWE", async () => {
+    const { requirementsOf, FRAMEWORKS, frameworksInScope, OPTIONAL_FRAMEWORKS } = await import("@contix/shared");
+    const csf = requirementsOf("csf2");
+    expect(csf).toHaveLength(106);
+    expect(new Set(csf.map((r) => r.section)).size).toBe(22);
+    expect(new Set(csf.map((r) => r.section.split(".")[0])).size).toBe(6);
+    expect(csf.find((r) => r.id === "csf2:GV.OC-01")).toMatchObject({ section: "GV.OC", sectionTitle: "GOVERN · Organizational Context", text: "The organizational mission is understood and informs cybersecurity risk management" });
+    expect(csf.find((r) => r.id === "csf2:GV.OC-01")!.guidance).toContain("Share the organization's mission");
+    // prvky CSF 1.1 stažené v 2.0 (withdrawn) nejsou
+    expect(csf.some((r) => r.section === "ID.BE" || r.section === "PR.AC")).toBe(false);
+    expect(FRAMEWORKS.find((f) => f.id === "csf2")).toMatchObject({ language: "en", fullText: true, shortName: "NIST CSF 2.0" });
+    expect(OPTIONAL_FRAMEWORKS).toContain("csf2");
+    expect(frameworksInScope("higher", ["csf2"])).toEqual(["zkb", "cz409", "csf2"]);
+    const { cweName, CWE_VERSION } = await import("../src/modules/vulnerabilities/cweNames");
+    expect(cweName(79)).toBe("Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')");
+    expect(cweName(326)).toBe("Inadequate Encryption Strength");
+    expect(cweName(999999)).toBeNull();
+    expect(cweName(null)).toBeNull();
+    expect(CWE_VERSION).toBe("4.14");
+  });
 });

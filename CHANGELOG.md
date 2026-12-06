@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.160.0
+
+Nový rámec NIST CSF 2.0 a názvy CWE u zranitelností (první část doplnění veřejných zdrojů; další: OWASP ASVS, MITRE D3FEND, MITRE ATLAS a OWASP Top 10 pro LLM).
+
+- **NIST Cybersecurity Framework (CSF) 2.0** (`csf2`): oficiální jádro NIST v původním anglickém znění – 6 funkcí, 22 kategorií a 106 subkategorií, u každé subkategorie **příklady implementace** NIST jako vodítko a popis kategorie jako kontext. Data z oficiálního OSCAL katalogu NIST (`usnistgov/oscal-content`); prvky CSF 1.1 zrušené ve verzi 2.0 nejsou. Rámec jde zvolit ve Sledovaných rámcích (Administrace → Nastavení, Společnosti), v Prohlášení o aplikovatelnosti, gap analýze a auditech jako ostatní rámce. Automatické mapování z vyhlášky 409 pro CSF zatím není – oficiální mapování NIST na ISO 27001 není ve strojově čitelném repozitáři NIST.
+- **CWE u zranitelností**: místo samotného čísla `CWE-326: Inadequate Encryption Strength` s odkazem na cwe.mitre.org. Názvy z katalogu MITRE CWE 4.14 (bez zastaralých položek); novější CWE se zobrazí jen číslem. API: `cweName` u zranitelnosti.
+- Nový přehled **Zdroje dat třetích stran** (`docs/00_overview/zdroje-dat.md`): odkud jsou převzatá data, verze a podmínky užití (včetně podmínek CWE).
+
 ## 1.159.0
 
 Webhook stavu běhu TscopiX (režim push, control API) – podle handoffu `contix-webhook-handoff.md` z repozitáře TscopiX. Polling zůstává jako záložní zdroj pravdy.

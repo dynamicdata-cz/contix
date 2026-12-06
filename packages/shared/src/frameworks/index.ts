@@ -8,6 +8,7 @@
  * - NIS2: směrnice (EU) 2022/2555 (čl. 20, 21, 23) a příloha prováděcího nařízení (EU) 2024/2690 – úřední české znění (EUR-Lex)
  * - ISO 9001:2015 – čísla kapitol a vlastní stručné popisky CONTIX (systém managementu kvality, bez textu normy)
  * - SOC 2: AICPA Trust Services Criteria – jen ID kritérií a vlastní popisky CONTIX (text je chráněn autorským právem)
+ * - NIST CSF 2.0: oficiální OSCAL katalog NIST, původní anglické znění včetně příkladů implementace (dílo vlády USA)
  */
 import { CZ409 } from "./data/cz409";
 import { CZ410, ZKB12 } from "./data/cz410";
@@ -15,12 +16,13 @@ import { DORA_ARTICLES, ISO9001_CLAUSES, ISO_ANNEX_A, ISO_CLAUSES } from "./data
 import { NIS2_DIRECTIVE, NIS2_IR } from "./data/nis2";
 import { SOC2_CATEGORIES, SOC2_CRITERIA, SOC2_SECTIONS } from "./data/soc2";
 import { CIS_CONTROLS, CIS_SAFEGUARDS } from "./data/cis";
+import { CSF_CATEGORIES, CSF_FUNCTIONS, CSF_SUBCATEGORIES } from "./data/csf";
 import { z } from "zod";
 
 export { SOC2_CATEGORIES, SOC2_CRITERIA, SOC2_SECTIONS };
 
 /** Vestavěné rámce (data v kódu). Vlastní rámce z knihovny mají ID „x-<klíč>“ (ADR-079). */
-export const FRAMEWORK_IDS = ["zkb", "cz409", "cz410", "iso27001", "dora", "nis2", "soc2", "iso9001", "cis8"] as const;
+export const FRAMEWORK_IDS = ["zkb", "cz409", "cz410", "iso27001", "dora", "nis2", "soc2", "iso9001", "cis8", "csf2"] as const;
 export type BuiltinFrameworkId = (typeof FRAMEWORK_IDS)[number];
 export type CustomFrameworkId = `x-${string}`;
 export type FrameworkId = BuiltinFrameworkId | CustomFrameworkId;
@@ -52,7 +54,7 @@ export function frameworksInScope(
 ): FrameworkId[] {
   // regulatorní profil (ADR-080): zákon + hlavní rámec; řetězec = český režim (zpětná kompatibilita)
   const base = typeof profile === "string" ? (decreeFor(profile) ? (["zkb", decreeFor(profile)!] as FrameworkId[]) : []) : [profile.law, profile.primary, profile.sector ?? null].filter((x): x is FrameworkId => !!x);
-  const extra = (selected ?? assessed).filter((f) => ["iso27001", "dora", "nis2", "soc2", "iso9001", "cis8"].includes(f) || (isCustomFrameworkId(f) && frameworkExists(f)));
+  const extra = (selected ?? assessed).filter((f) => ["iso27001", "dora", "nis2", "soc2", "iso9001", "cis8", "csf2"].includes(f) || (isCustomFrameworkId(f) && frameworkExists(f)));
   return [...new Set([...base, ...FRAMEWORKS.map((f) => f.id).filter((f) => extra.includes(f))])];
 }
 
@@ -197,6 +199,18 @@ const BUILTIN_META: BuiltinMeta[] = [
     description: "18 opatření a 153 dílčích opatření (safeguards) v implementačních skupinách IG1–IG3. Názvy jsou stručné popisky CONTIX.",
     source: "Struktura CIS Controls v8.1 (bez textu CIS – licence CC BY-NC-ND 4.0)",
     fullText: false,
+  },
+  {
+    id: "csf2",
+    jurisdiction: "US",
+    kind: "framework",
+    version: "2.0",
+    name: "NIST Cybersecurity Framework (CSF) 2.0",
+    shortName: "NIST CSF 2.0",
+    description: "Jádro CSF 2.0: 6 funkcí (Govern, Identify, Protect, Detect, Respond, Recover), 22 kategorií a 106 subkategorií (výsledků) s příklady implementace. Původní anglické znění NIST.",
+    source: "NIST CSWP 29 – oficiální OSCAL katalog (github.com/usnistgov/oscal-content), dílo vlády USA",
+    fullText: true,
+    language: "en",
   },
 ];
 
@@ -431,6 +445,28 @@ function cis8(): Requirement[] {
   });
 }
 
+/** NIST CSF 2.0 (v1.160): oddíl = kategorie (GV.OC …), kontext = výsledek kategorie, vodítko = příklady implementace NIST. */
+function csf2(): Requirement[] {
+  return CSF_SUBCATEGORIES.map(([id, text, examples], i) => {
+    const cat = id.split("-")[0]!;
+    const fn = cat.split(".")[0]!;
+    return {
+      id: `csf2:${id}`,
+      framework: "csf2" as const,
+      section: cat,
+      sectionTitle: `${CSF_FUNCTIONS[fn]?.[0] ?? fn} · ${CSF_CATEGORIES[cat]?.[0] ?? cat}`,
+      ref: id,
+      text,
+      points: [],
+      lead: CSF_CATEGORIES[cat]?.[1] ?? null,
+      order: i,
+      guidance: examples.length ? examples.map((e) => `• ${e}`).join("\n") : null,
+    };
+  });
+}
+
+export { CSF_CATEGORIES, CSF_FUNCTIONS };
+
 export const DORA_CHAPTERS: Record<string, string> = {
   "Kap. II": "Řízení rizika v oblasti IKT",
   "Kap. III": "Incidenty související s IKT",
@@ -449,7 +485,7 @@ let mapped = new Map<string, string[]>();
 export let frameworkRegistryVersion = 0;
 
 function rebuild() {
-  builtin ??= [...parseDecree("zkb", ZKB12), ...parseDecree("cz409", CZ409), ...parseDecree("cz410", CZ410), ...iso(), ...dora(), ...nis2(), ...soc2(), ...iso9001(), ...cis8()];
+  builtin ??= [...parseDecree("zkb", ZKB12), ...parseDecree("cz409", CZ409), ...parseDecree("cz410", CZ410), ...iso(), ...dora(), ...nis2(), ...soc2(), ...iso9001(), ...cis8(), ...csf2()];
   cache = [...builtin, ...custom];
   byId = new Map(cache.map((r) => [r.id, r]));
   byFw = new Map();

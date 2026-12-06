@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.160.0",
+    items: [{ text: "Nový rámec NIST CSF 2.0 (oficiální jádro s příklady implementace) a u zranitelností název slabiny CWE s odkazem na MITRE.", link: "/controls/soa?framework=csf2" }],
+  },
+  {
     version: "1.159.0",
     items: [{ text: "TscopiX s control API posílá stav běhů webhookem – v CONTIXu ho uvidíte hned a invazivní krok schválíte přímo u běhu (Bezpečnostní testy → TscopiX).", link: "/security-tests?tab=tscopix" }],
   },

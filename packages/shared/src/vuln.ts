@@ -103,6 +103,8 @@ export interface VulnerabilityDto {
   /* import skenů a triáž (v1.00, ADR-095) */
   title: string | null;
   cwe: number | null;
+  /** Název CWE z katalogu MITRE (v1.160); null = neznámé nebo novější než katalog. */
+  cweName: string | null;
   endpoint: string;
   scanner: string;
   scanId: string | null;

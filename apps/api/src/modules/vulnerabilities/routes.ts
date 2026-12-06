@@ -1,4 +1,5 @@
 import { AcceptVulnInput, VulnBulkSuppressInput, VulnSuppressRuleInput, type VulnStatus, type VulnSuppressRuleDto, VULN_PRIORITIES, VULN_SCANNERS, VulnScanImportOptions, VulnTriageInput, VulnMetricsQuery, type VulnScanDto, type VulnScanStats, type VulnScanner, VulnIntelSettingsInput, VulnListQuery, vulnPriority, type VulnFixPlanItem, type VulnPriority, type VulnSummaryDto } from "@contix/shared";
+import { cweName } from "./cweNames";
 import { zValidator } from "@hono/zod-validator";
 import { and, asc, count, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import { Hono, type Context } from "hono";
@@ -294,7 +295,7 @@ export function vulnerabilityRoutes(db: Db, intelFetch?: FetchLike) {
           const p = vulnPriority({ severity: v.severity, kev: !!v.kev, kevRansomware: !!v.kevRansomware, epss: v.epss, assetCriticality: criticality, exposed: internetFacing || v.exposed });
           v.scanner = v.scanner || sourceType;
           const due = v.status === "open" ? v.due : null;
-          return { ...v, due, overdue: !!due && due < new Date().toISOString().slice(0, 10), kev: !!v.kev, kevRansomware: !!v.kevRansomware, priority: p.priority, priorityReasons: p.reasons };
+          return { ...v, cweName: cweName(v.cwe), due, overdue: !!due && due < new Date().toISOString().slice(0, 10), kev: !!v.kev, kevRansomware: !!v.kevRansomware, priority: p.priority, priorityReasons: p.reasons };
         });
         return c.json({ items: out, total: total?.n ?? 0, limit: q.limit, offset: q.offset });
       })
