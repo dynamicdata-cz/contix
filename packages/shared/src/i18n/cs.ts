@@ -12370,4 +12370,12 @@ export const CS = {
   "rmd.hideWhy": "skrýt",
   "rmd.weakCaps": "Slabé a částečné schopnosti:",
   "rmd.levelNote": "Úroveň u provozních rizik je z vyhodnocení scénáře (u existujících rizik jejich hodnocení), u oblastí a strategického rizika nejhorší úroveň ve větvi – jen návrh, hodnotí vlastník.",
+  "rmd.review.title": "Kontrola návrhu s AI",
+  "rmd.review.sub": "AI projde strom a profil schopností a upozorní na chybějící scénáře, nesedící úrovně a schopnosti k ověření. Aktiva dostane pod zkratkami.",
+  "rmd.review.run": "Zkontrolovat s AI",
+  "rmd.review.again": "Zkontrolovat znovu",
+  "rmd.review.running": "AI kontroluje…",
+  "rmd.review.meta": "{at} · model {model} · posouzeno uzlů: {n}",
+  "rmd.review.none": "AI nenašla nic k upozornění.",
+  "rmd.review.note": "Upozornění jsou jen podnět k ověření – strom ani hodnocení rizik se nemění. Rozhoduje vlastník.",
 } as const;

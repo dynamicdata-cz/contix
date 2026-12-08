@@ -203,7 +203,7 @@ export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams
     .route("/controls", savedViewRoutes(db, "controls", "controls", "controls:read"))
     .route("/suppliers", savedViewRoutes(db, "suppliers", "suppliers", "suppliers:read"))
     // rizikové scénáře z dat (ADR-114) – před routerem s /:id
-    .route("/risks/scenarios", scenarioRoutes(db, { dispatch: () => (req) => app.fetch(req) }))
+    .route("/risks/scenarios", scenarioRoutes(db, { dispatch: () => (req) => app.fetch(req), config, fetchImpl: deps.fetchImpl }))
     .route("/risks/modeling", modelingRoutes(db, { dispatch: () => (req) => app.fetch(req) }))
     .route("/risks/appetite", appetiteRoutes(db))
     .route("/risks", riskRoutes(db))

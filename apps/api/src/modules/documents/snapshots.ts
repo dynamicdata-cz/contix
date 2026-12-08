@@ -37,10 +37,11 @@ import { profileOf, portfolio, reportBasisFor, reportBasisOf, type ReportBasis,
   type RiskDataReport,
   type RiskAppetiteDto,
 } from "@contix/shared";
-import { and, asc, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "../../db/client";
-import { biaAssessments, riskReviews, changes, continuityPlans, documentVersions, planTests, positions, riskCatalog, risks, suppliers } from "../../db/schema";
+import { biaAssessments, riskBowties, riskReviews, changes, continuityPlans, documentVersions, planTests, positions, riskCatalog, risks, suppliers } from "../../db/schema";
+import { loadRiskKris } from "../risks/kris";
 import { loadChanges, loadObjectives, periodWhere } from "../isms/routes";
 import { loadSuppliers } from "../suppliers/routes";
 import { getCompanies } from "../../auth/scope";
@@ -140,6 +141,18 @@ export interface RiskReportSnapshot {
   dataDriven?: RiskDataReport;
   /** Ochota riskovat a KRI ke dni vytvoření (v1.23, ADR-120). */
   appetite?: RiskAppetiteDto;
+  /** Řízení rizik v čase ke dni vytvoření (v1.173, ADR-260) – podklad kapitoly Metodika; starší verze ho nemají. */
+  management?: RiskManagementFacts;
+}
+
+/** Fakta pro metodiku: hierarchie, ukazatele, bow-tie a model prostředí (v1.173). */
+export interface RiskManagementFacts {
+  tiers: Record<"strategic" | "area" | "operational", number>;
+  /** Rizika zařazená pod nadřazené. */
+  withParent: number;
+  kris: { risks: number; total: number; breached: number };
+  bowties: number;
+  modelNodes: number;
 }
 
 export interface PlanSnapshot {
@@ -220,6 +233,24 @@ export async function soaSnapshot(db: Db, meta: SnapshotMeta, companyId: string,
       ownerPositionName: r.ownerPositionName,
       controls: r.controls.map((c) => ({ code: c.code, name: c.name, status: CONTROL_LABELS.status[c.status] })),
     })),
+  };
+}
+
+/** Fakta o řízení rizik pro kapitolu Metodika (v1.173): jen otevřená rizika společnosti. */
+export async function riskManagementFacts(db: Db, companyId: string): Promise<RiskManagementFacts> {
+  const open = await db
+    .select({ id: risks.id, tier: risks.tier, parentId: risks.parentId, modelKey: risks.modelKey })
+    .from(risks)
+    .where(and(eq(risks.companyId, companyId), sql`${risks.status} <> 'closed'`));
+  const ids = open.map((r) => r.id);
+  const kris = await loadRiskKris(db, ids);
+  const [bt] = ids.length ? await db.select({ n: sql<number>`count(*)::int` }).from(riskBowties).where(inArray(riskBowties.riskId, ids)) : [{ n: 0 }];
+  return {
+    tiers: { strategic: open.filter((r) => r.tier === "strategic").length, area: open.filter((r) => r.tier === "area").length, operational: open.filter((r) => r.tier === "operational").length },
+    withParent: open.filter((r) => r.parentId).length,
+    kris: { risks: new Set(kris.map((k) => k.riskId)).size, total: kris.length, breached: kris.filter((k) => k.status === "warn" || k.status === "alert").length },
+    bowties: bt?.n ?? 0,
+    modelNodes: open.filter((r) => r.modelKey).length,
   };
 }
 

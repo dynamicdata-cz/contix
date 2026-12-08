@@ -365,6 +365,11 @@ const aiServer = Bun.serve({
         const ctl = prompt.match(/Opatření organizace \(id \| kód \| název\):\n([0-9a-f-]{36})/)?.[1];
         return reply(`<think>x</think>{"summary":"Telnet posílá hesla nešifrovaně.","impact":"Odposlech hesel.","remediation":["Vypněte telnetd.","Používejte SSH."],"verify":"nmap -p23","nextTests":["ssh.audit","neznamy.test"],"controlIds":[${ctl ? `"${ctl}",` : ""}"00000000-0000-4000-8000-000000000999"]}`);
       }
+      // revize stromu rizik (v1.173, ADR-260): odkaz na neexistující uzel a neznámý druh se zahodí; únik názvu aktiva = chyba
+      if (sys.includes("revizi stromu rizik")) {
+        const leak = prompt.includes("ERP služba") ? " LEAK" : "";
+        return reply(`<think>x</think>{"summary":"Strom pokrývá hlavní útoky, chybí ověření SIEM.${leak}","items":[{"kind":"capability","ref":null,"text":"Detekce je bez dat – ověřte sběr logů."},{"kind":"level","ref":"N1","text":"Strategické riziko je nehodnocené."},{"kind":"missing","ref":"N999","text":"vymyšlený uzel"},{"kind":"joke","ref":"N2","text":"neznámý druh"}]}`);
+      }
       // plán oprav nálezů (v1.70, ADR-163): seskupit první dva nálezy, neznámá reference se zahodí
       if (sys.includes("plán oprav nálezů")) {
         const leak = /\b(?:\d{1,3}\.){3}\d{1,3}\b/.test(prompt) ? "IP" : "";
@@ -2044,6 +2049,11 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(rrHtml).toContain("Zpráva o hodnocení rizik");
     expect(rrHtml).toContain("Phishing 03/2026 &lt;b&gt;");
     expect(rrHtml).toContain("H01");
+    // metodika: řízení rizik v čase (v1.173, ADR-260) – fakta zmrazená ve verzi
+    expect(rrHtml).toContain("Hierarchie rizik a souhrn zdola nahoru");
+    expect(rrHtml).toContain("Vlastník rizika rozhodne do 30 dnů od prvního podnětu");
+    expect(rrHtml).toMatch(/Ke dni vytvoření sleduje \d+ rizik celkem \d+ ukazatelů/);
+    expect(rrHtml).toContain("firewall a filtrování provozu mezi zónami");
     // návrh lze smazat
     expect((await admin.json(`/api/documents/${rr.body.id}`, { method: "DELETE" })).status).toBe(204);
     expect((await admin.json(`/api/documents/${rr.body.id}`)).status).toBe(404);
@@ -9398,6 +9408,21 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(model.root).toMatchObject({ action: "keep", existing: { id: rootId } });
     const h = (await admin.json("/api/risks/hierarchy", { headers: H })).body;
     expect(h.roots.find((n: any) => n.id === rootId).rollup.descendants).toBe(sel.length - 1);
+    // revize stromu s AI (v1.173, ADR-260): jen upozornění k existujícím uzlům, aktiva pod pseudonymy
+    expect((await admin.json("/api/risks/scenarios/model/review", { headers: H })).body).toBeNull();
+    const aiBefore = (await admin.json("/api/ai/settings")).body;
+    await admin.json("/api/ai/settings", { method: "PATCH", json: { enabled: false } });
+    expect((await admin.json("/api/risks/scenarios/model/review", { method: "POST", headers: H })).status).toBe(400); // AI vypnutá
+    await admin.json("/api/ai/settings", { method: "PATCH", json: { enabled: true, provider: "openai", baseUrl: AI_URL, model: "gpt-oss:20b", apiKey: "owui-key" } });
+    const rv = await admin.json("/api/risks/scenarios/model/review", { method: "POST", headers: H });
+    expect(rv.status).toBe(200);
+    expect(rv.body.summary).toBe("Strom pokrývá hlavní útoky, chybí ověření SIEM.");
+    expect(rv.body.items).toEqual([
+      { kind: "capability", nodeKey: null, nodeName: null, text: "Detekce je bez dat – ověřte sběr logů." },
+      { kind: "level", nodeKey: "model:root", nodeName: "Kybernetický útok nebo selhání ICT ohrozí klíčové služby organizace", text: "Strategické riziko je nehodnocené." },
+    ]);
+    expect((await admin.json("/api/risks/scenarios/model/review", { headers: H })).body).toMatchObject({ model: "gpt-oss:20b", items: rv.body.items });
+    await admin.json("/api/ai/settings", { method: "PATCH", json: { enabled: aiBefore.enabled, provider: aiBefore.provider, baseUrl: aiBefore.baseUrl, model: aiBefore.model } });
     await db.execute(sql`update vuln_intel set kev = false where cve_id = 'CVE-2026-9001'`);
   });
 

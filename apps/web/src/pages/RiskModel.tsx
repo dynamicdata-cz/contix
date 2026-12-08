@@ -8,10 +8,11 @@ import { Button, Card, EmptyState, ErrorBox, PageHeader } from "@/components/ui"
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { cn, fmtDate } from "@/lib/utils";
-import { RISK_MODEL_LABELS, RISK_SCENARIO_LABELS, flattenModel, type ModelAction, type ModelNode, type RiskModelApplyResult } from "@contix/shared";
+import { MODEL_REVIEW_LABELS, RISK_MODEL_LABELS, RISK_SCENARIO_LABELS, flattenModel, type ModelAction, type ModelNode, type RiskModelApplyResult } from "@contix/shared";
+import { useCan } from "@/lib/auth";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, ChevronRight, RefreshCw, ShieldCheck } from "lucide-react";
+import { ChevronDown, ChevronRight, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 const CAP_TONE: Record<string, string> = {
@@ -107,6 +108,7 @@ export function RiskModelPage() {
             <ModelTree n={d.root} depth={0} sel={sel} onToggle={toggle} />
           </Card>
           <p className="mt-2 text-xs text-slate-500">{t("rmd.levelNote")}</p>
+          <ReviewCard nodes={nodes} />
           <Card className="mt-4 flex flex-wrap items-end justify-between gap-3 p-4">
             <div className="min-w-64">
               <div className="mb-1 text-xs font-medium text-slate-600">{t("rmd.owner")}</div>
@@ -201,5 +203,59 @@ function ModelTree({ n, depth, sel, onToggle }: { n: ModelNode; depth: number; s
       )}
       {open && n.children.map((c) => <ModelTree key={c.key} n={c} depth={depth + 1} sel={sel} onToggle={onToggle} />)}
     </div>
+  );
+}
+
+/** Revize návrhu stromu pomocí AI (v1.173, ADR-260) – jen upozornění k uzlům, nic se nemění. */
+function ReviewCard({ nodes }: { nodes: ModelNode[] }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const can = useCan();
+  const status = useQuery({ queryKey: ["ai", "status"], queryFn: api.ai.status, staleTime: 60_000, enabled: can("ai:use") });
+  const last = useQuery({ queryKey: ["risks", "model", "review"], queryFn: api.risks.modelReview });
+  const run = useMutation({ mutationFn: api.risks.runModelReview, onSuccess: (r) => qc.setQueryData(["risks", "model", "review"], r) });
+  const r = last.data;
+  const aiOn = can("ai:use") && !!status.data?.enabled;
+  if (!aiOn && !r) return null;
+  const nameOf = (key: string | null, fallback: string | null) => (key ? (nodes.find((n) => n.key === key)?.name ?? fallback) : null);
+  return (
+    <Card className="mt-4 p-4" data-testid="risk-model-review">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+            <Sparkles size={15} className="text-violet-600" aria-hidden /> {t("rmd.review.title")}
+          </div>
+          <div className="text-xs text-slate-500">{t("rmd.review.sub")}</div>
+        </div>
+        {aiOn && (
+          <Button variant="secondary" onClick={() => run.mutate()} disabled={run.isPending} data-testid="risk-model-review-run">
+            {run.isPending ? t("rmd.review.running") : r ? t("rmd.review.again") : t("rmd.review.run")}
+          </Button>
+        )}
+      </div>
+      <ErrorBox error={run.error} />
+      {r && (
+        <div className="space-y-2 text-sm">
+          <div className="text-xs text-slate-500">{t("rmd.review.meta", { at: fmtDate(r.generatedAt), model: r.model, n: r.considered })}</div>
+          {r.summary && <p className="text-slate-700 [overflow-wrap:anywhere]">{r.summary}</p>}
+          {r.items.length ? (
+            <ul className="space-y-1.5">
+              {r.items.map((it, i) => (
+                <li key={i} className="rounded border border-slate-200 px-3 py-2">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="rounded bg-violet-50 px-1.5 py-px font-medium text-violet-800">{t.lbl(MODEL_REVIEW_LABELS[it.kind])}</span>
+                    {it.nodeKey && <span className="text-slate-600">{nameOf(it.nodeKey, it.nodeName)}</span>}
+                  </div>
+                  <div className="mt-1 text-slate-700 [overflow-wrap:anywhere]">{it.text}</div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-xs text-slate-500">{t("rmd.review.none")}</p>
+          )}
+          <p className="text-xs text-slate-500">{t("rmd.review.note")}</p>
+        </div>
+      )}
+    </Card>
   );
 }

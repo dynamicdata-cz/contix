@@ -12371,4 +12371,12 @@ export const EN: Record<keyof typeof CS, string> = {
   "rmd.hideWhy": "hide",
   "rmd.weakCaps": "Weak and partial capabilities:",
   "rmd.levelNote": "The level of operational risks comes from the scenario evaluation (for existing risks their own rating), for areas and the strategic risk it is the worst level in the branch – only a proposal, the owner rates it.",
+  "rmd.review.title": "AI review of the proposal",
+  "rmd.review.sub": "AI goes through the tree and the capability profile and flags missing scenarios, mismatched levels and capabilities to verify. Assets are sent as abbreviations.",
+  "rmd.review.run": "Review with AI",
+  "rmd.review.again": "Review again",
+  "rmd.review.running": "AI is reviewing…",
+  "rmd.review.meta": "{at} · model {model} · nodes considered: {n}",
+  "rmd.review.none": "AI found nothing to flag.",
+  "rmd.review.note": "The notes only prompt a check – neither the tree nor the risk ratings change. The owner decides.",
 };

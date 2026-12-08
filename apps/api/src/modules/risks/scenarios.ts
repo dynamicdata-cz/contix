@@ -96,6 +96,11 @@ import {
 } from "../../db/schema";
 import type { Dispatch } from "../import/routes";
 import { zoneMap } from "../zones/service";
+import { buildModelReview, lastModelReview } from "./modelReview";
+import { AiUnavailable } from "../sectests/ai";
+import { tFor } from "../i18n/service";
+import type { Config } from "../../config";
+import type { FetchLike } from "../discovery/connectors/wazuh";
 import { monitoringOf } from "../identity/computers";
 import { getVulnSla, vulnOverdueSql } from "../vulnerabilities/intel";
 import { threatLandscape } from "./landscape";
@@ -799,7 +804,7 @@ export async function processScenarioRefresh(db: Db, now = new Date()) {
   }
 }
 
-export function scenarioRoutes(db: Db, deps: { dispatch: () => Dispatch }) {
+export function scenarioRoutes(db: Db, deps: { dispatch: () => Dispatch; config: Config; fetchImpl?: FetchLike }) {
   async function proposalDtos(where: ReturnType<typeof and>): Promise<ScenarioProposalDto[]> {
     const rows = await db
       .select({ p: riskScenarioProposals, asset: assets.name, risk: risks.name, baseline: sql<Date | null>`case when ${risks.id} is null then null else ${riskBaselineSql} end`, by: users.displayName })
@@ -1009,6 +1014,22 @@ export function scenarioRoutes(db: Db, deps: { dispatch: () => Dispatch }) {
       }
       await audit(db, { c, user: currentUser(c), action: "risk.model_applied", entityType: "company", entityId: companyId, details: { created: out.created.length, attached: out.attached.length, skipped: out.skipped.length } });
       return c.json(out);
+    })
+    /* revize návrhu stromu pomocí AI (v1.173, ADR-260) – jen upozornění, nic se nemění */
+    .get("/model/review", requirePerm("risks:read"), async (c) => c.json(await lastModelReview(db, targetCompany(c, c.req.query("companyId") ?? null))))
+    .post("/model/review", requirePerm("risks:read"), requirePerm("ai:use"), async (c) => {
+      const companyId = targetCompany(c, null);
+      if (!hasPermIn(c, "ai:use", companyId)) throw new HTTPException(403, { message: "Nedostatečná oprávnění" });
+      const model = await riskModel(companyId);
+      if (!model.root) throw new HTTPException(409, { message: "Návrh stromu je prázdný – nejdřív přepočítejte scénáře z dat." });
+      try {
+        const r = await buildModelReview(db, deps.config, companyId, model, await tFor(db, c), deps.fetchImpl);
+        await audit(db, { c, user: currentUser(c), action: "risk.model_reviewed", entityType: "company", entityId: companyId, details: { model: r.model, considered: r.considered, items: r.items.length } });
+        return c.json(r);
+      } catch (e) {
+        if (e instanceof AiUnavailable) throw new HTTPException(400, { message: "AI asistent není zapnutý." });
+        throw new HTTPException(502, { message: `AI: ${(e as Error).message}`.slice(0, 300) });
+      }
     })
     .get("/capabilities", requirePerm("risks:read"), async (c) => {
       const companyId = targetCompany(c, c.req.query("companyId") ?? null);

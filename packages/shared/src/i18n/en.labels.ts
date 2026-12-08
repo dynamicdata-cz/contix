@@ -3191,4 +3191,11 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Chybí nadřazené riziko.": "The parent risk is missing.",
   "lbl:Uzel nevyžaduje změnu.": "The node needs no change.",
   "lbl:Model prostředí: návrh stromu rizik z firewallu, segmentace, EDR, SIEM a dalších schopností – vyberete, co založit.": "Environment model: a proposed risk tree from firewall, segmentation, EDR, SIEM and other capabilities – you choose what to create.",
+  "lbl:Chybějící scénář": "Missing scenario",
+  "lbl:Úroveň neodpovídá datům": "Level does not match the data",
+  "lbl:Schopnost k ověření": "Capability to verify",
+  "lbl:Struktura stromu": "Tree structure",
+  "lbl:Slabé zdůvodnění": "Weak justification",
+  "lbl:Návrh stromu je prázdný – nejdřív přepočítejte scénáře z dat.": "The proposed tree is empty – recalculate the scenarios from data first.",
+  "lbl:Kontrola návrhu stromu rizik s AI a metodika ve zprávě o hodnocení rizik (hierarchie, podněty, KRI, bow-tie, model prostředí).": "AI review of the proposed risk tree and the methodology in the risk assessment report (hierarchy, triggers, KRI, bow-tie, environment model).",
 };

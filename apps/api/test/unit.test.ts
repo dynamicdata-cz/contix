@@ -10,6 +10,7 @@ import {
   riskKriStatus,
   worstRiskKriStatus,
   buildModelTree,
+  parseModelReview,
   flattenModel,
   modelCounts,
   modelAreaKey,
@@ -5032,5 +5033,14 @@ describe("Model prostředí → strom rizik (v1.172, ADR-259)", () => {
     expect(all.find((n) => n.existing?.id === "x2")!.action).toBe("attach");
     expect(all.find((n) => n.proposalId === "6")!.action).toBe("elsewhere");
     expect(buildModelTree([], new Map())).toBeNull();
+  });
+});
+
+describe("Revize stromu rizik s AI (v1.173, ADR-260)", () => {
+  test("jen známé druhy a existující uzly, JSON i za <think> a v bloku kódu", () => {
+    const refs = new Map([["N1", { key: "model:root", name: "Kyber" }]]);
+    const r = parseModelReview('<think>…</think>```json\n{"summary":"OK","items":[{"kind":"level","ref":"n1","text":"Ověřte úroveň."},{"kind":"missing","ref":"N7","text":"x"},{"kind":"nope","ref":null,"text":"y"},{"kind":"structure","text":"Celý strom."}]}\n```', refs);
+    expect(r).toEqual({ summary: "OK", items: [{ kind: "level", nodeKey: "model:root", nodeName: "Kyber", text: "Ověřte úroveň." }, { kind: "structure", nodeKey: null, nodeName: null, text: "Celý strom." }] });
+    expect(parseModelReview("bez JSON", refs)).toEqual({ summary: "bez JSON", items: [] });
   });
 });

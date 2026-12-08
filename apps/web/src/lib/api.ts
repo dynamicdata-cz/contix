@@ -88,6 +88,7 @@ import type {
   RiskModelDto,
   RiskModelApplyInput,
   RiskModelApplyResult,
+  RiskModelReviewDto,
   RiskKriInput,
   RiskKriValueInput,
   ExceptionDto,
@@ -1320,6 +1321,9 @@ export const api = {
     /** Model prostředí → návrh stromu rizik (v1.172, ADR-259). */
     model: () => request<RiskModelDto>("/risks/scenarios/model"),
     applyModel: (data: RiskModelApplyInput) => post<RiskModelApplyResult>("/risks/scenarios/model/apply", data),
+    /** Revize návrhu stromu pomocí AI (v1.173, ADR-260). */
+    modelReview: () => request<RiskModelReviewDto | null>("/risks/scenarios/model/review"),
+    runModelReview: () => post<RiskModelReviewDto>("/risks/scenarios/model/review"),
     generateScenarios: () => post<{ created: number; updated: number; reopened: number; obsolete: number; primaryAssets: number }>("/risks/scenarios/generate"),
     acceptScenario: (id: string, data: { name?: string; impact?: number; threatLevel?: number; vulnLevel?: number; ownerPositionId?: string | null } = {}) => post<{ riskId: string; proposal: ScenarioProposalDto }>(`/risks/scenarios/${id}/accept`, data),
     threatCoverage: () => request<ThreatCoverageDto>("/risks/scenarios/coverage"),

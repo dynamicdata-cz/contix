@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.173.0",
+    items: [{ text: "Kontrola návrhu stromu rizik s AI a metodika ve zprávě o hodnocení rizik (hierarchie, podněty, KRI, bow-tie, model prostředí).", link: "/risks/model" }],
+  },
+  {
     version: "1.172.0",
     items: [{ text: "Model prostředí: návrh stromu rizik z firewallu, segmentace, EDR, SIEM a dalších schopností – vyberete, co založit.", link: "/risks/model" }],
   },

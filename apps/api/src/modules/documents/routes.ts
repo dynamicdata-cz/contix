@@ -33,7 +33,7 @@ import { tFor, translatorFor } from "../i18n/service";
 
 /** Dokumenty se širokými tabulkami – na šířku. */
 const LANDSCAPE = new Set<string>(["soa", "risk_report", "treatment_plan"]);
-import { ismsReviewSnapshot, metaOf, metricsOf, planSnapshot, riskReportSnapshot, soaSnapshot, type Snapshot } from "./snapshots";
+import { ismsReviewSnapshot, metaOf, metricsOf, planSnapshot, riskManagementFacts, riskReportSnapshot, soaSnapshot, type Snapshot } from "./snapshots";
 import { ApiError } from "../../lib/apiError";
 
 type Ctx = Context<AppEnv>;
@@ -84,6 +84,7 @@ export function documentRoutes(db: Db) {
       // analýza rizik z dat (v1.19, ADR-116) – jen když ji společnost používá (primární aktiva / scénáře)
       const dd = await riskDataReport(db, companyId, { from: meta.periodFrom, to: meta.periodTo });
       if (dd) snap.dataDriven = dd;
+      snap.management = await riskManagementFacts(db, companyId);
       const ap = await appetiteDto(db, companyId);
       if (ap.categories.some((x) => x.maxLevel) || ap.kris.some((k) => k.status !== "unknown")) snap.appetite = ap;
       return snap;

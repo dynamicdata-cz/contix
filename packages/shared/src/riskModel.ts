@@ -215,3 +215,64 @@ export interface RiskModelApplyResult {
   attached: { key: string; riskId: string }[];
   skipped: { key: string; reason: string }[];
 }
+
+/* ============================================================
+ * Revize návrhu stromu pomocí AI (v1.173, ADR-260): model dostane strom s pseudonymy aktiv a profil schopností
+ * a vrátí jen upozornění s odkazem na uzel (N1, N2…). Neznámý odkaz se zahodí; nic se samo nemění.
+ * ============================================================ */
+
+export const MODEL_REVIEW_KINDS = ["missing", "level", "capability", "structure", "evidence"] as const;
+export type ModelReviewKind = (typeof MODEL_REVIEW_KINDS)[number];
+export const MODEL_REVIEW_LABELS: Record<ModelReviewKind, string> = {
+  missing: "Chybějící scénář",
+  level: "Úroveň neodpovídá datům",
+  capability: "Schopnost k ověření",
+  structure: "Struktura stromu",
+  evidence: "Slabé zdůvodnění",
+};
+
+export interface RiskModelReviewItem {
+  kind: ModelReviewKind;
+  /** Uzel stromu, ke kterému se upozornění vztahuje (null = celý strom). */
+  nodeKey: string | null;
+  nodeName: string | null;
+  text: string;
+}
+
+export interface RiskModelReviewDto {
+  companyId: string;
+  generatedAt: string;
+  model: string;
+  summary: string;
+  items: RiskModelReviewItem[];
+  /** Počet uzlů, které model posuzoval. */
+  considered: number;
+}
+
+/** Rozbor odpovědi modelu: JSON (i v ```json nebo za <think>), známé druhy, jen existující odkazy na uzly. */
+export function parseModelReview(text: string, refs: Map<string, { key: string; name: string }>): { summary: string; items: RiskModelReviewItem[] } {
+  const clean = text.replace(/<think>[\s\S]*?<\/think>/g, "");
+  const a = clean.indexOf("{");
+  const b = clean.lastIndexOf("}");
+  let raw: { summary?: unknown; items?: unknown } | null = null;
+  if (a >= 0 && b > a)
+    try {
+      raw = JSON.parse(clean.slice(a, b + 1));
+    } catch {
+      raw = null;
+    }
+  if (!raw) return { summary: clean.trim().slice(0, 3000), items: [] };
+  const str = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(0, n) : "");
+  const items: RiskModelReviewItem[] = [];
+  for (const it of Array.isArray(raw.items) ? raw.items.slice(0, 20) : []) {
+    const o = (it ?? {}) as Record<string, unknown>;
+    const kind = (MODEL_REVIEW_KINDS as readonly string[]).includes(String(o.kind)) ? (o.kind as ModelReviewKind) : null;
+    const body = str(o.text, 800);
+    if (!kind || !body) continue;
+    const ref = typeof o.ref === "string" ? refs.get(o.ref.trim().toUpperCase()) : undefined;
+    // odkaz na neexistující uzel = vymyšlený – upozornění se zahodí (bez odkazu jen u celého stromu)
+    if (o.ref != null && o.ref !== "" && !ref) continue;
+    items.push({ kind, nodeKey: ref?.key ?? null, nodeName: ref?.name ?? null, text: body });
+  }
+  return { summary: str(raw.summary, 3000), items };
+}

@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.173.0
+
+Kontrola návrhu stromu rizik s AI a metodika řízení rizik ve zprávě o hodnocení rizik.
+
+- **Rizika → Model prostředí → Kontrola návrhu s AI** (při zapnutém AI asistentovi a oprávnění AI): model dostane profil schopností a strom (uzly N1, N2…, aktiva jen jako A1, A2…, vlastní názvy existujících rizik se neposílají) a vrátí shrnutí a nejvýš 12 upozornění: chybějící scénář, úroveň neodpovídá datům, schopnost k ověření, struktura stromu, slabé zdůvodnění. Upozornění s odkazem na neexistující uzel nebo s neznámým druhem se zahodí. Nic se nemění samo; poslední kontrola se uloží za společnost a zapíše do auditní stopy.
+- **Zpráva o hodnocení rizik → 1. Metodika**: nové podkapitoly *Hierarchie rizik a souhrn zdola nahoru*, *Podněty k přehodnocení* (druhy podnětů, lhůta 30 dnů, záznam rozhodnutí), *Ukazatele rizika (KRI)*, *Rozbor příčin a následků (bow-tie)* a *Model prostředí* (schopnosti, rozhodnutí člověka, role AI) s počty ke dni vytvoření. Fakta se zmrazí ve verzi; dříve vytvořené verze se nemění.
+- API: `GET` / `POST /api/risks/scenarios/model/review`. ADR-260.
+
 ## 1.172.0
 
 Model prostředí: návrh stromu rizik ze schopností obrany a scénářů z dat.

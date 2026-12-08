@@ -213,6 +213,30 @@ ${actions
   .join("")}</tbody></table>`;
 }
 
+/**
+ * Řízení rizik v čase – doplněk kapitoly Metodika (v1.173, ADR-260): hierarchie, podněty k přehodnocení, KRI,
+ * bow-tie, model prostředí a role AI. Jen u verzí vytvořených od v1.173 (zmrazená fakta `management`).
+ */
+function managementSection(f: NonNullable<RiskReportSnapshot["management"]>): string {
+  const kinds = Object.values(RISK_TRIGGER_LABELS.kind).join(", ").toLowerCase();
+  const caps = Object.values(RISK_SCENARIO_LABELS.capability).join(", ").toLowerCase();
+  return `<h3>Hierarchie rizik a souhrn zdola nahoru</h3>
+<p>Rizika se řadí do tří úrovní řízení: strategická (${f.tiers.strategic}), oblastní (${f.tiers.area}) a provozní (${f.tiers.operational}); pod nadřazeným rizikem je zařazeno ${f.withParent} rizik.
+U každého nadřazeného rizika se počítá souhrn větve – nejhorší úroveň rizik pod ním a jejich počty. Je-li strategické nebo oblastní riziko hodnoceno níže než jeho větev nebo není hodnoceno, je označeno k přezkoumání; úroveň stanoví vlastník rizika, souhrn ji sám nemění.</p>
+<h3>Podněty k přehodnocení</h3>
+<p>Riziko se přehodnocuje pravidelně a dále vždy, když po posledním hodnocení nastane podnět: ${esc(kinds)}.
+Vlastník rizika rozhodne do 30 dnů od prvního podnětu – hodnocení změní, nebo je se zdůvodněním potvrdí beze změny. Rozhodnutí se zaznamená do historie rizika i s podněty, které k němu vedly; hodnocení se nikdy nemění automaticky.</p>
+<h3>Ukazatele rizika (KRI)</h3>
+<p>Ke dni vytvoření sleduje ${f.kris.risks} rizik celkem ${f.kris.total} ukazatelů s prahem varování a překročení${f.kris.total ? `, z toho ${f.kris.breached} ve varování nebo nad prahem překročení` : ""}.
+Poslední hodnota ve varování nebo nad prahem, zapsaná po posledním hodnocení rizika, je podnětem k přehodnocení (překročení je silný podnět).</p>
+<h3>Rozbor příčin a následků (bow-tie)</h3>
+<p>U vybraných rizik se příčiny, riziková událost a následky rozebírají metodou bow-tie s preventivními a zmírňujícími bariérami (opatření a akce plánu zvládání); rozbor má ${f.bowties} rizik. Rozbor je podkladem pro volbu opatření, hodnocení rizika nemění.</p>
+<h3>Model prostředí</h3>
+<p>Rizikové scénáře a návrh stromu rizik se odvozují z bezpečnostních schopností organizace (${esc(caps)}), jejichž stav se měří z dat CONTIX nebo doloží deklarací; neznámá schopnost se nepočítá jako zavedená.
+Rizika z návrhu vznikají jen rozhodnutím člověka; v registru je ${f.modelNodes} rizik vytvořených jako uzel modelu. Případná kontrola návrhu pomocí AI slouží jen jako upozornění – AI hodnocení ani strom nemění.</p>
+`;
+}
+
 /** Popis importované metodiky hodnocení rizik (faktory, oblasti, vzorec, úrovně, kroky). */
 function methodologySection(m: RiskMethodologyDef, p: RiskPolicy, B: ReportBasis) {
   const scale = (f: RiskMethodologyDef["factors"][number]) =>
@@ -302,7 +326,7 @@ ${scaleTable("Stupnice hodnoty aktiva / dopadu", s.scales.impact)}
 ${three ? scaleTable("Stupnice hrozeb (tab. č. 1)", s.scales.threat) + scaleTable("Stupnice zranitelností (tab. č. 2)", s.scales.vulnerability) : scaleTable("Stupnice pravděpodobnosti scénáře", s.scales.likelihood)}
 
 `;
-  return `${method}
+  return `${method}${s.management ? managementSection(s.management) : ""}
 <h2>2. Zohledněné vstupy${esc(refIn(B.risk.inputs))}</h2>
 <table><tbody>${RISK_REPORT_INPUTS.map(
   (i, n) =>
