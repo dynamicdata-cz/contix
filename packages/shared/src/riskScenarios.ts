@@ -77,8 +77,11 @@ export const SIGNAL_KEYS = [
   "uncontrolled_flow",
   "exposed_outside_dmz",
   "unmonitored",
+  // v1.177 (ADR-264)
+  "zone_misplaced",
 ] as const;
-export const SIGNALS_V171: SignalKey[] = ["uncontrolled_flow", "exposed_outside_dmz", "unmonitored"];
+/** Signály, které se započítají jen tam, kde je jejich schopnost změřená nebo deklarovaná (v1.171 a novější). */
+export const SIGNALS_V171: SignalKey[] = ["uncontrolled_flow", "exposed_outside_dmz", "unmonitored", "zone_misplaced"];
 export type SignalKey = (typeof SIGNAL_KEYS)[number];
 export const SIGNAL_META: Record<SignalKey, { capability: CapabilityKey | null; scope: "asset" | "company" | "asset_process" | "asset_supplier"; severity: 1 | 2 | 3 }> = {
   no_edr: { capability: "edr", scope: "asset", severity: 3 },
@@ -103,6 +106,7 @@ export const SIGNAL_META: Record<SignalKey, { capability: CapabilityKey | null; 
   uncontrolled_flow: { capability: "network_filtering", scope: "asset", severity: 3 },
   exposed_outside_dmz: { capability: "network_filtering", scope: "asset", severity: 2 },
   unmonitored: { capability: "detection", scope: "asset", severity: 2 },
+  zone_misplaced: { capability: "segmentation", scope: "asset", severity: 2 },
 };
 
 /* ---------------- šablony scénářů ---------------- */
@@ -178,7 +182,7 @@ export const SCENARIO_TEMPLATES: ScenarioTemplate[] = [
     moreThreats: ["H05"],
     weaknesses: ["Z11", "Z03", "Z08"],
     attack: ["T1021", "T1570", "T1046"],
-    signals: { unmanaged_devices: 2, no_edr: 2, kerberos_weak: 2, priv_hygiene: 1, sca_low: 1, uncontrolled_flow: 3, unmonitored: 1 },
+    signals: { unmanaged_devices: 2, no_edr: 2, kerberos_weak: 2, priv_hygiene: 1, sca_low: 1, uncontrolled_flow: 3, unmonitored: 1, zone_misplaced: 2 },
     capabilities: ["segmentation", "edr", "privileged_access", "network_filtering", "detection"],
     cia: ["c", "i", "a"],
   },
@@ -262,7 +266,7 @@ export const SCENARIO_TEMPLATES: ScenarioTemplate[] = [
     moreThreats: ["H13", "H02"],
     weaknesses: ["Z02", "Z03", "Z11"],
     attack: ["T0866", "T0883", "T0816"],
-    signals: { ot_vulnerable: 3, unmanaged_devices: 2, internet_exposed: 1, uncontrolled_flow: 2 },
+    signals: { ot_vulnerable: 3, unmanaged_devices: 2, internet_exposed: 1, uncontrolled_flow: 2, zone_misplaced: 3 },
     capabilities: ["segmentation", "vuln_mgmt", "network_filtering", "detection"],
     cia: ["i", "a"],
     requires: { assetTypes: ["iot_ot"] },
@@ -534,6 +538,7 @@ export const RISK_SCENARIO_LABELS = {
     uncontrolled_flow: "Vazba přes hranici zón bez řízeného přechodu (firewall, proxy)",
     exposed_outside_dmz: "Aktivum dostupné z internetu mimo zónu DMZ",
     unmonitored: "Server nebo síťové zařízení bez sběru logů",
+    zone_misplaced: "Aktivum v nevhodné bezpečnostní zóně (OT mimo zónu OT, stanice mezi servery)",
   } satisfies Record<SignalKey, string>,
   scenarioStatus: { proposed: "Návrh", accepted: "Přijato jako riziko", linked: "Navázáno na riziko", rejected: "Zamítnuto", obsolete: "Neaktuální" } satisfies Record<ScenarioStatus, string>,
   coverage: { risk: "Pokryto rizikem", proposed: "Návrh scénáře z dat", not_relevant: "Nerelevantní (zdůvodněno)", unassessed: "Neposouzeno" } satisfies Record<ThreatCoverageState, string>,

@@ -12403,4 +12403,8 @@ export const EN: Record<keyof typeof CS, string> = {
   "rmd.sim.resolved": "scenario drops",
   "rmd.sim.none": "The change does not affect scenario levels.",
   "rmd.sim.note": "The simulation re-evaluates scenarios with the same method as data-driven proposals; a strong capability also suppresses its related signals. ALE is indicative – frequency scales with the vulnerability/likelihood level.",
+  "rsc.sig.zone_misplaced": "Assets in an unsuitable security zone: {n}",
+  "rsc.metric.zones_assigned": "Network assets assigned to zones: {value} of {total}",
+  "rsc.metric.zones_used": "Zones in use: {value}",
+  "rsc.metric.zone_misplaced": "Assets in an unsuitable zone: {value}",
 };

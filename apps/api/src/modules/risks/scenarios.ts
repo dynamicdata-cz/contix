@@ -129,6 +129,15 @@ const MAX_ITEMS = 8;
 const COMPONENT_TYPES = new Set(["application", "container", "saas_service", "database"]);
 /** Infrastruktura, ze které se mají sbírat logy (v1.171). */
 const LOG_SOURCE_TYPES = new Set(["server", "virtual_machine", "network_device", "security_device"]);
+/** Aktiva, u kterých se posuzuje síťová segmentace (v1.177, ADR-264). */
+const SEGMENT_TYPES = new Set(["server", "virtual_machine", "database", "workstation", "laptop", "network_device", "iot_ot"]);
+/** Nevhodné umístění: OT mimo zónu OT, pracovní stanice v serverové / správcovské zóně, servery v uživatelské / hostovské. */
+export function zoneMisplaced(assetType: string, kind: string) {
+  if (assetType === "iot_ot") return kind !== "ot";
+  if (assetType === "workstation" || assetType === "laptop") return kind === "server" || kind === "management" || kind === "ot";
+  if (assetType === "server" || assetType === "virtual_machine" || assetType === "database") return kind === "user" || kind === "guest";
+  return false;
+}
 const REDUNDANCY_TYPES = new Set(["server", "virtual_machine", "network_device", "security_device", "storage", "application", "database"]);
 const day = 86_400_000;
 
@@ -325,19 +334,41 @@ export async function measureCompany(db: Db, companyId: string, now = new Date()
     .from(controlMonitors)
     .where(and(eq(controlMonitors.companyId, companyId), eq(controlMonitors.kind, "m365_secure_score"), eq(controlMonitors.enabled, true), eq(controlMonitors.lastResult, "fail")));
   if (ss.length) companySignals.secure_score_low = { key: "secure_score_low", count: ss.length, items: ss.map((x) => ({ label: x.name || "Secure Score", path: `/controls/${x.controlId}` })) };
-  caps.set("segmentation", {
-    status: seg!.n === 0 ? "unknown" : unk!.n > 0 ? "weak" : seg!.n >= 2 ? "partial" : "unknown",
-    coverage: null,
-    metrics: [
-      { key: "segments", value: seg!.n },
-      { key: "unmanaged_devices", value: unk!.n },
-    ],
-    links: [{ label: "rsc.link.discovery", path: "/discovery" }],
-  });
-
-  // --- firewall a filtrování provozu (bezpečnostní zóny a řízené přechody, v1.171, ADR-258) ---
+  // segmentace z bezpečnostních zón (v1.177, ADR-264): zařazení aktiv, oddělení druhů a nevhodné umístění
   const zm = await zoneMap(db, companyId);
   const zoneKind = new Map(zm.zones.map((z) => [z.id, z.kind]));
+  const netAssets = zm.assets.filter((a) => SEGMENT_TYPES.has(a.assetType));
+  const zoned = netAssets.filter((a) => a.zoneId);
+  if (zm.zones.length && zoned.length) {
+    const misplaced = zoned.filter((a) => zoneMisplaced(a.assetType, zoneKind.get(a.zoneId!) ?? "custom"));
+    for (const a of misplaced) if (byId.has(a.id)) bump(a.id, "zone_misplaced");
+    const used = new Set(zoned.map((a) => a.zoneId));
+    const flat = used.size < 2;
+    const total = zoned.length + zm.unassigned;
+    const cov = total ? zoned.length / total : null;
+    caps.set("segmentation", {
+      status: misplaced.length || unk!.n > 0 || flat ? "weak" : coverageStatus(cov),
+      coverage: cov,
+      metrics: [
+        { key: "zones_assigned", value: zoned.length, total },
+        { key: "zones_used", value: used.size },
+        { key: "zone_misplaced", value: misplaced.length },
+        { key: "unmanaged_devices", value: unk!.n },
+      ],
+      links: [{ label: "rsc.link.zones", path: "/assets/zones" }],
+    });
+  } else
+    caps.set("segmentation", {
+      status: seg!.n === 0 ? "unknown" : unk!.n > 0 ? "weak" : seg!.n >= 2 ? "partial" : "unknown",
+      coverage: null,
+      metrics: [
+        { key: "segments", value: seg!.n },
+        { key: "unmanaged_devices", value: unk!.n },
+      ],
+      links: [{ label: "rsc.link.discovery", path: "/discovery" }],
+    });
+
+  // --- firewall a filtrování provozu (bezpečnostní zóny a řízené přechody, v1.171, ADR-258) ---
   if (zm.zones.length && zm.assets.some((a) => a.zoneId)) {
     // rizikové vazby přes hranici zón (nižší důvěra → vyšší, do OT / správy) a vystavení do internetu mimo DMZ
     const risky = zm.flows.filter((f) => f.level === "high");

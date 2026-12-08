@@ -2,6 +2,15 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.177.0
+
+Segmentace sítě měřená z bezpečnostních zón.
+
+- **Scénáře z dat → Profil schopností → Segmentace sítě**: se zónami a zařazenými síťovými aktivy (servery, VM, databáze, stanice, síťová zařízení, OT) se stav počítá ze zón – pokrytí = aktiva v zónách / (v zónách + nezařazená s IP adresou); slabá při nevhodném umístění, neevidovaném zařízení nebo ploché síti (vše v jedné zóně). Metriky: zařazená aktiva, využité zóny, aktiva v nevhodné zóně, neevidovaná zařízení. Bez zón beze změny (síťové segmenty).
+- **Nevhodné umístění** (OT mimo zónu OT, stanice v serverové / správcovské / OT zóně, server v uživatelské / hostovské zóně) je nový signál u scénářů *Pohyb útočníka sítí ke kritickým systémům* (váha 2) a *Napadení průmyslových a OT systémů* (váha 3); počítá se jen tam, kde je segmentace známá.
+- Změna stavu segmentace se u přijatých scénářů projeví jako podnět „změna dat scénáře“ – očekávané u společností, které mají zóny.
+- ADR-264.
+
 ## 1.176.0
 
 Simulace „co kdyby“ nad bezpečnostními schopnostmi.

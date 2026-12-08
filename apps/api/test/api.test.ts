@@ -9463,6 +9463,40 @@ describe.skipIf(!url)("API (integrace)", () => {
     await db.execute(sql`update vuln_intel set kev = false where cve_id = 'CVE-2026-9001'`);
   });
 
+  test("segmentace ze zón: zařazení aktiv, nevhodné umístění, plochá síť (v1.177, ADR-264)", async () => {
+    const co = (await admin.json("/api/companies", { method: "POST", json: { name: "Segmentace zón s.r.o.", regime: "lower" } })).body;
+    const H = { "x-contix-company": co.id };
+    const cap = async () => ((await admin.json("/api/risks/scenarios/capabilities", { headers: H })).body as any[]).find((c) => c.key === "segmentation");
+    expect((await cap()).status).toBe("unknown");
+    const zs = (await admin.json("/api/zones/defaults", { method: "POST", headers: H })).body.zones as any[];
+    const zid = (k: string) => zs.find((z) => z.kind === k).id;
+    const mk = async (json: Record<string, unknown>) => (await admin.json("/api/assets", { method: "POST", headers: H, json })).body.id as string;
+    const put = (id: string, zoneId: string) => admin.json(`/api/zones/assets/${id}`, { method: "PUT", headers: H, json: { zoneId } });
+    const svc = await mk({ name: "Výroba linka 1", assetType: "business_service", confidentiality: 2, integrity: 4, availability: 4, criticality: "high" });
+    const srv = await mk({ name: "seg-srv", assetType: "server" });
+    const pc = await mk({ name: "seg-pc", assetType: "workstation" });
+    const plc = await mk({ name: "seg-plc", assetType: "iot_ot" });
+    for (const x of [srv, plc]) expect((await admin.json("/api/assets/links", { method: "POST", headers: H, json: { primaryId: svc, supportingId: x } })).status).toBeLessThan(300);
+    // vše v jedné zóně = plochá síť; OT a stanice mezi servery = nevhodné umístění
+    for (const x of [srv, pc, plc]) await put(x, zid("server"));
+    let c = await cap();
+    expect(c.status).toBe("weak");
+    expect(c.metrics).toEqual(expect.arrayContaining([{ key: "zones_assigned", value: 3, total: 3 }, { key: "zones_used", value: 1 }, { key: "zone_misplaced", value: 2 }]));
+    await admin.json("/api/risks/scenarios/generate", { method: "POST", headers: H });
+    const ot = ((await admin.json("/api/risks/scenarios", { headers: H })).body as any[]).find((x) => x.templateKey === "ot_compromise");
+    expect(ot.hits.find((x: any) => x.key === "zone_misplaced")).toMatchObject({ count: 1 });
+    // správné zóny → silná segmentace, signál zmizí
+    await put(pc, zid("user"));
+    await put(plc, zid("ot"));
+    c = await cap();
+    expect(c).toMatchObject({ status: "strong", coverage: 1 });
+    expect(c.metrics).toEqual(expect.arrayContaining([{ key: "zones_used", value: 3 }, { key: "zone_misplaced", value: 0 }]));
+    await admin.json("/api/risks/scenarios/generate", { method: "POST", headers: H });
+    const ot2 = ((await admin.json("/api/risks/scenarios", { headers: H })).body as any[]).find((x) => x.templateKey === "ot_compromise");
+    // scénář buď odpadl (bez signálů i slabých schopností), nebo už signál nemá
+    expect(ot2?.status === "obsolete" || !ot2 || !ot2.hits.some((x: any) => x.key === "zone_misplaced")).toBe(true);
+  });
+
   test("pokrytí katalogu hrozeb, podnět „změna dat scénáře“ a denní obnova návrhů (v1.18, ADR-115)", async () => {
     const co = (await admin.json("/api/companies", { method: "POST", json: { name: "Pokrytí hrozeb s.r.o.", regime: "lower" } })).body;
     const H = { "x-contix-company": co.id };

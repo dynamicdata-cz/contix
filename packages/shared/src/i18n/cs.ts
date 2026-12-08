@@ -12402,4 +12402,8 @@ export const CS = {
   "rmd.sim.resolved": "scénář odpadne",
   "rmd.sim.none": "Změna se na úrovních scénářů neprojeví.",
   "rmd.sim.note": "Simulace přepočítá scénáře stejnou metodikou jako návrhy z dat; silná schopnost potlačí i signály, které k ní patří. ALE je orientační – četnost se škáluje úrovní zranitelnosti/pravděpodobnosti.",
+  "rsc.sig.zone_misplaced": "Aktiva v nevhodné bezpečnostní zóně: {n}",
+  "rsc.metric.zones_assigned": "Síťová aktiva zařazená do zón: {value} z {total}",
+  "rsc.metric.zones_used": "Využité zóny: {value}",
+  "rsc.metric.zone_misplaced": "Aktiva v nevhodné zóně: {value}",
 } as const;

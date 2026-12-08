@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.177.0",
+    items: [{ text: "Segmentace sítě se měří z bezpečnostních zón: zařazení aktiv, plochá síť a aktiva v nevhodné zóně (OT, stanice mezi servery).", link: "/risks/scenarios?tab=capabilities" }],
+  },
+  {
     version: "1.176.0",
     items: [{ text: "Co kdyby: simulace dopadu silnějších schopností (MFA, EDR, SIEM…) na strom rizik a orientační ALE, bez ukládání.", link: "/risks/model" }],
   },
