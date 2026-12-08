@@ -2,6 +2,18 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.178.0
+
+Bow-tie: bariéry ze schopností a jejich účinnost z testů.
+
+- **Detail rizika → Bow-tie**: riziko se scénáři z dat (a oblast / strategické riziko Modelu prostředí) má i bariéry **ze schopností** svých scénářů (detekce a zálohy zmírňující, ostatní preventivní; stranu lze změnit nebo schopnost skrýt – uloží se jako `cap:<klíč>`).
+- **Účinnost bariér**: *účinná / částečně účinná / neúčinná / neověřena* s doklady a odkazy:
+  - opatření: poslední dokončený test opatření, jinak hodnocení účinnosti; otevřený kritický nález testu zabezpečení (TscopiX) navázaný na opatření → neúčinné, vysoký → nejvýš částečně účinné;
+  - schopnost: stav profilu (změřený / deklarovaný); závažný nález testu zabezpečení na aktivech rizika sníží účinnou správu zranitelností, hardening, firewall a segmentaci na částečnou;
+  - akce plánu: neověřena.
+- Souhrn účinnosti preventivních a zmírňujících bariér pod diagramem.
+- ADR-265.
+
 ## 1.177.0
 
 Segmentace sítě měřená z bezpečnostních zón.

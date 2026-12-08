@@ -1,6 +1,15 @@
 import { unitPositionsSql } from "../org/hierarchy";
 import { findingsOtherSql, findingsSeriousSql } from "../controls/findings";
 import { methodologyMatrix, ACTION_STATUSES,
+  BOWTIE_CAPABILITY_SIDE,
+  CAPABILITY_KEYS,
+  MODEL_ROOT_KEY,
+  RISK_SCENARIO_LABELS,
+  SCENARIO_TEMPLATES,
+  TEMPLATE_AREA,
+  capabilityBarrierEffectiveness,
+  controlBarrierEffectiveness,
+  modelAreaKey,
   BUILTIN_THREATS,
   AiThreatImportInput,
   MsCatalogImportInput,
@@ -81,6 +90,7 @@ import { Hono, type Context } from "hono";
 import { quantOf } from "./quant";
 import { riskBaseline, riskTriggers } from "./triggers";
 import { loadRiskKris, sampleAutoKris } from "./kris";
+import { capabilityDtos, measureCompany } from "./scenarios";
 import { markConfirmed, markReassessed } from "../cycles/routes";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -109,6 +119,8 @@ import {
   riskScenarioProposals,
   risks,
   users,
+  controlTests,
+  secTestFindings,
 } from "../../db/schema";
 import { assertLinkable, assertLinkableAll, assertUuids } from "../links/single";
 import { ApiError } from "../../lib/apiError";
@@ -397,13 +409,54 @@ export function riskRoutes(db: Db) {
       : [];
     const saved = bt?.barriers ?? {};
     const side = (bid: string, name: string) => (bid in saved ? { side: saved[bid] ?? null, suggested: false } : { side: suggestBowtieSide(name), suggested: true });
+    // účinnost bariér (v1.178, ADR-265): testy opatření, hodnocení, testy zabezpečení (TscopiX), profil schopností
+    const ctlIds = d.controls.map((x) => x.id);
+    const assetIds = d.assets.map((x) => x.id);
+    const [tests, assessed, stByCtl, stAssets] = await Promise.all([
+      ctlIds.length
+        ? db
+            .selectDistinctOn([controlTests.controlId], { controlId: controlTests.controlId, result: controlTests.result, at: controlTests.performedAt })
+            .from(controlTests)
+            .where(and(inArray(controlTests.controlId, ctlIds), eq(controlTests.status, "completed"), sql`${controlTests.result} is not null`))
+            .orderBy(controlTests.controlId, sql`${controlTests.performedAt} desc nulls last`, desc(controlTests.updatedAt))
+        : [],
+      ctlIds.length ? db.select({ id: controls.id, effectiveness: controls.effectiveness }).from(controls).where(inArray(controls.id, ctlIds)) : [],
+      ctlIds.length
+        ? db
+            .select({ controlId: secTestFindings.controlId, severity: secTestFindings.severity, n: count() })
+            .from(secTestFindings)
+            .where(and(inArray(secTestFindings.controlId, ctlIds), eq(secTestFindings.status, "open"), inArray(secTestFindings.severity, ["critical", "high"])))
+            .groupBy(secTestFindings.controlId, secTestFindings.severity)
+        : [],
+      assetIds.length
+        ? db
+            .select({ severity: secTestFindings.severity, n: count() })
+            .from(secTestFindings)
+            .where(and(inArray(secTestFindings.assetId, assetIds), eq(secTestFindings.status, "open"), inArray(secTestFindings.severity, ["critical", "high"])))
+            .groupBy(secTestFindings.severity)
+        : [],
+    ]);
+    const testOf = new Map(tests.map((x) => [x.controlId, { result: x.result!, at: x.at }]));
+    const assessedOf = new Map(assessed.map((x) => [x.id, x.effectiveness]));
+    const stOf = (cid: string) => ({ critical: stByCtl.find((x) => x.controlId === cid && x.severity === "critical")?.n ?? 0, high: stByCtl.find((x) => x.controlId === cid && x.severity === "high")?.n ?? 0 });
+    const stA = { critical: stAssets.find((x) => x.severity === "critical")?.n ?? 0, high: stAssets.find((x) => x.severity === "high")?.n ?? 0 };
+    // schopnosti ze scénářů rizika; u oblasti a strategického rizika modelu ze všech šablon větve
+    const [rk] = await db.select({ companyId: risks.companyId, modelKey: risks.modelKey }).from(risks).where(eq(risks.id, id));
+    const tkeys = rk!.modelKey === MODEL_ROOT_KEY ? SCENARIO_TEMPLATES.map((t) => t.key) : rk!.modelKey?.startsWith("model:area:") ? Object.entries(TEMPLATE_AREA).filter(([, a]) => modelAreaKey(a) === rk!.modelKey).map(([k]) => k) : (await db.select({ t: riskScenarioProposals.templateKey }).from(riskScenarioProposals).where(and(eq(riskScenarioProposals.riskId, id), inArray(riskScenarioProposals.status, ["accepted", "linked"])))).map((x) => x.t);
+    const capKeys = CAPABILITY_KEYS.filter((k) => SCENARIO_TEMPLATES.some((t) => tkeys.includes(t.key) && t.capabilities.includes(k)));
+    const capDtos = capKeys.length ? await capabilityDtos(db, rk!.companyId, await measureCompany(db, rk!.companyId)) : [];
+    const capSide = (k: CapabilityKey) => (`cap:${k}` in saved ? { side: saved[`cap:${k}`] ?? null, suggested: false } : { side: BOWTIE_CAPABILITY_SIDE[k], suggested: false });
     return {
       event: { code: d.code, name: d.name, level: d.level },
       causes,
       consequences: [...cia, ...(bt?.consequences ?? []).map((text) => ({ text, auto: null }))],
       barriers: [
-        ...d.controls.map((x) => ({ kind: "control" as const, id: x.id, code: x.code, name: x.name, status: x.status, ...side(x.id, x.name) })),
-        ...d.actions.map((x) => ({ kind: "action" as const, id: x.id, code: x.controlCode, name: x.title, status: x.status, ...side(x.id, `${x.title} ${x.controlName ?? ""}`) })),
+        ...d.controls.map((x) => ({ kind: "control" as const, id: x.id, code: x.code, name: x.name, status: x.status, ...side(x.id, x.name), ...controlBarrierEffectiveness({ test: testOf.get(x.id) ?? null, assessed: assessedOf.get(x.id) ?? "not_assessed", sectest: stOf(x.id), controlId: x.id }) })),
+        ...d.actions.map((x) => ({ kind: "action" as const, id: x.id, code: x.controlCode, name: x.title, status: x.status, ...side(x.id, `${x.title} ${x.controlName ?? ""}`), effectiveness: "unknown" as const, evidence: [] })),
+        ...capKeys.map((k) => {
+          const cd = capDtos.find((x) => x.key === k)!;
+          return { kind: "capability" as const, id: `cap:${k}`, code: null, name: RISK_SCENARIO_LABELS.capability[k], status: cd.status, ...capSide(k), ...capabilityBarrierEffectiveness({ key: k, status: cd.status, confidence: cd.confidence, coverage: cd.coverage, sectest: stA }) };
+        }),
       ],
       updatedAt: bt?.updatedAt.toISOString() ?? null,
     };

@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.178.0",
+    items: [{ text: "Bow-tie: bariéry ze schopností (EDR, MFA, segmentace…) a účinnost bariér z testů opatření a testů zabezpečení.", link: "/risks" }],
+  },
+  {
     version: "1.177.0",
     items: [{ text: "Segmentace sítě se měří z bezpečnostních zón: zařazení aktiv, plochá síť a aktiva v nevhodné zóně (OT, stanice mezi servery).", link: "/risks/scenarios?tab=capabilities" }],
   },

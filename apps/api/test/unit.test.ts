@@ -6,6 +6,9 @@ import {
   isUnderrated,
   simulateTree,
   suggestBowtieSide,
+  controlBarrierEffectiveness,
+  capabilityBarrierEffectiveness,
+  BowtieInput,
   riskKriBand,
   riskKriStatus,
   worstRiskKriStatus,
@@ -4961,6 +4964,34 @@ describe("Bow-tie – návrh strany bariéry (v1.169, ADR-256)", () => {
     expect(suggestBowtieSide("Pojištění odpovědnosti")).toBe("mitigating");
     expect(suggestBowtieSide("Vícefaktorová autentizace")).toBe("preventive");
     expect(suggestBowtieSide("Školení obsluhy lisu")).toBe("preventive");
+  });
+});
+
+describe("Bow-tie – účinnost bariér (v1.178, ADR-265)", () => {
+  const none = { critical: 0, high: 0 };
+  test("opatření: test má přednost před hodnocením, nález testu zabezpečení účinnost sníží", () => {
+    const c = (x: Partial<Parameters<typeof controlBarrierEffectiveness>[0]>) => controlBarrierEffectiveness({ test: null, assessed: "not_assessed", sectest: none, controlId: "c1", ...x });
+    expect(c({})).toEqual({ effectiveness: "unknown", evidence: [] });
+    expect(c({ assessed: "effective" }).effectiveness).toBe("effective");
+    expect(c({ assessed: "effective", test: { result: "ineffective", at: "2026-11-01" } })).toMatchObject({ effectiveness: "ineffective", evidence: [{ key: "bt.ev.test.ineffective", at: "2026-11-01", path: "/controls/c1" }] });
+    expect(c({ test: { result: "effective_with_exceptions", at: null } }).effectiveness).toBe("partial");
+    expect(c({ test: { result: "not_tested", at: null }, assessed: "partially_effective" }).effectiveness).toBe("partial");
+    expect(c({ test: { result: "effective", at: null }, sectest: { critical: 0, high: 2 } }).effectiveness).toBe("partial");
+    expect(c({ sectest: { critical: 0, high: 1 } }).effectiveness).toBe("partial");
+    expect(c({ test: { result: "effective", at: null }, sectest: { critical: 1, high: 0 } })).toMatchObject({ effectiveness: "ineffective", evidence: [{}, { key: "bt.ev.sectest.critical", params: { n: 1 } }] });
+  });
+  test("schopnost: stav profilu, nález testu zabezpečení vyvrací jen technické schopnosti", () => {
+    const k = (key: any, status: any, sectest = none) => capabilityBarrierEffectiveness({ key, status, confidence: "measured", coverage: 0.97, sectest });
+    expect(k("edr", "strong")).toMatchObject({ effectiveness: "effective", evidence: [{ key: "bt.ev.capability.measured", params: { status: "strong", cov: "97 %" } }] });
+    expect(k("mfa", "unknown").effectiveness).toBe("unknown");
+    expect(k("detection", "weak").effectiveness).toBe("ineffective");
+    expect(k("vuln_mgmt", "strong", { critical: 1, high: 0 }).effectiveness).toBe("partial");
+    expect(k("mfa", "strong", { critical: 1, high: 0 }).effectiveness).toBe("effective");
+  });
+  test("uložení strany schopnosti cap:<klíč>", () => {
+    expect(BowtieInput.safeParse({ causes: [], consequences: [], barriers: { "cap:edr": "mitigating" } }).success).toBe(true);
+    expect(BowtieInput.safeParse({ causes: [], consequences: [], barriers: { "cap:neco": null } }).success).toBe(false);
+    expect(BowtieInput.safeParse({ causes: [], consequences: [], barriers: { "x": null } }).success).toBe(false);
   });
 });
 

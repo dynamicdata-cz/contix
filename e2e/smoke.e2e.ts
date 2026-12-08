@@ -163,6 +163,16 @@ test("bow-tie diagram rizika: příčiny, bariéry a následky (v1.169)", async 
   await expect(dia.locator("svg path").first()).toBeAttached();
   await page.reload();
   await expect(page.getByTestId("risk-bowtie-diagram")).toContainText("Phishing na účetní");
+  // účinnost bariéry z hodnocení opatření (v1.178)
+  const riskId = page.url().match(/risks\/([0-9a-f-]{36})/)![1];
+  const ctl = await (await page.request.post("/api/controls", { data: { name: "E2E bow-tie offline záloha", status: "implemented", effectiveness: "effective" } })).json();
+  const cur = await (await page.request.get(`/api/risks/${riskId}`)).json();
+  expect((await page.request.patch(`/api/risks/${riskId}`, { data: { controlIds: [...cur.controls.map((x: { id: string }) => x.id), ctl.id] } })).ok()).toBe(true);
+  await page.reload();
+  const box = page.getByTestId("risk-bowtie-diagram").getByText("E2E bow-tie offline záloha").locator("xpath=ancestor::div[contains(@class,'border-2')][1]");
+  await expect(box).toContainText("účinná");
+  await expect(box).toContainText("Hodnocení opatření: účinné (bez testu)");
+  await expect(page.getByTestId("risk-bowtie-eff")).toContainText("účinné");
   expect(errors, errors.join("\n")).toEqual([]);
 });
 

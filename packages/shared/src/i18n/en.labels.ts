@@ -3217,4 +3217,5 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Co kdyby: simulace dopadu silnějších schopností (MFA, EDR, SIEM…) na strom rizik a orientační ALE, bez ukládání.": "What if: simulate the effect of stronger capabilities (MFA, EDR, SIEM…) on the risk tree and indicative ALE, without saving.",
   "lbl:Aktivum v nevhodné bezpečnostní zóně (OT mimo zónu OT, stanice mezi servery)": "Asset in an unsuitable security zone (OT outside the OT zone, workstation among servers)",
   "lbl:Segmentace sítě se měří z bezpečnostních zón: zařazení aktiv, plochá síť a aktiva v nevhodné zóně (OT, stanice mezi servery).": "Network segmentation is measured from security zones: asset assignment, flat network and assets in an unsuitable zone (OT, workstations among servers).",
+  "lbl:Bow-tie: bariéry ze schopností (EDR, MFA, segmentace…) a účinnost bariér z testů opatření a testů zabezpečení.": "Bow-tie: barriers from capabilities (EDR, MFA, segmentation…) and barrier effectiveness from control tests and security tests.",
 };

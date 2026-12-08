@@ -3,8 +3,9 @@ import { RiskLevelBadge } from "@/components/risk";
 import { Button, Card, CardHeader, Input, Select } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
-import type { BowtieBarrier, BowtieDto, BowtieItem, BowtieSide } from "@contix/shared";
+import { cn, fmtDate } from "@/lib/utils";
+import { RISK_SCENARIO_LABELS, type BarrierEffectiveness, type BarrierEvidence, type BowtieBarrier, type BowtieDto, type BowtieItem, type BowtieSide } from "@contix/shared";
+import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, ShieldCheck, Trash2, Zap } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -138,7 +139,17 @@ export function BowtieDiagram({ d }: { d: BowtieDto }) {
           </Column>
         </div>
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600" data-testid="risk-bowtie-eff">
+        {(["preventive", "mitigating"] as const).map((sd) => {
+          const x = barrierSummary(d.barriers, sd);
+          return x.total ? (
+            <span key={sd}>
+              {t(`rsk.bt.effSum.${sd}`, { e: x.effective, n: x.total, w: x.weak, u: x.unknown })}
+            </span>
+          ) : null;
+        })}
+      </div>
+      <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
         <span>{t("rsk.bt.legendAuto")}</span>
         {d.barriers.some((b) => b.suggested) && <span className="text-amber-700">{t("rsk.bt.legendSuggested")}</span>}
         {off.length > 0 && <span>{t("rsk.bt.off", { n: off.length })}</span>}
@@ -187,12 +198,16 @@ function BarrierBox({ b }: { b: BowtieBarrier }) {
         <div className="min-w-0">
           <div className="font-medium text-slate-800">
             {b.code ? `${b.code} ` : ""}
-            {b.name}
+            {barrierName(t, b)}
           </div>
           <div className="text-[11px] text-slate-500">
             {t(`rsk.bt.kind.${b.kind}`)}
             {b.suggested ? ` · ${t("rsk.bt.suggestedShort")}` : ""}
           </div>
+          <EffBadge e={b.effectiveness} />
+          {b.evidence.map((ev, i) => (
+            <EvidenceLine key={i} ev={ev} />
+          ))}
         </div>
       </div>
     </div>
@@ -235,7 +250,7 @@ function BowtieEditor({ d, edit, onChange }: { d: BowtieDto; edit: Edit; onChang
           <div key={b.id} className="flex items-center gap-2">
             <div className="min-w-0 flex-1 text-sm text-slate-700 [overflow-wrap:anywhere]">
               {b.code ? `${b.code} ` : ""}
-              {b.name}
+              {barrierName(t, b)}
               <span className="text-xs text-slate-400"> · {t(`rsk.bt.kind.${b.kind}`)}</span>
             </div>
             <Select
@@ -254,4 +269,44 @@ function BowtieEditor({ d, edit, onChange }: { d: BowtieDto; edit: Edit; onChang
       {list("consequences", d.consequences.filter((x) => x.auto), t("rsk.bt.consequences"), "risk-bowtie-cons")}
     </div>
   );
+}
+
+type T = ReturnType<typeof useT>;
+const barrierName = (t: T, b: BowtieBarrier) => (b.kind === "capability" ? t.lbl(b.name) : b.name);
+
+const EFF_TONE: Record<BarrierEffectiveness, string> = {
+  effective: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  partial: "bg-amber-50 text-amber-700 ring-amber-200",
+  ineffective: "bg-rose-50 text-rose-700 ring-rose-200",
+  unknown: "bg-slate-50 text-slate-500 ring-slate-200",
+};
+
+/** Účinnost bariéry (v1.178, ADR-265). */
+function EffBadge({ e }: { e: BarrierEffectiveness }) {
+  const t = useT();
+  return <span className={cn("mt-1 inline-block rounded px-1.5 py-0.5 text-[11px] ring-1 ring-inset", EFF_TONE[e])} data-eff={e}>{t(`rsk.bt.eff.${e}`)}</span>;
+}
+
+function EvidenceLine({ ev }: { ev: BarrierEvidence }) {
+  const t = useT();
+  const p = { ...(ev.params ?? {}) } as Record<string, string | number>;
+  if (typeof p.status === "string") p.status = t.lbl(RISK_SCENARIO_LABELS.status[p.status as keyof typeof RISK_SCENARIO_LABELS.status] ?? p.status).toLowerCase();
+  const text = `${t(ev.key as never, p as never)}${ev.at ? ` (${fmtDate(ev.at)})` : ""}`;
+  return (
+    <div className="text-[11px] leading-snug text-slate-500">
+      {ev.path ? (
+        <Link to={ev.path as never} className="hover:text-sky-700 hover:underline">
+          {text}
+        </Link>
+      ) : (
+        text
+      )}
+    </div>
+  );
+}
+
+/** Souhrn účinnosti bariér na obou stranách. */
+export function barrierSummary(bs: BowtieBarrier[], side: BowtieSide) {
+  const xs = bs.filter((b) => b.side === side);
+  return { total: xs.length, effective: xs.filter((b) => b.effectiveness === "effective").length, weak: xs.filter((b) => b.effectiveness === "ineffective").length, unknown: xs.filter((b) => b.effectiveness === "unknown").length };
 }

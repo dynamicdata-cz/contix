@@ -1735,6 +1735,16 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(bt1.body.consequences.map((x: any) => x.text)).toEqual(["Zastavení objednávek", "Smluvní pokuty"]);
     expect(bt1.body.barriers[0]).toMatchObject({ side: "mitigating", suggested: false });
     expect((await admin.json(`/api/risks/${r.body.id}/bowtie`, { method: "PUT", json: { causes: [""], consequences: [], barriers: {} } })).status).toBe(400);
+    // účinnost bariéry z testu opatření (v1.178, ADR-265): test má přednost před hodnocením
+    const btc = (await admin.json("/api/controls", { method: "POST", json: { name: "Záložní konektivita do cloudu", status: "implemented", effectiveness: "effective" } })).body;
+    await admin.json(`/api/risks/${r.body.id}`, { method: "PATCH", json: { controlIds: [btc.id] } });
+    let btb = (await admin.json(`/api/risks/${r.body.id}/bowtie`)).body.barriers.find((b: any) => b.id === btc.id);
+    expect(btb).toMatchObject({ kind: "control", effectiveness: "effective", evidence: [{ key: "bt.ev.assessed.effective" }] });
+    const btt = (await admin.json("/api/assurance/tests", { method: "POST", json: { controlId: btc.id, kind: "operating", periodFrom: "2026-01-01", periodTo: "2026-06-30", methods: ["inspection"] } })).body;
+    expect((await admin.json(`/api/assurance/tests/${btt.id}/complete`, { method: "POST", json: { result: "ineffective", conclusion: "Záložní linka nebyla zapojena.", performedAt: "2026-07-01" } })).status).toBe(200);
+    btb = (await admin.json(`/api/risks/${r.body.id}/bowtie`)).body.barriers.find((b: any) => b.id === btc.id);
+    expect(btb).toMatchObject({ effectiveness: "ineffective", evidence: [{ key: "bt.ev.test.ineffective", at: "2026-07-01" }] });
+    await admin.json(`/api/risks/${r.body.id}`, { method: "PATCH", json: { controlIds: [] } });
     // ukazatele rizika – KRI (v1.170, ADR-257): prahy, měření, podnět k přehodnocení, stav v hierarchii
     expect((await admin.json(`/api/risks/${r.body.id}/kris`, { method: "POST", json: { name: "Prostoje", direction: "max", warn: 10, alert: 5 } })).status).toBe(400);
     const kri = await admin.json(`/api/risks/${r.body.id}/kris`, { method: "POST", json: { name: "Prostoje cloudu", unit: "h/měsíc", direction: "max", warn: 4, alert: 8, frequency: "monthly" } });
@@ -9460,6 +9470,19 @@ describe.skipIf(!url)("API (integrace)", () => {
     const worse = (await admin.json("/api/risks/scenarios/model/simulate", { method: "POST", headers: H, json: { overrides: { mfa: "weak", privileged_access: "weak", edr: "weak" } } })).body;
     expect(worse.counts.improved + worse.counts.resolved).toBe(0);
     expect(((await admin.json("/api/risks/scenarios", { headers: H })).body as any[]).map((x) => `${x.id}:${x.vulnLevel}`).sort()).toEqual(before);
+    // bow-tie oblasti modelu: bariéry ze schopností větve s účinností z profilu (v1.178, ADR-265)
+    const bta = (await admin.json(`/api/risks/${areaId}/bowtie`, { headers: H })).body;
+    const capB = bta.barriers.filter((b: any) => b.kind === "capability");
+    expect(capB.length).toBeGreaterThan(0);
+    for (const b of capB) {
+      expect(b.id).toMatch(/^cap:/);
+      expect(["effective", "partial", "ineffective", "unknown"]).toContain(b.effectiveness);
+      expect(b.evidence[0].key).toMatch(/^bt\.ev\.capability\./);
+    }
+    const cb = capB[0];
+    const bts = await admin.json(`/api/risks/${areaId}/bowtie`, { method: "PUT", headers: H, json: { causes: [], consequences: [], barriers: { [cb.id]: null } } });
+    expect(bts.status).toBe(200);
+    expect(bts.body.barriers.find((b: any) => b.id === cb.id)).toMatchObject({ side: null, suggested: false });
     await db.execute(sql`update vuln_intel set kev = false where cve_id = 'CVE-2026-9001'`);
   });
 
