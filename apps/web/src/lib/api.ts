@@ -82,6 +82,8 @@ import type {
   SocHuntPatch,
   SocHuntRun,
   RiskReassessmentDto,
+  BowtieDto,
+  BowtieInput,
   ExceptionDto,
   ExceptionKind,
   ExceptionsSummary,
@@ -1339,6 +1341,9 @@ export const api = {
     /** Jedna vazba rizika (v1.151): aktivum nebo proces. */
     link: (id: string, kind: "assets" | "processes" | "controls", otherId: string, on: boolean) => (on ? post<RiskDetail>(`/risks/${id}/${kind}/${otherId}`) : del<RiskDetail>(`/risks/${id}/${kind}/${otherId}`)),
     reassessment: (id: string) => request<RiskReassessmentDto>(`/risks/${id}/reassessment`),
+    /** Bow-tie diagram rizika (v1.169, ADR-256). */
+    bowtie: (id: string) => request<BowtieDto>(`/risks/${id}/bowtie`),
+    saveBowtie: (id: string, data: BowtieInput) => put<BowtieDto>(`/risks/${id}/bowtie`, data),
     review: (id: string, note: string) => post<RiskDetail>(`/risks/${id}/review`, { note }),
     remove: (id: string) => del(`/risks/${id}`),
     suggestImpact: (assetIds: string[], threatId?: string | null) =>

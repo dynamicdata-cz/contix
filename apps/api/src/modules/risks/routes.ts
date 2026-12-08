@@ -4,6 +4,9 @@ import { methodologyMatrix, ACTION_STATUSES,
   BUILTIN_THREATS,
   AiThreatImportInput,
   MsCatalogImportInput,
+  BowtieInput,
+  suggestBowtieSide,
+  type BowtieDto,
   msCatalogRows,
   MS_CATALOG_SOURCE,
   type MsCatalogImportDto,
@@ -88,6 +91,7 @@ import {
   processes,
   riskAssets,
   riskCatalog,
+  riskBowties,
   riskCatalogLinks,
   riskCves,
   riskProcesses,
@@ -351,6 +355,33 @@ export function riskRoutes(db: Db) {
       if (kids.some((k) => tierRank(k.tier) <= tierRank(tier)))
         throw new HTTPException(409, { message: "Riziko má podřízená rizika stejné nebo vyšší úrovně řízení – nejdřív je přeřaďte" });
     }
+  }
+
+  /** Bow-tie: příčiny z hrozby / slabého místa + vlastní, následky z C/I/A hrozby + vlastní, bariéry z opatření a akcí. */
+  async function bowtie(c: Ctx, id: string): Promise<BowtieDto> {
+    const d = await detail(c, id);
+    const [bt] = await db.select().from(riskBowties).where(eq(riskBowties.riskId, id));
+    const [th] = d.threatId ? await db.select({ c: riskCatalog.affectsC, i: riskCatalog.affectsI, a: riskCatalog.affectsA }).from(riskCatalog).where(eq(riskCatalog.id, d.threatId)) : [];
+    const causes: BowtieDto["causes"] = [
+      ...(d.threatName ? [{ text: d.threatName, auto: "threat" as const }] : []),
+      ...(d.weaknessName ? [{ text: d.weaknessName, auto: "weakness" as const }] : []),
+      ...(bt?.causes ?? []).map((text) => ({ text, auto: null })),
+    ];
+    const cia: BowtieDto["consequences"] = th
+      ? ([th.c && { text: "Ztráta důvěrnosti informací", auto: "c" as const }, th.i && { text: "Ztráta integrity informací", auto: "i" as const }, th.a && { text: "Ztráta dostupnosti služby nebo informací", auto: "a" as const }].filter(Boolean) as BowtieDto["consequences"])
+      : [];
+    const saved = bt?.barriers ?? {};
+    const side = (bid: string, name: string) => (bid in saved ? { side: saved[bid] ?? null, suggested: false } : { side: suggestBowtieSide(name), suggested: true });
+    return {
+      event: { code: d.code, name: d.name, level: d.level },
+      causes,
+      consequences: [...cia, ...(bt?.consequences ?? []).map((text) => ({ text, auto: null }))],
+      barriers: [
+        ...d.controls.map((x) => ({ kind: "control" as const, id: x.id, code: x.code, name: x.name, status: x.status, ...side(x.id, x.name) })),
+        ...d.actions.map((x) => ({ kind: "action" as const, id: x.id, code: x.controlCode, name: x.title, status: x.status, ...side(x.id, `${x.title} ${x.controlName ?? ""}`) })),
+      ],
+      updatedAt: bt?.updatedAt.toISOString() ?? null,
+    };
   }
 
   async function detail(c: Ctx, id: string): Promise<RiskDetail> {
@@ -967,6 +998,21 @@ export function riskRoutes(db: Db) {
         return c.json(a, 201);
       })
       /** Návrhy akcí plánu zvládání z dat (v1.20, ADR-117) – nic se nezakládá samo. */
+      /* bow-tie diagram rizika (v1.169, ADR-256) */
+      .get("/:id/bowtie", requirePerm("risks:read"), async (c) => c.json(await bowtie(c, c.req.param("id"))))
+      .put("/:id/bowtie", requirePerm("risks:read"), zValidator("json", BowtieInput), async (c) => {
+        const id = c.req.param("id");
+        const [cur] = await db.select().from(risks).where(eq(risks.id, id));
+        if (!cur) throw new HTTPException(404, { message: "Riziko nenalezeno" });
+        assertScope(c, cur.companyId, "Riziko nenalezeno");
+        if (!(await canEdit(c, cur))) throw new HTTPException(403, { message: "Riziko může upravovat jen vlastník nebo správce rizik" });
+        const input = c.req.valid("json");
+        const user = currentUser(c);
+        const row = { causes: input.causes, consequences: input.consequences, barriers: input.barriers, updatedById: user.id, updatedAt: new Date() };
+        await db.insert(riskBowties).values({ riskId: id, ...row }).onConflictDoUpdate({ target: riskBowties.riskId, set: row });
+        await audit(db, { c, user, action: "risk.bowtie_updated", entityType: "risk", entityId: id, details: { causes: input.causes.length, consequences: input.consequences.length } });
+        return c.json(await bowtie(c, id));
+      })
       .get("/:id/plan-suggestions", requirePerm("risks:read"), async (c) => {
         const id = c.req.param("id");
         const [cur] = await db.select().from(risks).where(eq(risks.id, id));

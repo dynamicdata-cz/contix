@@ -2,6 +2,16 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.169.0
+
+Bow-tie diagram rizika (příčiny → událost → následky).
+
+- **Detail rizika → záložka Bow-tie**: vlevo příčiny, uprostřed riziková událost s úrovní, vpravo následky; mezi nimi sloupec **preventivních** a **zmírňujících bariér**, spojnice se kreslí za kartami (široký diagram se posouvá vodorovně).
+- Příčiny se doplní z hrozby a slabého místa rizika, následky ze složek C/I/A ohrožených hrozbou (šedý popisek „z hrozby“). Vlastní příčiny a následky (až 30) přidáte v úpravě diagramu.
+- Bariéry jsou navázaná opatření a akce plánu zvládání. Dokud stranu nepotvrdíte, CONTIX ji navrhne podle názvu (obnova, zálohy, detekce, monitoring, reakce, pojištění → zmírňující; jinak preventivní) a bariéra má čárkovaný rámeček. Bariéru lze z diagramu skrýt.
+- Ukládá vlastník rizika nebo správce rizik; změna se zapisuje do auditní stopy. Hodnocení rizika se nemění.
+- API: `GET` / `PUT /api/risks/:id/bowtie` (`{ causes, consequences, barriers: { id: "preventive" | "mitigating" | null } }`), tabulka `risk_bowties` (migrace 0161). ADR-256.
+
 ## 1.168.0
 
 Simulace „co kdyby“ a návrh hodnocení z větve (hierarchie rizik).

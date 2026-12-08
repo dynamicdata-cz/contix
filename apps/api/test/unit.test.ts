@@ -5,6 +5,7 @@ import {
   buildRiskTree,
   isUnderrated,
   simulateTree,
+  suggestBowtieSide,
   flattenTree,
   treeDiff,
   msCatalogRows,
@@ -4936,5 +4937,16 @@ describe("SOC – pokrytí ATT&CK a doby u incidentů (v1.143, ADR-233)", () => 
     expect([1, 2, 3].map((l) => a.filter((r) => asvsLevelOf(r.id) === l).length)).toEqual([70, 183, 92]);
     expect(FRAMEWORKS.find((f) => f.id === "asvs5")).toMatchObject({ language: "en", fullText: true, shortName: "OWASP ASVS 5.0" });
     expect(OPTIONAL_FRAMEWORKS).toContain("asvs5");
+  });
+});
+
+describe("Bow-tie – návrh strany bariéry (v1.169, ADR-256)", () => {
+  test("obnova, detekce a reakce jsou zmírňující, ostatní preventivní", () => {
+    expect(suggestBowtieSide("Zálohování a obnova databáze")).toBe("mitigating");
+    expect(suggestBowtieSide("Monitoring událostí v SIEM")).toBe("mitigating");
+    expect(suggestBowtieSide("Plán reakce na incidenty")).toBe("mitigating");
+    expect(suggestBowtieSide("Pojištění odpovědnosti")).toBe("mitigating");
+    expect(suggestBowtieSide("Vícefaktorová autentizace")).toBe("preventive");
+    expect(suggestBowtieSide("Školení obsluhy lisu")).toBe("preventive");
   });
 });

@@ -1715,6 +1715,20 @@ describe.skipIf(!url)("API (integrace)", () => {
     const done = await admin.json(`/api/risks/actions/${a.body.id}`, { method: "PATCH", json: { status: "done" } });
     expect(done.body.completedAt).toBeTruthy();
     expect((await admin.json(`/api/risks/${r.body.id}`)).body.actions[0].status).toBe("done");
+    // bow-tie diagram (v1.169, ADR-256): akce plánu jako bariéra s navrženou stranou, vlastní příčiny a následky
+    const bt0 = (await admin.json(`/api/risks/${r.body.id}/bowtie`)).body;
+    expect(bt0.event).toMatchObject({ code: "R-05", level: "critical" });
+    expect(bt0.barriers).toEqual([expect.objectContaining({ kind: "action", id: a.body.id, side: "preventive", suggested: true })]);
+    expect(bt0.updatedAt).toBeNull();
+    const bt1 = await admin.json(`/api/risks/${r.body.id}/bowtie`, {
+      method: "PUT",
+      json: { causes: ["Výpadek datového centra poskytovatele"], consequences: ["Zastavení objednávek", "Smluvní pokuty"], barriers: { [a.body.id]: "mitigating" } },
+    });
+    expect(bt1.status).toBe(200);
+    expect(bt1.body.causes).toContainEqual({ text: "Výpadek datového centra poskytovatele", auto: null });
+    expect(bt1.body.consequences.map((x: any) => x.text)).toEqual(["Zastavení objednávek", "Smluvní pokuty"]);
+    expect(bt1.body.barriers[0]).toMatchObject({ side: "mitigating", suggested: false });
+    expect((await admin.json(`/api/risks/${r.body.id}/bowtie`, { method: "PUT", json: { causes: [""], consequences: [], barriers: {} } })).status).toBe(400);
     // čtenář plán neupraví
     const b = browser();
     await b.login("owner@test.cz", "Nove-Heslo-2026!!");

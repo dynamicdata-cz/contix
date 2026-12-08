@@ -239,6 +239,7 @@ export const RELATION_COVERAGE: Record<"assets" | "processes" | "risks" | "contr
     policy_risks: "detail",
     project_risks: "backlink:project",
     risk_assets: "detail",
+    risk_bowties: "detail", // bow-tie diagram v detailu (v1.169)
     risk_catalog_links: "detail",
     risk_controls: "detail",
     risk_cves: "detail",

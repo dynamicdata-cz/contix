@@ -144,6 +144,28 @@ test("hierarchie rizik: strategické → provozní a strom se souhrnem (v1.166)"
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("bow-tie diagram rizika: příčiny, bariéry a následky (v1.169)", async () => {
+  await page.goto("/risks");
+  await page.getByText("Ransomware na mzdovém serveru").first().click();
+  await expect(page).toHaveURL(/\/risks\/[0-9a-f-]{36}/);
+  await page.getByRole("tab", { name: "Bow-tie" }).click();
+  const bt = page.getByTestId("risk-bowtie");
+  await expect(bt.getByTestId("risk-bowtie-event")).toContainText("Ransomware na mzdovém serveru");
+  await bt.getByTestId("risk-bowtie-edit").click();
+  await bt.getByTestId("risk-bowtie-causes").getByRole("button", { name: "Přidat" }).click();
+  await bt.getByTestId("risk-bowtie-causes").getByRole("textbox").last().fill("Phishing na účetní");
+  await bt.getByTestId("risk-bowtie-cons").getByRole("button", { name: "Přidat" }).click();
+  await bt.getByTestId("risk-bowtie-cons").getByRole("textbox").last().fill("Nevyplacené mzdy");
+  await bt.getByTestId("risk-bowtie-save").click();
+  const dia = bt.getByTestId("risk-bowtie-diagram");
+  await expect(dia).toContainText("Phishing na účetní");
+  await expect(dia).toContainText("Nevyplacené mzdy");
+  await expect(dia.locator("svg path").first()).toBeAttached();
+  await page.reload();
+  await expect(page.getByTestId("risk-bowtie-diagram")).toContainText("Phishing na účetní");
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("rizika: souhrnná lišta a záložky modulů (v1.147)", async () => {
   await page.goto("/risks");
   const bar = page.getByTestId("risk-summary-bar");

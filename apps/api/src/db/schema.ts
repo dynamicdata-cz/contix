@@ -1650,6 +1650,18 @@ export const riskControls = pgTable(
   (t) => [primaryKey({ columns: [t.riskId, t.controlId] }), index("risk_controls_control_idx").on(t.controlId)],
 );
 
+/** Bow-tie diagram rizika (v1.169, ADR-256): vlastní příčiny a následky a strana bariér (opatření / akce). */
+export const riskBowties = pgTable("risk_bowties", {
+  riskId: uuid("risk_id")
+    .primaryKey()
+    .references(() => risks.id, { onDelete: "cascade" }),
+  causes: jsonb("causes").$type<string[]>().notNull().default([]),
+  consequences: jsonb("consequences").$type<string[]>().notNull().default([]),
+  barriers: jsonb("barriers").$type<Record<string, "preventive" | "mitigating" | null>>().notNull().default({}),
+  updatedById: uuid("updated_by_id").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Historie přehodnocení rizika – rozhodnutí vlastníka s podněty v okamžiku rozhodnutí (ADR-058). */
 export const riskReviews = pgTable(
   "risk_reviews",

@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.169.0",
+    items: [{ text: "Bow-tie diagram v detailu rizika: příčiny, preventivní a zmírňující bariéry a následky.", link: "/risks" }],
+  },
+  {
     version: "1.168.0",
     items: [{ text: "Simulace „co kdyby“ v hierarchii rizik a upozornění, když je strategické riziko hodnocené níž než jeho větev.", link: "/risks/hierarchy" }],
   },
