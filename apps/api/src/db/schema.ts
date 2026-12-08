@@ -1679,6 +1679,8 @@ export const riskKris = pgTable(
     alert: doublePrecision("alert").notNull(),
     frequency: text("frequency").$type<"weekly" | "monthly" | "quarterly" | "yearly">().notNull().default("monthly"),
     note: text("note"),
+    /** Zdroj hodnot (v1.174, ADR-261): manual | contix:<klíč>. */
+    source: varchar("source", { length: 40 }).notNull().default("manual"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("risk_kris_risk_idx").on(t.riskId)],

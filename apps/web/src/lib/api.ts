@@ -89,8 +89,11 @@ import type {
   RiskModelApplyInput,
   RiskModelApplyResult,
   RiskModelReviewDto,
+  CapabilitySimDto,
+  CapabilitySimInput,
   RiskKriInput,
   RiskKriValueInput,
+  RiskKriImportResult,
   ExceptionDto,
   ExceptionKind,
   ExceptionsSummary,
@@ -1324,6 +1327,8 @@ export const api = {
     /** Revize návrhu stromu pomocí AI (v1.173, ADR-260). */
     modelReview: () => request<RiskModelReviewDto | null>("/risks/scenarios/model/review"),
     runModelReview: () => post<RiskModelReviewDto>("/risks/scenarios/model/review"),
+    /** Simulace „co kdyby“ nad schopnostmi (v1.176, ADR-263) – nic neukládá. */
+    simulateCapabilities: (data: CapabilitySimInput) => post<CapabilitySimDto>("/risks/scenarios/model/simulate", data),
     generateScenarios: () => post<{ created: number; updated: number; reopened: number; obsolete: number; primaryAssets: number }>("/risks/scenarios/generate"),
     acceptScenario: (id: string, data: { name?: string; impact?: number; threatLevel?: number; vulnLevel?: number; ownerPositionId?: string | null } = {}) => post<{ riskId: string; proposal: ScenarioProposalDto }>(`/risks/scenarios/${id}/accept`, data),
     threatCoverage: () => request<ThreatCoverageDto>("/risks/scenarios/coverage"),
@@ -1364,6 +1369,8 @@ export const api = {
     removeKri: (kriId: string) => del(`/risks/kris/${kriId}`),
     addKriValue: (kriId: string, data: RiskKriValueInput) => post<RiskKriDto>(`/risks/kris/${kriId}/values`, data),
     removeKriValue: (valueId: string) => del<RiskKriDto>(`/risks/kris/values/${valueId}`),
+    refreshKri: (kriId: string) => post<RiskKriDto>(`/risks/kris/${kriId}/refresh`),
+    importKriValues: (kriId: string, csv: string) => post<RiskKriImportResult>(`/risks/kris/${kriId}/values/import`, { csv }),
     review: (id: string, note: string) => post<RiskDetail>(`/risks/${id}/review`, { note }),
     remove: (id: string) => del(`/risks/${id}`),
     suggestImpact: (assetIds: string[], threatId?: string | null) =>

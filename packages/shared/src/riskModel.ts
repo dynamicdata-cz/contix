@@ -6,7 +6,7 @@
  * Hodnocení stávajících rizik se nikdy nemění – nanejvýš se nehodnocené riziko zařadí pod oblast.
  * ============================================================ */
 import { z } from "zod";
-import type { CapabilityKey, CapabilityStatus, SignalHit } from "./riskScenarios";
+import { CAPABILITY_KEYS, type CapabilityKey, type CapabilityStatus, type SignalHit } from "./riskScenarios";
 import type { RiskLevel } from "./risk";
 import type { RiskTier } from "./riskHierarchy";
 
@@ -276,3 +276,45 @@ export function parseModelReview(text: string, refs: Map<string, { key: string; 
   }
   return { summary: str(raw.summary, 3000), items };
 }
+
+/* ============================================================
+ * Simulace „co kdyby“ nad schopnostmi (v1.176, ADR-263): jiný stav schopností (např. EDR na 100 %, segmentace OT)
+ * → přepočet scénářů, oblastí a strategického rizika; u kvantifikovaných rizik orientační ALE. Nic se neukládá.
+ * ============================================================ */
+export const CapabilitySimInput = z.object({
+  overrides: z
+    .partialRecord(z.enum(CAPABILITY_KEYS), z.enum(["strong", "partial", "weak"]))
+    .refine((o) => Object.keys(o).length > 0, { message: "Vyberte alespoň jednu schopnost" }),
+});
+export type CapabilitySimInput = z.input<typeof CapabilitySimInput>;
+
+export interface CapabilitySimRow {
+  templateKey: string;
+  primaryAssetId: string;
+  name: string;
+  area: ModelArea | null;
+  base: RiskLevel | null;
+  /** null + resolved = scénář po změně už nevzniká (chybí signály i slabé schopnosti). */
+  sim: RiskLevel | null;
+  /** Skóre podle metodiky – zlepšení se počítá i v rámci stejné úrovně. */
+  baseScore: number | null;
+  simScore: number | null;
+  resolved: boolean;
+  riskId: string | null;
+  ale: { base: number; sim: number } | null;
+}
+
+export interface CapabilitySimDto {
+  overrides: Partial<Record<CapabilityKey, "strong" | "partial" | "weak">>;
+  root: { base: RiskLevel | null; sim: RiskLevel | null };
+  areas: { area: ModelArea; base: RiskLevel | null; sim: RiskLevel | null; scenarios: number }[];
+  /** Jen scénáře, kterých se změna týká (úroveň se změní nebo scénář zmizí), od největšího zlepšení. */
+  scenarios: CapabilitySimRow[];
+  counts: { improved: number; worsened: number; unchanged: number; resolved: number };
+  /** Součet ALE kvantifikovaných rizik navázaných na dotčené scénáře – orientačně (četnost úměrná úrovni pravděpodobnosti). */
+  ale: { base: number; sim: number; risks: number } | null;
+}
+
+const LV: (RiskLevel | null)[] = [null, "low", "medium", "high", "critical"];
+export const levelRank = (l: RiskLevel | null) => LV.indexOf(l);
+export const worstLevel = (xs: (RiskLevel | null)[]) => xs.reduce<RiskLevel | null>((m, x) => (levelRank(x) > levelRank(m) ? x : m), null);

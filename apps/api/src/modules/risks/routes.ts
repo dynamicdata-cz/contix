@@ -7,6 +7,9 @@ import { methodologyMatrix, ACTION_STATUSES,
   BowtieInput,
   RiskKriInput,
   RiskKriValueInput,
+  RiskKriImportInput,
+  parseKriCsv,
+  type RiskKriImportResult,
   worstRiskKriStatus,
   type RiskKriStatus,
   suggestBowtieSide,
@@ -77,7 +80,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { Hono, type Context } from "hono";
 import { quantOf } from "./quant";
 import { riskBaseline, riskTriggers } from "./triggers";
-import { loadRiskKris } from "./kris";
+import { loadRiskKris, sampleAutoKris } from "./kris";
 import { markConfirmed, markReassessed } from "../cycles/routes";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -1029,6 +1032,8 @@ export function riskRoutes(db: Db) {
         const r = await riskForKri(c, c.req.param("id"), true);
         const input = c.req.valid("json");
         const [k] = await db.insert(riskKris).values({ riskId: r.id, ...input, unit: input.unit ?? null, note: input.note ?? null }).returning();
+        // ukazatel z dat CONTIX dostane první hodnotu hned (v1.174)
+        if (k!.source !== "manual") await sampleAutoKris(db, { kriId: k!.id });
         await audit(db, { c, user: currentUser(c), action: "risk.kri_created", entityType: "risk", entityId: r.id, details: { kri: input.name } });
         return c.json((await loadRiskKris(db, [r.id])).find((x) => x.id === k!.id), 201);
       })
@@ -1053,6 +1058,24 @@ export function riskRoutes(db: Db) {
         const dto = (await loadRiskKris(db, [k.riskId])).find((x) => x.id === k.id)!;
         await audit(db, { c, user: currentUser(c), action: "risk.kri_value", entityType: "risk", entityId: k.riskId, details: { kri: k.name, value: input.value, measuredAt: input.measuredAt, status: dto.status } });
         return c.json(dto, 201);
+      })
+      /* ukazatele z dat CONTIX – načíst hodnotu hned (v1.174, ADR-261) */
+      .post("/kris/:kriId/refresh", requirePerm("risks:read"), async (c) => {
+        const k = await kriRow(c, c.req.param("kriId"));
+        if (k.source === "manual") throw new HTTPException(400, { message: "Ukazatel se zadává ručně" });
+        const n = await sampleAutoKris(db, { kriId: k.id, replaceToday: true });
+        if (!n) throw new HTTPException(409, { message: "Pro ukazatel zatím nejsou data – CONTIX hodnotu nezměřil" });
+        return c.json((await loadRiskKris(db, [k.riskId])).find((x) => x.id === k.id));
+      })
+      /* import hodnot z CSV (v1.174): datum;hodnota;poznámka – existující datum se přeskočí */
+      .post("/kris/:kriId/values/import", requirePerm("risks:read"), zValidator("json", RiskKriImportInput), async (c) => {
+        const k = await kriRow(c, c.req.param("kriId"));
+        const { rows, skipped } = parseKriCsv(c.req.valid("json").csv, new Date().toISOString().slice(0, 10));
+        const have = new Set((await db.select({ d: riskKriValues.measuredAt }).from(riskKriValues).where(eq(riskKriValues.kriId, k.id))).map((x) => x.d));
+        const fresh = rows.filter((r) => (have.has(r.measuredAt) ? (skipped.push({ line: r.line, reason: "Hodnota pro toto datum už existuje" }), false) : (have.add(r.measuredAt), true)));
+        if (fresh.length) await db.insert(riskKriValues).values(fresh.map((r) => ({ kriId: k.id, measuredAt: r.measuredAt, value: r.value, note: r.note, createdById: currentUser(c).id })));
+        await audit(db, { c, user: currentUser(c), action: "risk.kri_import", entityType: "risk", entityId: k.riskId, details: { kri: k.name, imported: fresh.length, skipped: skipped.length } });
+        return c.json({ imported: fresh.length, skipped: skipped.sort((a, b) => a.line - b.line), kri: (await loadRiskKris(db, [k.riskId])).find((x) => x.id === k.id)! } satisfies RiskKriImportResult);
       })
       .delete("/kris/values/:valueId", requirePerm("risks:read"), async (c) => {
         const [v] = await db.select().from(riskKriValues).where(eq(riskKriValues.id, c.req.param("valueId")));

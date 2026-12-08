@@ -36,6 +36,7 @@ import {
   type SignalHit,
   type SignalKey,
   riskScore,
+  SIGNAL_META,
   buildModelTree,
   flattenModel,
   modelCounts,
@@ -43,6 +44,15 @@ import {
   MODEL_ROOT_KEY,
   RISK_MODEL_LABELS,
   RiskModelApplyInput,
+  CapabilitySimInput,
+  TEMPLATE_AREA,
+  MODEL_AREAS,
+  levelRank,
+  worstLevel,
+  type CapabilitySimRow,
+  type CapabilitySimDto,
+  type ModelArea,
+  type RiskLevel,
   type ModelExisting,
   type ModelProposal,
   type RiskModelApplyResult,
@@ -96,6 +106,7 @@ import {
 } from "../../db/schema";
 import type { Dispatch } from "../import/routes";
 import { zoneMap } from "../zones/service";
+import { quantOf } from "./quant";
 import { buildModelReview, lastModelReview } from "./modelReview";
 import { AiUnavailable } from "../sectests/ai";
 import { tFor } from "../i18n/service";
@@ -499,10 +510,15 @@ export async function detectionFor(db: Db, companyId: string, now = new Date()):
 }
 
 /** Vygeneruje / aktualizuje návrhy pro primární aktiva společnosti. Rozhodnuté návrhy se jen aktualizují (důkazy), zamítnuté se při změně dat znovu otevřou. */
-export async function generateProposals(db: Db, companyId: string, now = new Date()) {
+/**
+ * Vyhodnocení všech scénářů společnosti bez zápisu (v1.176, ADR-263). `overrides` = simulace stavu schopností:
+ * silná schopnost zároveň odstraní signály, které k ní patří (např. EDR na 100 % → žádná zařízení bez EDR).
+ */
+export async function evaluateCompany(db: Db, companyId: string, now = new Date(), overrides: Partial<Record<CapabilityKey, CapabilityStatus>> = {}) {
   const m = await measureCompany(db, companyId, now);
   const capDtos = await capabilityDtos(db, companyId, m);
-  const caps = Object.fromEntries(capDtos.map((c) => [c.key, c.status])) as Partial<Record<CapabilityKey, CapabilityStatus>>;
+  const caps = { ...Object.fromEntries(capDtos.map((c) => [c.key, c.status])), ...overrides } as Partial<Record<CapabilityKey, CapabilityStatus>>;
+  const cleared = new Set(Object.entries(overrides).filter(([, st]) => st === "strong").map(([k]) => k));
   const policy = (await settingsFor(db, null, companyId)).riskPolicy;
   const levels = policy.levels;
 
@@ -535,66 +551,76 @@ export async function generateProposals(db: Db, companyId: string, now = new Dat
   const land = await threatLandscape(db, companyId, det, now);
   const sectorOf = (key: string) => land.templates.find((x) => x.key === key) ?? null;
   const blindOf = (attack: string[]) => (det.measured ? { blind: attack.filter((id) => det.techniques.find((x) => x.id === id)?.state === "blind").length, total: attack.length } : null);
+  const items: { t: (typeof SCENARIO_TEMPLATES)[number]; primaryId: string; supp: string[]; relevant: SignalHit[]; applies: boolean; ev: ScenarioEvaluation | null; al: number }[] = [];
+  for (const [primaryId, supp] of m.supporting) {
+    const primary = m.assets.get(primaryId)!;
+    const scope = [primaryId, ...supp];
+    const counts: Partial<Record<SignalKey, number>> = {};
+    const sigItems: Partial<Record<SignalKey, { label: string; path: string | null }[]>> = {};
+    for (const aid of scope) {
+      const s = m.assetSignals.get(aid) ?? {};
+      for (const [k, n] of Object.entries(s) as [SignalKey, number][]) {
+        counts[k] = (counts[k] ?? 0) + n;
+        (sigItems[k] ??= []).push({ label: m.assets.get(aid)!.name, path: `/assets/${aid}` });
+      }
+    }
+    for (const h of Object.values(m.companySignals)) {
+      counts[h!.key] = h!.count;
+      sigItems[h!.key] = h!.items;
+    }
+    const untested = m.untestedProcessesFor(scope);
+    if (untested.untested.length) {
+      counts.restore_untested = untested.untested.length;
+      sigItems.restore_untested = untested.untested;
+    }
+    const sup = m.suppliersWithoutAssurance(scope);
+    if (sup.length) {
+      counts.supplier_no_assurance = sup.length;
+      sigItems.supplier_no_assurance = sup;
+    }
+    const hits = hitsOf(counts, sigItems).filter((h) => !cleared.has(SIGNAL_META[h.key].capability ?? ""));
+    for (const t of SCENARIO_TEMPLATES) {
+      const relevant = hits.filter((h) => h.key in t.signals);
+      const scopeAssets = [primaryId, ...supp].map((id) => m.assets.get(id)).filter((a): a is AssetRow => !!a);
+      const applies = templateApplies(t, scopeAssets) && scenarioTriggered(t, relevant, caps);
+      const al = alertCount(t.attack);
+      const ev = applies ? evaluateScenario(t, { levels, cia: { c: primary.c, i: primary.i, a: primary.a }, criticality: primary.criticality, hits: relevant, capabilities: caps, alerts: al, detection: blindOf(t.attack), sector: sectorOf(t.key) }) : null;
+      items.push({ t, primaryId, supp, relevant, applies, ev, al });
+    }
+  }
+  return { m, caps, levels, controlsFor, items };
+}
+
+export async function generateProposals(db: Db, companyId: string, now = new Date()) {
+  const { m, caps, levels, controlsFor, items } = await evaluateCompany(db, companyId, now);
   const existing = await db.select().from(riskScenarioProposals).where(eq(riskScenarioProposals.companyId, companyId));
   const seen = new Set<string>();
   let created = 0;
   let updated = 0;
   let reopened = 0;
-  for (const [primaryId, supp] of m.supporting) {
-    const primary = m.assets.get(primaryId)!;
-    const scope = [primaryId, ...supp];
-    const counts: Partial<Record<SignalKey, number>> = {};
-    const items: Partial<Record<SignalKey, { label: string; path: string | null }[]>> = {};
-    for (const aid of scope) {
-      const s = m.assetSignals.get(aid) ?? {};
-      for (const [k, n] of Object.entries(s) as [SignalKey, number][]) {
-        counts[k] = (counts[k] ?? 0) + n;
-        (items[k] ??= []).push({ label: m.assets.get(aid)!.name, path: `/assets/${aid}` });
-      }
+  for (const { t, primaryId, supp, relevant, applies, ev, al } of items) {
+    const key = `${t.key}|${primaryId}`;
+    seen.add(key);
+    const cur = existing.find((e) => e.templateKey === t.key && e.primaryAssetId === primaryId);
+    if (!applies || !ev) {
+      if (cur && cur.status === "proposed") await db.update(riskScenarioProposals).set({ status: "obsolete", generatedAt: now, updatedAt: now }).where(eq(riskScenarioProposals.id, cur.id));
+      continue;
     }
-    for (const h of Object.values(m.companySignals)) {
-      counts[h!.key] = h!.count;
-      items[h!.key] = h!.items;
-    }
-    const untested = m.untestedProcessesFor(scope);
-    if (untested.untested.length) {
-      counts.restore_untested = untested.untested.length;
-      items.restore_untested = untested.untested;
-    }
-    const sup = m.suppliersWithoutAssurance(scope);
-    if (sup.length) {
-      counts.supplier_no_assurance = sup.length;
-      items.supplier_no_assurance = sup;
-    }
-    const hits = hitsOf(counts, items);
-    for (const t of SCENARIO_TEMPLATES) {
-      const key = `${t.key}|${primaryId}`;
-      seen.add(key);
-      const cur = existing.find((e) => e.templateKey === t.key && e.primaryAssetId === primaryId);
-      const relevant = hits.filter((h) => h.key in t.signals);
-      const scopeAssets = scope.map((id) => m.assets.get(id)).filter((a): a is AssetRow => !!a);
-      if (!templateApplies(t, scopeAssets) || !scenarioTriggered(t, relevant, caps)) {
-        if (cur && cur.status === "proposed") await db.update(riskScenarioProposals).set({ status: "obsolete", generatedAt: now, updatedAt: now }).where(eq(riskScenarioProposals.id, cur.id));
-        continue;
-      }
-      const capList = t.capabilities.map((k) => ({ key: k, status: caps[k] ?? ("unknown" as CapabilityStatus) }));
-      const al = alertCount(t.attack);
-      const ev: ScenarioEvaluation = evaluateScenario(t, { levels, cia: { c: primary.c, i: primary.i, a: primary.a }, criticality: primary.criticality, hits: relevant, capabilities: caps, alerts: al, detection: blindOf(t.attack), sector: sectorOf(t.key) });
-      const fp = scenarioFingerprint(relevant, caps, t);
-      const evidence = { hits: relevant, capabilities: capList, alerts: al, reasons: ev.reasons, controls: controlsFor(t.capabilities), supportingAssets: supp.map((id) => ({ id, name: m.assets.get(id)!.name })) };
-      const values = { levels, impact: ev.impact, threatLevel: ev.threatLevel, vulnLevel: ev.vulnLevel, likelihood: ev.likelihood, lowConfidence: ev.lowConfidence, evidence, fingerprint: fp, generatedAt: now, updatedAt: now };
-      if (!cur) {
-        await db.insert(riskScenarioProposals).values({ ...values, companyId, templateKey: t.key, primaryAssetId: primaryId, status: "proposed" });
-        created++;
-      } else {
-        const reopen = (cur.status === "rejected" && cur.decidedFingerprint !== fp) || cur.status === "obsolete";
-        await db
-          .update(riskScenarioProposals)
-          .set({ ...values, ...(cur.fingerprint !== fp ? { fingerprintChangedAt: now } : {}), ...(reopen ? { status: "proposed" as ScenarioStatus } : {}) })
-          .where(eq(riskScenarioProposals.id, cur.id));
-        if (reopen && cur.status === "rejected") reopened++;
-        else updated++;
-      }
+    const capList = t.capabilities.map((k) => ({ key: k, status: caps[k] ?? ("unknown" as CapabilityStatus) }));
+    const fp = scenarioFingerprint(relevant, caps, t);
+    const evidence = { hits: relevant, capabilities: capList, alerts: al, reasons: ev.reasons, controls: controlsFor(t.capabilities), supportingAssets: supp.map((id) => ({ id, name: m.assets.get(id)!.name })) };
+    const values = { levels, impact: ev.impact, threatLevel: ev.threatLevel, vulnLevel: ev.vulnLevel, likelihood: ev.likelihood, lowConfidence: ev.lowConfidence, evidence, fingerprint: fp, generatedAt: now, updatedAt: now };
+    if (!cur) {
+      await db.insert(riskScenarioProposals).values({ ...values, companyId, templateKey: t.key, primaryAssetId: primaryId, status: "proposed" });
+      created++;
+    } else {
+      const reopen = (cur.status === "rejected" && cur.decidedFingerprint !== fp) || cur.status === "obsolete";
+      await db
+        .update(riskScenarioProposals)
+        .set({ ...values, ...(cur.fingerprint !== fp ? { fingerprintChangedAt: now } : {}), ...(reopen ? { status: "proposed" as ScenarioStatus } : {}) })
+        .where(eq(riskScenarioProposals.id, cur.id));
+      if (reopen && cur.status === "rejected") reopened++;
+      else updated++;
     }
   }
   // primární aktivum už není primární / bylo vyřazeno → otevřené návrhy jsou neaktuální
@@ -1014,6 +1040,78 @@ export function scenarioRoutes(db: Db, deps: { dispatch: () => Dispatch; config:
       }
       await audit(db, { c, user: currentUser(c), action: "risk.model_applied", entityType: "company", entityId: companyId, details: { created: out.created.length, attached: out.attached.length, skipped: out.skipped.length } });
       return c.json(out);
+    })
+    /* simulace „co kdyby“ nad schopnostmi (v1.176, ADR-263) – nic se neukládá */
+    .post("/model/simulate", requirePerm("risks:read"), zValidator("json", CapabilitySimInput), async (c) => {
+      const companyId = targetCompany(c, null);
+      const overrides = c.req.valid("json").overrides as Partial<Record<CapabilityKey, "strong" | "partial" | "weak">>;
+      const now = new Date();
+      const [base, sim] = [await evaluateCompany(db, companyId, now), await evaluateCompany(db, companyId, now, overrides)];
+      const policy = (await settingsFor(db, null, companyId)).riskPolicy;
+      const sc = (ev: ScenarioEvaluation | null, levels: number) => (ev ? riskScore(policy, { impact: ev.impact, threatLevel: ev.threatLevel, vulnLevel: ev.vulnLevel, likelihood: ev.likelihood }, levels) : { score: null, level: null });
+      const factor = (ev: ScenarioEvaluation | null) => (ev ? (policy.method === "two_factor" ? (ev.likelihood ?? 1) : ev.vulnLevel) : 1);
+      const simBy = new Map(sim.items.map((x) => [`${x.t.key}|${x.primaryId}`, x]));
+      const props = await db
+        .select({ t: riskScenarioProposals.templateKey, a: riskScenarioProposals.primaryAssetId, riskId: riskScenarioProposals.riskId, status: riskScenarioProposals.status, quant: risks.quant, rid: risks.id, rstatus: risks.status })
+        .from(riskScenarioProposals)
+        .leftJoin(risks, eq(risks.id, riskScenarioProposals.riskId))
+        .where(eq(riskScenarioProposals.companyId, companyId));
+      const propOf = new Map(props.map((p) => [`${p.t}|${p.a}`, p]));
+      const rows: CapabilitySimRow[] = [];
+      const counts = { improved: 0, worsened: 0, unchanged: 0, resolved: 0 };
+      const areaAcc = new Map<ModelArea, { base: (RiskLevel | null)[]; sim: (RiskLevel | null)[] }>();
+      let aleBase = 0;
+      let aleSim = 0;
+      const aleRisks = new Set<string>();
+      for (const b of base.items) {
+        if (!b.applies) continue;
+        // zamítnuté scénáře do simulace nepatří – organizace je nepovažuje za relevantní
+        const p = propOf.get(`${b.t.key}|${b.primaryId}`);
+        if (p?.status === "rejected") continue;
+        const s2 = simBy.get(`${b.t.key}|${b.primaryId}`);
+        const bs = sc(b.ev, base.levels);
+        const ss = s2?.applies ? sc(s2.ev, sim.levels) : { score: null, level: null };
+        const bl = bs.level;
+        const sl = ss.level;
+        const resolved = !s2?.applies;
+        const area = (TEMPLATE_AREA[b.t.key] ?? null) as ModelArea | null;
+        if (area) {
+          const acc = areaAcc.get(area) ?? { base: [], sim: [] };
+          acc.base.push(bl);
+          acc.sim.push(sl);
+          areaAcc.set(area, acc);
+        }
+        const d = levelRank(sl) - levelRank(bl) || Math.sign((ss.score ?? 0) - (bs.score ?? 0));
+        if (resolved) counts.resolved++;
+        else if (d < 0) counts.improved++;
+        else if (d > 0) counts.worsened++;
+        else counts.unchanged++;
+        let ale: CapabilitySimRow["ale"] = null;
+        if (p?.quant && p.rid && p.rstatus !== "closed" && !aleRisks.has(p.rid)) {
+          const q = quantOf(p.rid, p.quant, policy.quant);
+          if (q) {
+            // orientačně: četnost události úměrná úrovni zranitelnosti / pravděpodobnosti scénáře
+            const ratio = (resolved ? 1 : factor(s2!.ev)) / Math.max(1, factor(b.ev));
+            ale = { base: q.inherent.mean, sim: q.inherent.mean * ratio };
+            aleRisks.add(p.rid);
+            aleBase += ale.base;
+            aleSim += ale.sim;
+          }
+        }
+        if (resolved || d !== 0)
+          rows.push({ templateKey: b.t.key, primaryAssetId: b.primaryId, name: `${RISK_SCENARIO_LABELS.template[b.t.key as keyof typeof RISK_SCENARIO_LABELS.template] ?? b.t.key}: ${base.m.assets.get(b.primaryId)?.name ?? "?"}`, area, base: bl, sim: sl, baseScore: bs.score, simScore: ss.score, resolved, riskId: p?.riskId ?? null, ale });
+      }
+      const delta = (r: CapabilitySimRow) => levelRank(r.sim) - levelRank(r.base) || ((r.simScore ?? 0) - (r.baseScore ?? 0)) / 1000;
+      rows.sort((x, y) => delta(x) - delta(y) || x.name.localeCompare(y.name, "cs"));
+      const areas = MODEL_AREAS.filter((a) => areaAcc.has(a)).map((a) => ({ area: a, base: worstLevel(areaAcc.get(a)!.base), sim: worstLevel(areaAcc.get(a)!.sim), scenarios: areaAcc.get(a)!.base.length }));
+      return c.json({
+        overrides,
+        root: { base: worstLevel(areas.map((a) => a.base)), sim: worstLevel(areas.map((a) => a.sim)) },
+        areas,
+        scenarios: rows.slice(0, 200),
+        counts,
+        ale: aleRisks.size ? { base: aleBase, sim: aleSim, risks: aleRisks.size } : null,
+      } satisfies CapabilitySimDto);
     })
     /* revize návrhu stromu pomocí AI (v1.173, ADR-260) – jen upozornění, nic se nemění */
     .get("/model/review", requirePerm("risks:read"), async (c) => c.json(await lastModelReview(db, targetCompany(c, c.req.query("companyId") ?? null))))

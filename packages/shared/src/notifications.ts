@@ -64,6 +64,8 @@ export const OBLIGATION_KINDS = [
   "remote_access",
   // v1.118 (ADR-209): plán povědomí nepokrývá témata přílohy č. 6 / č. 3
   "awareness_topics",
+  // v1.175 (ADR-262): měření ukazatele rizika (KRI) je neaktuální
+  "kri_measure",
 ] as const;
 export type ObligationKind = (typeof OBLIGATION_KINDS)[number];
 
@@ -115,6 +117,7 @@ export const OBLIGATION_LABELS: Record<ObligationKind, string> = {
   key_rotation: "Výměna kryptografického klíče",
   remote_access: "Vzdálený přístup",
   awareness_topics: "Témata povědomí podle vyhlášky",
+  kri_measure: "Měření ukazatele rizika (KRI)",
   processing_review: "Přezkum činnosti zpracování (GDPR)",
   ai_review: "Přezkum AI systému a FRIA (AI Act)",
   cra_report: "Hlášení zranitelnosti / incidentu produktu (CRA čl. 14)",

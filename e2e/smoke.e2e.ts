@@ -186,6 +186,19 @@ test("ukazatele rizika (KRI): prahy, měření a podnět k přehodnocení (v1.17
   await expect(item).toContainText("překročeno");
   await expect(item.getByTestId("risk-kri-last")).toContainText("25 %");
   await expect(item).toContainText("podnět k přehodnocení");
+  // import CSV (v1.174)
+  await item.getByTestId("risk-kri-import-toggle").click();
+  await item.getByTestId("risk-kri-import").getByRole("textbox").fill("datum;hodnota\n1. 10. 2026;8,5\n2026-11-01;9");
+  await item.getByTestId("risk-kri-import-run").click();
+  await expect(item.getByTestId("risk-kri-import-result")).toContainText("Importováno hodnot: 2");
+  // ukazatel z dat CONTIX (v1.174)
+  await box.getByTestId("risk-kri-add").click();
+  await box.getByTestId("risk-kri-source").selectOption("contix:kev_exposed");
+  await expect(form.getByLabel("Název ukazatele")).toHaveValue("Aktiva se zneužívanou zranitelností (KEV)");
+  await form.getByLabel("Práh varování").fill("1");
+  await form.getByLabel("Práh překročení").fill("3");
+  await form.getByTestId("risk-kri-save").click();
+  await expect(box.getByTestId("risk-kri-Aktiva se zneužívanou zranitelností (KEV)").getByTestId("risk-kri-auto")).toContainText("Z dat CONTIX");
   await page.getByRole("tab", { name: "Přehled" }).click();
   await expect(page.getByText("Fluktuace mzdové účtárny").first()).toBeVisible();
   expect(errors, errors.join("\n")).toEqual([]);
@@ -3636,6 +3649,14 @@ test("model prostředí: návrh stromu rizik ze schopností a jeho přijetí (v1
   await expect(page.getByTestId("risk-model-result")).toContainText("Založeno rizik:");
   await expect(page.getByTestId("risk-model-result").locator("li")).toHaveCount(0); // nic se nepřeskočilo
   await expect(page.getByTestId("risk-model-counts")).toContainText("Založit 0", { timeout: 30_000 });
+  // simulace „co kdyby“ (v1.176): silný firewall a detekce → nic se nezhorší, nic se neuloží
+  const sim = page.getByTestId("risk-model-sim");
+  await expect(page.getByTestId("risk-model-sim-run")).toBeDisabled();
+  await sim.getByTestId("risk-model-sim-network_filtering").selectOption("strong");
+  await sim.getByTestId("risk-model-sim-detection").selectOption("strong");
+  await page.getByTestId("risk-model-sim-run").click();
+  await expect(page.getByTestId("risk-model-sim-result")).toContainText("Strategické riziko");
+  await expect(page.getByTestId("risk-model-sim-counts")).toContainText("zhoršeno 0");
   await page.getByTestId("risk-model-result").getByRole("link", { name: "Zobrazit v hierarchii rizik" }).click();
   await expect(page.getByText("Kybernetický útok nebo selhání ICT ohrozí klíčové služby organizace").first()).toBeVisible();
   expect(errors, errors.join("\n")).toEqual([]);

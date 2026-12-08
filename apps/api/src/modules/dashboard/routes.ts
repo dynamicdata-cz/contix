@@ -45,6 +45,7 @@ export const NEED: Record<ObligationKind, string> = {
   risk_action: "risks:read",
   risk_review: "risks:read",
   risk_trigger: "risks:read",
+  kri_measure: "risks:read",
   exercise: "bia:read",
   cert_expiry: "assets:read",
   audit_request: "audits:read",

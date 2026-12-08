@@ -545,6 +545,8 @@ export function startNotificationScheduler(db: Db, config: Config, intervalMs = 
         .catch((e) => console.error("Bezpečnostní zóny:", (e as Error).message));
       // fyzická bezpečnost lokalit (v1.109) – úpravy aktiv mimo stránku Lokality, smazané lokality
       await import("../premises/service").then((m) => m.syncPremiseFindings(db)).catch((e) => console.error("Lokality:", (e as Error).message));
+      // ukazatele rizik z dat CONTIX – jedna hodnota denně (v1.174, ADR-261)
+      await import("../risks/kris").then((m) => m.sampleAutoKris(db)).catch((e) => console.error("KRI z dat:", (e as Error).message));
       // odkazy na smazané záznamy (štítky, výjimky, vazby infoservisu) – úklid
       await sweepDangling(db).catch((e) => console.error("Úklid odkazů:", (e as Error).message));
       // nejdřív Wazuh alerty (nové návrhy událostí), pak upozornění

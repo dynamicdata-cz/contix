@@ -1,5 +1,5 @@
 import type { RiskTrigger } from "@contix/shared";
-import { riskKriBand, KRI_META, RISK_APPETITE_LABELS, RISK_SCENARIO_LABELS, templateByKey, type KriKey } from "@contix/shared";
+import { RISK_TRIGGER_DUE_DAYS, riskKriBand, KRI_META, RISK_APPETITE_LABELS, RISK_SCENARIO_LABELS, templateByKey, type KriKey } from "@contix/shared";
 import { and, eq, gt, inArray, ne, or, sql } from "drizzle-orm";
 import { union } from "drizzle-orm/pg-core";
 import type { Db } from "../../db/client";
@@ -66,7 +66,7 @@ function preferDirect<T extends { riskId: string; id: string; direct: boolean | 
 const iso = (d: Date | string | null) => (d == null ? new Date(0).toISOString() : new Date(d).toISOString());
 
 /** Podněty pro zadaná rizika (uzavřená rizika se přeskočí). Výsledek: riskId → podněty seřazené od nejnovějšího. */
-export async function riskTriggers(db: Db, riskIds: string[]): Promise<Map<string, RiskTrigger[]>> {
+export async function riskTriggers(db: Db, riskIds: string[], now = new Date()): Promise<Map<string, RiskTrigger[]>> {
   const out = new Map<string, RiskTrigger[]>();
   if (!riskIds.length) return out;
   const add = (riskId: string, t: RiskTrigger) => {
@@ -317,8 +317,14 @@ export async function riskTriggers(db: Db, riskIds: string[]): Promise<Map<strin
     order by k.id, v.measured_at desc, v.created_at desc`);
   for (const k of kriRows as unknown as { risk_id: string; name: string; unit: string | null; direction: "max" | "min"; warn: number; alert: number; value: number; created_at: Date; baseline: Date }[]) {
     const band = riskKriBand(k, k.value);
-    if (band === "ok" || new Date(k.created_at) <= new Date(k.baseline)) continue;
-    add(k.risk_id, { kind: "kri", at: iso(new Date(k.created_at)), link: `/risks/${k.risk_id}?tab=kri`, title: k.name, detail: `${k.value}${k.unit ? ` ${k.unit}` : ""}`, count: 1, strong: band === "alert" });
+    if (band === "ok") continue;
+    const value = `${k.value}${k.unit ? ` ${k.unit}` : ""}`;
+    if (new Date(k.created_at) > new Date(k.baseline)) add(k.risk_id, { kind: "kri", at: iso(new Date(k.created_at)), link: `/risks/${k.risk_id}?tab=kri`, title: k.name, detail: value, count: 1, strong: band === "alert" });
+    else {
+      // překročení trvá i po rozhodnutí vlastníka – po 30 dnech nový podnět (v1.175, ADR-262)
+      const again = new Date(new Date(k.baseline).getTime() + RISK_TRIGGER_DUE_DAYS * 86_400_000);
+      if (again <= now) add(k.risk_id, { kind: "kri", at: iso(again), link: `/risks/${k.risk_id}?tab=kri`, title: k.name, detail: `${value} (≥ ${RISK_TRIGGER_DUE_DAYS} d)`, count: 1, strong: band === "alert" });
+    }
   }
   // otevřené nálezy bezpečnostních testů (střední a vyšší) na aktivech rizika nebo u navázaných opatření (v1.63, ADR-157)
   const secRows = await db.execute<{ risk_id: string; n: number; high: number; at: Date; titles: string[]; direct: boolean }>(sql`

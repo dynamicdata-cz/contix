@@ -11,6 +11,9 @@ import {
   worstRiskKriStatus,
   buildModelTree,
   parseModelReview,
+  autoKriValue,
+  autoKeyOf,
+  parseKriCsv,
   flattenModel,
   modelCounts,
   modelAreaKey,
@@ -5042,5 +5045,22 @@ describe("Revize stromu rizik s AI (v1.173, ADR-260)", () => {
     const r = parseModelReview('<think>…</think>```json\n{"summary":"OK","items":[{"kind":"level","ref":"n1","text":"Ověřte úroveň."},{"kind":"missing","ref":"N7","text":"x"},{"kind":"nope","ref":null,"text":"y"},{"kind":"structure","text":"Celý strom."}]}\n```', refs);
     expect(r).toEqual({ summary: "OK", items: [{ kind: "level", nodeKey: "model:root", nodeName: "Kyber", text: "Ověřte úroveň." }, { kind: "structure", nodeKey: null, nodeName: null, text: "Celý strom." }] });
     expect(parseModelReview("bez JSON", refs)).toEqual({ summary: "bez JSON", items: [] });
+  });
+});
+
+describe("KRI z dat a import CSV (v1.174, ADR-261)", () => {
+  test("hodnota z metriky schopnosti", () => {
+    expect(autoKriValue("edr_missing", [{ key: "endpoints_covered", value: 45, total: 50 }])).toBe(10);
+    expect(autoKriValue("uncontrolled_flows", [{ key: "flows_controlled", value: 1, total: 3 }])).toBe(2);
+    expect(autoKriValue("kev_exposed", [{ key: "kev_exposed_assets", value: 4 }])).toBe(4);
+    expect(autoKriValue("edr_missing", [{ key: "endpoints_covered", value: 0, total: 0 }])).toBeNull();
+    expect(autoKriValue("mfa_missing", undefined)).toBeNull();
+    expect(autoKeyOf("contix:edr_missing")).toBe("edr_missing");
+    expect(autoKeyOf("manual")).toBeNull();
+  });
+  test("CSV: oddělovače, formáty data, chyby po řádcích", () => {
+    const r = parseKriCsv("Datum,Hodnota\n2026-01-31,12.5,leden\n28. 2. 2026\t13,2\n2026-13-01;1\n2027-01-01;1", "2026-12-08");
+    expect(r.rows).toEqual([{ line: 2, measuredAt: "2026-01-31", value: 12.5, note: "leden" }, { line: 3, measuredAt: "2026-02-28", value: 13.2, note: null }]);
+    expect(r.skipped).toEqual([{ line: 4, reason: "Neplatné datum" }, { line: 5, reason: "Datum měření nesmí být v budoucnosti" }]);
   });
 });

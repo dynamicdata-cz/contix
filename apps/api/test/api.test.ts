@@ -29,6 +29,7 @@ import { processLegislationSync } from "../src/modules/legislation/service";
 const url = process.env.TEST_DATABASE_URL;
 const APP = "http://localhost:5173";
 const PW = "Spravne-Heslo-2026!";
+const levelRankOf = (l: string | null) => [null, "low", "medium", "high", "critical"].indexOf(l);
 /** Nejmenší platné PNG (1×1) – podklad mapy v testech (v1.25). */
 const PNG_1PX = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
 
@@ -1754,6 +1755,26 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect((await admin.json(`/api/risks/kris/values/${v2.body.last.id}`, { method: "DELETE" })).body.status).toBe("ok");
     const upd = await admin.json(`/api/risks/kris/${kri.body.id}`, { method: "PATCH", json: { name: "Prostoje cloudu", unit: "h/měsíc", direction: "max", warn: 1, alert: 3 } });
     expect(upd.body.status).toBe("warn");
+    // import CSV (v1.174, ADR-261): hlavička, české datum a desetinná čárka; duplicitní a budoucí datum se přeskočí
+    const imp = await admin.json(`/api/risks/kris/${kri.body.id}/values/import`, { method: "POST", json: { csv: `datum;hodnota;poznámka\n1. 6. 2026;1,5;květen\n2026-07-01;2\n${day(40)};7\n2999-01-01;1\nxx;1\n2026-08-01;abc` } });
+    expect(imp.status).toBe(200);
+    expect(imp.body.imported).toBe(2);
+    expect(imp.body.skipped.map((x: any) => x.line)).toEqual([4, 5, 6, 7]);
+    expect(imp.body.kri.values.find((v: any) => v.measuredAt === "2026-06-01")).toMatchObject({ value: 1.5, note: "květen" });
+    expect((await admin.json(`/api/risks/kris/${kri.body.id}/refresh`, { method: "POST" })).status).toBe(400); // ruční ukazatel
+    expect((await admin.json(`/api/risks/${r.body.id}/kris`, { method: "POST", json: { name: "X", direction: "max", warn: 1, alert: 2, source: "contix:neznamy" } })).status).toBe(400);
+    // trvající překročení (v1.175, ADR-262): hodnota z doby před rozhodnutím vlastníka → podnět až 30 dní po rozhodnutí
+    const kTrig = async () => (await admin.json(`/api/risks/${r.body.id}/reassessment`)).body.triggers.filter((x: any) => x.kind === "kri");
+    await db.update(schema.riskKriValues).set({ createdAt: new Date(Date.now() - 40 * 86_400_000) }).where(eq(schema.riskKriValues.kriId, kri.body.id));
+    await db.update(schema.risks).set({ reviewedAt: new Date(Date.now() - 5 * 86_400_000), assessedAt: new Date(Date.now() - 5 * 86_400_000) }).where(eq(schema.risks.id, r.body.id));
+    expect(await kTrig()).toEqual([]);
+    await db.update(schema.risks).set({ reviewedAt: new Date(Date.now() - 31 * 86_400_000), assessedAt: new Date(Date.now() - 31 * 86_400_000) }).where(eq(schema.risks.id, r.body.id));
+    expect(await kTrig()).toEqual([expect.objectContaining({ title: "Prostoje cloudu", detail: "2 h/měsíc (≥ 30 d)", strong: false })]);
+    // připomínka měření: poslední hodnota před 40 dny, perioda měsíc → po termínu
+    const { collectObligations: co175 } = await import("../src/modules/notifications/obligations");
+    const rco = (await admin.json(`/api/risks/${r.body.id}`)).body.companyId;
+    const km = (await co175(db, { companyIds: [rco], leadDays: 14, kinds: new Set(["kri_measure"]) })).filter((o) => o.link === `/risks/${r.body.id}?tab=kri`);
+    expect(km).toEqual([expect.objectContaining({ kind: "kri_measure", title: "Zapsat hodnotu ukazatele Prostoje cloudu", urgency: "overdue" })]);
     // čtenář plán neupraví
     const b = browser();
     await b.login("owner@test.cz", "Nove-Heslo-2026!!");
@@ -9423,6 +9444,22 @@ describe.skipIf(!url)("API (integrace)", () => {
     ]);
     expect((await admin.json("/api/risks/scenarios/model/review", { headers: H })).body).toMatchObject({ model: "gpt-oss:20b", items: rv.body.items });
     await admin.json("/api/ai/settings", { method: "PATCH", json: { enabled: aiBefore.enabled, provider: aiBefore.provider, baseUrl: aiBefore.baseUrl, model: aiBefore.model } });
+    // simulace „co kdyby“ nad schopnostmi (v1.176, ADR-263): MFA a privilegované přístupy silné → identita se zlepší, nic se neuloží
+    expect((await admin.json("/api/risks/scenarios/model/simulate", { method: "POST", headers: H, json: { overrides: {} } })).status).toBe(400);
+    const before = ((await admin.json("/api/risks/scenarios", { headers: H })).body as any[]).map((x) => `${x.id}:${x.vulnLevel}`).sort();
+    const simR = await admin.json("/api/risks/scenarios/model/simulate", { method: "POST", headers: H, json: { overrides: { mfa: "strong", privileged_access: "strong" } } });
+    expect(simR.status, JSON.stringify(simR.body)).toBe(200);
+    const sim = simR.body;
+    expect(sim.overrides).toEqual({ mfa: "strong", privileged_access: "strong" });
+    expect(sim.counts.improved + sim.counts.resolved).toBeGreaterThan(0);
+    expect(sim.counts.worsened).toBe(0);
+    const idA = sim.areas.find((a: any) => a.area === "identity");
+    expect(levelRankOf(idA.sim)).toBeLessThanOrEqual(levelRankOf(idA.base));
+    expect(sim.scenarios.every((x: any) => x.resolved || levelRankOf(x.sim) < levelRankOf(x.base) || (x.sim === x.base && x.simScore < x.baseScore))).toBe(true);
+    // horší stav zhorší, ne zlepší
+    const worse = (await admin.json("/api/risks/scenarios/model/simulate", { method: "POST", headers: H, json: { overrides: { mfa: "weak", privileged_access: "weak", edr: "weak" } } })).body;
+    expect(worse.counts.improved + worse.counts.resolved).toBe(0);
+    expect(((await admin.json("/api/risks/scenarios", { headers: H })).body as any[]).map((x) => `${x.id}:${x.vulnLevel}`).sort()).toEqual(before);
     await db.execute(sql`update vuln_intel set kev = false where cve_id = 'CVE-2026-9001'`);
   });
 
@@ -12640,6 +12677,12 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(capF).toMatchObject({ status: "weak", confidence: "measured", coverage: 0 });
     expect(capF.metrics).toContainEqual({ key: "flows_controlled", value: 0, total: 2 }); // web v DMZ se mezi vystavené mimo DMZ nepočítá
     expect(capF.requirements.ids).toContain("cis8:13.4");
+    // ukazatel z dat CONTIX (v1.174, ADR-261): rizikové vazby bez firewallu = 2, hodnota hned po založení
+    const zr = await admin.json("/api/risks", { method: "POST", headers: H, json: { code: "Z-KRI", name: "Šíření mezi zónami" } });
+    const zk = await admin.json(`/api/risks/${zr.body.id}/kris`, { method: "POST", headers: H, json: { name: "Vazby bez firewallu", unit: "vazeb", direction: "max", warn: 1, alert: 3, source: "contix:uncontrolled_flows" } });
+    expect(zk.body).toMatchObject({ source: "contix:uncontrolled_flows", status: "warn", last: { value: 2, note: "Automaticky z dat CONTIX", createdByName: null } });
+    const zk2 = await admin.json(`/api/risks/kris/${zk.body.id}/refresh`, { method: "POST", headers: H });
+    expect(zk2.body.values).toHaveLength(1); // dnešní automatická hodnota se nahradí, ne zdvojí
     // kontroly zón → nálezy (zdroj monitoring)
     const f = (await admin.json("/api/findings?source=monitoring&status=open", { headers: H })).body.items as any[];
     expect(f.find((x) => x.assetId === web.id && x.title.startsWith("Aktivum v DMZ"))).toMatchObject({ severity: "high" });

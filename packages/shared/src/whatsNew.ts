@@ -13,6 +13,18 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.176.0",
+    items: [{ text: "Co kdyby: simulace dopadu silnějších schopností (MFA, EDR, SIEM…) na strom rizik a orientační ALE, bez ukládání.", link: "/risks/model" }],
+  },
+  {
+    version: "1.175.0",
+    items: [{ text: "Připomínky měření ukazatelů rizik a nový podnět, když překročení trvá i po rozhodnutí vlastníka.", link: "/risks" }],
+  },
+  {
+    version: "1.174.0",
+    items: [{ text: "Ukazatele rizik z dat CONTIX (EDR, MFA, zranitelnosti, logy, zóny…), import CSV a zápis přes API.", link: "/risks" }],
+  },
+  {
     version: "1.173.0",
     items: [{ text: "Kontrola návrhu stromu rizik s AI a metodika ve zprávě o hodnocení rizik (hierarchie, podněty, KRI, bow-tie, model prostředí).", link: "/risks/model" }],
   },

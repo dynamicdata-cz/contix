@@ -6,7 +6,7 @@ import { projectGateItems } from "../projects/routes";
 import { projectWorkItems } from "../projects/team";
 import { certExpiryItems } from "../assets/certificates";
 import { auditRequestItems } from "../audits/requests";
-import { daysOverdue, mapProblems, PHYSICAL_CONTROL_LABELS, ROOT_COMPANY_ID, EXCEPTION_LABELS, EXCEPTION_LEAD_DAYS, OBLIGATION_LABELS, type ExceptionDto, type Translate, POLICY_WORKFLOW_ACTIONS, urgencyOf, type ObligationItem, type ObligationKind, triggerDue, RISK_TRIGGER_LABELS, exerciseCode, requestCode } from "@contix/shared";
+import { daysOverdue, mapProblems, PHYSICAL_CONTROL_LABELS, ROOT_COMPANY_ID, EXCEPTION_LABELS, EXCEPTION_LEAD_DAYS, OBLIGATION_LABELS, type ExceptionDto, type Translate, POLICY_WORKFLOW_ACTIONS, urgencyOf, type ObligationItem, type ObligationKind, triggerDue, RISK_TRIGGER_LABELS, RISK_KRI_FREQ_DAYS, exerciseCode, requestCode } from "@contix/shared";
 import { locationsOf } from "../premises/service";
 import { qualificationOf, suppliersWithRequirements } from "../suppliers/qualification";
 import { vulnRemediationItems } from "../vulnerabilities/remediation";
@@ -19,7 +19,7 @@ import { aiNextReview } from "../aiact/routes";
 import { reportDto } from "../cra/routes";
 import { getSettings } from "../../auth/service";
 import type { Db } from "../../db/client";
-import { infoFeedItems, infoItemReviews, accessReviewItems, accessReviews, legalActs, legalChanges, legalReviews, legalTasks, legalVersions, assessmentCycles, policies, policyEvents, policyVersions, trainingCourses, auditFindings, audits, changes, continuityPlans, incidents, planTests, positionHolders, positions, risks, riskTreatmentActions, supplierContracts, suppliers, controlTests, controls, evidence, processingActivities, dpias, aiSystems, craProducts, craReports, supplierQuestionnaires, supplierReports, tasks, exercises, users, secTestFindings, assets, personCertificates } from "../../db/schema";
+import { infoFeedItems, infoItemReviews, accessReviewItems, accessReviews, legalActs, legalChanges, legalReviews, legalTasks, legalVersions, assessmentCycles, policies, policyEvents, policyVersions, trainingCourses, auditFindings, audits, changes, continuityPlans, incidents, planTests, positionHolders, positions, risks, riskKris, riskTreatmentActions, supplierContracts, suppliers, controlTests, controls, evidence, processingActivities, dpias, aiSystems, craProducts, craReports, supplierQuestionnaires, supplierReports, tasks, exercises, users, secTestFindings, assets, personCertificates } from "../../db/schema";
 import { certDtos } from "../awareness/certificates";
 import { loadAudits, loadFindings } from "../audits/routes";
 import { cycleStatus } from "../cycles/routes";
@@ -217,10 +217,33 @@ export async function collectObligations(db: Db, o: CollectOptions): Promise<Obl
     }
   }
 
+  // měření ukazatelů rizik (v1.175, ADR-262): ruční ukazatel bez hodnoty za periodu → vlastník rizika
+  if (want("kri_measure")) {
+    const ks = await db
+      .select({ k: riskKris, riskId: risks.id, code: risks.code, rname: risks.name, companyId: risks.companyId, ownerPositionId: risks.ownerPositionId, last: sql<string | null>`(select max(v.measured_at)::text from risk_kri_values v where v.kri_id = ${riskKris.id})` })
+      .from(riskKris)
+      .innerJoin(risks, eq(risks.id, riskKris.riskId))
+      .where(and(inArray(risks.companyId, ids), ne(risks.status, "closed"), eq(riskKris.source, "manual")));
+    for (const x of ks) {
+      const from = x.last ?? x.k.createdAt.toISOString().slice(0, 10);
+      const due = new Date(Date.parse(`${from}T00:00:00Z`) + RISK_KRI_FREQ_DAYS[x.k.frequency] * 86_400_000).toISOString().slice(0, 10);
+      push({
+        key: `kri_measure:${x.k.id}:${from}`,
+        kind: "kri_measure",
+        title: t("srv.obl.kriMeasure", { name: x.k.name }),
+        detail: t("srv.obl.riskDetail", { name: `${x.code ? `${x.code} ` : ""}${x.rname}` }),
+        companyId: x.companyId,
+        due,
+        link: `/risks/${x.riskId}?tab=kri`,
+        ...owner(x.ownerPositionId),
+      });
+    }
+  }
+
   // podněty k přehodnocení rizika – incidenty, zjištění, změny, SOC, zranitelnosti… (ADR-058)
   if (want("risk_trigger")) {
     const rs = await db.select({ id: risks.id, code: risks.code, name: risks.name, companyId: risks.companyId, ownerPositionId: risks.ownerPositionId }).from(risks).where(and(inArray(risks.companyId, ids), ne(risks.status, "closed")));
-    const trig = await riskTriggers(db, rs.map((r) => r.id));
+    const trig = await riskTriggers(db, rs.map((r) => r.id), now);
     for (const r of rs) {
       const l = trig.get(r.id);
       if (!l?.length) continue;

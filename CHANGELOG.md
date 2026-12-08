@@ -2,6 +2,33 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.176.0
+
+Simulace „co kdyby“ nad bezpečnostními schopnostmi.
+
+- **Rizika → Model prostředí → Co kdyby – simulace schopností**: u každé schopnosti (firewall, segmentace, EDR, SIEM, MFA, privilegované přístupy, správa zranitelností, hardening, zálohy, dodavatelé) zvolíte *silná / částečná / slabá* a **Spočítat** ukáže, jak se změní strategické riziko, oblasti a jednotlivé scénáře (zlepšeno, odpadne, zhoršeno, beze změny; zlepšení i v rámci stejné úrovně podle skóre). Nic se neuloží a nevzniknou podněty.
+- Silná schopnost v simulaci potlačí i související nálezy (např. zařízení bez EDR), slabá je naopak přidá do výpočtu jako deklarace.
+- U kvantifikovaných rizik navázaných na scénáře se zobrazí orientační změna očekávané roční ztráty (ALE).
+- API: `POST /api/risks/scenarios/model/simulate`. ADR-263.
+
+## 1.175.0
+
+Připomínky měření ukazatelů rizik a podnět při trvajícím překročení.
+
+- **Moje povinnosti → Měření ukazatele rizika (KRI)**: ruční ukazatel, u něhož od posledního měření (nebo od založení) uplynula perioda (týden – rok), se objeví vlastníkovi rizika jako úkol *Zapsat hodnotu ukazatele* s odkazem na záložku Ukazatele; v e-mailových souhrnech podle nastavení upozornění. Automatické ukazatele z dat CONTIX se nepřipomínají.
+- **Trvající překročení**: dosud podnět z KRI zmizel po potvrzení rizika beze změny, i když ukazatel zůstal přes práh. Nově vznikne 30 dní po rozhodnutí vlastníka nový podnět (detail „≥ 30 d“; překročení = silný podnět), dokud se hodnota nevrátí do normálu.
+- ADR-262.
+
+## 1.174.0
+
+Ukazatele rizik (KRI) z dat CONTIX, import CSV a zápis přes API.
+
+- **Detail rizika → Ukazatele (KRI) → Zdroj hodnot**: *ručně* nebo **z dat CONTIX** – 11 ukazatelů z profilu schopností: koncová zařízení bez EDR (%), účty bez MFA (%), privilegované účty bez MFA, aktiva se zranitelností KEV, aktiva se zranitelností po termínu opravy, nepodporované systémy, neevidovaná zařízení, rizikové vazby mezi zónami bez firewallu, servery a síťová zařízení bez sběru logů (%), kritické procesy bez otestované obnovy (%), významní dodavatelé bez ověření (%). Název, jednotka a směr se předvyplní.
+- Automatický ukazatel dostane hodnotu hned po založení a pak jednou denně z plánovače (profil schopností se měří jednou za společnost, ukazatele s dnešní hodnotou se přeskočí); *Načíst teď* nahradí dnešní hodnotu. Bez dat se nic nezapíše.
+- **Import CSV** u ručních ukazatelů: `datum;hodnota;poznámka` (oddělovač `;` `,` nebo tabulátor, datum ISO nebo české, desetinná čárka, hlavička se přeskočí); budoucí datum, neplatné hodnoty a datum, které už hodnotu má, se vypíšou po řádcích. Do auditní stopy.
+- U ručního ukazatele je vidět adresa API pro zápis z jiného systému (HR, výroba): `POST /api/risks/kris/<id>/values`.
+- API: `POST /api/risks/kris/:id/refresh`, `POST /api/risks/kris/:id/values/import`, `source` u ukazatele (migrace 0164). ADR-261.
+
 ## 1.173.1
 
 Oprava souběhu v Modelu prostředí (padající test e2e v CI).

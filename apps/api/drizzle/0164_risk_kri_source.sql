@@ -1,0 +1,1 @@
+ALTER TABLE "risk_kris" ADD COLUMN "source" varchar(40) DEFAULT 'manual' NOT NULL;

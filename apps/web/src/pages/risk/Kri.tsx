@@ -3,9 +3,9 @@ import { Button, Card, CardHeader, ErrorBox, Field, Input, Select } from "@/comp
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { cn, fmtDay } from "@/lib/utils";
-import { RISK_KRI_DIRECTIONS, RISK_KRI_FREQUENCIES, type RiskKriDto, type RiskKriInput, type RiskKriStatus } from "@contix/shared";
+import { RISK_KRI_AUTO, RISK_KRI_AUTO_KEYS, RISK_KRI_DIRECTIONS, RISK_KRI_FREQUENCIES, autoKeyOf, type RiskKriDto, type RiskKriImportResult, type RiskKriInput, type RiskKriStatus } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Database, Pencil, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
 import { useState } from "react";
 
 export const KRI_TONE: Record<RiskKriStatus, string> = {
@@ -46,7 +46,7 @@ export function KriCard({ riskId, canEdit }: { riskId: string; canEdit: boolean 
         subtitle={t("rsk.kri.sub")}
         action={
           canEdit && !form ? (
-            <Button variant="secondary" className="whitespace-nowrap" onClick={() => setForm({ id: null, v: { name: "", unit: "", direction: "max", warn: 0, alert: 0, frequency: "monthly", note: "" } })} data-testid="risk-kri-add">
+            <Button variant="secondary" className="whitespace-nowrap" onClick={() => setForm({ id: null, v: { name: "", unit: "", direction: "max", warn: 0, alert: 0, frequency: "monthly", note: "", source: "manual" } })} data-testid="risk-kri-add">
               <Plus className="mr-1 size-4" />
               {t("rsk.kri.add")}
             </Button>
@@ -57,6 +57,25 @@ export function KriCard({ riskId, canEdit }: { riskId: string; canEdit: boolean 
         {form && (
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-4" data-testid="risk-kri-form">
             <div className="grid gap-3 md:grid-cols-3">
+              <Field label={t("rsk.kri.source")} className="md:col-span-3">
+                <Select
+                  value={form.v.source ?? "manual"}
+                  data-testid="risk-kri-source"
+                  onChange={(e) => {
+                    const source = e.target.value;
+                    const key = autoKeyOf(source);
+                    // automatický ukazatel: název, jednotka a směr z definice (lze upravit)
+                    setForm({ ...form, v: { ...form.v, source, ...(key && !form.id ? { name: form.v.name || RISK_KRI_AUTO[key].label, unit: RISK_KRI_AUTO[key].unit, direction: "max" as const } : {}) } });
+                  }}
+                >
+                  <option value="manual">{t("rsk.kri.srcManual")}</option>
+                  {RISK_KRI_AUTO_KEYS.map((k) => (
+                    <option key={k} value={`contix:${k}`}>
+                      {t("rsk.kri.srcAuto", { label: t.lbl(RISK_KRI_AUTO[k].label) })}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
               <Field label={t("rsk.kri.name")} className="md:col-span-2">
                 <Input value={form.v.name} placeholder={t("rsk.kri.namePh")} onChange={(e) => setForm({ ...form, v: { ...form.v, name: e.target.value } })} />
               </Field>
@@ -107,7 +126,7 @@ export function KriCard({ riskId, canEdit }: { riskId: string; canEdit: boolean 
         ) : !items.length && !form ? (
           <p className="text-sm text-slate-500">{t("rsk.kri.empty")}</p>
         ) : (
-          items.map((k) => <KriItem key={k.id} k={k} canEdit={canEdit} onChanged={refresh} onEdit={() => setForm({ id: k.id, v: { name: k.name, unit: k.unit, direction: k.direction, warn: k.warn, alert: k.alert, frequency: k.frequency, note: k.note } })} />)
+          items.map((k) => <KriItem key={k.id} k={k} canEdit={canEdit} onChanged={refresh} onEdit={() => setForm({ id: k.id, v: { name: k.name, unit: k.unit, direction: k.direction, warn: k.warn, alert: k.alert, frequency: k.frequency, note: k.note, source: k.source } })} />)
         )}
       </div>
     </Card>
@@ -123,6 +142,11 @@ function KriItem({ k, canEdit, onChanged, onEdit }: { k: RiskKriDto; canEdit: bo
     onSuccess: () => (setV({ measuredAt: today(), value: "", note: "" }), onChanged()),
   });
   const remove = useMutation({ mutationFn: () => api.risks.removeKri(k.id), onSuccess: onChanged });
+  const auto = autoKeyOf(k.source);
+  const refreshNow = useMutation({ mutationFn: () => api.risks.refreshKri(k.id), onSuccess: onChanged });
+  const [csv, setCsv] = useState<string | null>(null);
+  const [imp, setImp] = useState<RiskKriImportResult | null>(null);
+  const importCsv = useMutation({ mutationFn: () => api.risks.importKriValues(k.id, csv ?? ""), onSuccess: (r) => (setImp(r), setCsv(null), onChanged()) });
   const removeVal = useMutation({ mutationFn: (id: string) => api.risks.removeKriValue(id), onSuccess: onChanged });
   const unit = k.unit ? ` ${k.unit}` : "";
   const cmp = k.direction === "max" ? "≥" : "≤";
@@ -161,7 +185,20 @@ function KriItem({ k, canEdit, onChanged, onEdit }: { k: RiskKriDto; canEdit: bo
       {k.values.length > 1 && <KriSpark k={k} />}
       {(k.status === "warn" || k.status === "alert") && <p className="mt-2 rounded bg-amber-50 px-3 py-1.5 text-xs text-amber-900">{t("rsk.kri.trigger")}</p>}
       {k.status === "stale" && <p className="mt-2 rounded bg-slate-50 px-3 py-1.5 text-xs text-slate-600">{t("rsk.kri.staleHint")}</p>}
-      {canEdit && (
+      {auto && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-600" data-testid="risk-kri-auto">
+          <span className="inline-flex items-center gap-1 rounded bg-sky-50 px-1.5 py-px text-sky-800">
+            <Database size={12} aria-hidden /> {t("rsk.kri.autoChip", { label: t.lbl(RISK_KRI_AUTO[auto].label) })}
+          </span>
+          <span>{t("rsk.kri.autoHint")}</span>
+          {canEdit && (
+            <Button variant="secondary" onClick={() => refreshNow.mutate()} disabled={refreshNow.isPending} data-testid="risk-kri-refresh">
+              <RefreshCw size={14} className="mr-1" /> {t("rsk.kri.refresh")}
+            </Button>
+          )}
+        </div>
+      )}
+      {canEdit && !auto && (
         <div className="mt-3 flex flex-wrap items-end gap-2">
           <Field label={t("rsk.kri.measuredAt")}>
             <Input type="date" max={today()} value={v.measuredAt} onChange={(e) => setV({ ...v, measuredAt: e.target.value })} />
@@ -177,7 +214,37 @@ function KriItem({ k, canEdit, onChanged, onEdit }: { k: RiskKriDto; canEdit: bo
           </Button>
         </div>
       )}
-      <ErrorBox error={add.error ?? remove.error ?? removeVal.error} />
+      {canEdit && !auto && (
+        <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
+          <button type="button" className="inline-flex items-center gap-1 text-sky-700 hover:underline" onClick={() => setCsv(csv == null ? "" : null)} data-testid="risk-kri-import-toggle">
+            <Upload size={12} aria-hidden /> {t("rsk.kri.import")}
+          </button>
+          <span className="text-slate-500" title={t("rsk.kri.apiHint")}>
+            {t("rsk.kri.api")} <code className="rounded bg-slate-100 px-1">POST /api/risks/kris/{k.id}/values</code>
+          </span>
+        </div>
+      )}
+      {csv != null && (
+        <div className="mt-2 space-y-2" data-testid="risk-kri-import">
+          <textarea
+            className="h-28 w-full rounded-md border border-slate-300 p-2 font-mono text-xs"
+            placeholder={"datum;hodnota;poznámka\n2026-11-30;12,4;listopad"}
+            value={csv}
+            onChange={(e) => setCsv(e.target.value)}
+            aria-label={t("rsk.kri.import")}
+          />
+          <Button onClick={() => importCsv.mutate()} disabled={!csv.trim() || importCsv.isPending} data-testid="risk-kri-import-run">
+            {t("rsk.kri.importRun")}
+          </Button>
+        </div>
+      )}
+      {imp && (
+        <div className="mt-2 text-xs text-slate-600" data-testid="risk-kri-import-result">
+          {t("rsk.kri.imported", { n: imp.imported })}
+          {imp.skipped.length > 0 && <span className="text-amber-800"> · {imp.skipped.map((s) => `${t("rsk.kri.line", { n: s.line })}: ${t.lbl(s.reason)}`).join("; ")}</span>}
+        </div>
+      )}
+      <ErrorBox error={add.error ?? remove.error ?? removeVal.error ?? refreshNow.error ?? importCsv.error} />
       {k.values.length > 0 && (
         <button type="button" className="mt-2 text-xs text-sky-700 hover:underline" onClick={() => setHist(!hist)}>
           {hist ? t("rsk.kri.histHide") : t("rsk.kri.histShow", { n: k.values.length })}

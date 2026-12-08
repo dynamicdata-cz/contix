@@ -8,11 +8,11 @@ import { Button, Card, EmptyState, ErrorBox, PageHeader } from "@/components/ui"
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { cn, fmtDate } from "@/lib/utils";
-import { MODEL_REVIEW_LABELS, RISK_MODEL_LABELS, RISK_SCENARIO_LABELS, flattenModel, type ModelAction, type ModelNode, type RiskModelApplyResult } from "@contix/shared";
+import { CAPABILITY_KEYS, MODEL_REVIEW_LABELS, RISK_MODEL_LABELS, RISK_SCENARIO_LABELS, flattenModel, fmtCzk, type CapabilityKey, type CapabilitySimDto, type ModelAction, type ModelNode, type RiskModelApplyResult } from "@contix/shared";
 import { useCan } from "@/lib/auth";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, ChevronRight, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronRight, FlaskConical, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 const CAP_TONE: Record<string, string> = {
@@ -81,6 +81,7 @@ export function RiskModelPage() {
         </div>
         <p className="mt-2 text-xs text-slate-500">{t("rmd.capsNote")}</p>
       </Card>
+      {d?.root && <SimCard current={Object.fromEntries((d.capabilities ?? []).map((c) => [c.key, c.status]))} />}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="text-xs text-slate-500">
           {d?.generatedAt ? t("rmd.generatedAt", { at: fmtDate(d.generatedAt) }) : t("rmd.neverGenerated")}
@@ -255,6 +256,100 @@ function ReviewCard({ nodes }: { nodes: ModelNode[] }) {
             <p className="text-xs text-slate-500">{t("rmd.review.none")}</p>
           )}
           <p className="text-xs text-slate-500">{t("rmd.review.note")}</p>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+type SimStatus = "strong" | "partial" | "weak";
+/** Simulace „co kdyby“ nad schopnostmi (v1.176, ADR-263): změna stavu se jen přepočítá, nic se neuloží. */
+function SimCard({ current }: { current: Record<string, string> }) {
+  const t = useT();
+  const [ov, setOv] = useState<Partial<Record<CapabilityKey, SimStatus>>>({});
+  const [res, setRes] = useState<CapabilitySimDto | null>(null);
+  const run = useMutation({ mutationFn: () => api.risks.simulateCapabilities({ overrides: ov }), onSuccess: setRes });
+  const n = Object.keys(ov).length;
+  const set = (k: CapabilityKey, v: string) => {
+    const next = { ...ov };
+    if (v) next[k] = v as SimStatus;
+    else delete next[k];
+    setOv(next);
+    setRes(null);
+  };
+  return (
+    <Card className="mb-4 p-4" data-testid="risk-model-sim">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+            <FlaskConical size={15} className="text-sky-700" aria-hidden /> {t("rmd.sim.title")}
+          </div>
+          <div className="text-xs text-slate-500">{t("rmd.sim.sub")}</div>
+        </div>
+        <Button variant="secondary" onClick={() => run.mutate()} disabled={!n || run.isPending} data-testid="risk-model-sim-run">
+          {run.isPending ? t("rmd.sim.running") : t("rmd.sim.run")}
+        </Button>
+      </div>
+      <ErrorBox error={run.error} />
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {CAPABILITY_KEYS.map((k) => (
+          <label key={k} className="flex items-center justify-between gap-2 text-xs text-slate-700">
+            <span>
+              {t.lbl(RISK_SCENARIO_LABELS.capability[k])}{" "}
+              <span className="text-slate-400">({t.lbl(RISK_SCENARIO_LABELS.status[(current[k] ?? "unknown") as keyof typeof RISK_SCENARIO_LABELS.status]).toLowerCase()})</span>
+            </span>
+            <select className="rounded border border-slate-300 px-1.5 py-0.5 text-xs" value={ov[k] ?? ""} onChange={(e) => set(k, e.target.value)} data-testid={`risk-model-sim-${k}`}>
+              <option value="">{t("rmd.sim.keep")}</option>
+              {(["strong", "partial", "weak"] as const).map((s) => (
+                <option key={s} value={s}>
+                  {t.lbl(RISK_SCENARIO_LABELS.status[s])}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+      </div>
+      {res && (
+        <div className="mt-3 space-y-2 border-t border-slate-100 pt-3 text-sm" data-testid="risk-model-sim-result">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium">{t("rmd.sim.root")}:</span>
+            <RiskLevelBadge level={res.root.base} /> → <RiskLevelBadge level={res.root.sim} />
+            <span className="ml-2 text-xs text-slate-500" data-testid="risk-model-sim-counts">
+              {t("rmd.sim.counts", { improved: res.counts.improved, resolved: res.counts.resolved, worsened: res.counts.worsened, unchanged: res.counts.unchanged })}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-3 text-xs">
+            {res.areas.map((a) => (
+              <span key={a.area} className="inline-flex items-center gap-1">
+                {t.lbl(RISK_MODEL_LABELS.area[a.area])}: <RiskLevelBadge level={a.base} /> → <RiskLevelBadge level={a.sim} />
+              </span>
+            ))}
+          </div>
+          {res.ale && <div className="text-xs text-slate-600">{t("rmd.sim.ale", { base: fmtCzk(Math.round(res.ale.base)), sim: fmtCzk(Math.round(res.ale.sim)), n: res.ale.risks })}</div>}
+          {res.scenarios.length ? (
+            <ul className="max-h-72 space-y-1 overflow-auto text-xs" data-testid="risk-model-sim-rows">
+              {res.scenarios.map((r) => (
+                <li key={`${r.templateKey}|${r.primaryAssetId}`} className="flex flex-wrap items-center gap-1.5">
+                  <RiskLevelBadge level={r.base} /> → {r.resolved ? <span className="text-emerald-700">{t("rmd.sim.resolved")}</span> : <RiskLevelBadge level={r.sim} />}
+                  {r.baseScore != null && r.simScore != null && r.base === r.sim && (
+                    <span className="text-slate-400">
+                      ({r.baseScore} → {r.simScore})
+                    </span>
+                  )}
+                  {r.riskId ? (
+                    <Link to="/risks/$riskId" params={{ riskId: r.riskId }} className="text-sky-700 hover:underline">
+                      {r.name}
+                    </Link>
+                  ) : (
+                    <span>{r.name}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-xs text-slate-500">{t("rmd.sim.none")}</p>
+          )}
+          <p className="text-xs text-slate-500">{t("rmd.sim.note")}</p>
         </div>
       )}
     </Card>
