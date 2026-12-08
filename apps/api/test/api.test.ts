@@ -9483,6 +9483,20 @@ describe.skipIf(!url)("API (integrace)", () => {
     const bts = await admin.json(`/api/risks/${areaId}/bowtie`, { method: "PUT", headers: H, json: { causes: [], consequences: [], barriers: { [cb.id]: null } } });
     expect(bts.status).toBe(200);
     expect(bts.body.barriers.find((b: any) => b.id === cb.id)).toMatchObject({ side: null, suggested: false });
+    // jednostránková zpráva o strategických rizicích pro vedení (v1.180, ADR-267)
+    const sr = await admin.req("/api/risks/strategic-report/html", { headers: H });
+    expect(sr.status).toBe(200);
+    const srh = await sr.text();
+    expect(srh).toContain("Strategická rizika – přehled pro vedení");
+    expect(srh).toContain("Kybernetický útok nebo selhání ICT ohrozí klíčové služby organizace");
+    expect(srh).toContain("Klíčová čísla");
+    expect(srh).toMatch(/rizik pod ním \(kritických \d+, vysokých \d+\)/);
+    const srd = await admin.req("/api/risks/strategic-report/docx", { headers: H });
+    expect(srd.status).toBe(200);
+    expect(srd.headers.get("content-type")).toContain("wordprocessingml");
+    expect((await admin.req("/api/risks/strategic-report/pdf", { headers: H })).status).toBe(409);
+    expect((await admin.req("/api/risks/strategic-report/xls", { headers: H })).status).toBe(404);
+    expect((await admin.json("/api/risks/hierarchy", { headers: H })).body.pdfAvailable).toBe(false);
     await db.execute(sql`update vuln_intel set kev = false where cve_id = 'CVE-2026-9001'`);
   });
 

@@ -4,12 +4,12 @@ import { FrameworkBadge } from "@/components/frameworkBadge";
 import { KriContext, RiskSchema, RiskTree, SimContext, systemShort } from "@/components/riskHierarchy";
 import { RiskLevelBadge } from "@/components/risk";
 import { Button, Card, EmptyState, ErrorBox, Modal, PageHeader } from "@/components/ui";
-import { api } from "@/lib/api";
+import { api, withCompany } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useUrlParam } from "@/lib/urlState";
 import { cn } from "@/lib/utils";
 import { POLICY_LABELS, RISK_LEVELS, RISK_SYSTEMS, RISK_TIERS, flattenTree, simulateTree, treeDiff, type RiskLevel, type RiskSystem, type RiskTreeNode, type WhatIfOverrides } from "@contix/shared";
-import { FlaskConical } from "lucide-react";
+import { FileText, FlaskConical } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -34,7 +34,30 @@ export function RiskHierarchyPage() {
   const strategicChanges = [...diff.entries()].filter(([id, ch]) => byId.get(id)?.tier === "strategic" && ch.worst[0] !== ch.worst[1]);
   return (
     <>
-      <PageHeader nav={riskNav} badge={<FrameworkBadge />} title={t("rsk.h.title")} subtitle={t("rsk.h.subtitle")} />
+      <PageHeader
+        nav={riskNav}
+        badge={<FrameworkBadge />}
+        title={t("rsk.h.title")}
+        subtitle={t("rsk.h.subtitle")}
+        actions={
+          <div className="flex flex-wrap gap-2" data-testid="risk-strategic-report">
+            <a href={withCompany("/api/risks/strategic-report/html")} target="_blank" rel="noopener">
+              <Button variant="secondary">
+                <FileText size={15} className="mr-1" />
+                {t("rsk.h.report")}
+              </Button>
+            </a>
+            <a href={withCompany("/api/risks/strategic-report/docx")}>
+              <Button variant="secondary">{t("rsk.h.reportWord")}</Button>
+            </a>
+            {d?.pdfAvailable && (
+              <a href={withCompany("/api/risks/strategic-report/pdf")}>
+                <Button variant="secondary">PDF</Button>
+              </a>
+            )}
+          </div>
+        }
+      />
       <ErrorBox error={q.error} />
       <div className="mb-4 grid gap-3 sm:grid-cols-5" data-testid="risk-hierarchy-tiers">
         {RISK_TIERS.map((tier) => (

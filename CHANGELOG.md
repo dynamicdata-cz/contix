@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.180.0
+
+Jednostránková zpráva o strategických rizicích pro vedení.
+
+- **Rizika → Hierarchie → Zpráva pro vedení (1 strana)**: tisková stránka (HTML), Word a – je-li nastavená převodní služba – PDF. Obsah: klíčová čísla (otevřená rizika, kritická a vysoká, nad apetitem, vysoká a kritická bez rozhodnutí o zvládání, podněty k přehodnocení, KRI nad prahem, akce plánu po termínu), strategická rizika seřazená podle nejhorší úrovně ve větvi (hodnocení a zbytkové, počty pod ním, ALE větve, systémy řízení, co vyžaduje pozornost, vlastník) a pět nejzávažnějších rizik nad apetitem. Rizika mimo strom strategických rizik se sečtou s výzvou k zařazení.
+- Tisk na A4 na jednu stranu (zúžené okraje a písmo); vzhled společnosti (logo, barva) jako u ostatních výstupů. Export do auditní stopy.
+- API: `GET /api/risks/strategic-report/{html|docx|pdf}`; hierarchie vrací `pdfAvailable`. ADR-267.
+
 ## 1.179.0
 
 Model prostředí pro další systémy řízení – ISO 9001, 14001, 45001 a 50001.

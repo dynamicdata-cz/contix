@@ -91,6 +91,11 @@ import { quantOf } from "./quant";
 import { riskBaseline, riskTriggers } from "./triggers";
 import { loadRiskKris, sampleAutoKris } from "./kris";
 import { capabilityDtos, measureCompany } from "./scenarios";
+import { strategicReportPage } from "./strategicReport";
+import type { Config } from "../../config";
+import { docxResponse, htmlToDocx } from "../documents/docx";
+import { convertToPdf } from "../policies/convert";
+import { tFor } from "../i18n/service";
 import { markConfirmed, markReassessed } from "../cycles/routes";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -271,7 +276,7 @@ export async function loadActions(db: Db, policy: RiskPolicy | Map<string, RiskP
   }));
 }
 
-export function riskRoutes(db: Db) {
+export function riskRoutes(db: Db, config?: Config) {
   async function planSuggestionsFor(riskId: string) {
     const [ctrls, acts, props] = await Promise.all([
       db.select(controlEvidenceCols).from(riskControls).innerJoin(controls, eq(controls.id, riskControls.controlId)).where(eq(riskControls.riskId, riskId)).orderBy(asc(controls.code)),
@@ -1283,7 +1288,40 @@ export function riskRoutes(db: Db) {
         const kriBy = new Map<string, RiskKriStatus[]>();
         for (const k of await loadRiskKris(db, keep.map((i) => i.id))) kriBy.set(k.riskId, [...(kriBy.get(k.riskId) ?? []), k.status]);
         const kri = Object.fromEntries([...kriBy].map(([id, xs]) => [id, worstRiskKriStatus(xs)!]));
-        return c.json({ roots, tiers, unlinked, underrated: countUnder(roots), kri } satisfies RiskHierarchyDto);
+        return c.json({ roots, tiers, unlinked, underrated: countUnder(roots), kri, pdfAvailable: !!config?.CONVERTER_URL } satisfies RiskHierarchyDto);
+      })
+
+      /* jednostránková zpráva o strategických rizicích pro vedení (v1.180, ADR-267) */
+      .get("/strategic-report/:format{(html|docx|pdf)}", requirePerm("risks:read"), async (c) => {
+        const format = c.req.param("format") as "html" | "docx" | "pdf";
+        const companyId = targetCompany(c, c.req.query("companyId") ?? null);
+        if (format === "pdf" && !config?.CONVERTER_URL) throw new HTTPException(409, { message: "Převodní služba pro PDF není nastavená – použijte tisk stránky do PDF." });
+        const settings = await settingsFor(db, null, companyId);
+        const rows = await listRows(and(eq(risks.companyId, companyId), sql`${risks.status} <> 'closed'`));
+        const items = rows.map((x) => toListItem(settings.riskPolicy, x));
+        const ids = items.map((i) => i.id);
+        const kriBy = new Map<string, RiskKriStatus[]>();
+        for (const k of await loadRiskKris(db, ids)) kriBy.set(k.riskId, [...(kriBy.get(k.riskId) ?? []), k.status]);
+        const today = new Date().toISOString().slice(0, 10);
+        const overdue = ids.length
+          ? await db
+              .select({ riskId: riskTreatmentActions.riskId, n: count() })
+              .from(riskTreatmentActions)
+              .where(and(inArray(riskTreatmentActions.riskId, ids), sql`${riskTreatmentActions.dueDate} < ${today}`, inArray(riskTreatmentActions.status, ["planned", "in_progress"])))
+              .groupBy(riskTreatmentActions.riskId)
+          : [];
+        const t = await tFor(db, c);
+        const { title, page } = strategicReportPage(
+          { organizationName: settings.organizationName, now: new Date(), items, kri: new Map([...kriBy].map(([id, xs]) => [id, worstRiskKriStatus(xs)!])), overdueActions: new Map(overdue.map((x) => [x.riskId, x.n])) },
+          t,
+        );
+        await audit(db, { c, user: currentUser(c), action: "risk.strategic_report_exported", entityType: "company", entityId: companyId, details: { format, risks: items.length } });
+        if (format === "html") return c.html(page, 200, { "cache-control": "private, no-store" });
+        const base = `strategicka-rizika-${today}`;
+        const docx = await htmlToDocx(page, { title, headerLine: settings.organizationName });
+        if (format === "docx") return docxResponse(Buffer.from(docx), `${base}.docx`);
+        const pdf = await convertToPdf(new Uint8Array(docx), `${base}.docx`);
+        return new Response(new Uint8Array(pdf), { headers: { "content-type": "application/pdf", "content-disposition": `attachment; filename="${base}.pdf"`, "cache-control": "private, no-store" } });
       })
 
       .get("/:id", requirePerm("risks:read"), async (c) => c.json(await detail(c, c.req.param("id"))))

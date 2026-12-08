@@ -196,4 +196,6 @@ export interface RiskHierarchyDto {
   underrated: number;
   /** Nejhorší stav ukazatelů rizika (KRI) podle id rizika – jen rizika s ukazateli (v1.170). */
   kri: Record<string, "ok" | "warn" | "alert" | "stale" | "none">;
+  /** PDF zprávy pro vedení – je nastavená převodní služba (v1.180). */
+  pdfAvailable?: boolean;
 }

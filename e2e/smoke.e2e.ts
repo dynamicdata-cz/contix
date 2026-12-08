@@ -3687,6 +3687,14 @@ test("model systému řízení BOZP: strom z vzorového katalogu a zařazení ri
   await expect(page.getByTestId("risk-ms-model-result")).toContainText("Založeno rizik:");
   await expect(page.getByTestId("risk-ms-model-result").locator("li")).toHaveCount(0);
   await expect(tree.getByTestId("risk-model-node-ms:ohs:root")).toContainText("Už v hierarchii", { timeout: 30_000 });
+  // jednostránková zpráva pro vedení (v1.180): tlačítka v hierarchii a obsah zprávy
+  await page.goto("/risks/hierarchy");
+  const rep = page.getByTestId("risk-strategic-report");
+  await expect(rep.getByRole("link", { name: "Zpráva pro vedení (1 strana)" })).toHaveAttribute("href", /\/api\/risks\/strategic-report\/html/);
+  await expect(rep.getByRole("link", { name: "Word" })).toBeVisible();
+  const html = await (await page.request.get("/api/risks/strategic-report/html")).text();
+  expect(html).toContain("Strategická rizika – přehled pro vedení");
+  expect(html).toContain("Pracovní úraz, nemoc z povolání nebo porušení povinností BOZP");
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
