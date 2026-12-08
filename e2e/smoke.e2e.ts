@@ -3622,7 +3622,9 @@ test("model prostředí: návrh stromu rizik ze schopností a jeho přijetí (v1
   expect((await page.request.post("/api/assets/links", { data: { primaryId: erp, supportingId: srv } })).ok()).toBe(true);
   for (const key of ["network_filtering", "detection"]) expect((await page.request.put(`/api/risks/scenarios/capabilities/${key}`, { data: { status: "weak", product: "E2E" } })).ok()).toBe(true);
   await page.goto("/risks/model");
-  await page.getByTestId("risk-model-refresh").click();
+  // přepočet z dat je pod zátěží pomalý – počkat na odpověď i na nový návrh (v1.173.1)
+  await Promise.all([page.waitForResponse((r) => r.url().includes("/api/risks/scenarios/generate") && r.request().method() === "POST"), page.getByTestId("risk-model-refresh").click()]);
+  await expect(page.getByTestId("risk-model-apply")).toBeEnabled({ timeout: 30_000 });
   const tree = page.getByTestId("risk-model-tree");
   await expect(tree.getByTestId("risk-model-node-model:root")).toContainText("Kybernetický útok nebo selhání ICT");
   await expect(tree.getByTestId("risk-model-node-model:area:network")).toContainText("Nové riziko");
@@ -3632,7 +3634,8 @@ test("model prostředí: návrh stromu rizik ze schopností a jeho přijetí (v1
   await expect(tree).toContainText("Slabé a částečné schopnosti:");
   await page.getByTestId("risk-model-apply").click();
   await expect(page.getByTestId("risk-model-result")).toContainText("Založeno rizik:");
-  await expect(page.getByTestId("risk-model-counts")).toContainText("Založit 0");
+  await expect(page.getByTestId("risk-model-result").locator("li")).toHaveCount(0); // nic se nepřeskočilo
+  await expect(page.getByTestId("risk-model-counts")).toContainText("Založit 0", { timeout: 30_000 });
   await page.getByTestId("risk-model-result").getByRole("link", { name: "Zobrazit v hierarchii rizik" }).click();
   await expect(page.getByText("Kybernetický útok nebo selhání ICT ohrozí klíčové služby organizace").first()).toBeVisible();
   expect(errors, errors.join("\n")).toEqual([]);

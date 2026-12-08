@@ -41,12 +41,13 @@ export function RiskModelPage() {
   const [result, setResult] = useState<RiskModelApplyResult | null>(null);
   // výchozí výběr: vše, co se má založit nebo zařadit
   useEffect(() => setSel(new Set(nodes.filter(selectable).map((n) => n.key))), [nodes]);
-  const regen = useMutation({ mutationFn: api.risks.generateScenarios, onSuccess: () => qc.invalidateQueries({ queryKey: ["risks", "model"] }) });
+  // po přepočtu se počká na nový návrh – do té doby nejde přijímat (v1.173.1: souběh přepočtu a přijetí)
+  const regen = useMutation({ mutationFn: api.risks.generateScenarios, onSuccess: () => qc.refetchQueries({ queryKey: ["risks", "model"], exact: true }) });
   const apply = useMutation({
     mutationFn: () => api.risks.applyModel({ keys: [...sel], ownerPositionId: owner }),
-    onSuccess: (r) => {
+    onSuccess: async (r) => {
       setResult(r);
-      qc.invalidateQueries({ queryKey: ["risks"] });
+      await qc.invalidateQueries({ queryKey: ["risks"] });
     },
   });
   const toggle = (n: ModelNode, on: boolean) => {
@@ -116,7 +117,7 @@ export function RiskModelPage() {
             </div>
             <div className="flex items-center gap-3">
               <span className="text-xs text-slate-500">{t("rmd.applyNote")}</span>
-              <Button onClick={() => apply.mutate()} disabled={!sel.size || apply.isPending} data-testid="risk-model-apply">
+              <Button onClick={() => apply.mutate()} disabled={!sel.size || apply.isPending || regen.isPending || q.isFetching} data-testid="risk-model-apply">
                 {t("rmd.apply", { n: sel.size })}
               </Button>
             </div>

@@ -2,6 +2,13 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.173.1
+
+Oprava souběhu v Modelu prostředí (padající test e2e v CI).
+
+- **Rizika → Model prostředí**: tlačítko *Vytvořit a zařadit vybrané* šlo stisknout, i když ještě běžel *Přepočítat z dat*. Přepočet, který doběhl až po přijetí, pak přidal nové uzly a návrh dál ukazoval „Založit“ – v CI pod zátěží na tom padal test e2e. Přijetí je teď během přepočtu a načítání návrhu nedostupné a po přepočtu se počká na nový návrh.
+- Test e2e čeká na dokončení přepočtu a ověřuje, že se při přijetí nic nepřeskočilo.
+
 ## 1.173.0
 
 Kontrola návrhu stromu rizik s AI a metodika řízení rizik ve zprávě o hodnocení rizik.
