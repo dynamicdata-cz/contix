@@ -2,6 +2,12 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.164.1
+
+Oprava zobrazení v Bezpečnostních testech.
+
+- **Detail nálezu** (a ostatní rozbalovací řádky testů): dlouhý řetězec bez mezer v textu – typicky název proměnné, adresa nebo DN v radě AI (*Doporučení AI*, *Ověření*) – roztáhl detail přes šířku karty a text vpravo byl uříznutý. Dlouhé řetězce se teď zalomí a detail zůstane v šířce karty.
+
 ## 1.164.0
 
 TscopiX v mapě propojení.

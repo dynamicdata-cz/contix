@@ -116,7 +116,8 @@ function Row({ summary, children, testId, open }: { summary: ReactNode; children
         <ChevronRight size={14} className="shrink-0 text-slate-400 transition-transform group-open:rotate-90" />
         {summary}
       </summary>
-      <div className="space-y-2 bg-slate-50 px-11 py-3 text-sm text-slate-700">{children}</div>
+      {/* dlouhé řetězce bez mezer (proměnné, DN, adresy z rady AI) se zalomí – jinak roztáhnou detail a karta ho ořízne (1.164.1) */}
+      <div className="min-w-0 space-y-2 bg-slate-50 px-11 py-3 text-sm text-slate-700 [overflow-wrap:anywhere]">{children}</div>
     </details>
   );
 }
