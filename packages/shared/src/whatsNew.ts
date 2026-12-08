@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.168.0",
+    items: [{ text: "Simulace „co kdyby“ v hierarchii rizik a upozornění, když je strategické riziko hodnocené níž než jeho větev.", link: "/risks/hierarchy" }],
+  },
+  {
     version: "1.167.0",
     items: [{ text: "Hierarchie rizik jako schéma (organigram) a vzorové katalogy hrozeb pro ISO 9001, 14001, 45001 a 50001.", link: "/risks/hierarchy" }],
   },

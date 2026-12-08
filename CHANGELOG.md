@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.168.0
+
+Simulace „co kdyby“ a návrh hodnocení z větve (hierarchie rizik).
+
+- **Simulace „co kdyby“** (Rizika → Hierarchie): po zapnutí kliknete na riziko ve schématu nebo v seznamu a zvolíte jinou úroveň, případně úroveň po plánovaných opatřeních (zbytkové hodnocení). Strom se přepočítá v prohlížeči, změněná rizika mají žluté zvýraznění a „bylo → nově“, panel ukazuje přehled změn (s vrácením) a zda se změní nejhorší úroveň strategických rizik. **Nic se neukládá.**
+- **Návrh z větve**: strategické a oblastní riziko hodnocené níž, než je nejhorší riziko pod ním (nebo nehodnocené), má štítek *Návrh z větve: …* ve schématu i v seznamu; souhrnná karta *Hodnoceno níž než větev* (v simulaci se přepočítá); v detailu rizika řádek *Souhrn větve* s počtem rizik pod ním a nejhorší úrovní. Hodnocení se samo nemění – rozhoduje vlastník.
+- API: `underrated` a `rollup.childWorst` u uzlu stromu, `underrated` v `GET /api/risks/hierarchy`, `branch` v detailu rizika. Sdílené funkce `simulateTree`, `flattenTree`, `treeDiff`, `isUnderrated`. ADR-255.
+
 ## 1.167.0
 
 Schéma hierarchie rizik a vzorové katalogy pro další systémy řízení.

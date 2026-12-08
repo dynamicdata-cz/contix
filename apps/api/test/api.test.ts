@@ -1685,6 +1685,12 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(hOhs.roots.find((n: any) => n.id === hs.body.id)).toBeTruthy();
     expect((await admin.json("/api/risks?tier=strategic")).body.items.map((x: any) => x.code)).toContain("H-S");
     expect((await admin.json("/api/risks?system=ohs")).body.items.map((x: any) => x.code)).toEqual(["H-O"]);
+    // návrh z větve (v1.168): nehodnocené strategické nad hodnoceným provozním
+    expect(sNode.underrated).toBe(true);
+    expect(sNode.rollup.childWorst).toBe(ho.body.level);
+    expect(h.underrated).toBeGreaterThanOrEqual(2); // H-S i H-A
+    expect((await admin.json(`/api/risks/${hs.body.id}`)).body.branch).toEqual({ descendants: 2, worst: ho.body.level, underrated: true });
+    expect((await admin.json(`/api/risks/${ho.body.id}`)).body.branch).toBeNull();
     // smazání nadřazeného rozpojí vazbu
     for (const x of [ho, ha, hs]) expect((await admin.req(`/api/risks/${x.body.id}`, { method: "DELETE" })).status).toBe(204);
     const r = await admin.json("/api/risks", { method: "POST", json: { code: "R-05", name: "Výpadek dodavatele cloudu", impact: 5, threatLevel: 4, vulnLevel: 4 } });

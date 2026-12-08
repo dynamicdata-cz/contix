@@ -51,12 +51,22 @@ export interface RiskTreeRollup {
   /** Součet očekávané roční ztráty kvantifikovaných rizik větve (včetně samotného) a jejich počet (v1.167). */
   ale: number;
   quantified: number;
+  /** Nejhorší aktuální úroveň mezi riziky pod ním (bez samotného rizika) – návrh hodnocení z větve (v1.168). */
+  childWorst: RiskLevel | null;
 }
 
 export interface RiskTreeNode extends RiskTreeInput {
   depth: number;
   children: RiskTreeNode[];
   rollup: RiskTreeRollup;
+  /** Strategické / oblastní riziko hodnocené níž než nejhorší riziko pod ním (nebo nehodnocené) – v1.168. */
+  underrated: boolean;
+}
+
+/** Je riziko hodnocené níž, než ukazuje jeho větev? (jen strategická a oblastní rizika s hodnocenými podřízenými) */
+export function isUnderrated(tier: RiskTier, level: RiskLevel | null, childWorst: RiskLevel | null): boolean {
+  if (tier === "operational" || !childWorst) return false;
+  return level == null || RISK_LEVELS.indexOf(level) < RISK_LEVELS.indexOf(childWorst);
 }
 
 const severe = (l: RiskLevel | null) => l === "high" || l === "critical";
@@ -98,12 +108,14 @@ export function buildRiskTree(items: RiskTreeInput[]): RiskTreeNode[] {
     let untreated = severe(x.level) && !x.treatment ? 1 : 0;
     const systems = new Set<RiskSystem>(x.systems);
     let ale = x.ale ?? 0;
+    let childWorst: RiskLevel | null = null;
     let quantified = x.ale != null ? 1 : 0;
     for (const c of children) {
       descendants += 1 + c.rollup.descendants;
       counts[c.level ?? "unassessed"] += 1;
       for (const k of Object.keys(counts) as (keyof LevelCounts)[]) counts[k] += c.rollup.counts[k];
       worst = worse(worst, c.rollup.worst);
+      childWorst = worse(childWorst, c.rollup.worst);
       worstResidual = worse(worstResidual, c.rollup.worstResidual);
       untreated += c.rollup.untreated;
       for (const s of c.rollup.systems) systems.add(s);
@@ -114,13 +126,50 @@ export function buildRiskTree(items: RiskTreeInput[]): RiskTreeNode[] {
       ...x,
       depth,
       children,
-      rollup: { descendants, counts, worst, worstResidual, untreated, systems: RISK_SYSTEMS.filter((s) => systems.has(s)), ale, quantified },
+      rollup: { descendants, counts, worst, worstResidual, untreated, systems: RISK_SYSTEMS.filter((s) => systems.has(s)), ale, quantified, childWorst },
+      underrated: isUnderrated(x.tier, x.level, childWorst),
     };
   };
   return items
     .filter((x) => !parentOf.get(x.id))
     .map((x) => build(x, 0))
     .sort(order);
+}
+
+/** Rozbalí strom zpět na vstupní položky (pro simulaci na klientu). */
+export function flattenTree(roots: RiskTreeNode[]): RiskTreeInput[] {
+  const out: RiskTreeInput[] = [];
+  const walk = (n: RiskTreeNode) => {
+    const { children, depth: _d, rollup: _r, underrated: _u, ...x } = n;
+    out.push(x);
+    children.forEach(walk);
+  };
+  roots.forEach(walk);
+  return out;
+}
+
+/** Simulace „co kdyby“ (v1.168): přepsané úrovně se jen dosadí a strom se přepočítá – nic se neukládá. */
+export type WhatIfOverrides = Record<string, { level: RiskLevel | null }>;
+export function simulateTree(items: RiskTreeInput[], overrides: WhatIfOverrides): RiskTreeNode[] {
+  return buildRiskTree(items.map((x) => (overrides[x.id] ? { ...x, level: overrides[x.id]!.level } : x)));
+}
+
+/** Rozdíl dvou stromů: rizika, kterým se změnila vlastní úroveň nebo nejhorší úroveň větve. */
+export function treeDiff(before: RiskTreeNode[], after: RiskTreeNode[]): Map<string, { level: [RiskLevel | null, RiskLevel | null]; worst: [RiskLevel | null, RiskLevel | null] }> {
+  const index = (ns: RiskTreeNode[], m = new Map<string, RiskTreeNode>()) => {
+    for (const n of ns) {
+      m.set(n.id, n);
+      index(n.children, m);
+    }
+    return m;
+  };
+  const a = index(before);
+  const out = new Map<string, { level: [RiskLevel | null, RiskLevel | null]; worst: [RiskLevel | null, RiskLevel | null] }>();
+  for (const [id, n] of index(after)) {
+    const o = a.get(id);
+    if (o && (o.level !== n.level || o.rollup.worst !== n.rollup.worst)) out.set(id, { level: [o.level, n.level], worst: [o.rollup.worst, n.rollup.worst] });
+  }
+  return out;
 }
 
 /** Kontrola nadřazeného rizika: vyšší úroveň řízení, stejná společnost, bez cyklu. Vrací kód chyby nebo null. */
@@ -143,4 +192,6 @@ export interface RiskHierarchyDto {
   tiers: Record<RiskTier, number>;
   /** Strategická / oblastní rizika bez podřízených a oblastní / provozní bez nadřazeného – k doplnění vazeb. */
   unlinked: number;
+  /** Strategická a oblastní rizika hodnocená níž než jejich větev (v1.168). */
+  underrated: number;
 }

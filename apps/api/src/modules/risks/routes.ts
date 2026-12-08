@@ -47,6 +47,7 @@ import { methodologyMatrix, ACTION_STATUSES,
   RISK_SYSTEMS,
   RISK_TIERS,
   buildRiskTree,
+  isUnderrated,
   parentProblem,
   tierRank,
   type RiskListItem,
@@ -416,10 +417,23 @@ export function riskRoutes(db: Db) {
       .filter((x): x is (typeof kidRows)[number] => !!x)
       .map(ref)
       .reverse();
+    // větev pod rizikem: nejhorší úroveň všech (neuzavřených) potomků
+    let branch: RiskDetail["branch"] = null;
+    if (kidRows.length) {
+      const desc = await db.execute<{ id: string }>(sql`with recursive d(id) as (select id from risks where parent_id = ${id} union select r.id from risks r join d on r.parent_id = d.id) select id from d limit 5000`);
+      const ids = [...desc].map((x) => x.id);
+      const rows2 = ids.length ? (await listRows(inArray(risks.id, ids))).filter((x) => x.r.status !== "closed") : [];
+      const worst = rows2.reduce<RiskLevel | null>((w, x) => {
+        const l = scoreOf(policy, x.r).level;
+        return !l ? w : !w || RISK_LEVELS.indexOf(l) > RISK_LEVELS.indexOf(w) ? l : w;
+      }, null);
+      branch = { descendants: rows2.length, worst, underrated: isUnderrated(r.tier, scoreOf(policy, r).level, worst) };
+    }
     return {
       ...toListItem(policy, row, trig.get(id)?.length ?? 0),
       ancestors,
       children: kidRows.map(ref),
+      branch,
       description: r.description,
       threatId: r.threatId,
       weaknessId: r.weaknessId,
@@ -1078,7 +1092,8 @@ export function riskRoutes(db: Db) {
         const tiers = Object.fromEntries(RISK_TIERS.map((t) => [t, keep.filter((i) => i.tier === t).length])) as RiskHierarchyDto["tiers"];
         const hasKids = new Set(keep.map((i) => i.parentId).filter(Boolean));
         const unlinked = keep.filter((i) => (i.tier !== "operational" && !hasKids.has(i.id)) || (i.tier !== "strategic" && !i.parentId)).length;
-        return c.json({ roots, tiers, unlinked } satisfies RiskHierarchyDto);
+        const countUnder = (ns: typeof roots): number => ns.reduce((s, n) => s + (n.underrated ? 1 : 0) + countUnder(n.children), 0);
+        return c.json({ roots, tiers, unlinked, underrated: countUnder(roots) } satisfies RiskHierarchyDto);
       })
 
       .get("/:id", requirePerm("risks:read"), async (c) => c.json(await detail(c, c.req.param("id"))))

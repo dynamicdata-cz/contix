@@ -127,6 +127,13 @@ test("hierarchie rizik: strategické → provozní a strom se souhrnem (v1.166)"
   // výchozí schéma (organigram), pak seznam
   await expect(page.getByTestId("risk-schema").getByTestId("risk-box-S-E2E")).toContainText("Strategické");
   await expect(page.getByTestId("risk-schema").getByTestId("risk-box-O-E2E")).toBeVisible();
+  // simulace „co kdyby“ (v1.168): provozní riziko ohodnotíme „kritické“ → strategické se změní
+  await page.getByTestId("risk-sim-toggle").click();
+  await page.getByTestId("risk-schema").getByTestId("risk-box-O-E2E").click();
+  await page.getByTestId("risk-sim-pick").getByRole("button", { name: "kritické" }).click();
+  await expect(page.getByTestId("risk-sim-result")).toContainText("Změní se nejhorší úroveň u 1 strategického rizika");
+  await expect(page.getByTestId("risk-box-S-E2E")).toContainText("Návrh z větve: kritické");
+  await page.getByTestId("risk-sim-toggle").click();
   await page.getByTestId("risk-hierarchy-view").getByRole("button", { name: "Seznam" }).click();
   const node = page.getByTestId("risk-node-S-E2E");
   await expect(node).toContainText("Strategické");

@@ -587,6 +587,8 @@ export interface RiskDetail extends RiskListItem {
   /** Předci od nejvyššího (strategického) po přímého nadřazeného a přímí podřízení (v1.166). */
   ancestors: RiskRefDto[];
   children: RiskRefDto[];
+  /** Souhrn větve pod rizikem (bez uzavřených) a příznak podhodnocení – návrh hodnocení z větve (v1.168). */
+  branch: { descendants: number; worst: RiskLevel | null; underrated: boolean } | null;
   description: string | null;
   threatId: string | null;
   weaknessId: string | null;

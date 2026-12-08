@@ -3,10 +3,52 @@
 import { RiskLevelBadge, RISK_COLOR } from "@/components/risk";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { POLICY_LABELS, RISK_LEVELS, type LevelCounts, type RiskRefDto, type RiskSystem, type RiskTier, type RiskTreeNode } from "@contix/shared";
+import { POLICY_LABELS, RISK_LEVELS, type LevelCounts, type RiskLevel, type RiskRefDto, type RiskSystem, type RiskTier, type RiskTreeNode } from "@contix/shared";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, ChevronRight, CornerDownRight } from "lucide-react";
-import { useState } from "react";
+import { AlertTriangle, ChevronDown, ChevronRight, CornerDownRight } from "lucide-react";
+import { createContext, useContext, useState, type ReactNode } from "react";
+
+/* ---------- Simulace „co kdyby“ (v1.168): v režimu simulace se uzly neotevírají, ale vyberou ke změně ---------- */
+export type SimDiff = Map<string, { level: [RiskLevel | null, RiskLevel | null]; worst: [RiskLevel | null, RiskLevel | null] }>;
+export const SimContext = createContext<{ diff: SimDiff; onPick: (n: RiskTreeNode) => void } | null>(null);
+
+/** Odkaz na detail rizika, v simulaci tlačítko pro výběr rizika. */
+function NodeLink({ n, className, children, testId, title }: { n: RiskTreeNode; className?: string; children: ReactNode; testId?: string; title?: string }) {
+  const sim = useContext(SimContext);
+  const changed = sim?.diff.get(n.id);
+  const cls = cn(className, changed && "ring-2 ring-amber-400 ring-offset-1");
+  return sim ? (
+    <button type="button" onClick={() => sim.onPick(n)} className={cls} data-testid={testId} title={title}>
+      {children}
+    </button>
+  ) : (
+    <Link to="/risks/$riskId" params={{ riskId: n.id }} className={cls} data-testid={testId} title={title}>
+      {children}
+    </Link>
+  );
+}
+
+/** Změna nejhorší úrovně větve v simulaci: „vysoké → střední“. */
+function SimChange({ n }: { n: RiskTreeNode }) {
+  const t = useT();
+  const ch = useContext(SimContext)?.diff.get(n.id);
+  if (!ch || ch.worst[0] === ch.worst[1]) return null;
+  return (
+    <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-px text-[11px] text-amber-800" data-testid="sim-change">
+      {t("rsk.sim.was")} {t(`rsk.lvlShort.${ch.worst[0] ?? "unassessed"}`)} → <b>{t(`rsk.lvlShort.${ch.worst[1] ?? "unassessed"}`)}</b>
+    </span>
+  );
+}
+
+/** Upozornění: hodnoceno níž, než ukazuje větev (návrh z větve). */
+export function UnderratedChip({ worst }: { worst: RiskLevel | null }) {
+  const t = useT();
+  return (
+    <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-px text-[11px] font-medium text-amber-900" title={t("rsk.under.hint")} data-testid="risk-underrated">
+      <AlertTriangle size={11} aria-hidden /> {t("rsk.under.chip", { level: t(`rsk.lvlShort.${worst ?? "unassessed"}`) })}
+    </span>
+  );
+}
 
 const TIER_STYLE: Record<RiskTier, string> = {
   strategic: "bg-violet-600 text-white",
@@ -108,10 +150,10 @@ function NodeCard({ n, open, onToggle }: { n: RiskTreeNode; open: boolean; onTog
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <TierBadge tier={n.tier} />
-          <Link to="/risks/$riskId" params={{ riskId: n.id }} className={cn("min-w-0 [overflow-wrap:anywhere] hover:text-brand-700 hover:underline", n.tier === "strategic" ? "text-base font-semibold" : "text-sm font-medium")}>
+          <NodeLink n={n} className={cn("min-w-0 text-left [overflow-wrap:anywhere] hover:text-brand-700 hover:underline", n.tier === "strategic" ? "text-base font-semibold" : "text-sm font-medium")}>
             {n.code && <span className="mr-1 font-mono text-xs text-slate-500">{n.code}</span>}
             {n.name}
-          </Link>
+          </NodeLink>
           <SystemChips systems={n.systems} />
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
@@ -127,6 +169,8 @@ function NodeCard({ n, open, onToggle }: { n: RiskTreeNode; open: boolean; onTog
               <RollupBar counts={r.counts} />
             </>
           )}
+          {n.underrated && <UnderratedChip worst={r.childWorst} />}
+          <SimChange n={n} />
           {r.untreated > 0 && (
             <span className="rounded bg-red-50 px-1.5 py-px font-medium text-red-700" title={t("rsk.h.untreatedHint")}>
               {t("rsk.h.untreated", { n: r.untreated })}
@@ -211,17 +255,17 @@ function MiniBar({ counts }: { counts: LevelCounts }) {
 
 function SchemaBox({ n }: { n: RiskTreeNode }) {
   const t = useT();
+  const sim = useContext(SimContext);
   const r = n.rollup;
   const strategic = n.tier === "strategic";
   return (
-    <Link
-      to="/risks/$riskId"
-      params={{ riskId: n.id }}
+    <NodeLink
+      n={n}
       className={cn(
         "group relative block overflow-hidden rounded-xl border bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md",
         strategic ? "w-64 border-violet-200" : "w-56 border-slate-200",
       )}
-      data-testid={`risk-box-${n.code ?? n.id}`}
+      testId={`risk-box-${n.code ?? n.id}`}
       title={n.name}
     >
       <span className="block h-1.5" style={{ background: RISK_COLOR[r.worst ?? "unassessed"] }} aria-hidden />
@@ -247,27 +291,32 @@ function SchemaBox({ n }: { n: RiskTreeNode }) {
             {r.quantified > 0 && <span className="text-slate-500">ALE {fmtCzk(r.ale)}</span>}
           </div>
         )}
+        {(n.underrated || sim?.diff.get(n.id)) && (
+          <div className="flex flex-wrap gap-1">
+            {n.underrated && <UnderratedChip worst={r.childWorst} />}
+            <SimChange n={n} />
+          </div>
+        )}
       </div>
-    </Link>
+    </NodeLink>
   );
 }
 
 /** Listové riziko pod oblastí – kompaktní dlaždice ve sloupci. */
 function LeafTile({ n }: { n: RiskTreeNode }) {
   return (
-    <Link
-      to="/risks/$riskId"
-      params={{ riskId: n.id }}
+    <NodeLink
+      n={n}
       className="flex w-56 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-left text-xs shadow-sm hover:border-brand-300"
       title={n.name}
-      data-testid={`risk-box-${n.code ?? n.id}`}
+      testId={`risk-box-${n.code ?? n.id}`}
     >
       <span className="h-6 w-1.5 shrink-0 rounded-full" style={{ background: RISK_COLOR[n.level ?? "unassessed"] }} aria-hidden />
       <span className="min-w-0 flex-1">
         {n.code && <span className="mr-1 font-mono text-[10px] text-slate-500">{n.code}</span>}
         <span className="line-clamp-2 [overflow-wrap:anywhere]">{n.name}</span>
       </span>
-    </Link>
+    </NodeLink>
   );
 }
 

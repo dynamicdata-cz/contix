@@ -9,6 +9,7 @@ import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { POLICY_LABELS, RISK_SYSTEMS, RISK_TIERS, tierRank, type RiskDetail, type RiskSystem, type RiskTier } from "@contix/shared";
 import { useQuery } from "@tanstack/react-query";
+import { AlertTriangle } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 
 export function HierarchyFields({
@@ -129,6 +130,14 @@ export function HierarchyView({ d }: { d: RiskDetail }) {
           </Link>
         )}
       </ViewItem>
+      {d.branch && d.branch.descendants > 0 && (
+        <ViewItem label={t("rsk.under.branch")}>
+          <span className={d.branch.underrated ? "text-amber-800" : "text-slate-600"} data-testid="risk-branch-summary">
+            {d.branch.underrated && <AlertTriangle size={13} className="mr-1 inline align-[-2px]" aria-hidden />}
+            {t(d.branch.underrated ? "rsk.under.detail" : "rsk.under.ok", { n: d.branch.descendants, level: t(`rsk.lvlShort.${d.branch.worst ?? "unassessed"}`) })}
+          </span>
+        </ViewItem>
+      )}
       <ViewItem label={t("rsk.h.systems")}>{d.systems.length ? <SystemChips systems={d.systems} /> : null}</ViewItem>
     </ViewSection>
   );

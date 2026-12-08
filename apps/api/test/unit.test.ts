@@ -3,6 +3,10 @@ import {
   techniqueMitigations,
   mitigationD3fend,
   buildRiskTree,
+  isUnderrated,
+  simulateTree,
+  flattenTree,
+  treeDiff,
   msCatalogRows,
   MS_CATALOG,
   parentProblem,
@@ -4828,7 +4832,23 @@ describe("SOC – pokrytí ATT&CK a doby u incidentů (v1.143, ADR-233)", () => 
     // nejhorší větev první: S1 (kritické níže) před S2 (vysoké)
     expect(roots.map((n) => n.id)).toEqual(["S1", "S2", "C1", "C2", "O9"]);
     const s1 = roots[0]!;
-    expect(s1.rollup).toEqual({ descendants: 4, counts: { low: 0, medium: 1, high: 1, critical: 1, unassessed: 1 }, worst: "critical", worstResidual: "high", untreated: 1, systems: ["qms", "ohs"], ale: 150000, quantified: 2 });
+    expect(s1.rollup).toEqual({ descendants: 4, counts: { low: 0, medium: 1, high: 1, critical: 1, unassessed: 1 }, worst: "critical", worstResidual: "high", untreated: 1, systems: ["qms", "ohs"], ale: 150000, quantified: 2, childWorst: "critical" });
+    // návrh z větve (v1.168): strategické hodnocené „nízké“ pod sebou má „kritické“
+    expect(s1.underrated).toBe(true);
+    expect(s1.children[0]!.underrated).toBe(true); // A1 střední, pod ním kritické
+    expect(s1.children[1]!.underrated).toBe(false); // A2 bez podřízených
+    expect(roots[1]!.underrated).toBe(false);
+    expect(isUnderrated("strategic", null, "low")).toBe(true);
+    expect(isUnderrated("area", "high", "high")).toBe(false);
+    expect(isUnderrated("operational", "low", "critical")).toBe(false);
+    // simulace „co kdyby“: snížení O1 na nízké → S1 klesne na nejhorší „vysoké“ (A2)
+    const sim = simulateTree(flattenTree(roots), { O1: { level: "low" } });
+    expect(sim[0]!.id).toBe("S1");
+    expect(sim[0]!.rollup.worst).toBe("high");
+    const diff = treeDiff(roots, sim);
+    expect([...diff.keys()].sort()).toEqual(["A1", "O1", "S1"]);
+    expect(diff.get("S1")).toEqual({ level: ["low", "low"], worst: ["critical", "high"] });
+    expect(flattenTree(roots).length).toBe(9);
     expect(s1.children.map((c) => c.id)).toEqual(["A1", "A2"]);
     expect(s1.children[0]!.rollup).toMatchObject({ descendants: 2, worst: "critical", untreated: 1 });
     expect(s1.children[0]!.children[0]!.depth).toBe(2);
