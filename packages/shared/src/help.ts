@@ -559,6 +559,8 @@ Záložka **Ukazatele (KRI)** v detailu rizika sleduje měřitelné veličiny, k
 
 **Co kdyby – simulace schopností** (od v1.176): u schopností zvolte, jak by se změnily (např. MFA *silná* po zavedení, EDR *slabá* po vypnutí licence), a **Spočítat** ukáže strategické riziko, oblasti a scénáře před a po změně – zlepšené, odpadlé, zhoršené. Silná schopnost potlačí i související nálezy z dat. U kvantifikovaných rizik je vidět orientační změna očekávané roční ztráty (ALE). Nic se neuloží a nevzniknou podněty – pro skutečnou změnu upravte deklaraci schopnosti ve Scénářích z dat.
 
+**Další systémy řízení** (od v1.179): přepínačem nad stránkou zvolíte *Kvalita (ISO 9001)*, *Životní prostředí (ISO 14001)*, *BOZP (ISO 45001)* nebo *Hospodaření s energií (ISO 50001)*. Strom má strategické riziko systému (např. *Pracovní úraz, nemoc z povolání nebo porušení povinností BOZP*), pod ním oblasti podle kategorií vzorového katalogu (BOZP – stroje, BOZP – chemie…) a v nich: existující provozní rizika systému podle hlavní hrozby (riziko bez hrozby z katalogu jde do *Ostatní rizika systému*) a hrozby katalogu, které zatím žádné riziko nemá. Výchozí výběr založí kořen a oblasti a zařadí rizika bez nadřazeného; nepokryté hrozby zaškrtnete jen ty, které chcete založit (vzniknou bez hodnocení, s hrozbou a systémem). Nejdřív doplňte vzorový katalog v *Katalogu hrozeb → Systémy řízení*.
+
 ## Hodnocení rizika
 Riziko vzniká z hrozby a zranitelnosti a dotýká se aktiv. Hodnotí se dopad, hrozba a zranitelnost na stupnici podle přílohy č. 4 vyhlášky (nebo zvolené metodiky); úroveň rizika CONTIX spočítá. Za riziko odpovídá funkční místo.
 

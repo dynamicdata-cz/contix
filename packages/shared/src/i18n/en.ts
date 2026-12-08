@@ -12425,4 +12425,10 @@ export const EN: Record<keyof typeof CS, string> = {
   "bt.ev.sectestAssets": "Security test on the risk's assets: open serious findings {n}",
   "bt.ev.capability.measured": "Capability profile (measured): {status}, coverage {cov}",
   "bt.ev.capability.declared": "Capability profile (declared): {status}, coverage {cov}",
+  "rmd.sys.isms": "Cyber security",
+  "rmd.ms.noCatalog": "The sample threat catalog of this management system is not in the catalog yet – without it the tree only shows existing risks of the system.",
+  "rmd.ms.toCatalog": "Add it in the Threat catalog (Management systems)",
+  "rmd.ms.uncovered": "catalog threats without a risk: {n}",
+  "rmd.ms.empty": "The system has no risks and no catalog threats. Add the sample catalog or select the management system on risks.",
+  "rmd.ms.note": "Strategic risk of the system → areas by catalog categories → risks of the system (by main threat) and catalog threats with no risk yet. Uncovered threats are created only when selected, unassessed.",
 };

@@ -8,7 +8,7 @@ import { Button, Card, EmptyState, ErrorBox, PageHeader } from "@/components/ui"
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { cn, fmtDate } from "@/lib/utils";
-import { CAPABILITY_KEYS, MODEL_REVIEW_LABELS, RISK_MODEL_LABELS, RISK_SCENARIO_LABELS, flattenModel, fmtCzk, type CapabilityKey, type CapabilitySimDto, type ModelAction, type ModelNode, type RiskModelApplyResult } from "@contix/shared";
+import { CAPABILITY_KEYS, MS_MODEL_LABELS, MS_MODEL_SYSTEMS, type MsModelSystem, MODEL_REVIEW_LABELS, RISK_MODEL_LABELS, RISK_SCENARIO_LABELS, flattenModel, fmtCzk, type CapabilityKey, type CapabilitySimDto, type ModelAction, type ModelNode, type RiskModelApplyResult } from "@contix/shared";
 import { useCan } from "@/lib/auth";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -29,10 +29,39 @@ const ACTION_TONE: Record<ModelAction, string> = {
 };
 const selectable = (n: ModelNode) => n.action === "create" || n.action === "attach";
 
+type ModelSystem = "isms" | MsModelSystem;
+const SYSTEM_TABS: ModelSystem[] = ["isms", ...MS_MODEL_SYSTEMS];
+
 export function RiskModelPage() {
   const t = useT();
-  const qc = useQueryClient();
   const riskNav = useRiskNav();
+  const [sys, setSys] = useState<ModelSystem>("isms");
+  return (
+    <>
+      <PageHeader nav={riskNav} badge={<FrameworkBadge />} title={t("rmd.title")} subtitle={t("rmd.subtitle")} />
+      <div className="mb-4 flex flex-wrap gap-1.5" role="tablist" data-testid="risk-model-systems">
+        {SYSTEM_TABS.map((s) => (
+          <button
+            key={s}
+            type="button"
+            role="tab"
+            aria-selected={sys === s}
+            onClick={() => setSys(s)}
+            data-testid={`risk-model-sys-${s}`}
+            className={cn("rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset", sys === s ? "bg-sky-700 text-white ring-sky-700" : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50")}
+          >
+            {s === "isms" ? t("rmd.sys.isms") : t.lbl(MS_MODEL_LABELS.system[s])}
+          </button>
+        ))}
+      </div>
+      {sys === "isms" ? <IsmsModel /> : <MsModelView key={sys} system={sys} />}
+    </>
+  );
+}
+
+function IsmsModel() {
+  const t = useT();
+  const qc = useQueryClient();
   const q = useQuery({ queryKey: ["risks", "model"], queryFn: api.risks.model });
   const d = q.data;
   const nodes = useMemo(() => flattenModel(d?.root ?? null), [d]);
@@ -62,7 +91,6 @@ export function RiskModelPage() {
   };
   return (
     <>
-      <PageHeader nav={riskNav} badge={<FrameworkBadge />} title={t("rmd.title")} subtitle={t("rmd.subtitle")} />
       <ErrorBox error={q.error ?? regen.error ?? apply.error} />
       <Card className="mb-4 p-4" data-testid="risk-model-capabilities">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -353,5 +381,93 @@ function SimCard({ current }: { current: Record<string, string> }) {
         </div>
       )}
     </Card>
+  );
+}
+
+/** Model dalšího systému řízení – ISO 9001 / 14001 / 45001 / 50001 (v1.179, ADR-266). */
+function MsModelView({ system }: { system: MsModelSystem }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["risks", "ms-model", system], queryFn: () => api.risks.msModel(system) });
+  const d = q.data;
+  const nodes = useMemo(() => flattenModel(d?.root ?? null), [d]);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [owner, setOwner] = useState<string | null>(null);
+  const [result, setResult] = useState<RiskModelApplyResult | null>(null);
+  // výchozí výběr: kořen, oblasti a zařazení existujících rizik; nepokryté hrozby katalogu vybírá uživatel
+  useEffect(() => setSel(new Set(nodes.filter((n) => selectable(n) && (n.tier !== "operational" || n.action === "attach")).map((n) => n.key))), [nodes]);
+  const apply = useMutation({
+    mutationFn: () => api.risks.applyMsModel({ system, keys: [...sel], ownerPositionId: owner }),
+    onSuccess: async (r) => {
+      setResult(r);
+      await qc.invalidateQueries({ queryKey: ["risks"] });
+    },
+  });
+  const toggle = (n: ModelNode, on: boolean) => {
+    const next = new Set(sel);
+    const walkDown = (x: ModelNode) => (next.delete(x.key), x.children.forEach(walkDown));
+    if (on) {
+      next.add(n.key);
+      for (const p of nodes) if (p.children.some((c) => c.key === n.key || c.children.some((g) => g.key === n.key)) && selectable(p)) next.add(p.key);
+    } else walkDown(n);
+    setSel(next);
+  };
+  return (
+    <>
+      <ErrorBox error={q.error ?? apply.error} />
+      {d && !d.catalogImported && (
+        <Card className="mb-4 p-4 text-sm text-slate-700" data-testid="risk-ms-model-nocatalog">
+          {t("rmd.ms.noCatalog")}{" "}
+          <Link to="/risks/catalog" className="text-sky-700 hover:underline">
+            {t("rmd.ms.toCatalog")}
+          </Link>
+        </Card>
+      )}
+      {d && (
+        <div className="mb-3 text-xs text-slate-500" data-testid="risk-ms-model-counts">
+          {t("rmd.counts", { create: d.counts.create, attach: d.counts.attach, keep: d.counts.keep })} · {t("rmd.ms.uncovered", { n: d.uncovered })}
+        </div>
+      )}
+      {q.isLoading ? (
+        <p className="text-sm text-slate-500">{t("common.loading")}</p>
+      ) : !d?.root ? (
+        <Card className="p-6">
+          <EmptyState>{t("rmd.ms.empty")}</EmptyState>
+        </Card>
+      ) : (
+        <>
+          <Card className="p-3" data-testid="risk-ms-model-tree">
+            <ModelTree n={d.root} depth={0} sel={sel} onToggle={toggle} />
+          </Card>
+          <p className="mt-2 text-xs text-slate-500">{t("rmd.ms.note")}</p>
+          <Card className="mt-4 flex flex-wrap items-end justify-between gap-3 p-4">
+            <div className="min-w-64">
+              <div className="mb-1 text-xs font-medium text-slate-600">{t("rmd.owner")}</div>
+              <PositionSelect value={owner} onChange={setOwner} ariaLabel={t("rmd.owner")} emptyLabel={t("rmd.ownerNone")} />
+            </div>
+            <Button onClick={() => apply.mutate()} disabled={!sel.size || apply.isPending || q.isFetching} data-testid="risk-ms-model-apply">
+              {t("rmd.apply", { n: sel.size })}
+            </Button>
+          </Card>
+          {result && (
+            <Card className="mt-4 p-4 text-sm" data-testid="risk-ms-model-result">
+              <div className="font-medium text-slate-800">{t("rmd.result", { created: result.created.length, attached: result.attached.length })}</div>
+              {result.skipped.length > 0 && (
+                <ul className="mt-2 list-disc pl-5 text-xs text-amber-800">
+                  {result.skipped.map((s) => (
+                    <li key={s.key}>
+                      {nodes.find((n) => n.key === s.key)?.name ?? s.key}: {t.lbl(s.reason)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <Link to="/risks/hierarchy" className="mt-2 inline-block text-sky-700 hover:underline">
+                {t("rmd.toHierarchy")}
+              </Link>
+            </Card>
+          )}
+        </>
+      )}
+    </>
   );
 }

@@ -14124,6 +14124,52 @@ describe.skipIf(!url)("API (integrace)", () => {
     await db.delete(schema.riskCatalog).where(inArray(schema.riskCatalog.id, ohs.map((x) => x.id)));
   });
 
+  test("model systému řízení BOZP: strom z katalogu a rizik systému, založení a zařazení (v1.179, ADR-266)", async () => {
+    const co = (await admin.json("/api/companies", { method: "POST", json: { name: "Model BOZP s.r.o.", regime: "lower" } })).body;
+    const H = { "x-contix-company": co.id };
+    expect((await admin.json("/api/risks/scenarios/ms-model/xx", { headers: H })).status).toBe(404);
+    // bez katalogu a rizik: prázdný strom
+    let m = (await admin.json("/api/risks/scenarios/ms-model/ohs", { headers: H })).body;
+    expect(m).toMatchObject({ system: "ohs", root: null, catalogImported: false, uncovered: 0 });
+    await admin.json("/api/risks/catalog/management-systems", { method: "POST", json: { sets: ["ohs"] } });
+    const cat = ((await admin.json("/api/risks/catalog")).body as any[]).filter((x) => x.systems.includes("ohs"));
+    const h01 = cat.find((x) => x.code === "OHS-H01");
+    const r = (await admin.json("/api/risks", { method: "POST", headers: H, json: { name: "Úraz na lisu v lisovně", threatId: h01.id, systems: ["ohs"], tier: "operational", impact: 4, threatLevel: 3, vulnLevel: 3 } })).body;
+    const other = (await admin.json("/api/risks", { method: "POST", headers: H, json: { name: "Nedostatečné školení řidičů VZV", systems: ["ohs"], tier: "operational" } })).body;
+    m = (await admin.json("/api/risks/scenarios/ms-model/ohs", { headers: H })).body;
+    const threats = cat.filter((x) => x.kind === "threat").length;
+    expect(m).toMatchObject({ catalogImported: true, uncovered: threats - 1 });
+    expect(m.root).toMatchObject({ key: "ms:ohs:root", tier: "strategic", action: "create", name: "Pracovní úraz, nemoc z povolání nebo porušení povinností BOZP" });
+    const machines = m.root.children.find((a: any) => a.name === "BOZP – stroje");
+    expect(machines).toMatchObject({ tier: "area", action: "create" });
+    expect(machines.children).toEqual([expect.objectContaining({ key: `ms:ohs:risk:${r.id}`, action: "attach", level: expect.any(String) })]);
+    const oth = m.root.children.find((a: any) => a.name === "Ostatní rizika systému");
+    expect(oth.children.map((x: any) => x.existing?.id)).toEqual([other.id]);
+    const fall = m.root.children.find((a: any) => a.name === "BOZP – pracoviště");
+    expect(fall.children[0]).toMatchObject({ key: "ms:ohs:threat:OHS-H02", action: "create", templateKey: "OHS-H02" });
+    // přijetí: kořen, oblast strojů a pracoviště, zařazení rizika a jedna nepokrytá hrozba
+    const keys = ["ms:ohs:root", machines.key, `ms:ohs:risk:${r.id}`, fall.key, "ms:ohs:threat:OHS-H02"];
+    const ap = (await admin.json("/api/risks/scenarios/ms-model/apply", { method: "POST", headers: H, json: { system: "ohs", keys } })).body;
+    expect(ap.skipped).toEqual([]);
+    expect(ap.created.map((x: any) => x.key).sort()).toEqual(["ms:ohs:root", machines.key, fall.key, "ms:ohs:threat:OHS-H02"].sort());
+    expect(ap.attached).toEqual([{ key: `ms:ohs:risk:${r.id}`, riskId: r.id }]);
+    const rootId = ap.created.find((x: any) => x.key === "ms:ohs:root").riskId;
+    const machId = ap.created.find((x: any) => x.key === machines.key).riskId;
+    expect((await admin.json(`/api/risks/${machId}`, { headers: H })).body).toMatchObject({ tier: "area", parentId: rootId, systems: ["ohs"] });
+    expect((await admin.json(`/api/risks/${r.id}`, { headers: H })).body).toMatchObject({ parentId: machId, impact: 4 });
+    const newR = (await admin.json(`/api/risks/${ap.created.find((x: any) => x.key === "ms:ohs:threat:OHS-H02").riskId}`, { headers: H })).body;
+    expect(newR).toMatchObject({ tier: "operational", systems: ["ohs"], threatId: cat.find((x) => x.code === "OHS-H02").id, level: null });
+    // podruhé: kořen a oblasti na místě, hrozba H02 pokrytá
+    m = (await admin.json("/api/risks/scenarios/ms-model/ohs", { headers: H })).body;
+    expect(m.root).toMatchObject({ action: "keep", existing: { id: rootId } });
+    expect(m.uncovered).toBe(threats - 2);
+    expect(m.root.children.find((a: any) => a.name === "BOZP – stroje").children[0]).toMatchObject({ action: "keep" });
+    // kybernetický model se nemění
+    expect((await admin.json("/api/risks/scenarios/model", { headers: H })).body.root).toBeNull();
+    await db.delete(schema.risks).where(eq(schema.risks.companyId, co.id));
+    await db.delete(schema.riskCatalog).where(inArray(schema.riskCatalog.id, cat.map((x) => x.id)));
+  });
+
   test("revize: žádná odpověď API ani auditní záznam neobsahuje hash hesla, tajemství ani hash tokenu", async () => {
     expect(secretLeaks).toEqual([]);
     const rows = await db.execute(sql`select action, details::text as d from audit_log where details::text ~ '(passwordHash|tokenHash|[a-zA-Z]+Enc|_enc)"\s*:\s*"'`);

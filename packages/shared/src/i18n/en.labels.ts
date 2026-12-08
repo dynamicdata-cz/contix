@@ -3218,4 +3218,11 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Aktivum v nevhodné bezpečnostní zóně (OT mimo zónu OT, stanice mezi servery)": "Asset in an unsuitable security zone (OT outside the OT zone, workstation among servers)",
   "lbl:Segmentace sítě se měří z bezpečnostních zón: zařazení aktiv, plochá síť a aktiva v nevhodné zóně (OT, stanice mezi servery).": "Network segmentation is measured from security zones: asset assignment, flat network and assets in an unsuitable zone (OT, workstations among servers).",
   "lbl:Bow-tie: bariéry ze schopností (EDR, MFA, segmentace…) a účinnost bariér z testů opatření a testů zabezpečení.": "Bow-tie: barriers from capabilities (EDR, MFA, segmentation…) and barrier effectiveness from control tests and security tests.",
+  "lbl:Neshoda výrobků a služeb ohrozí zákazníky, zakázky a certifikaci": "Nonconforming products and services jeopardise customers, orders and certification",
+  "lbl:Činnost organizace poškodí životní prostředí nebo poruší povinnosti k němu": "The organisation's activities harm the environment or breach environmental obligations",
+  "lbl:Pracovní úraz, nemoc z povolání nebo porušení povinností BOZP": "Occupational injury, occupational disease or breach of OH&S obligations",
+  "lbl:Nehospodárné užití energie nebo výpadek jejích dodávek ohrozí provoz a cíle": "Inefficient energy use or supply outage jeopardises operations and objectives",
+  "lbl:Ostatní rizika systému": "Other risks of the system",
+  "lbl:Model prostředí i pro kvalitu, životní prostředí, BOZP a energii: strom rizik z vzorového katalogu a rizik systému.": "Environment model also for quality, environment, OH&S and energy: a risk tree from the sample catalog and the system's risks.",
+  "lbl:Neznámý systém řízení": "Unknown management system",
 };

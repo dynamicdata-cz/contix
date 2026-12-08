@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.179.0",
+    items: [{ text: "Model prostředí i pro kvalitu, životní prostředí, BOZP a energii: strom rizik z vzorového katalogu a rizik systému.", link: "/risks/model" }],
+  },
+  {
     version: "1.178.0",
     items: [{ text: "Bow-tie: bariéry ze schopností (EDR, MFA, segmentace…) a účinnost bariér z testů opatření a testů zabezpečení.", link: "/risks" }],
   },

@@ -57,6 +57,15 @@ import {
   type ModelProposal,
   type RiskModelApplyResult,
   type RiskModelDto,
+  MS_CATALOG,
+  MS_MODEL_LABELS,
+  MS_MODEL_SYSTEMS,
+  MsModelApplyInput,
+  buildMsModelTree,
+  type ModelNode as MsNode,
+  msRootKey,
+  type MsModelDto,
+  type MsModelSystem,
 } from "@contix/shared";
 import { zValidator } from "@hono/zod-validator";
 import { and, eq, gte, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
@@ -976,6 +985,40 @@ export function scenarioRoutes(db: Db, deps: { dispatch: () => Dispatch; config:
     return body ?? {};
   }
 
+  /* ---------- model systému řízení (v1.179, ADR-266) ---------- */
+  async function msModel(companyId: string, system: MsModelSystem): Promise<MsModelDto & { threats: { id: string; code: string; name: string; category: string }[] }> {
+    const policy = (await settingsFor(db, null, companyId)).riskPolicy;
+    const prefix = MS_CATALOG[system].prefix;
+    const threats = (
+      await db
+        .select({ id: riskCatalog.id, code: riskCatalog.code, name: riskCatalog.name, category: riskCatalog.category })
+        .from(riskCatalog)
+        .where(and(eq(riskCatalog.kind, "threat"), eq(riskCatalog.isActive, true), sql`${riskCatalog.code} like ${`${prefix}-%`}`))
+    )
+      .filter((t) => t.code)
+      .map((t) => ({ id: t.id, code: t.code!, name: t.name, category: t.category ?? MS_MODEL_LABELS.other }))
+      .sort((a, b) => a.code.localeCompare(b.code));
+    const rows = await db
+      .select({ r: risks, threatCode: riskCatalog.code })
+      .from(risks)
+      .leftJoin(riskCatalog, eq(riskCatalog.id, risks.threatId))
+      .where(and(eq(risks.companyId, companyId), or(sql`${system} = any(${risks.systems})`, sql`${riskCatalog.code} like ${`${prefix}-%`}`, sql`${risks.modelKey} like ${`ms:${system}:%`}`)));
+    const root = buildMsModelTree(
+      system,
+      threats,
+      rows.map((x) => ({
+        existing: { id: x.r.id, code: x.r.code, name: x.r.name, tier: x.r.tier, level: riskScore(policy, x.r, x.r.scaleLevels).level, parentId: x.r.parentId },
+        modelKey: x.r.modelKey?.startsWith(`ms:${system}:`) ? x.r.modelKey : null,
+        systems: x.r.systems ?? [],
+        threatCode: x.threatCode,
+        status: x.r.status,
+      })),
+    );
+    const counts = modelCounts(root);
+    const uncovered = root ? root.children.flatMap((a) => a.children).filter((n) => n.action === "create").length : 0;
+    return { system, root, counts, catalogImported: threats.length > 0, uncovered, threats };
+  }
+
   /* ---------- model prostředí → návrh stromu rizik (v1.172, ADR-259) ---------- */
   async function riskModel(companyId: string): Promise<RiskModelDto> {
     const m = await measureCompany(db, companyId);
@@ -1021,6 +1064,48 @@ export function scenarioRoutes(db: Db, deps: { dispatch: () => Dispatch; config:
   return new Hono<AppEnv>()
     .use("*", requireModule(db, "risks"))
     .get("/model", requirePerm("risks:read"), async (c) => c.json(await riskModel(targetCompany(c, c.req.query("companyId") ?? null))))
+    /* model dalších systémů řízení – ISO 9001 / 14001 / 45001 / 50001 (v1.179, ADR-266) */
+    .get("/ms-model/:system", requirePerm("risks:read"), async (c) => {
+      const system = c.req.param("system") as MsModelSystem;
+      if (!MS_MODEL_SYSTEMS.includes(system)) throw new HTTPException(404, { message: "Neznámý systém řízení" });
+      return c.json(await msModel(targetCompany(c, c.req.query("companyId") ?? null), system));
+    })
+    .post("/ms-model/apply", requirePerm("risks:write"), zValidator("json", MsModelApplyInput), async (c) => {
+      const companyId = targetCompany(c, null, "risks:write");
+      const { system, keys, ownerPositionId } = c.req.valid("json");
+      const want = new Set(keys);
+      const model = await msModel(companyId, system);
+      const out: RiskModelApplyResult = { created: [], attached: [], skipped: [] };
+      const threatId = new Map(model.threats.map((t) => [t.code, t.id]));
+      const walk = async (n: MsNode, parentId: string | null) => {
+        let id = n.existing?.id ?? null;
+        if (want.has(n.key))
+          try {
+            if (n.action === "create") {
+              const tier = n.tier;
+              if (tier !== "operational") await db.update(risks).set({ modelKey: null }).where(and(eq(risks.companyId, companyId), eq(risks.modelKey, n.key)));
+              const description =
+                tier === "operational"
+                  ? `Vytvořeno z modelu systému řízení CONTIX (${MS_MODEL_LABELS.system[system]}) z hrozby vzorového katalogu ${n.templateKey}. Hodnocení stanoví vlastník.`
+                  : [`Vytvořeno z modelu systému řízení CONTIX (${MS_MODEL_LABELS.system[system]}, ${tier === "strategic" ? "strategické riziko" : "oblast"}).`, n.children.length ? `Pod ním: ${n.children.map((k) => k.name).join("; ")}.` : null, "Hodnocení stanoví vlastník; CONTIX navrhne úroveň z větve."].filter(Boolean).join("\n").slice(0, 10000);
+              if (tier !== "strategic" && !parentId) throw new Error("Chybí nadřazené riziko.");
+              const body = await callRisks(c, "POST", "", companyId, { companyId, name: n.name, tier, parentId, systems: [system], ownerPositionId: ownerPositionId ?? null, description, ...(tier === "operational" && n.templateKey && threatId.get(n.templateKey) ? { threatId: threatId.get(n.templateKey) } : {}) });
+              if (tier !== "operational") await db.update(risks).set({ modelKey: n.key }).where(eq(risks.id, body.id!));
+              id = body.id!;
+              out.created.push({ key: n.key, riskId: id, name: n.name });
+            } else if (n.action === "attach" && n.existing && parentId) {
+              await callRisks(c, "PATCH", `/${n.existing.id}`, companyId, { parentId });
+              out.attached.push({ key: n.key, riskId: n.existing.id });
+            } else out.skipped.push({ key: n.key, reason: n.action === "attach" ? "Chybí nadřazené riziko." : "Uzel nevyžaduje změnu." });
+          } catch (e) {
+            out.skipped.push({ key: n.key, reason: (e as Error).message });
+          }
+        for (const ch of n.children) await walk(ch, id);
+      };
+      if (model.root) await walk(model.root, null);
+      await audit(db, { c, user: currentUser(c), action: "risk.ms_model_applied", entityType: "company", entityId: companyId, details: { system, created: out.created.length, attached: out.attached.length, skipped: out.skipped.length } });
+      return c.json(out);
+    })
     /** Vybrané uzly návrhu → rizika (shora dolů); stávající rizika se jen zařadí, jejich hodnocení se nemění. */
     .post("/model/apply", requirePerm("risks:write"), zValidator("json", RiskModelApplyInput), async (c) => {
       const companyId = targetCompany(c, null, "risks:write");

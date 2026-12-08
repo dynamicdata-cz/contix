@@ -2,6 +2,15 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.179.0
+
+Model prostředí pro další systémy řízení – ISO 9001, 14001, 45001 a 50001.
+
+- **Rizika → Model prostředí**: přepínač *Kybernetická bezpečnost / Kvalita / Životní prostředí / BOZP / Hospodaření s energií*. Pro systém řízení: strategické riziko systému → oblasti podle kategorií vzorového katalogu (v1.167) → existující provozní rizika systému podle hlavní hrozby (bez hrozby z katalogu do *Ostatní rizika systému*) a hrozby katalogu bez rizika.
+- Akce jako u kybernetického modelu (*Nové riziko*, *Zařadit pod oblast*, *Už v hierarchii*, *Jinde v hierarchii*); výchozí výběr založí kořen a oblasti a zařadí rizika bez nadřazeného, nepokryté hrozby se zakládají jen vybrané (bez hodnocení, s hrozbou a systémem). Kořen a oblasti si pamatují klíč modelu (`ms:<systém>:…`).
+- Bez vzorového katalogu ukáže strom jen existující rizika systému a odkáže na doplnění katalogu.
+- API: `GET /api/risks/scenarios/ms-model/:system`, `POST /api/risks/scenarios/ms-model/apply`. ADR-266.
+
 ## 1.178.0
 
 Bow-tie: bariéry ze schopností a jejich účinnost z testů.

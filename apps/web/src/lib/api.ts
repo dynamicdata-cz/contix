@@ -91,6 +91,8 @@ import type {
   RiskModelReviewDto,
   CapabilitySimDto,
   CapabilitySimInput,
+  MsModelDto,
+  MsModelApplyInput,
   RiskKriInput,
   RiskKriValueInput,
   RiskKriImportResult,
@@ -1329,6 +1331,9 @@ export const api = {
     runModelReview: () => post<RiskModelReviewDto>("/risks/scenarios/model/review"),
     /** Simulace „co kdyby“ nad schopnostmi (v1.176, ADR-263) – nic neukládá. */
     simulateCapabilities: (data: CapabilitySimInput) => post<CapabilitySimDto>("/risks/scenarios/model/simulate", data),
+    /** Model dalších systémů řízení (v1.179, ADR-266). */
+    msModel: (system: string) => request<MsModelDto>(`/risks/scenarios/ms-model/${system}`),
+    applyMsModel: (data: MsModelApplyInput) => post<RiskModelApplyResult>("/risks/scenarios/ms-model/apply", data),
     generateScenarios: () => post<{ created: number; updated: number; reopened: number; obsolete: number; primaryAssets: number }>("/risks/scenarios/generate"),
     acceptScenario: (id: string, data: { name?: string; impact?: number; threatLevel?: number; vulnLevel?: number; ownerPositionId?: string | null } = {}) => post<{ riskId: string; proposal: ScenarioProposalDto }>(`/risks/scenarios/${id}/accept`, data),
     threatCoverage: () => request<ThreatCoverageDto>("/risks/scenarios/coverage"),

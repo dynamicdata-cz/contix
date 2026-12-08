@@ -3672,6 +3672,24 @@ test("model prostředí: návrh stromu rizik ze schopností a jeho přijetí (v1
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("model systému řízení BOZP: strom z vzorového katalogu a zařazení rizika (v1.179)", async () => {
+  // katalog BOZP doplnil test v1.167; riziko BOZP s hrozbou z katalogu
+  const cat = (await (await page.request.get("/api/risks/catalog")).json()) as { id: string; code: string | null }[];
+  const h06 = cat.find((x) => x.code === "OHS-H06")!;
+  expect((await page.request.post("/api/risks", { data: { name: "E2E úraz při manipulaci s paletou", threatId: h06.id, systems: ["ohs"], tier: "operational" } })).ok()).toBe(true);
+  await page.goto("/risks/model");
+  await page.getByTestId("risk-model-sys-ohs").click();
+  const tree = page.getByTestId("risk-ms-model-tree");
+  await expect(tree.getByTestId("risk-model-node-ms:ohs:root")).toContainText("Pracovní úraz, nemoc z povolání");
+  await expect(tree).toContainText("E2E úraz při manipulaci s paletou");
+  await expect(page.getByTestId("risk-ms-model-counts")).toContainText("hrozby katalogu bez rizika:");
+  await page.getByTestId("risk-ms-model-apply").click();
+  await expect(page.getByTestId("risk-ms-model-result")).toContainText("Založeno rizik:");
+  await expect(page.getByTestId("risk-ms-model-result").locator("li")).toHaveCount(0);
+  await expect(tree.getByTestId("risk-model-node-ms:ohs:root")).toContainText("Už v hierarchii", { timeout: 30_000 });
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("náhledy vzhledu (světlý a tmavý režim)", async () => {
   test.skip(!process.env.E2E_SHOTS, "jen s E2E_SHOTS");
   const dir = process.env.E2E_SHOTS!;

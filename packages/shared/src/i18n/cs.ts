@@ -12424,4 +12424,10 @@ export const CS = {
   "bt.ev.sectestAssets": "Test zabezpečení na aktivech rizika: otevřené závažné nálezy {n}",
   "bt.ev.capability.measured": "Profil schopností (změřeno): {status}, pokrytí {cov}",
   "bt.ev.capability.declared": "Profil schopností (deklarace): {status}, pokrytí {cov}",
+  "rmd.sys.isms": "Kybernetická bezpečnost",
+  "rmd.ms.noCatalog": "Vzorový katalog hrozeb tohoto systému řízení zatím není v katalogu – bez něj strom ukáže jen existující rizika systému.",
+  "rmd.ms.toCatalog": "Doplnit v Katalogu hrozeb (Systémy řízení)",
+  "rmd.ms.uncovered": "hrozby katalogu bez rizika: {n}",
+  "rmd.ms.empty": "Systém nemá rizika ani hrozby v katalogu. Doplňte vzorový katalog nebo u rizik vyberte systém řízení.",
+  "rmd.ms.note": "Strategické riziko systému → oblasti podle kategorií katalogu → rizika systému (podle hlavní hrozby) a hrozby katalogu, které zatím žádné riziko nemá. Nepokryté hrozby se zakládají jen vybrané, bez hodnocení.",
 } as const;
