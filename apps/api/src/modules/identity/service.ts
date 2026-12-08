@@ -75,7 +75,8 @@ export async function fetchDirectory(row: Pick<SourceRow, "kind" | "config" | "p
   return fetchEntra({ config: cfg, secret, env: config }, groups);
 }
 
-const running = new Set<string>();
+/** Běžící synchronizace podle zdroje – souběžné spuštění (ruční během plánované) se připojí k běžící (v1.169.1). */
+const running = new Map<string, Promise<SyncResult>>();
 export const isSyncRunning = (id: string) => running.has(id);
 
 export interface SyncResult {
@@ -93,11 +94,18 @@ export interface SyncResult {
  * Synchronizace jednoho zdroje. `fetcher` lze v testech nahradit.
  * Chyba se zapíše ke zdroji (lastStatus = error) a vyhodí dál.
  */
-export async function syncSource(db: Db, config: Config, sourceId: string, opts: { now?: Date } = {}): Promise<SyncResult> {
-  if (running.has(sourceId)) throw new Error("Synchronizace tohoto zdroje už probíhá.");
-  running.add(sourceId);
+export function syncSource(db: Db, config: Config, sourceId: string, opts: { now?: Date } = {}): Promise<SyncResult> {
+  // už běží (např. plánovač právě synchronizuje nově uložený zdroj) → počkat na ni a vrátit její výsledek
+  const cur = running.get(sourceId);
+  if (cur) return cur;
+  const p = runSync(db, config, sourceId, opts).finally(() => running.delete(sourceId));
+  running.set(sourceId, p);
+  return p;
+}
+
+async function runSync(db: Db, config: Config, sourceId: string, opts: { now?: Date }): Promise<SyncResult> {
   const now = opts.now ?? new Date();
-  try {
+  {
     const [row] = await db.select().from(identitySources).where(eq(identitySources.id, sourceId));
     if (!row) throw new Error("Zdroj nenalezen");
     const secret = sourceSecret(row, config);
@@ -123,8 +131,6 @@ export async function syncSource(db: Db, config: Config, sourceId: string, opts:
         .where(eq(identitySources.id, sourceId));
       throw e;
     }
-  } finally {
-    running.delete(sourceId);
   }
 }
 

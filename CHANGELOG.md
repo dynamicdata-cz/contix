@@ -2,6 +2,12 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.169.1
+
+Oprava ruční synchronizace identit během plánované synchronizace (padající test e2e v CI při vydání).
+
+- **Identity a přístupy → Synchronizovat**: plánovač synchronizuje nově uložený zdroj hned při nejbližším běhu (zdroj ještě nemá poslední synchronizaci). Kliknutí na *Synchronizovat* v té chvíli vrátilo chybu 409 „Synchronizace už probíhá“ a výsledek se nezobrazil – v CI pod zátěží na tom padal test e2e (*Načteno 2 účtů* se neobjevilo). Ruční spuštění během běžící synchronizace teď počká na ni a vrátí její výsledek; stejně tak dvě souběžná ruční spuštění.
+
 ## 1.169.0
 
 Bow-tie diagram rizika (příčiny → událost → následky).

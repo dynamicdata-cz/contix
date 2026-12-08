@@ -505,7 +505,7 @@ export function identityRoutes(db: Db, config: Config) {
 
       .post("/sources/:id/sync", requirePerm("identity:write"), async (c) => {
         const row = await sourceRow(c, c.req.param("id"));
-        if (isSyncRunning(row.id)) throw new HTTPException(409, { message: "Synchronizace už probíhá." });
+        // běží-li už synchronizace (plánovač), počká se na ni – dřív 409 bez výsledku (v1.169.1)
         try {
           const r = await syncSource(db, config, row.id);
           await audit(db, { c, user: currentUser(c), action: "identity.synced", entityType: "identity_source", entityId: row.id, details: { accounts: r.accounts, opened: r.findings.opened, resolved: r.findings.resolved } });

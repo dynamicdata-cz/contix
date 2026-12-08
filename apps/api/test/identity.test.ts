@@ -262,8 +262,12 @@ describe.skipIf(!url)("Identity a přístupy (AD / Entra ID)", () => {
   });
 
   test("synchronizace AD: účty, privilegované skupiny (vnořené, primární, podle SID) a nálezy", async () => {
-    const s = await admin.json(`/api/identity/sources/${adId}/sync`, { method: "POST" });
+    // souběžné spuštění (ruční během plánované) se připojí k běžící synchronizaci – dřív 409 (v1.169.1)
+    const sync = () => admin.json(`/api/identity/sources/${adId}/sync`, { method: "POST" });
+    const [s, sJoin] = await Promise.all([sync(), sync()]);
     expect(s.status).toBe(200);
+    expect(sJoin.status).toBe(200);
+    expect(sJoin.body.findings).toEqual(s.body.findings);
     expect(s.body.accounts).toBe(7); // krbtgt vynechán
     const acc = (await admin.json("/api/identity/accounts")).body as any[];
     const by = (sam: string) => acc.find((a) => a.login === sam);
