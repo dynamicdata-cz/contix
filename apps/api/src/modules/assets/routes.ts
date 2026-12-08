@@ -168,6 +168,9 @@ export function assetRoutes(db: Db) {
               ilike(assets.hostname, like),
               ilike(assets.serialNumber, like),
               sql`array_to_string(${assets.ipAddresses}, ' ') ilike ${like}`,
+              // jméno vlastníka – osoba i starší volný text (v1.165)
+              ilike(assets.ownerName, like),
+              sql`exists (select 1 from users ou where ou.id = ${assets.ownerUserId} and ou.display_name ilike ${like})`,
             )!,
           );
         }

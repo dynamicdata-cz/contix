@@ -12197,4 +12197,6 @@ export const EN: Record<keyof typeof CS, string> = {
   "imap.f.vektors": "Allowed vectors",
   "imap.f.evidence": "Last evidence",
   "imap.f.submissions": "Evidence submissions",
+  "ast.f.anyOwner": "Owner: anyone",
+  "ast.f.owner": "Owner",
 };

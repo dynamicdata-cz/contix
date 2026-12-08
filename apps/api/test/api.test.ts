@@ -980,6 +980,17 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(a.availability).toBe(3);
   });
 
+  test("filtr a hledání aktiv podle vlastníka (v1.165)", async () => {
+    const byOwner = (await admin.json(`/api/assets?ownerUserId=${ids.owner}&limit=500`)).body;
+    expect(byOwner.items.length).toBeGreaterThan(0);
+    expect(byOwner.items.every((x: any) => x.ownerUserId === ids.owner)).toBe(true);
+    expect(byOwner.items.map((x: any) => x.id)).toContain(ids.server);
+    // hledání podle části jména vlastníka
+    const byName = (await admin.json(`/api/assets?q=${encodeURIComponent("Eva Vlast")}&limit=500`)).body;
+    expect(byName.items.map((x: any) => x.id)).toContain(ids.server);
+    expect((await admin.json(`/api/assets?q=${encodeURIComponent("Nikdo Neexistuje")}`)).body.total).toBe(0);
+  });
+
   test("CSV import páruje podle sériového čísla a nepřepisuje řídicí atributy", async () => {
     const csv = "name;type;serial;ip;criticality\nSRV-01-renamed;server;SN-1;10.0.0.5;low\nNB-1;laptop;SN-2;;\n";
     const res = await admin.json("/api/discovery/import/csv", { method: "POST", headers: { "content-type": "text/csv" }, body: csv });

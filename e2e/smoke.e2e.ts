@@ -92,6 +92,8 @@ test("ruční evidence aktiva", async () => {
   await page.goto("/assets");
   // .first(): při opakování skupiny testů v CI (retries) už aktivum z prvního pokusu existuje
   await expect(page.getByText("E2E mzdový server").first()).toBeVisible();
+  // filtr podle vlastníka (v1.165)
+  await expect(page.getByTestId("assets-owner-filter").locator("input")).toHaveAttribute("placeholder", "Vlastník: kdokoli");
 });
 
 test("založení rizika", async () => {

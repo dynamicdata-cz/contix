@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.165.0",
+    items: [{ text: "Aktiva lze filtrovat podle vlastníka a hledat podle jeho jména.", link: "/assets" }],
+  },
+  {
     version: "1.164.0",
     items: [{ text: "TscopiX je v mapě propojení: režim, poslední webhook nebo hlášení sondy, vektory a evidence – a upozornění, když se sonda neozývá.", link: "/admin/connectors" }],
   },

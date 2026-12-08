@@ -3151,4 +3151,5 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:U technik ATT&CK v SOC (Pokrytí ATT&CK) jsou k protiopatřením i obranné techniky MITRE D3FEND s odkazem – a vaše opatření, která je naplňují.": "Under ATT&CK techniques in SOC (ATT&CK coverage), mitigations now also list MITRE D3FEND defensive techniques with links – together with your controls that implement them.",
   "lbl:Katalog hrozeb AI: tlačítkem Hrozby AI doplníte do katalogu rizika OWASP Top 10 pro aplikace s LLM 2026 a techniky MITRE ATLAS.": "AI threat catalog: the AI threats button adds the OWASP Top 10 for LLM Applications 2026 risks and MITRE ATLAS techniques to the catalog.",
   "lbl:TscopiX je v mapě propojení: režim, poslední webhook nebo hlášení sondy, vektory a evidence – a upozornění, když se sonda neozývá.": "TscopiX is on the connection map: mode, last webhook or probe heartbeat, vectors and evidence – with a warning when the probe goes silent.",
+  "lbl:Aktiva lze filtrovat podle vlastníka a hledat podle jeho jména.": "Assets can be filtered by owner and searched by the owner's name.",
 };

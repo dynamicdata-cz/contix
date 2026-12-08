@@ -1,6 +1,6 @@
 import { assetsNav } from "@/components/moduleNav";
 import { BulkBar, RowCheck, useSelection } from "@/components/bulk";
-import { UnitSelect } from "@/components/pickers";
+import { UnitSelect, UserSelect } from "@/components/pickers";
 import { Combobox } from "@/components/combobox";
 import { useDebounced } from "@/lib/utils";
 import { ProcessGuide } from "@/components/processGuide";
@@ -49,11 +49,13 @@ export function AssetsPage() {
   // odpovědný útvar (včetně podřízených) a štítek – v1.74
   const [unit, setUnit] = useUrlParam<string>("unit", "");
   const [tag, setTag] = useUrlParam<string>("tag", "");
+  // vlastník aktiva (osoba) – v1.165
+  const [owner, setOwner] = useUrlParam<string>("owner", "");
   const tagCatalog = useQuery({ queryKey: ["tags"], queryFn: api.tags.list, staleTime: 60_000 });
   const [offset, setOffset] = useState(0);
   const dq = useDebounced(q);
 
-  const query = { q: dq, sort, health: health || undefined, assetClass: assetClass || undefined, assetType: assetType || undefined, criticality: criticality || undefined, source: source || undefined, ownerUnitId: unit || undefined, tag: tag || undefined, limit: PAGE, offset };
+  const query = { q: dq, sort, health: health || undefined, assetClass: assetClass || undefined, assetType: assetType || undefined, criticality: criticality || undefined, source: source || undefined, ownerUnitId: unit || undefined, ownerUserId: owner || undefined, tag: tag || undefined, limit: PAGE, offset };
   const { data, error, isFetching } = useQuery({
     queryKey: ["assets", query],
     queryFn: () => api.assets.list(query),
@@ -134,6 +136,9 @@ export function AssetsPage() {
           ))}
         </Select>
         <UnitSelect value={unit || null} onChange={(v) => reset(setUnit)(v ?? "")} emptyLabel={t("ast.f.anyUnit")} ariaLabel={t("ast.ownerUnit")} />
+        <span data-testid="assets-owner-filter">
+          <UserSelect value={owner || null} onChange={(v) => reset(setOwner)(v ?? "")} emptyLabel={t("ast.f.anyOwner")} ariaLabel={t("ast.f.owner")} />
+        </span>
         <Combobox
           value={tag || null}
           onChange={(v) => reset(setTag)(v ?? "")}

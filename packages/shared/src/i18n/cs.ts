@@ -12196,4 +12196,6 @@ export const CS = {
   "imap.f.vektors": "Povolené vektory",
   "imap.f.evidence": "Poslední evidence",
   "imap.f.submissions": "Odeslání evidence",
+  "ast.f.anyOwner": "Vlastník: kdokoli",
+  "ast.f.owner": "Vlastník",
 } as const;

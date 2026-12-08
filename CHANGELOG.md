@@ -2,6 +2,13 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.165.0
+
+Aktiva podle vlastníka (požadavek zákazníka).
+
+- **Aktiva → filtr Vlastník**: výběr osoby vedle filtru útvaru; zobrazí aktiva, jejichž vlastníkem je vybraná osoba. Filtr je v adrese (`?owner=`), takže jde sdílet odkazem.
+- **Hledání** v aktivech najde aktivum i podle jména vlastníka – osoby i staršího volného textu vlastníka.
+
 ## 1.164.1
 
 Oprava zobrazení v Bezpečnostních testech.
