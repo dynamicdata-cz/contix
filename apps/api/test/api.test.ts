@@ -13898,6 +13898,23 @@ describe.skipIf(!url)("API (integrace)", () => {
     await db.delete(schema.riskCatalog).where(inArray(schema.riskCatalog.id, atlas.map((x) => x.id)));
   });
 
+  test("vzorové katalogy systémů řízení: ISO 45001 bez vlivu na pokrytí aktiv, systém se propíše do rizika (v1.167, ADR-254)", async () => {
+    expect((await admin.json("/api/risks/catalog/management-systems", { method: "POST", json: { sets: ["xx"] } })).status).toBe(400);
+    const r1 = await admin.json("/api/risks/catalog/management-systems", { method: "POST", json: { sets: ["ohs"] } });
+    expect(r1.body).toEqual({ added: 15, existing: 0 });
+    expect((await admin.json("/api/risks/catalog/management-systems", { method: "POST", json: { sets: ["ohs"] } })).body).toEqual({ added: 0, existing: 15 });
+    const all = (await admin.json("/api/risks/catalog")).body as any[];
+    const ohs = all.filter((x) => x.systems.includes("ohs"));
+    expect(ohs.length).toBe(15);
+    expect(ohs.find((x) => x.code === "OHS-H01")).toMatchObject({ kind: "threat", affectsC: false, affectsI: false, affectsA: false, isActive: true, systems: ["ohs"] });
+    expect(ohs.find((x) => x.code === "OHS-Z01")).toMatchObject({ kind: "weakness" });
+    expect(all.find((x) => x.code === "H01" || x.isBuiltin)?.systems).toEqual([]);
+    // pokrytí katalogu hrozeb u aktiv je jen pro informační bezpečnost
+    const cov = (await admin.json("/api/risks/scenarios/coverage")).body;
+    expect(cov.threats.some((x: any) => String(x.code).startsWith("OHS-"))).toBe(false);
+    await db.delete(schema.riskCatalog).where(inArray(schema.riskCatalog.id, ohs.map((x) => x.id)));
+  });
+
   test("revize: žádná odpověď API ani auditní záznam neobsahuje hash hesla, tajemství ani hash tokenu", async () => {
     expect(secretLeaks).toEqual([]);
     const rows = await db.execute(sql`select action, details::text as d from audit_log where details::text ~ '(passwordHash|tokenHash|[a-zA-Z]+Enc|_enc)"\s*:\s*"'`);

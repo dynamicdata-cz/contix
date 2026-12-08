@@ -1,7 +1,7 @@
 /* Hierarchie rizik (v1.166, ADR-253): strom od strategických rizik dolů, souhrn zdola nahoru. */
 import { useRiskNav } from "@/components/riskNav";
 import { FrameworkBadge } from "@/components/frameworkBadge";
-import { RiskTree, systemShort } from "@/components/riskHierarchy";
+import { RiskSchema, RiskTree, systemShort } from "@/components/riskHierarchy";
 import { Card, EmptyState, ErrorBox, PageHeader } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
@@ -15,6 +15,7 @@ export function RiskHierarchyPage() {
   const t = useT();
   const riskNav = useRiskNav();
   const [system, setSystem] = useUrlParam<RiskSystem | "">("system", "");
+  const [view, setView] = useUrlParam<"schema" | "list">("view", "schema");
   const q = useQuery({ queryKey: ["risks", "hierarchy", system], queryFn: () => api.risks.hierarchy(system || undefined) });
   const d = q.data;
   return (
@@ -33,7 +34,8 @@ export function RiskHierarchyPage() {
           <div className={cn("text-2xl font-semibold tabular-nums", d?.unlinked ? "text-amber-700" : "")}>{d?.unlinked ?? "—"}</div>
         </Card>
       </div>
-      <div className="mb-4 flex flex-wrap items-center gap-1.5 text-xs" data-testid="risk-hierarchy-systems">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-1.5 text-xs" data-testid="risk-hierarchy-systems">
         <span className="mr-1 text-slate-500">{t("rsk.h.system")}</span>
         {(["", ...RISK_SYSTEMS] as const).map((s) => (
           <button
@@ -47,6 +49,14 @@ export function RiskHierarchyPage() {
           </button>
         ))}
       </div>
+      <div className="inline-flex overflow-hidden rounded-lg border border-slate-200 text-xs" role="group" aria-label={t("rsk.h.view")} data-testid="risk-hierarchy-view">
+        {(["schema", "list"] as const).map((v) => (
+          <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={cn("px-3 py-1", view === v ? "bg-brand-600 text-white" : "bg-white text-slate-700 hover:bg-slate-50")}>
+            {t(`rsk.h.view.${v}`)}
+          </button>
+        ))}
+      </div>
+      </div>
       {d && !d.roots.length ? (
         <Card>
           <EmptyState>
@@ -57,7 +67,7 @@ export function RiskHierarchyPage() {
           </EmptyState>
         </Card>
       ) : (
-        d && <RiskTree key={system} roots={d.roots} />
+        d && (view === "schema" ? <RiskSchema roots={d.roots} /> : <RiskTree key={system} roots={d.roots} />)
       )}
       <p className="mt-4 text-xs text-slate-500">{t("rsk.h.note")}</p>
     </>

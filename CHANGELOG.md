@@ -2,6 +2,16 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.167.0
+
+Schéma hierarchie rizik a vzorové katalogy pro další systémy řízení.
+
+- **Rizika → Hierarchie – Schéma** (nové výchozí zobrazení): organigram se spojnicemi – strategická rizika nahoře, oblasti vedle sebe pod nimi, provozní rizika jako sloupec dlaždic pod oblastí (šetří šířku). Karta: barevný pruh nejhorší úrovně větve, úroveň řízení, kód, vlastní úroveň, počet rizik pod ní, minipruh rozložení úrovní, závažná rizika bez zvládání; legenda barev. Přepínač **Schéma / Seznam** (v adrese `?view=`).
+- **Souhrn ALE**: u kvantifikovaných rizik (FAIR) se ve větvi sčítá očekávaná roční ztráta – ve schématu i v seznamu.
+- **Katalog → Systémy řízení**: na pokyn doplní vzorové hrozby a slabá místa – kvalita / ISO 9001 (12 + 6), životní prostředí / ISO 14001 (10 + 5), BOZP / ISO 45001 (10 + 5), energie / ISO 50001 (10 + 5); kódy `QMS-`, `ENV-`, `OHS-`, `EN-`. Vlastní formulace CONTIX z praxe, ne text norem ISO. Idempotentně podle kódu, položky jdou upravit i smazat.
+- Položka katalogu nese **systémy řízení** (`systems`, migrace 0160): výběr hrozby nebo slabého místa doplní systém do rizika; hrozby mimo informační bezpečnost se nepoužijí v pokrytí katalogu hrozeb u aktiv a neohrožují C/I/A. Filtr zdroje „Systémy řízení“ a štítek normy u položek.
+- API: `POST /api/risks/catalog/management-systems` (`{ sets: ["qms","ems","ohs","enms"] }` → `{ added, existing }`), `systems` u položky katalogu, `ale` a `quantified` v souhrnu větve. ADR-254.
+
 ## 1.166.0
 
 Hierarchie rizik od strategických po provozní (požadavek zákazníka).

@@ -32,6 +32,8 @@ export interface RiskTreeInput {
   treatment: string | null;
   ownerPositionName: string | null;
   systems: RiskSystem[];
+  /** Očekávaná roční ztráta (FAIR, Kč) – jen u kvantifikovaných rizik. */
+  ale?: number | null;
 }
 
 export interface RiskTreeRollup {
@@ -46,6 +48,9 @@ export interface RiskTreeRollup {
   untreated: number;
   /** Systémy řízení dotčené ve větvi (včetně samotného rizika). */
   systems: RiskSystem[];
+  /** Součet očekávané roční ztráty kvantifikovaných rizik větve (včetně samotného) a jejich počet (v1.167). */
+  ale: number;
+  quantified: number;
 }
 
 export interface RiskTreeNode extends RiskTreeInput {
@@ -92,6 +97,8 @@ export function buildRiskTree(items: RiskTreeInput[]): RiskTreeNode[] {
     let worstResidual = x.residualLevel;
     let untreated = severe(x.level) && !x.treatment ? 1 : 0;
     const systems = new Set<RiskSystem>(x.systems);
+    let ale = x.ale ?? 0;
+    let quantified = x.ale != null ? 1 : 0;
     for (const c of children) {
       descendants += 1 + c.rollup.descendants;
       counts[c.level ?? "unassessed"] += 1;
@@ -100,12 +107,14 @@ export function buildRiskTree(items: RiskTreeInput[]): RiskTreeNode[] {
       worstResidual = worse(worstResidual, c.rollup.worstResidual);
       untreated += c.rollup.untreated;
       for (const s of c.rollup.systems) systems.add(s);
+      ale += c.rollup.ale;
+      quantified += c.rollup.quantified;
     }
     return {
       ...x,
       depth,
       children,
-      rollup: { descendants, counts, worst, worstResidual, untreated, systems: RISK_SYSTEMS.filter((s) => systems.has(s)) },
+      rollup: { descendants, counts, worst, worstResidual, untreated, systems: RISK_SYSTEMS.filter((s) => systems.has(s)), ale, quantified },
     };
   };
   return items

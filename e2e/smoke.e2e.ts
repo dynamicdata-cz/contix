@@ -124,6 +124,10 @@ test("hierarchie rizik: strategické → provozní a strom se souhrnem (v1.166)"
   await page.goto("/risks");
   await page.getByTestId("subnav").getByRole("link", { name: "Hierarchie" }).click();
   await expect(page).toHaveURL(/\/risks\/hierarchy/);
+  // výchozí schéma (organigram), pak seznam
+  await expect(page.getByTestId("risk-schema").getByTestId("risk-box-S-E2E")).toContainText("Strategické");
+  await expect(page.getByTestId("risk-schema").getByTestId("risk-box-O-E2E")).toBeVisible();
+  await page.getByTestId("risk-hierarchy-view").getByRole("button", { name: "Seznam" }).click();
   const node = page.getByTestId("risk-node-S-E2E");
   await expect(node).toContainText("Strategické");
   await expect(node).toContainText("1 riziko pod tím");
@@ -3537,6 +3541,22 @@ test("katalog hrozeb AI (v1.163): doplnění OWASP LLM Top 10 a filtr podle zdro
   await expect(page.locator("tbody tr")).toHaveCount(10);
   await expect(page.locator("tbody")).toContainText("LLM01:2026");
   await expect(page.locator("tbody")).toContainText("Prompt Injection");
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
+test("katalog pro systémy řízení (v1.167): doplnění BOZP a filtr", async () => {
+  await page.goto("/risks/catalog");
+  await page.getByTestId("risk-catalog-ms").click();
+  const dlg = page.getByTestId("risk-catalog-ms-dialog");
+  await expect(dlg).toContainText("BOZP (ISO 45001)");
+  // jen BOZP
+  for (const l of ["Kvalita (ISO 9001)", "Životní prostředí (ISO 14001)", "Hospodaření s energií (ISO 50001)"]) await dlg.getByText(l, { exact: false }).click();
+  await page.getByTestId("risk-catalog-ms-import").click();
+  await expect(page.getByTestId("risk-catalog-ms-result")).toContainText("Doplněno 15 položek");
+  await page.getByRole("button", { name: "Zavřít" }).last().click();
+  await page.getByTestId("risk-catalog-source").selectOption("ms");
+  await expect(page.locator("tbody tr")).toHaveCount(10);
+  await expect(page.locator("tbody")).toContainText("Úraz při obsluze stroje nebo zařízení");
   expect(errors, errors.join("\n")).toEqual([]);
 });
 

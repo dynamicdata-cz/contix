@@ -3,6 +3,10 @@ import { findingsOtherSql, findingsSeriousSql } from "../controls/findings";
 import { methodologyMatrix, ACTION_STATUSES,
   BUILTIN_THREATS,
   AiThreatImportInput,
+  MsCatalogImportInput,
+  msCatalogRows,
+  MS_CATALOG_SOURCE,
+  type MsCatalogImportDto,
   aiCatalogRows,
   type AiThreatImportDto,
   BUILTIN_WEAKNESSES,
@@ -567,6 +571,7 @@ export function riskRoutes(db: Db) {
               isBuiltin: x.isBuiltin,
               isActive: x.isActive,
               source: x.source,
+              systems: x.systems ?? [],
               riskCount,
             }),
           ),
@@ -583,6 +588,18 @@ export function riskRoutes(db: Db) {
         if (!x) throw new ApiError(409, "err.risks.catalogCodeExists", { code: String(input.code) });
         await audit(db, { c, user: currentUser(c), action: "risk.catalog_created", entityType: "risk_catalog", entityId: x.id, details: { kind, name: x.name } });
         return c.json(x, 201);
+      })
+      /* vzorové katalogy pro ISO 9001 / 14001 / 45001 / 50001 na pokyn (v1.167, ADR-254) */
+      .post("/catalog/management-systems", requirePerm("risks:catalog"), zValidator("json", MsCatalogImportInput), async (c) => {
+        const { sets } = c.req.valid("json");
+        const rows = msCatalogRows(sets);
+        const added = await db
+          .insert(riskCatalog)
+          .values(rows.map((r) => ({ ...r, affectsC: false, affectsI: false, affectsA: false, isBuiltin: false, isActive: true, source: MS_CATALOG_SOURCE })))
+          .onConflictDoNothing()
+          .returning({ id: riskCatalog.id });
+        await audit(db, { c, user: currentUser(c), action: "risk.catalog_ms_imported", entityType: "risk_catalog", details: { sets, added: added.length } });
+        return c.json({ added: added.length, existing: rows.length - added.length } satisfies MsCatalogImportDto);
       })
       /* katalog hrozeb AI – OWASP LLM Top 10 a MITRE ATLAS na pokyn (v1.163, ADR-252) */
       .post("/catalog/ai-threats", requirePerm("risks:catalog"), zValidator("json", AiThreatImportInput), async (c) => {
@@ -1057,7 +1074,7 @@ export function riskRoutes(db: Db) {
             if (i.systems.includes(system)) for (let cur: string | null = i.id, n = 0; cur && !ids.has(cur) && n < 50; cur = byId.get(cur)?.parentId ?? null, n++) ids.add(cur);
           keep = items.filter((i) => ids.has(i.id));
         }
-        const roots = buildRiskTree(keep.map((i) => ({ id: i.id, code: i.code, name: i.name, tier: i.tier, parentId: i.parentId, level: i.level, residualLevel: i.residualLevel, status: i.status, treatment: i.treatment, ownerPositionName: i.ownerPositionName, systems: i.systems })));
+        const roots = buildRiskTree(keep.map((i) => ({ id: i.id, code: i.code, name: i.name, tier: i.tier, parentId: i.parentId, level: i.level, residualLevel: i.residualLevel, status: i.status, treatment: i.treatment, ownerPositionName: i.ownerPositionName, systems: i.systems, ale: i.ale })));
         const tiers = Object.fromEntries(RISK_TIERS.map((t) => [t, keep.filter((i) => i.tier === t).length])) as RiskHierarchyDto["tiers"];
         const hasKids = new Set(keep.map((i) => i.parentId).filter(Boolean));
         const unlinked = keep.filter((i) => (i.tier !== "operational" && !hasKids.has(i.id)) || (i.tier !== "strategic" && !i.parentId)).length;

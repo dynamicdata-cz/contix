@@ -3158,4 +3158,5 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Riziko nemůže být nadřazené samo sobě ani svému předkovi": "A risk cannot be its own parent or the parent of its ancestor",
   "lbl:Riziko má podřízená rizika stejné nebo vyšší úrovně řízení – nejdřív je přeřaďte": "The risk has child risks of the same or a higher tier – move them first",
   "lbl:Hierarchie rizik: strategická → oblastní → provozní rizika ve stromu se souhrnem zdola nahoru a systémy řízení (ISO 9001, 14001, 45001, 50001…).": "Risk hierarchy: strategic → area → operational risks in a tree with a bottom-up roll-up and management systems (ISO 9001, 14001, 45001, 50001…).",
+  "lbl:Hierarchie rizik jako schéma (organigram) a vzorové katalogy hrozeb pro ISO 9001, 14001, 45001 a 50001.": "Risk hierarchy as a diagram (org chart) and sample threat catalogs for ISO 9001, 14001, 45001 and 50001.",
 };

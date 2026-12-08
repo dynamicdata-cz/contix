@@ -5,10 +5,11 @@ import { Badge, Button, Card, CardHeader, Checkbox, ErrorBox, Field, Input, Moda
 import { api } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { cn } from "@/lib/utils";
-import { AI_SOURCE_ATLAS, AI_SOURCE_LLM, ATLAS_TECHNIQUES, LLM_TOP10, type AiThreatImportDto, type AiThreatSet, type CatalogItemDto, type CatalogItemInput } from "@contix/shared";
+import { AI_SOURCE_ATLAS, AI_SOURCE_LLM, ATLAS_TECHNIQUES, LLM_TOP10, MS_CATALOG, MS_CATALOG_SETS, MS_CATALOG_SOURCE, POLICY_LABELS, type MsCatalogImportDto, type MsCatalogSet, type AiThreatImportDto, type AiThreatSet, type CatalogItemDto, type CatalogItemInput } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { BrainCircuit, Pencil, Plus, Trash2 } from "lucide-react";
+import { BrainCircuit, Factory, Pencil, Plus, Trash2 } from "lucide-react";
+import { SystemChips } from "@/components/riskHierarchy";
 import { useState } from "react";
 
 type Kind = "threat" | "weakness";
@@ -23,7 +24,7 @@ export function RiskCatalogPage() {
   const [kind, setKind] = useState<Kind>("threat");
   const [showInactive, setShowInactive] = useState(false);
   const [form, setForm] = useState<Form | null>(null);
-  const [src, setSrc] = useState<"" | "decree" | "llm" | "atlas" | "own">("");
+  const [src, setSrc] = useState<"" | "decree" | "llm" | "atlas" | "ms" | "own">("");
   const [ai, setAi] = useState<{ sets: AiThreatSet[]; result: AiThreatImportDto | null } | null>(null);
   const cat = useQuery({ queryKey: ["risk-catalog"], queryFn: () => api.risks.catalog() });
   const refresh = () => qc.invalidateQueries({ queryKey: ["risk-catalog"] });
@@ -40,8 +41,14 @@ export function RiskCatalogPage() {
     mutationFn: (sets: AiThreatSet[]) => api.risks.importAiThreats(sets),
     onSuccess: (r) => (refresh(), setAi((a) => (a ? { ...a, result: r } : a))),
   });
+  // vzorové katalogy systémů řízení (v1.167)
+  const [ms, setMs] = useState<{ sets: MsCatalogSet[]; result: MsCatalogImportDto | null } | null>(null);
+  const importMs = useMutation({
+    mutationFn: (sets: MsCatalogSet[]) => api.risks.importManagementCatalog(sets),
+    onSuccess: (r) => (refresh(), setMs((a) => (a ? { ...a, result: r } : a))),
+  });
   const srcOf = (c: CatalogItemDto) =>
-    c.isBuiltin ? "decree" : c.source?.startsWith("OWASP Top 10 for LLM") ? "llm" : c.source?.startsWith("MITRE ATLAS") ? "atlas" : "own";
+    c.isBuiltin ? "decree" : c.source?.startsWith("OWASP Top 10 for LLM") ? "llm" : c.source?.startsWith("MITRE ATLAS") ? "atlas" : c.source === MS_CATALOG_SOURCE ? "ms" : "own";
   const items = (cat.data ?? []).filter((c) => c.kind === kind && (showInactive || c.isActive) && (!src || srcOf(c) === src));
 
   return (
@@ -52,6 +59,9 @@ export function RiskCatalogPage() {
         actions={
           edit && (
             <div className="flex gap-2">
+              <Button variant="secondary" onClick={() => setMs({ sets: [...MS_CATALOG_SETS], result: null })} data-testid="risk-catalog-ms">
+                <Factory size={16} /> {t("rsk.ms.button")}
+              </Button>
               {kind === "threat" && (
                 <Button variant="secondary" onClick={() => setAi({ sets: ["llm"], result: null })} data-testid="risk-catalog-ai">
                   <BrainCircuit size={16} /> {t("rsk.ai.button")}
@@ -83,6 +93,7 @@ export function RiskCatalogPage() {
           <option value="decree">{t("rsk.ai.srcDecree")}</option>
           <option value="llm">OWASP LLM Top 10</option>
           <option value="atlas">MITRE ATLAS</option>
+          <option value="ms">{t("rsk.ms.src")}</option>
           <option value="own">{t("rsk.ai.srcOwn")}</option>
         </Select>
       </div>
@@ -114,6 +125,11 @@ export function RiskCatalogPage() {
                   {!x.isBuiltin && (srcOf(x) === "llm" || srcOf(x) === "atlas") && (
                     <span className="ml-2">
                       <Badge tone="blue">{x.source}</Badge>
+                    </span>
+                  )}
+                  {x.systems.length > 0 && (
+                    <span className="ml-2 align-middle">
+                      <SystemChips systems={x.systems} />
                     </span>
                   )}
                   {x.description && <div className="line-clamp-3 whitespace-pre-line text-xs text-slate-500" title={x.description}>{x.description}</div>}
@@ -168,6 +184,45 @@ export function RiskCatalogPage() {
           </tbody>
         </table>
       </Card>
+
+      {ms && (
+        <Modal
+          open
+          onClose={() => setMs(null)}
+          title={t("rsk.ms.title")}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setMs(null)}>
+                {t("common.close")}
+              </Button>
+              {!ms.result && (
+                <Button disabled={!ms.sets.length || importMs.isPending} onClick={() => importMs.mutate(ms.sets)} data-testid="risk-catalog-ms-import">
+                  {t("rsk.ai.import")}
+                </Button>
+              )}
+            </>
+          }
+        >
+          <div className="space-y-3 text-sm" data-testid="risk-catalog-ms-dialog">
+            <p className="text-slate-600">{t("rsk.ms.intro")}</p>
+            {MS_CATALOG_SETS.map((k) => (
+              <Checkbox
+                key={k}
+                checked={ms.sets.includes(k)}
+                onChange={(v) => setMs({ result: null, sets: v ? [...ms.sets, k] : ms.sets.filter((x) => x !== k) })}
+                label={`${t.lbl(POLICY_LABELS.system[k])} – ${t("rsk.ms.count", { t: MS_CATALOG[k].threats.length, w: MS_CATALOG[k].weaknesses.length })}`}
+              />
+            ))}
+            <p className="text-xs text-slate-500">{t("rsk.ms.note")}</p>
+            <ErrorBox error={importMs.error} />
+            {ms.result && (
+              <p className="rounded bg-emerald-50 px-3 py-2 text-emerald-800" data-testid="risk-catalog-ms-result">
+                {t("rsk.ms.result", { added: ms.result.added, existing: ms.result.existing })}
+              </p>
+            )}
+          </div>
+        </Modal>
+      )}
 
       {ai && (
         <Modal

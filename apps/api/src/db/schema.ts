@@ -1471,6 +1471,8 @@ export const riskCatalog = pgTable(
     isActive: boolean("is_active").notNull().default(true),
     /** Původ položky (např. vyhl. č. 409/2025 Sb., příl. č. 3). */
     source: varchar("source", { length: 200 }),
+    /** Systémy řízení položky (v1.167, ADR-254); prázdné = informační / kybernetická bezpečnost. */
+    systems: text("systems").array().$type<RiskSystem[]>().notNull().default(sql`'{}'::text[]`),
     ...timestamps,
   },
   (t) => [uniqueIndex("risk_catalog_code_uq").on(t.kind, t.code)],

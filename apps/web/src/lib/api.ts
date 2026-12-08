@@ -450,6 +450,8 @@ import type {
   RiskHierarchyDto,
   AiThreatImportInput,
   AiThreatImportDto,
+  MsCatalogImportInput,
+  MsCatalogImportDto,
   TiStatusDto,
   SavedViewDto,
   VulnCveDetail,
@@ -1352,6 +1354,7 @@ export const api = {
     updateCatalog: (id: string, data: Partial<CatalogItemInput>) => patch(`/risks/catalog/item/${id}`, data),
     deleteCatalog: (id: string) => del(`/risks/catalog/item/${id}`),
     importAiThreats: (sets: AiThreatImportInput["sets"]) => post<AiThreatImportDto>(`/risks/catalog/ai-threats`, { sets }),
+    importManagementCatalog: (sets: MsCatalogImportInput["sets"]) => post<MsCatalogImportDto>(`/risks/catalog/management-systems`, { sets }),
   },
 
   exceptions: {

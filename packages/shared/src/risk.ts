@@ -403,6 +403,8 @@ export interface CatalogItemDto {
   isBuiltin: boolean;
   isActive: boolean;
   source: string | null;
+  /** Systémy řízení položky (v1.167); prázdné = informační / kybernetická bezpečnost. */
+  systems: ("isms" | "qms" | "ems" | "ohs" | "enms" | "privacy" | "bcm")[];
   riskCount?: number;
 }
 

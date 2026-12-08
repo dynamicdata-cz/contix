@@ -132,6 +132,11 @@ function NodeCard({ n, open, onToggle }: { n: RiskTreeNode; open: boolean; onTog
               {t("rsk.h.untreated", { n: r.untreated })}
             </span>
           )}
+          {r.quantified > 0 && (
+            <span>
+              {t("rsk.h.aleBranch")}: <span className="tabular-nums text-slate-700">{fmtCzk(r.ale)}</span>
+            </span>
+          )}
           {n.ownerPositionName && <span className="text-slate-400">{n.ownerPositionName}</span>}
         </div>
       </div>
@@ -185,5 +190,157 @@ export function RiskTree({ roots }: { roots: RiskTreeNode[] }) {
         ))}
       </ul>
     </div>
+  );
+}
+
+/* ---------- Schéma (organigram): strategická nahoře, oblasti pod nimi, provozní rizika jako sloupec dlaždic ---------- */
+
+const fmtCzk = (n: number) => `${Math.round(n).toLocaleString("cs-CZ")} Kč`;
+
+/** Pruh úrovní větve bez popisků – do schématu. */
+function MiniBar({ counts }: { counts: LevelCounts }) {
+  const keys = [...ORDER, "unassessed"] as (keyof LevelCounts)[];
+  const total = keys.reduce((s, k) => s + counts[k], 0);
+  if (!total) return null;
+  return (
+    <div className="mt-1.5 flex h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+      {keys.map((k) => (counts[k] ? <span key={k} style={{ width: `${(counts[k] / total) * 100}%`, background: RISK_COLOR[k] }} /> : null))}
+    </div>
+  );
+}
+
+function SchemaBox({ n }: { n: RiskTreeNode }) {
+  const t = useT();
+  const r = n.rollup;
+  const strategic = n.tier === "strategic";
+  return (
+    <Link
+      to="/risks/$riskId"
+      params={{ riskId: n.id }}
+      className={cn(
+        "group relative block overflow-hidden rounded-xl border bg-white text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md",
+        strategic ? "w-64 border-violet-200" : "w-56 border-slate-200",
+      )}
+      data-testid={`risk-box-${n.code ?? n.id}`}
+      title={n.name}
+    >
+      <span className="block h-1.5" style={{ background: RISK_COLOR[r.worst ?? "unassessed"] }} aria-hidden />
+      <div className="space-y-1 px-3 py-2">
+        <div className="flex items-center justify-between gap-2">
+          <TierBadge tier={n.tier} />
+          {n.code && <span className="truncate font-mono text-[11px] text-slate-500">{n.code}</span>}
+        </div>
+        <div className={cn("line-clamp-2 [overflow-wrap:anywhere] group-hover:text-brand-700", strategic ? "text-sm font-semibold" : "text-[13px] font-medium")}>{n.name}</div>
+        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+          <RiskLevelBadge level={n.level} />
+          {n.children.length > 0 && (
+            <span className="inline-flex items-center gap-1" title={t("rsk.h.branchWorst")}>
+              <span className="inline-block h-2 w-2 rounded-full" style={{ background: RISK_COLOR[r.worst ?? "unassessed"] }} aria-hidden />
+              {t("rsk.h.below", { n: r.descendants })}
+            </span>
+          )}
+        </div>
+        {n.children.length > 0 && <MiniBar counts={r.counts} />}
+        {(r.untreated > 0 || r.quantified > 0) && (
+          <div className="flex flex-wrap gap-x-2 text-[11px]">
+            {r.untreated > 0 && <span className="font-medium text-red-700">{t("rsk.h.untreated", { n: r.untreated })}</span>}
+            {r.quantified > 0 && <span className="text-slate-500">ALE {fmtCzk(r.ale)}</span>}
+          </div>
+        )}
+      </div>
+    </Link>
+  );
+}
+
+/** Listové riziko pod oblastí – kompaktní dlaždice ve sloupci. */
+function LeafTile({ n }: { n: RiskTreeNode }) {
+  return (
+    <Link
+      to="/risks/$riskId"
+      params={{ riskId: n.id }}
+      className="flex w-56 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-left text-xs shadow-sm hover:border-brand-300"
+      title={n.name}
+      data-testid={`risk-box-${n.code ?? n.id}`}
+    >
+      <span className="h-6 w-1.5 shrink-0 rounded-full" style={{ background: RISK_COLOR[n.level ?? "unassessed"] }} aria-hidden />
+      <span className="min-w-0 flex-1">
+        {n.code && <span className="mr-1 font-mono text-[10px] text-slate-500">{n.code}</span>}
+        <span className="line-clamp-2 [overflow-wrap:anywhere]">{n.name}</span>
+      </span>
+    </Link>
+  );
+}
+
+function SchemaNode({ n }: { n: RiskTreeNode }) {
+  const leaves = n.children.length > 0 && n.children.every((c) => !c.children.length);
+  return (
+    <li>
+      <SchemaBox n={n} />
+      {n.children.length > 0 &&
+        (leaves ? (
+          // samá listová rizika → jeden sloupec dlaždic (šetří šířku schématu)
+          <ul className="rh-leaves">
+            <li>
+              <div className="flex flex-col items-center gap-1.5 rounded-xl border border-dashed border-slate-300/80 bg-slate-50/70 p-2">
+                {n.children.map((c) => (
+                  <LeafTile key={c.id} n={c} />
+                ))}
+              </div>
+            </li>
+          </ul>
+        ) : (
+          <ul>
+            {n.children.map((c) => (
+              <SchemaNode key={c.id} n={c} />
+            ))}
+          </ul>
+        ))}
+    </li>
+  );
+}
+
+const SCHEMA_CSS = `
+.rh-tree ul{position:relative;display:flex;justify-content:center;padding-top:22px;margin:0}
+.rh-tree>ul{padding-top:0}
+.rh-tree li{list-style:none;position:relative;display:flex;flex-direction:column;align-items:center;padding:22px 8px 0}
+.rh-tree>ul>li{padding-top:0}
+.rh-tree li::before,.rh-tree li::after{content:"";position:absolute;top:0;right:50%;width:50%;height:22px;border-top:2px solid var(--rh-line)}
+.rh-tree li::after{right:auto;left:50%;border-left:2px solid var(--rh-line)}
+.rh-tree li:only-child::before,.rh-tree li:only-child::after{border-top:0}
+.rh-tree li:only-child::before{display:none}
+.rh-tree li:first-child::before,.rh-tree li:last-child::after{border-top:0}
+.rh-tree li:first-child:not(:only-child)::after{border-radius:8px 0 0 0}
+.rh-tree li:last-child:not(:only-child)::before{border-right:2px solid var(--rh-line);border-radius:0 8px 0 0}
+.rh-tree ul ul::before{content:"";position:absolute;top:0;left:50%;height:22px;border-left:2px solid var(--rh-line)}
+.rh-tree>ul>li::before,.rh-tree>ul>li::after{display:none}
+`;
+
+/** Schéma hierarchie jako organigram: každé strategické riziko je samostatný strom, oblasti vedle sebe. */
+export function RiskSchema({ roots }: { roots: RiskTreeNode[] }) {
+  const t = useT();
+  return (
+    <>
+    <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500" data-testid="risk-schema-legend">
+      <span>{t("rsk.h.legend")}</span>
+      {([...ORDER, "unassessed"] as (keyof LevelCounts)[]).map((k) => (
+        <span key={k} className="inline-flex items-center gap-1">
+          <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: RISK_COLOR[k] }} aria-hidden />
+          {t(`rsk.lvlShort.${k}`)}
+        </span>
+      ))}
+    </div>
+    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-gradient-to-b from-slate-50 to-white p-6" data-testid="risk-schema" style={{ ["--rh-line" as string]: "rgb(148 163 184 / 0.7)" }}>
+      <style>{SCHEMA_CSS}</style>
+      <div className="flex min-w-max flex-col items-center gap-10">
+        {roots.map((n) => (
+          <div key={n.id} className="rh-tree">
+            <ul>
+              <SchemaNode n={n} />
+            </ul>
+          </div>
+        ))}
+      </div>
+    </div>
+    </>
   );
 }

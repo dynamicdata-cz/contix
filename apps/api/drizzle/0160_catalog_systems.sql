@@ -1,0 +1,1 @@
+ALTER TABLE "risk_catalog" ADD COLUMN "systems" text[] DEFAULT '{}'::text[] NOT NULL;

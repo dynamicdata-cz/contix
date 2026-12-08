@@ -547,7 +547,8 @@ export async function threatCoverage(db: Db, companyId: string): Promise<ThreatC
   const threats = await db
     .select({ id: riskCatalog.id, code: riskCatalog.code, name: riskCatalog.name, category: riskCatalog.category })
     .from(riskCatalog)
-    .where(and(eq(riskCatalog.kind, "threat"), eq(riskCatalog.isActive, true)))
+    // jen hrozby informační / kybernetické bezpečnosti – kvalita, BOZP, energie… se aktivům nepřiřazují (v1.167, ADR-254)
+    .where(and(eq(riskCatalog.kind, "threat"), eq(riskCatalog.isActive, true), sql`(cardinality(${riskCatalog.systems}) = 0 or 'isms' = any(${riskCatalog.systems}))`))
     .orderBy(riskCatalog.code, riskCatalog.name);
   const primIds = prim.map((a) => a.id);
   if (!primIds.length || !threats.length) return { threats, assets: prim.map((a) => ({ ...a, cells: {}, assessed: 0 })), summary: threatCoverageSummary([]) };

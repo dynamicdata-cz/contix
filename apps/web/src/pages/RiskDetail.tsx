@@ -229,6 +229,12 @@ function RiskEditor({ detail, initial, onCreated }: { detail?: RiskDetail; initi
 
   const threats = (catalog.data ?? []).filter((c) => c.kind === "threat" && (c.isActive || c.id === f.threatId));
   const weaknesses = (catalog.data ?? []).filter((c) => c.kind === "weakness" && (c.isActive || c.id === f.weaknessId));
+  /** Výběr hrozby / slabého místa doplní riziku jejich systémy řízení (v1.167, ADR-254). */
+  const pickCatalog = (k: "threatId" | "weaknessId", v: string | null) =>
+    setF((x) => {
+      const add = (catalog.data ?? []).find((c) => c.id === v)?.systems ?? [];
+      return { ...x, [k]: v, systems: [...new Set([...(x.systems ?? []), ...add])] };
+    });
   const threat = threats.find((tx) => tx.id === f.threatId);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
   // záložky detailu (v1.08) – formulář hodnocení zůstává v „Přehledu“
@@ -333,7 +339,7 @@ function RiskEditor({ detail, initial, onCreated }: { detail?: RiskDetail; initi
                 <Input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder={t("rsk.naprRansomwareNaMzdovemServeru")} />
               </Field>
             </div>
-            <CatalogSelect label={t("rsk.hrozba")} items={threats} value={f.threatId ?? null} onChange={(v) => set("threatId", v)} />
+            <CatalogSelect label={t("rsk.hrozba")} items={threats} value={f.threatId ?? null} onChange={(v) => pickCatalog("threatId", v)} />
             <CatalogMulti label={t("rsk.moreThreats")} items={threats} primary={f.threatId ?? null} value={f.moreThreatIds ?? []} onChange={(v) => set("moreThreatIds", v)} testId="more-threats" />
             {threat && (
               <div className="-mt-2 flex gap-1.5 text-xs text-slate-500">
@@ -348,7 +354,7 @@ function RiskEditor({ detail, initial, onCreated }: { detail?: RiskDetail; initi
                 {t("rsk.rizikoPouzivaHistorickouPolozkuKatalogu")}
               </p>
             )}
-            <CatalogSelect label={t("rsk.zranitelnostSlabeMisto")} items={weaknesses} value={f.weaknessId ?? null} onChange={(v) => set("weaknessId", v)} />
+            <CatalogSelect label={t("rsk.zranitelnostSlabeMisto")} items={weaknesses} value={f.weaknessId ?? null} onChange={(v) => pickCatalog("weaknessId", v)} />
             <CatalogMulti label={t("rsk.moreWeaknesses")} items={weaknesses} primary={f.weaknessId ?? null} value={f.moreWeaknessIds ?? []} onChange={(v) => set("moreWeaknessIds", v)} testId="more-weaknesses" />
             <Field label={t("rsk.popisScenare")}>
               <Textarea rows={3} value={f.description ?? ""} onChange={(e) => set("description", e.target.value)} placeholder={t("rsk.jakByKNaplneniRizika")} />
