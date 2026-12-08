@@ -4977,3 +4977,25 @@ describe("Ukazatele rizika – KRI (v1.170, ADR-257)", () => {
     expect(RiskKriInput.safeParse({ name: "Dostupnost", direction: "min", warn: 99, alert: 95 }).success).toBe(true);
   });
 });
+
+describe("Schopnosti firewall a detekce (v1.171, ADR-258)", () => {
+  const rw = SCENARIO_TEMPLATES.find((x) => x.key === "lateral_movement")!;
+  const base = { levels: 4, cia: { c: 3, i: 3, a: 3 }, criticality: "high" as const, hits: [], alerts: 0 };
+  test("neznámé nové schopnosti nemění úroveň ani jistotu, slabé ji zvýší", () => {
+    const old = { segmentation: "partial", edr: "partial", privileged_access: "partial" } as const;
+    const a = evaluateScenario(rw, { ...base, capabilities: old });
+    const b = evaluateScenario(rw, { ...base, capabilities: { ...old, network_filtering: "weak", detection: "weak" }, hits: [{ key: "uncontrolled_flow", count: 2, items: [] }] });
+    expect(a.lowConfidence).toBe(false);
+    expect(b.vulnLevel).toBeGreaterThan(a.vulnLevel);
+    expect(b.reasons.some((r) => r.params?.cap === "network_filtering")).toBe(true);
+    expect(scenarioTriggered(rw, [{ key: "uncontrolled_flow", count: 1, items: [] }], {})).toBe(true);
+  });
+  test("otisk přijatého scénáře se po aktualizaci nezmění, dokud nové údaje neukazují slabinu", () => {
+    const caps = { segmentation: "partial", edr: "strong", privileged_access: "partial" } as const;
+    const fp0 = scenarioFingerprint([], caps, rw);
+    expect(fp0).not.toContain("network_filtering");
+    expect(scenarioFingerprint([], { ...caps, network_filtering: "strong", detection: "partial" }, rw)).toBe(fp0);
+    expect(scenarioFingerprint([], { ...caps, network_filtering: "weak" }, rw)).not.toBe(fp0);
+    expect(scenarioFingerprint([{ key: "unmonitored", count: 1, items: [] }], caps, rw)).not.toBe(fp0);
+  });
+});

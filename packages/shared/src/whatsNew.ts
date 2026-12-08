@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.171.0",
+    items: [{ text: "Firewall a detekce (SIEM) jako bezpečnostní schopnosti měřené z bezpečnostních zón a sběru logů.", link: "/risks/scenarios?tab=capabilities" }],
+  },
+  {
     version: "1.170.0",
     items: [{ text: "Ukazatele rizika (KRI) u rizik: hodnoty, prahy a automatický podnět k přehodnocení při překročení.", link: "/risks" }],
   },

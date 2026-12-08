@@ -83,6 +83,8 @@ import {
   vulnIntel,
 } from "../../db/schema";
 import type { Dispatch } from "../import/routes";
+import { zoneMap } from "../zones/service";
+import { monitoringOf } from "../identity/computers";
 import { getVulnSla, vulnOverdueSql } from "../vulnerabilities/intel";
 import { threatLandscape } from "./landscape";
 import { riskBaselineSql, riskTriggers } from "./triggers";
@@ -97,6 +99,8 @@ const ENDPOINT_TYPES = new Set(["server", "workstation", "laptop", "virtual_mach
 const AGENT_FRESH_DAYS = 7;
 const MAX_ITEMS = 8;
 const COMPONENT_TYPES = new Set(["application", "container", "saas_service", "database"]);
+/** Infrastruktura, ze které se mají sbírat logy (v1.171). */
+const LOG_SOURCE_TYPES = new Set(["server", "virtual_machine", "network_device", "security_device"]);
 const REDUNDANCY_TYPES = new Set(["server", "virtual_machine", "network_device", "security_device", "storage", "application", "database"]);
 const day = 86_400_000;
 
@@ -302,6 +306,54 @@ export async function measureCompany(db: Db, companyId: string, now = new Date()
     ],
     links: [{ label: "rsc.link.discovery", path: "/discovery" }],
   });
+
+  // --- firewall a filtrování provozu (bezpečnostní zóny a řízené přechody, v1.171, ADR-258) ---
+  const zm = await zoneMap(db, companyId);
+  const zoneKind = new Map(zm.zones.map((z) => [z.id, z.kind]));
+  if (zm.zones.length && zm.assets.some((a) => a.zoneId)) {
+    // rizikové vazby přes hranici zón (nižší důvěra → vyšší, do OT / správy) a vystavení do internetu mimo DMZ
+    const risky = zm.flows.filter((f) => f.level === "high");
+    const uncontrolled = risky.filter((f) => !f.control);
+    for (const f of uncontrolled) if (byId.has(f.toId)) bump(f.toId, "uncontrolled_flow");
+    const exposed = zm.assets.filter((a) => a.internetFacing && byId.has(a.id) && (!a.zoneId || zoneKind.get(a.zoneId) !== "dmz"));
+    for (const a of exposed) bump(a.id, "exposed_outside_dmz");
+    const cov = risky.length ? (risky.length - uncontrolled.length) / risky.length : null;
+    // bez rizikových vazeb i bez vystavení nelze filtrování z dat posoudit – rozhodne deklarace
+    const status: CapabilityStatus = cov == null ? (exposed.length ? "partial" : "unknown") : exposed.length && cov >= 0.95 ? "partial" : coverageStatus(cov);
+    caps.set("network_filtering", {
+      status,
+      coverage: cov,
+      metrics: [
+        { key: "flows_controlled", value: risky.length - uncontrolled.length, total: risky.length },
+        { key: "exposed_outside_dmz", value: exposed.length },
+        { key: "zones", value: zm.zones.length },
+      ],
+      links: [{ label: "rsc.link.zones", path: "/assets/zones" }],
+    });
+  } else caps.set("network_filtering", { status: "unknown", coverage: null, metrics: [{ key: "zones", value: zm.zones.length }], links: [{ label: "rsc.link.zones", path: "/assets/zones" }] });
+
+  // --- detekce: sběr logů z infrastruktury a pokrytí technik ATT&CK (SIEM, v1.171, ADR-258) ---
+  const infra = aRows.filter((a) => LOG_SOURCE_TYPES.has(a.assetType));
+  const mon = await monitoringOf(db, infra.map((a) => a.id));
+  const logged = infra.filter((a) => mon.get(a.id)?.size);
+  const det = await detectionFor(db, companyId, now);
+  if (logged.length || det.measured) {
+    for (const a of infra) if (!mon.get(a.id)?.size) bump(a.id, "unmonitored");
+    const cov = infra.length ? logged.length / infra.length : null;
+    const blind = det.measured && det.summary.total ? det.summary.blind / det.summary.total : null;
+    let status = coverageStatus(cov);
+    // většina technik scénářů bez detekce → o stupeň níž (logy se sbírají, ale nic je nevyhodnocuje)
+    if (blind != null && blind >= 0.5) status = status === "strong" ? "partial" : status === "partial" ? "weak" : status;
+    caps.set("detection", {
+      status: cov == null && blind != null ? (blind >= 0.5 ? "weak" : blind >= 0.2 ? "partial" : "strong") : status,
+      coverage: cov,
+      metrics: [
+        { key: "infra_logged", value: logged.length, total: infra.length },
+        ...(det.measured ? [{ key: "techniques_blind", value: det.summary.blind, total: det.summary.total }] : []),
+      ],
+      links: [{ label: "rsc.link.detection", path: "/risks/scenarios?tab=detection" }],
+    });
+  } else caps.set("detection", { status: "unknown", coverage: null, metrics: [{ key: "infra", value: infra.length }], links: [{ label: "rsc.link.connectors", path: "/admin/connectors" }] });
 
   // --- zálohy a obnova (BIA + testy plánů) ---
   const pa = ids.length ? await db.select({ processId: processAssets.processId, assetId: processAssets.assetId }).from(processAssets).where(inArray(processAssets.assetId, ids)) : [];

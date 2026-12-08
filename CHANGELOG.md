@@ -2,6 +2,17 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.171.0
+
+Firewall a detekce (SIEM) jako bezpečnostní schopnosti – první krok modelování prostředí.
+
+- **Rizika → Scénáře z dat → Profil schopností**: nové schopnosti **Firewall a filtrování provozu mezi zónami** a **Detekce a vyhodnocení událostí (SIEM)** – celkem deset.
+- Firewall se měří z bezpečnostních zón: podíl rizikových vazeb přes hranici zón vedených přes řízený přechod (firewall, proxy, jump server) a aktiva dostupná z internetu mimo DMZ. Bez zón nebo bez rizikových vazeb rozhodne deklarace (např. FortiGate s popisem pravidel).
+- Detekce se měří z podílu serverů a síťových a bezpečnostních zařízení se sběrem logů (agent, kolektor, Wazuh); má-li většina technik ATT&CK ze scénářů slepé místo, stav klesne o stupeň.
+- Nové signály: *vazba přes hranici zón bez řízeného přechodu*, *aktivum z internetu mimo DMZ*, *server nebo síťové zařízení bez sběru logů*. Šablony ransomware, laterální pohyb, zneužití známé zranitelnosti, OT, DDoS, převzetí privilegovaného účtu, phishing, únik dat a zneužití zevnitř s nimi počítají.
+- Bez dat o nových schopnostech se úrovně návrhů ani jistota nemění; do otisku přijatých scénářů se nové údaje započtou jen při slabině, takže aktualizace sama nevyvolá podněty k přehodnocení.
+- Požadavky: firewall ISO 27001 A.8.20, A.8.21, NIS2 21/2/e, CIS 4.4, 4.5, 13.4, 13.10; detekce A.8.15, A.8.16, NIS2 21/2/b, CIS 8.2, 8.9, 8.11, 13.1. ADR-258.
+
 ## 1.170.0
 
 Ukazatele rizika (KRI) u rizik s automatickým podnětem k přehodnocení.

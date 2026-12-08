@@ -10,7 +10,9 @@ import { CROSSWALK_409 } from "./frameworks";
  *    nebo slabé schopnosti, rozhoduje vždy člověk (přijmout / navázat na existující riziko / zamítnout).
  * ============================================================ */
 
-export const CAPABILITY_KEYS = ["edr", "mfa", "privileged_access", "segmentation", "vuln_mgmt", "hardening", "backup_recovery", "supplier_assurance"] as const;
+export const CAPABILITY_KEYS = ["edr", "mfa", "privileged_access", "segmentation", "vuln_mgmt", "hardening", "backup_recovery", "supplier_assurance", "network_filtering", "detection"] as const;
+/** Schopnosti a signály doplněné ve v1.171 (ADR-258) – do otisku scénáře se počítají, jen když ukazují slabinu. */
+export const CAPABILITIES_V171: CapabilityKey[] = ["network_filtering", "detection"];
 export type CapabilityKey = (typeof CAPABILITY_KEYS)[number];
 export const CAPABILITY_STATUSES = ["strong", "partial", "weak", "unknown"] as const;
 export type CapabilityStatus = (typeof CAPABILITY_STATUSES)[number];
@@ -28,6 +30,9 @@ export const CAPABILITY_REFS: Record<CapabilityKey, { iso: string[]; nis2: strin
   hardening: { iso: ["A.8.9"], nis2: ["21/2/e"], cis: ["4.1"] },
   backup_recovery: { iso: ["A.8.13", "A.5.30"], nis2: ["21/2/c"], cis: ["11.1", "11.5"] },
   supplier_assurance: { iso: ["A.5.19", "A.5.20", "A.5.22"], nis2: ["21/2/d"], cis: ["15.1", "15.4"] },
+  // v1.171 (ADR-258): firewall / filtrování provozu mezi zónami a detekce (SIEM, sběr a vyhodnocení logů)
+  network_filtering: { iso: ["A.8.20", "A.8.21"], nis2: ["21/2/e"], cis: ["4.4", "4.5", "13.4", "13.10"] },
+  detection: { iso: ["A.8.15", "A.8.16"], nis2: ["21/2/b"], cis: ["8.2", "8.9", "8.11", "13.1"] },
 };
 
 /** ID požadavků rámců pro schopnost; vyhláška 409 / 410 přes crosswalk (paragrafy, jejichž mapování obsahuje ISO opatření). */
@@ -68,7 +73,12 @@ export const SIGNAL_KEYS = [
   "secure_score_low",
   "component_vuln",
   "ot_vulnerable",
+  // v1.171 (ADR-258)
+  "uncontrolled_flow",
+  "exposed_outside_dmz",
+  "unmonitored",
 ] as const;
+export const SIGNALS_V171: SignalKey[] = ["uncontrolled_flow", "exposed_outside_dmz", "unmonitored"];
 export type SignalKey = (typeof SIGNAL_KEYS)[number];
 export const SIGNAL_META: Record<SignalKey, { capability: CapabilityKey | null; scope: "asset" | "company" | "asset_process" | "asset_supplier"; severity: 1 | 2 | 3 }> = {
   no_edr: { capability: "edr", scope: "asset", severity: 3 },
@@ -90,6 +100,9 @@ export const SIGNAL_META: Record<SignalKey, { capability: CapabilityKey | null; 
   secure_score_low: { capability: "hardening", scope: "company", severity: 2 },
   component_vuln: { capability: "vuln_mgmt", scope: "asset", severity: 2 },
   ot_vulnerable: { capability: "vuln_mgmt", scope: "asset", severity: 3 },
+  uncontrolled_flow: { capability: "network_filtering", scope: "asset", severity: 3 },
+  exposed_outside_dmz: { capability: "network_filtering", scope: "asset", severity: 2 },
+  unmonitored: { capability: "detection", scope: "asset", severity: 2 },
 };
 
 /* ---------------- šablony scénářů ---------------- */
@@ -125,8 +138,8 @@ export const SCENARIO_TEMPLATES: ScenarioTemplate[] = [
     moreThreats: ["H16"],
     weaknesses: ["Z05", "Z10", "Z17"],
     attack: ["T1486", "T1133", "T1078", "T1021", "T1490"],
-    signals: { no_edr: 3, kev_exposed: 3, critical_exposed: 2, mfa_gap: 2, priv_no_mfa: 2, restore_untested: 3, unmanaged_devices: 1 },
-    capabilities: ["edr", "mfa", "backup_recovery", "vuln_mgmt", "segmentation"],
+    signals: { no_edr: 3, kev_exposed: 3, critical_exposed: 2, mfa_gap: 2, priv_no_mfa: 2, restore_untested: 3, unmanaged_devices: 1, uncontrolled_flow: 2, unmonitored: 1 },
+    capabilities: ["edr", "mfa", "backup_recovery", "vuln_mgmt", "segmentation", "network_filtering", "detection"],
     cia: ["i", "a"],
   },
   {
@@ -135,8 +148,8 @@ export const SCENARIO_TEMPLATES: ScenarioTemplate[] = [
     moreThreats: ["H01"],
     weaknesses: ["Z06", "Z08"],
     attack: ["T1078", "T1558", "T1003", "T1098"],
-    signals: { priv_no_mfa: 3, priv_hygiene: 2, kerberos_weak: 2, mfa_gap: 1, no_edr: 1 },
-    capabilities: ["privileged_access", "mfa", "edr"],
+    signals: { priv_no_mfa: 3, priv_hygiene: 2, kerberos_weak: 2, mfa_gap: 1, no_edr: 1, unmonitored: 1 },
+    capabilities: ["privileged_access", "mfa", "edr", "detection"],
     cia: ["c", "i", "a"],
   },
   {
@@ -145,8 +158,8 @@ export const SCENARIO_TEMPLATES: ScenarioTemplate[] = [
     moreThreats: ["H05"],
     weaknesses: ["Z17", "Z02", "Z01"],
     attack: ["T1190", "T1210", "T1068"],
-    signals: { kev_exposed: 3, critical_exposed: 3, vuln_overdue: 2, eol_os: 2, internet_exposed: 1, sca_low: 1 },
-    capabilities: ["vuln_mgmt", "hardening", "segmentation"],
+    signals: { kev_exposed: 3, critical_exposed: 3, vuln_overdue: 2, eol_os: 2, internet_exposed: 1, sca_low: 1, exposed_outside_dmz: 2 },
+    capabilities: ["vuln_mgmt", "hardening", "segmentation", "network_filtering", "detection"],
     cia: ["c", "i", "a"],
   },
   {
@@ -156,7 +169,7 @@ export const SCENARIO_TEMPLATES: ScenarioTemplate[] = [
     weaknesses: ["Z04", "Z06"],
     attack: ["T1566", "T1078", "T1621"],
     signals: { mfa_gap: 3, priv_no_mfa: 2, no_edr: 1 },
-    capabilities: ["mfa", "edr"],
+    capabilities: ["mfa", "edr", "detection"],
     cia: ["c", "i"],
   },
   {
@@ -165,8 +178,8 @@ export const SCENARIO_TEMPLATES: ScenarioTemplate[] = [
     moreThreats: ["H05"],
     weaknesses: ["Z11", "Z03", "Z08"],
     attack: ["T1021", "T1570", "T1046"],
-    signals: { unmanaged_devices: 2, no_edr: 2, kerberos_weak: 2, priv_hygiene: 1, sca_low: 1 },
-    capabilities: ["segmentation", "edr", "privileged_access"],
+    signals: { unmanaged_devices: 2, no_edr: 2, kerberos_weak: 2, priv_hygiene: 1, sca_low: 1, uncontrolled_flow: 3, unmonitored: 1 },
+    capabilities: ["segmentation", "edr", "privileged_access", "network_filtering", "detection"],
     cia: ["c", "i", "a"],
   },
   {
@@ -196,7 +209,7 @@ export const SCENARIO_TEMPLATES: ScenarioTemplate[] = [
     weaknesses: ["Z06", "Z13"],
     attack: ["T1530", "T1567", "T1213"],
     signals: { priv_hygiene: 2, mfa_gap: 2, priv_no_mfa: 2 },
-    capabilities: ["privileged_access", "mfa"],
+    capabilities: ["privileged_access", "mfa", "detection"],
     cia: ["c"],
   },
   // ---- v1.21 (ADR-118) ----
@@ -207,7 +220,7 @@ export const SCENARIO_TEMPLATES: ScenarioTemplate[] = [
     weaknesses: ["Z06", "Z08", "Z13"],
     attack: ["T1078", "T1485", "T1565"],
     signals: { priv_hygiene: 3, kerberos_weak: 1, priv_no_mfa: 1 },
-    capabilities: ["privileged_access"],
+    capabilities: ["privileged_access", "detection"],
     cia: ["i", "a"],
   },
   {
@@ -216,8 +229,8 @@ export const SCENARIO_TEMPLATES: ScenarioTemplate[] = [
     moreThreats: ["H14", "H02"],
     weaknesses: ["Z03", "Z11"],
     attack: ["T1498", "T1499"],
-    signals: { no_redundancy: 3, internet_exposed: 1, restore_untested: 1 },
-    capabilities: ["backup_recovery", "segmentation"],
+    signals: { no_redundancy: 3, internet_exposed: 1, restore_untested: 1, exposed_outside_dmz: 1 },
+    capabilities: ["backup_recovery", "segmentation", "network_filtering"],
     cia: ["a"],
     requires: { internetFacing: true },
   },
@@ -249,8 +262,8 @@ export const SCENARIO_TEMPLATES: ScenarioTemplate[] = [
     moreThreats: ["H13", "H02"],
     weaknesses: ["Z02", "Z03", "Z11"],
     attack: ["T0866", "T0883", "T0816"],
-    signals: { ot_vulnerable: 3, unmanaged_devices: 2, internet_exposed: 1 },
-    capabilities: ["segmentation", "vuln_mgmt"],
+    signals: { ot_vulnerable: 3, unmanaged_devices: 2, internet_exposed: 1, uncontrolled_flow: 2 },
+    capabilities: ["segmentation", "vuln_mgmt", "network_filtering", "detection"],
     cia: ["i", "a"],
     requires: { assetTypes: ["iot_ot"] },
   },
@@ -331,8 +344,11 @@ export function evaluateScenario(
   }
   const threatLevel = clamp(threat, n);
 
-  const weights = Object.entries(t.signals) as [SignalKey, number][];
-  const total = weights.reduce((s, [, w]) => s + w, 0) + t.capabilities.length;
+  // schopnosti a signály z v1.171 se počítají jen tam, kde o nich jsou data – neznámé neředí úroveň ani jistotu (ADR-258)
+  const known = (k: CapabilityKey) => (ctx.capabilities[k] ?? "unknown") !== "unknown";
+  const capKeys = t.capabilities.filter((k) => !CAPABILITIES_V171.includes(k) || known(k));
+  const weights = (Object.entries(t.signals) as [SignalKey, number][]).filter(([k]) => !SIGNALS_V171.includes(k) || known(SIGNAL_META[k].capability!));
+  const total = weights.reduce((s, [, w]) => s + w, 0) + capKeys.length;
   let got = 0;
   for (const [k, w] of weights) {
     const h = ctx.hits.find((x) => x.key === k);
@@ -341,11 +357,11 @@ export function evaluateScenario(
       reasons.push({ kind: "vuln", text: `rsc.sig.${k}`, params: { n: h.count } });
     }
   }
-  const caps = t.capabilities.map((k) => ctx.capabilities[k] ?? "unknown");
+  const caps = capKeys.map((k) => ctx.capabilities[k] ?? "unknown");
   for (const [i, s] of caps.entries()) {
     if (s === "weak") got += 1;
     else if (s === "partial") got += 0.5;
-    if (s === "weak" || s === "partial") reasons.push({ kind: "vuln", text: "rsc.why.capability", params: { cap: t.capabilities[i]!, status: s } });
+    if (s === "weak" || s === "partial") reasons.push({ kind: "vuln", text: "rsc.why.capability", params: { cap: capKeys[i]!, status: s } });
   }
   const measured = caps.some((s) => s !== "unknown") || ctx.hits.some((h) => h.count > 0);
   const lowConfidence = !measured || caps.filter((s) => s === "unknown").length > caps.length / 2;
@@ -368,9 +384,12 @@ export function scenarioTriggered(t: ScenarioTemplate, hits: SignalHit[], caps: 
 
 /** Otisk doložených skutečností – změna otisku po zamítnutí návrh znovu otevře. */
 export function scenarioFingerprint(hits: SignalHit[], caps: Partial<Record<CapabilityKey, CapabilityStatus>>, t: ScenarioTemplate): string {
-  const s = Object.keys(t.signals)
-    .map((k) => `${k}:${hits.find((h) => h.key === k)?.count ?? 0}`)
-    .concat(t.capabilities.map((k) => `${k}=${caps[k] ?? "unknown"}`));
+  // položky z v1.171 jen při slabině – aktualizace sama nesmí změnit otisk přijatých scénářů (ADR-258)
+  const s = (Object.keys(t.signals) as SignalKey[])
+    .map((k) => [k, hits.find((h) => h.key === k)?.count ?? 0] as const)
+    .filter(([k, n]) => !SIGNALS_V171.includes(k) || n > 0)
+    .map(([k, n]) => `${k}:${n}`)
+    .concat(t.capabilities.filter((k) => !CAPABILITIES_V171.includes(k) || caps[k] === "weak").map((k) => `${k}=${caps[k] ?? "unknown"}`));
   return s.sort().join("|");
 }
 
@@ -471,6 +490,8 @@ export const RISK_SCENARIO_LABELS = {
     hardening: "Bezpečná konfigurace (hardening)",
     backup_recovery: "Zálohování a obnova",
     supplier_assurance: "Bezpečnost dodavatelů",
+    network_filtering: "Firewall a filtrování provozu mezi zónami",
+    detection: "Detekce a vyhodnocení událostí (SIEM)",
   } satisfies Record<CapabilityKey, string>,
   status: { strong: "Silná", partial: "Částečná", weak: "Slabá", unknown: "Neznámá" } satisfies Record<CapabilityStatus, string>,
   confidence: { measured: "Změřeno z dat", declared: "Deklarováno", none: "Bez dat" } satisfies Record<CapabilityConfidence, string>,
@@ -510,6 +531,9 @@ export const RISK_SCENARIO_LABELS = {
     secure_score_low: "Microsoft Secure Score pod prahem",
     component_vuln: "Kritické / vysoké zranitelnosti v aplikacích a komponentách",
     ot_vulnerable: "Zranitelné nebo vystavené OT / IoT zařízení",
+    uncontrolled_flow: "Vazba přes hranici zón bez řízeného přechodu (firewall, proxy)",
+    exposed_outside_dmz: "Aktivum dostupné z internetu mimo zónu DMZ",
+    unmonitored: "Server nebo síťové zařízení bez sběru logů",
   } satisfies Record<SignalKey, string>,
   scenarioStatus: { proposed: "Návrh", accepted: "Přijato jako riziko", linked: "Navázáno na riziko", rejected: "Zamítnuto", obsolete: "Neaktuální" } satisfies Record<ScenarioStatus, string>,
   coverage: { risk: "Pokryto rizikem", proposed: "Návrh scénáře z dat", not_relevant: "Nerelevantní (zdůvodněno)", unassessed: "Neposouzeno" } satisfies Record<ThreatCoverageState, string>,

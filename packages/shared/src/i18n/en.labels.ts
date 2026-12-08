@@ -3169,4 +3169,10 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Hodnota nenalezena": "Value not found",
   "lbl:Práh varování musí předcházet prahu překročení": "The warning threshold must come before the alert threshold",
   "lbl:Ukazatele rizika (KRI) u rizik: hodnoty, prahy a automatický podnět k přehodnocení při překročení.": "Key risk indicators (KRI) on risks: values, thresholds and an automatic reassessment trigger when exceeded.",
+  "lbl:Firewall a filtrování provozu mezi zónami": "Firewall and traffic filtering between zones",
+  "lbl:Detekce a vyhodnocení událostí (SIEM)": "Event detection and analysis (SIEM)",
+  "lbl:Vazba přes hranici zón bez řízeného přechodu (firewall, proxy)": "Link across a zone boundary without a controlled crossing (firewall, proxy)",
+  "lbl:Aktivum dostupné z internetu mimo zónu DMZ": "Internet-facing asset outside the DMZ zone",
+  "lbl:Server nebo síťové zařízení bez sběru logů": "Server or network device without log collection",
+  "lbl:Firewall a detekce (SIEM) jako bezpečnostní schopnosti měřené z bezpečnostních zón a sběru logů.": "Firewall and detection (SIEM) as security capabilities measured from security zones and log collection.",
 };

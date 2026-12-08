@@ -12571,6 +12571,11 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(lv(pc, hv)).toBe("high");
     expect(lv(db97, pc)).toBe("ok");
     expect(m.zones.find((z: any) => z.kind === "dmz")).toMatchObject({ assets: 1, monitored: 0, internetFacing: 1 });
+    // schopnost firewall / filtrování (v1.171, ADR-258): obě rizikové vazby bez řízeného přechodu → slabá
+    const capF = ((await admin.json("/api/risks/scenarios/capabilities", { headers: H })).body as any[]).find((c) => c.key === "network_filtering");
+    expect(capF).toMatchObject({ status: "weak", confidence: "measured", coverage: 0 });
+    expect(capF.metrics).toContainEqual({ key: "flows_controlled", value: 0, total: 2 }); // web v DMZ se mezi vystavené mimo DMZ nepočítá
+    expect(capF.requirements.ids).toContain("cis8:13.4");
     // kontroly zón → nálezy (zdroj monitoring)
     const f = (await admin.json("/api/findings?source=monitoring&status=open", { headers: H })).body.items as any[];
     expect(f.find((x) => x.assetId === web.id && x.title.startsWith("Aktivum v DMZ"))).toMatchObject({ severity: "high" });
