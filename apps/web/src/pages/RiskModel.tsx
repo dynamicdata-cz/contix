@@ -1,0 +1,205 @@
+/* Model prostředí → návrh stromu rizik (v1.172, ADR-259): profil schopností, návrh hierarchie, porovnání a přijetí. */
+import { useRiskNav } from "@/components/riskNav";
+import { FrameworkBadge } from "@/components/frameworkBadge";
+import { PositionSelect } from "@/components/pickers";
+import { RiskLevelBadge } from "@/components/risk";
+import { TierBadge } from "@/components/riskHierarchy";
+import { Button, Card, EmptyState, ErrorBox, PageHeader } from "@/components/ui";
+import { api } from "@/lib/api";
+import { useT } from "@/lib/i18n";
+import { cn, fmtDate } from "@/lib/utils";
+import { RISK_MODEL_LABELS, RISK_SCENARIO_LABELS, flattenModel, type ModelAction, type ModelNode, type RiskModelApplyResult } from "@contix/shared";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { ChevronDown, ChevronRight, RefreshCw, ShieldCheck } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+
+const CAP_TONE: Record<string, string> = {
+  strong: "bg-emerald-50 text-emerald-800 ring-emerald-200",
+  partial: "bg-amber-50 text-amber-900 ring-amber-200",
+  weak: "bg-red-50 text-red-800 ring-red-200",
+  unknown: "bg-slate-50 text-slate-500 ring-slate-200",
+};
+const ACTION_TONE: Record<ModelAction, string> = {
+  create: "bg-sky-100 text-sky-800",
+  attach: "bg-violet-100 text-violet-800",
+  keep: "bg-slate-100 text-slate-600",
+  elsewhere: "bg-amber-100 text-amber-900",
+};
+const selectable = (n: ModelNode) => n.action === "create" || n.action === "attach";
+
+export function RiskModelPage() {
+  const t = useT();
+  const qc = useQueryClient();
+  const riskNav = useRiskNav();
+  const q = useQuery({ queryKey: ["risks", "model"], queryFn: api.risks.model });
+  const d = q.data;
+  const nodes = useMemo(() => flattenModel(d?.root ?? null), [d]);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [owner, setOwner] = useState<string | null>(null);
+  const [result, setResult] = useState<RiskModelApplyResult | null>(null);
+  // výchozí výběr: vše, co se má založit nebo zařadit
+  useEffect(() => setSel(new Set(nodes.filter(selectable).map((n) => n.key))), [nodes]);
+  const regen = useMutation({ mutationFn: api.risks.generateScenarios, onSuccess: () => qc.invalidateQueries({ queryKey: ["risks", "model"] }) });
+  const apply = useMutation({
+    mutationFn: () => api.risks.applyModel({ keys: [...sel], ownerPositionId: owner }),
+    onSuccess: (r) => {
+      setResult(r);
+      qc.invalidateQueries({ queryKey: ["risks"] });
+    },
+  });
+  const toggle = (n: ModelNode, on: boolean) => {
+    const next = new Set(sel);
+    // výběr uzlu vybere i jeho předky, zrušení zruší i potomky – strom zůstane souvislý
+    const walkDown = (x: ModelNode) => (next.delete(x.key), x.children.forEach(walkDown));
+    if (on) {
+      next.add(n.key);
+      for (const p of nodes) if (p.children.some((c) => c.key === n.key || c.children.some((g) => g.key === n.key)) && selectable(p)) next.add(p.key);
+    } else walkDown(n);
+    setSel(next);
+  };
+  return (
+    <>
+      <PageHeader nav={riskNav} badge={<FrameworkBadge />} title={t("rmd.title")} subtitle={t("rmd.subtitle")} />
+      <ErrorBox error={q.error ?? regen.error ?? apply.error} />
+      <Card className="mb-4 p-4" data-testid="risk-model-capabilities">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="text-sm font-semibold text-slate-800">{t("rmd.caps")}</div>
+          <Link to="/risks/scenarios" search={{ tab: "capabilities" } as never} className="text-xs text-sky-700 hover:underline">
+            {t("rmd.capsLink")}
+          </Link>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {(d?.capabilities ?? []).map((c) => (
+            <span key={c.key} className={cn("inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs ring-1 ring-inset", CAP_TONE[c.status])} title={t.lbl(RISK_SCENARIO_LABELS.confidence[c.confidence])}>
+              {c.confidence === "declared" && <ShieldCheck size={11} aria-hidden />}
+              {t.lbl(RISK_SCENARIO_LABELS.capability[c.key])}: {t.lbl(RISK_SCENARIO_LABELS.status[c.status]).toLowerCase()}
+            </span>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-slate-500">{t("rmd.capsNote")}</p>
+      </Card>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="text-xs text-slate-500">
+          {d?.generatedAt ? t("rmd.generatedAt", { at: fmtDate(d.generatedAt) }) : t("rmd.neverGenerated")}
+          {d && (
+            <span className="ml-3" data-testid="risk-model-counts">
+              {t("rmd.counts", { create: d.counts.create, attach: d.counts.attach, keep: d.counts.keep })}
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" onClick={() => regen.mutate()} disabled={regen.isPending} data-testid="risk-model-refresh">
+            <RefreshCw size={15} className={cn("mr-1", regen.isPending && "animate-spin")} />
+            {t("rmd.refresh")}
+          </Button>
+        </div>
+      </div>
+      {q.isLoading ? (
+        <p className="text-sm text-slate-500">{t("common.loading")}</p>
+      ) : !d?.root ? (
+        <Card className="p-6">
+          <EmptyState>{t("rmd.empty")}</EmptyState>
+        </Card>
+      ) : (
+        <>
+          <Card className="p-3" data-testid="risk-model-tree">
+            <ModelTree n={d.root} depth={0} sel={sel} onToggle={toggle} />
+          </Card>
+          <p className="mt-2 text-xs text-slate-500">{t("rmd.levelNote")}</p>
+          <Card className="mt-4 flex flex-wrap items-end justify-between gap-3 p-4">
+            <div className="min-w-64">
+              <div className="mb-1 text-xs font-medium text-slate-600">{t("rmd.owner")}</div>
+              <PositionSelect value={owner} onChange={setOwner} ariaLabel={t("rmd.owner")} emptyLabel={t("rmd.ownerNone")} />
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-slate-500">{t("rmd.applyNote")}</span>
+              <Button onClick={() => apply.mutate()} disabled={!sel.size || apply.isPending} data-testid="risk-model-apply">
+                {t("rmd.apply", { n: sel.size })}
+              </Button>
+            </div>
+          </Card>
+          {result && (
+            <Card className="mt-4 p-4 text-sm" data-testid="risk-model-result">
+              <div className="font-medium text-slate-800">{t("rmd.result", { created: result.created.length, attached: result.attached.length })}</div>
+              {result.skipped.length > 0 && (
+                <ul className="mt-2 list-disc pl-5 text-xs text-amber-800">
+                  {result.skipped.map((s) => (
+                    <li key={s.key}>
+                      {nodes.find((n) => n.key === s.key)?.name ?? s.key}: {t.lbl(s.reason)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <Link to="/risks/hierarchy" className="mt-2 inline-block text-sky-700 hover:underline">
+                {t("rmd.toHierarchy")}
+              </Link>
+            </Card>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+function ModelTree({ n, depth, sel, onToggle }: { n: ModelNode; depth: number; sel: Set<string>; onToggle: (n: ModelNode, on: boolean) => void }) {
+  const t = useT();
+  const [open, setOpen] = useState(depth < 2);
+  const [why, setWhy] = useState(false);
+  const can = selectable(n);
+  return (
+    <div className={cn(depth > 0 && "ml-6 border-l border-slate-200 pl-3")}>
+      <div className="flex flex-wrap items-center gap-2 rounded px-1 py-1.5 hover:bg-slate-50" data-testid={`risk-model-node-${n.key}`}>
+        {n.children.length ? (
+          <button type="button" onClick={() => setOpen(!open)} className="text-slate-400" aria-label={open ? t("rmd.collapse") : t("rmd.expand")}>
+            {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+          </button>
+        ) : (
+          <span className="w-4" />
+        )}
+        <input type="checkbox" className="size-4" disabled={!can} checked={can && sel.has(n.key)} onChange={(e) => onToggle(n, e.target.checked)} aria-label={n.name} />
+        <TierBadge tier={n.tier} />
+        <span className="min-w-0 font-medium text-slate-800 [overflow-wrap:anywhere]">
+          {n.existing ? (
+            <Link to="/risks/$riskId" params={{ riskId: n.existing.id }} className="hover:underline">
+              {n.existing.code ? `${n.existing.code} ` : ""}
+              {n.name}
+            </Link>
+          ) : (
+            n.name
+          )}
+        </span>
+        <RiskLevelBadge level={n.level ?? "unassessed"} />
+        <span className={cn("rounded px-1.5 py-px text-[11px] font-medium", ACTION_TONE[n.action])}>{t.lbl(RISK_MODEL_LABELS.action[n.action])}</span>
+        {n.lowConfidence && <span className="text-[11px] text-slate-500">{t("rmd.lowConfidence")}</span>}
+        {(n.weakCapabilities.length > 0 || n.hits.length > 0) && (
+          <button type="button" onClick={() => setWhy(!why)} className="text-[11px] text-sky-700 hover:underline">
+            {why ? t("rmd.hideWhy") : t("rmd.why")}
+          </button>
+        )}
+      </div>
+      {why && (
+        <div className="mb-2 ml-11 space-y-1 text-xs text-slate-600">
+          {n.weakCapabilities.length > 0 && (
+            <div>
+              {t("rmd.weakCaps")}{" "}
+              {n.weakCapabilities.map((c) => (
+                <span key={c.key} className={cn("mr-1 inline-block rounded px-1.5 py-px ring-1 ring-inset", CAP_TONE[c.status])}>
+                  {t.lbl(RISK_SCENARIO_LABELS.capability[c.key])}
+                </span>
+              ))}
+            </div>
+          )}
+          {n.hits.length > 0 && (
+            <ul className="list-disc pl-4">
+              {n.hits.map((h) => (
+                <li key={h.key}>{t.dyn(`rsc.sig.${h.key}`, h.key, { n: h.count })}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {open && n.children.map((c) => <ModelTree key={c.key} n={c} depth={depth + 1} sel={sel} onToggle={onToggle} />)}
+    </div>
+  );
+}

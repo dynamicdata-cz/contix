@@ -136,6 +136,8 @@ export async function transferRecords(db: Db, c: Context<AppEnv>, input: Transfe
     if (input.entity === "risks") {
       await tx.update(risks).set({ parentId: null }).where(and(inArray(risks.id, move), sql`${risks.parentId} is not null and not (${inArray(risks.parentId, move)})`));
       await tx.update(risks).set({ parentId: null }).where(and(inArray(risks.parentId, move), sql`not (${inArray(risks.id, move)})`));
+      // uzel modelu prostředí patří ke stromu původní společnosti (v1.172)
+      await tx.update(risks).set({ modelKey: null }).where(and(inArray(risks.id, move), isNotNull(risks.modelKey)));
     }
     // odpovědný útvar patří společnosti – přesunuté aktivum je bez útvaru (text owner_name zůstává), v1.74
     if (input.entity === "assets")

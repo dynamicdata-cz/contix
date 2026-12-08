@@ -7,6 +7,7 @@ export function useRiskNav(): SubNavItem[] {
   return [
     { to: "/risks", label: t("rsk.nav.register"), exact: true },
     { to: "/risks/hierarchy", label: t("rsk.h.nav") },
+    { to: "/risks/model", label: t("rmd.nav") },
     { to: "/risks/cycles", label: t("rsk.rocniHodnoceni") },
     { to: "/risks/scenarios", label: t("rsc.button") },
     { to: "/risks/modeling", label: t("tm.nav") },

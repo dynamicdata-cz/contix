@@ -9359,6 +9359,45 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect((await admin.json(`/api/risks/scenarios/${pt.id}/decision`, { method: "POST", headers: H, json: { action: "link", riskId: acc.body.riskId } })).body).toMatchObject({ status: "linked", riskId: acc.body.riskId });
     // otevřené návrhy = jen „návrh“
     expect(((await admin.json("/api/risks/scenarios", { headers: H })).body as any[]).every((x) => x.status === "proposed")).toBe(true);
+    // model prostředí → návrh stromu rizik (v1.172, ADR-259)
+    let model = (await admin.json("/api/risks/scenarios/model", { headers: H })).body;
+    expect(model.root).toMatchObject({ key: "model:root", tier: "strategic", action: "create", existing: null });
+    const node = (k: string) => {
+      const all: any[] = [];
+      const walk = (n: any) => (all.push(n), n.children.forEach(walk));
+      walk(model.root);
+      return all.find((n) => n.key === k);
+    };
+    const idArea = node("model:area:identity");
+    expect(idArea).toMatchObject({ tier: "area", action: "create", name: "Kompromitace účtů a identit" });
+    // přijaté riziko (ransomware) navázané i na převzetí účtu: ve stromu jen jednou, bez nadřazeného → zařadit
+    const accNodes: any[] = [];
+    const walkAll = (n: any) => (n.existing?.id === acc.body.riskId && accNodes.push(n), n.children.forEach(walkAll));
+    walkAll(model.root);
+    expect(accNodes).toHaveLength(1);
+    expect(accNodes[0]).toMatchObject({ tier: "operational", action: "attach" });
+    expect(idArea.children.some((k: any) => k.action === "create" && k.proposalId === ph.id)).toBe(true);
+    expect(model.capabilities.map((x: any) => x.key)).toContain("network_filtering");
+    const sel: string[] = [];
+    const pick = (n: any) => (["create", "attach"].includes(n.action) && sel.push(n.key), n.children.forEach(pick));
+    pick(model.root);
+    expect((await admin.json("/api/risks/scenarios/model/apply", { method: "POST", headers: H, json: { keys: [] } })).status).toBe(400);
+    const ap = (await admin.json("/api/risks/scenarios/model/apply", { method: "POST", headers: H, json: { keys: sel } })).body;
+    expect(ap.skipped).toEqual([]);
+    expect(ap.attached).toEqual([{ key: accNodes[0].key, riskId: acc.body.riskId }]);
+    expect(ap.created.length).toBe(sel.length - 1);
+    const rootId = ap.created.find((x: any) => x.key === "model:root").riskId;
+    const areaId = ap.created.find((x: any) => x.key === `model:area:${accNodes[0].area}`).riskId;
+    expect((await admin.json(`/api/risks/${areaId}`, { headers: H })).body).toMatchObject({ tier: "area", parentId: rootId, systems: ["isms"] });
+    expect((await admin.json(`/api/risks/${acc.body.riskId}`, { headers: H })).body).toMatchObject({ parentId: areaId, impact: 4, threatLevel: 4 }); // hodnocení beze změny
+    const phRisk = ap.created.find((x: any) => x.key === `op:${ph.id}`).riskId;
+    expect((await admin.json(`/api/risks/${phRisk}`, { headers: H })).body).toMatchObject({ tier: "operational", parentId: ap.created.find((x: any) => x.key === "model:area:identity").riskId });
+    // podruhé: vše na místě, nic k založení
+    model = (await admin.json("/api/risks/scenarios/model", { headers: H })).body;
+    expect(model.counts).toMatchObject({ create: 0, attach: 0 });
+    expect(model.root).toMatchObject({ action: "keep", existing: { id: rootId } });
+    const h = (await admin.json("/api/risks/hierarchy", { headers: H })).body;
+    expect(h.roots.find((n: any) => n.id === rootId).rollup.descendants).toBe(sel.length - 1);
     await db.execute(sql`update vuln_intel set kev = false where cve_id = 'CVE-2026-9001'`);
   });
 

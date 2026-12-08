@@ -1,0 +1,217 @@
+/* ============================================================
+ * Model prostředí → návrh stromu rizik (v1.172, ADR-259).
+ * Ze scénářů z dat (šablona × primární aktivum, ADR-114) a profilu schopností (včetně firewallu a SIEM, ADR-258)
+ * sestaví návrh hierarchie: strategické kybernetické riziko → oblasti podle druhu útoku → provozní scénáře.
+ * Návrh porovná se stávajícími riziky (vazba přes model_key a přijaté scénáře); riziko vznikne jen výběrem člověka.
+ * Hodnocení stávajících rizik se nikdy nemění – nanejvýš se nehodnocené riziko zařadí pod oblast.
+ * ============================================================ */
+import { z } from "zod";
+import type { CapabilityKey, CapabilityStatus, SignalHit } from "./riskScenarios";
+import type { RiskLevel } from "./risk";
+import type { RiskTier } from "./riskHierarchy";
+
+export const MODEL_AREAS = ["external", "identity", "network", "recovery", "suppliers", "ot", "insider", "devices"] as const;
+export type ModelArea = (typeof MODEL_AREAS)[number];
+
+/** Oblast stromu podle šablony scénáře (druh útoku / selhání). */
+export const TEMPLATE_AREA: Record<string, ModelArea> = {
+  known_vuln_exploit: "external",
+  ddos_outage: "external",
+  cloud_misconfig: "external",
+  phishing_credentials: "identity",
+  privileged_takeover: "identity",
+  ransomware: "network",
+  lateral_movement: "network",
+  backup_failure: "recovery",
+  supplier_outage: "suppliers",
+  software_supply_chain: "suppliers",
+  ot_compromise: "ot",
+  insider_misuse: "insider",
+  data_leak_access: "insider",
+  device_loss: "devices",
+};
+
+export const MODEL_ROOT_KEY = "model:root";
+export const modelAreaKey = (a: ModelArea) => `model:area:${a}`;
+
+export const RISK_MODEL_LABELS = {
+  root: "Kybernetický útok nebo selhání ICT ohrozí klíčové služby organizace",
+  area: {
+    external: "Útok zvenčí přes služby dostupné z internetu",
+    identity: "Kompromitace účtů a identit",
+    network: "Šíření útoku sítí a ransomware",
+    recovery: "Selhání zálohování a obnovy",
+    suppliers: "Selhání nebo kompromitace dodavatelů",
+    ot: "Napadení výrobních a OT systémů",
+    insider: "Zneužití oprávnění a únik dat",
+    devices: "Ztráta nebo krádež zařízení",
+  } satisfies Record<ModelArea, string>,
+  action: {
+    create: "Nové riziko",
+    attach: "Zařadit pod oblast",
+    keep: "Už v hierarchii",
+    elsewhere: "Jinde v hierarchii",
+  } satisfies Record<ModelAction, string>,
+} as const;
+
+/** create = založit; attach = existující riziko bez nadřazeného zařadit pod oblast; keep = už na místě; elsewhere = riziko má jiné nadřazené (nemění se). */
+export const MODEL_ACTIONS = ["create", "attach", "keep", "elsewhere"] as const;
+export type ModelAction = (typeof MODEL_ACTIONS)[number];
+
+export interface ModelExisting {
+  id: string;
+  code: string | null;
+  name: string;
+  tier: RiskTier;
+  level: RiskLevel | null;
+  parentId: string | null;
+}
+
+/** Vstup: scénář z dat (návrh, přijatý nebo navázaný) s vypočtenou úrovní podle metodiky společnosti. */
+export interface ModelProposal {
+  id: string;
+  templateKey: string;
+  name: string;
+  assetId: string;
+  assetName: string;
+  status: "proposed" | "accepted" | "linked";
+  level: RiskLevel | null;
+  lowConfidence: boolean;
+  hits: SignalHit[];
+  capabilities: { key: CapabilityKey; status: CapabilityStatus }[];
+  /** Riziko z přijetí / navázání. */
+  risk: ModelExisting | null;
+}
+
+export interface ModelNode {
+  key: string;
+  tier: RiskTier;
+  name: string;
+  area: ModelArea | null;
+  proposalId: string | null;
+  templateKey: string | null;
+  assetName: string | null;
+  /** Navržená úroveň: u scénáře z jeho vyhodnocení, výš nejhorší ve větvi (jen orientačně – hodnotí vlastník). */
+  level: RiskLevel | null;
+  lowConfidence: boolean;
+  existing: ModelExisting | null;
+  action: ModelAction;
+  /** Slabé a částečné schopnosti – proč riziko roste. */
+  weakCapabilities: { key: CapabilityKey; status: CapabilityStatus }[];
+  hits: SignalHit[];
+  children: ModelNode[];
+}
+
+export interface RiskModelDto {
+  root: ModelNode | null;
+  capabilities: { key: CapabilityKey; status: CapabilityStatus; confidence: "measured" | "declared" | "none" }[];
+  counts: Record<ModelAction, number>;
+  /** Kdy byly scénáře naposledy přepočteny z dat. */
+  generatedAt: string | null;
+}
+
+const ORDER: (RiskLevel | null)[] = [null, "low", "medium", "high", "critical"];
+const worse = (a: RiskLevel | null, b: RiskLevel | null) => (ORDER.indexOf(b) > ORDER.indexOf(a) ? b : a);
+const weakOf = (caps: ModelProposal["capabilities"]) => caps.filter((c) => c.status === "weak" || c.status === "partial");
+
+/**
+ * Sestaví strom. `existing` = rizika s model_key (kořen a oblasti). Provozní uzel: přijatý / navázaný scénář je
+ * existující riziko – pod správnou oblastí „keep“, bez nadřazeného „attach“, jinde „elsewhere“ (nemění se).
+ */
+export function buildModelTree(proposals: ModelProposal[], existing: Map<string, ModelExisting>): ModelNode | null {
+  const usable = proposals.filter((p) => TEMPLATE_AREA[p.templateKey]);
+  if (!usable.length) return null;
+  const rootEx = existing.get(MODEL_ROOT_KEY) ?? null;
+  const areas: ModelNode[] = [];
+  // jedno riziko může pokrývat víc scénářů (navázání) – ve stromu jen jednou, v první oblasti
+  const seenRisk = new Set<string>();
+  for (const area of MODEL_AREAS) {
+    const ps = usable.filter((p) => TEMPLATE_AREA[p.templateKey] === area);
+    if (!ps.length) continue;
+    const areaEx = existing.get(modelAreaKey(area)) ?? null;
+    const kids: ModelNode[] = [];
+    for (const p of ps.sort((a, b) => ORDER.indexOf(b.level) - ORDER.indexOf(a.level) || a.name.localeCompare(b.name, "cs"))) {
+      if (p.risk && seenRisk.has(p.risk.id)) continue;
+      if (p.risk) seenRisk.add(p.risk.id);
+      const action: ModelAction = !p.risk ? "create" : areaEx && p.risk.parentId === areaEx.id ? "keep" : p.risk.parentId || p.risk.tier !== "operational" ? "elsewhere" : "attach";
+      kids.push({
+        key: `op:${p.id}`,
+        tier: "operational",
+        name: p.risk?.name ?? p.name,
+        area,
+        proposalId: p.id,
+        templateKey: p.templateKey,
+        assetName: p.assetName,
+        level: p.risk ? (p.risk.level ?? p.level) : p.level,
+        lowConfidence: p.lowConfidence,
+        existing: p.risk,
+        action,
+        weakCapabilities: weakOf(p.capabilities),
+        hits: p.hits.filter((h) => h.count > 0),
+        children: [],
+      });
+    }
+    const weakMap = new Map<CapabilityKey, CapabilityStatus>();
+    for (const k of kids) for (const c of k.weakCapabilities) weakMap.set(c.key, c.status);
+    areas.push({
+      key: modelAreaKey(area),
+      tier: "area",
+      name: areaEx?.name ?? RISK_MODEL_LABELS.area[area],
+      area,
+      proposalId: null,
+      templateKey: null,
+      assetName: null,
+      level: kids.reduce<RiskLevel | null>((m, k) => worse(m, k.level), null),
+      lowConfidence: kids.every((k) => k.lowConfidence),
+      existing: areaEx,
+      action: !areaEx ? "create" : rootEx && areaEx.parentId === rootEx.id ? "keep" : areaEx.parentId ? "elsewhere" : "attach",
+      weakCapabilities: [...weakMap].map(([key, status]) => ({ key, status })),
+      hits: [],
+      children: kids,
+    });
+  }
+  return {
+    key: MODEL_ROOT_KEY,
+    tier: "strategic",
+    name: rootEx?.name ?? RISK_MODEL_LABELS.root,
+    area: null,
+    proposalId: null,
+    templateKey: null,
+    assetName: null,
+    level: areas.reduce<RiskLevel | null>((m, a) => worse(m, a.level), null),
+    lowConfidence: areas.every((a) => a.lowConfidence),
+    existing: rootEx,
+    action: rootEx ? "keep" : "create",
+    weakCapabilities: [],
+    hits: [],
+    children: areas,
+  };
+}
+
+export function modelCounts(root: ModelNode | null): Record<ModelAction, number> {
+  const out = { create: 0, attach: 0, keep: 0, elsewhere: 0 };
+  const walk = (n: ModelNode) => (out[n.action]++, n.children.forEach(walk));
+  if (root) walk(root);
+  return out;
+}
+
+/** Uzly v pořadí shora dolů (rodič před dětmi). */
+export function flattenModel(root: ModelNode | null): ModelNode[] {
+  const out: ModelNode[] = [];
+  const walk = (n: ModelNode) => (out.push(n), n.children.forEach(walk));
+  if (root) walk(root);
+  return out;
+}
+
+export const RiskModelApplyInput = z.object({
+  /** Vybrané uzly (create / attach); ostatní se ignorují. */
+  keys: z.array(z.string().max(80)).min(1).max(500),
+  ownerPositionId: z.string().uuid().nullable().optional(),
+});
+export type RiskModelApplyInput = z.input<typeof RiskModelApplyInput>;
+
+export interface RiskModelApplyResult {
+  created: { key: string; riskId: string; name: string }[];
+  attached: { key: string; riskId: string }[];
+  skipped: { key: string; reason: string }[];
+}

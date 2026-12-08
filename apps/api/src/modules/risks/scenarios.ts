@@ -35,9 +35,21 @@ import {
   type ScenarioStatus,
   type SignalHit,
   type SignalKey,
+  riskScore,
+  buildModelTree,
+  flattenModel,
+  modelCounts,
+  modelAreaKey,
+  MODEL_ROOT_KEY,
+  RISK_MODEL_LABELS,
+  RiskModelApplyInput,
+  type ModelExisting,
+  type ModelProposal,
+  type RiskModelApplyResult,
+  type RiskModelDto,
 } from "@contix/shared";
 import { zValidator } from "@hono/zod-validator";
-import { and, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -836,9 +848,168 @@ export function scenarioRoutes(db: Db, deps: { dispatch: () => Dispatch }) {
     return p;
   }
   const decided = (c: Ctx, fp: string) => ({ decidedById: currentUser(c).id, decidedAt: new Date(), decidedFingerprint: fp, updatedAt: new Date() });
+  /** Přijetí návrhu = nové riziko přes POST /api/risks (stejné validace, audit a vazby); `extra` = zařazení do hierarchie (v1.172). */
+  async function acceptProposal(c: Ctx, p: typeof riskScenarioProposals.$inferSelect, o: z.infer<typeof ScenarioAcceptInput>, extra: { parentId?: string | null; tier?: "operational"; systems?: string[] } = {}): Promise<string> {
+      const t = templateByKey(p.templateKey);
+      if (!t) throw new HTTPException(409, { message: "Šablona scénáře už neexistuje." });
+      const e = p.evidence as Record<string, any>;
+      const cat = await db.select({ id: riskCatalog.id, code: riskCatalog.code, kind: riskCatalog.kind }).from(riskCatalog).where(inArray(riskCatalog.code, [t.threat, ...t.moreThreats, ...t.weaknesses]));
+      const idOf = (code: string, kind: string) => cat.find((x) => x.code === code && x.kind === kind)?.id ?? null;
+      const policy = (await settingsFor(db, null, p.companyId)).riskPolicy;
+      const [asset] = await db.select({ name: assets.name }).from(assets).where(eq(assets.id, p.primaryAssetId));
+      const impact = o.impact ?? p.impact;
+      const threatLevel = o.threatLevel ?? p.threatLevel;
+      const vulnLevel = o.vulnLevel ?? p.vulnLevel;
+      const builtin = policy.methodology === "zkb409" || !policy.methodology;
+      const levelsOk = p.levels === policy.levels;
+      const scored = builtin && levelsOk ? (policy.method === "two_factor" ? { impact, likelihood: Math.round((threatLevel + vulnLevel) / 2) } : { impact, threatLevel, vulnLevel }) : {};
+      const evidenceText = [
+        "Návrh z dat CONTIXu (rizikové scénáře, ADR-114).",
+        ...((e.hits ?? []) as { key: SignalKey; count: number }[]).map((h) => `• ${RISK_SCENARIO_LABELS.signal[h.key] ?? h.key}: ${h.count}`),
+        e.alerts ? `• alerty SOC se stejnými technikami ATT&CK za 90 dní: ${e.alerts}` : null,
+      ]
+        .filter(Boolean)
+        .join("\n");
+      const payload = {
+        companyId: p.companyId,
+        name: o.name ?? `${RISK_SCENARIO_LABELS.template[t.key as keyof typeof RISK_SCENARIO_LABELS.template] ?? t.key}: ${asset?.name ?? ""}`.slice(0, 500),
+        description: evidenceText.slice(0, 10000),
+        threatId: idOf(t.threat, "threat"),
+        weaknessId: idOf(t.weaknesses[0]!, "weakness"),
+        moreThreatIds: t.moreThreats.map((x) => idOf(x, "threat")).filter(Boolean),
+        moreWeaknessIds: t.weaknesses.slice(1).map((x) => idOf(x, "weakness")).filter(Boolean),
+        ownerPositionId: o.ownerPositionId ?? null,
+        assetIds: [p.primaryAssetId, ...((e.supportingAssets ?? []) as { id: string }[]).map((x) => x.id)],
+        controlIds: ((e.controls ?? []) as { id: string }[]).map((x) => x.id),
+        ...scored,
+        ...extra,
+      };
+      const base = new URL(c.req.url);
+      const res = await deps.dispatch()(
+        new Request(`${base.origin}/api/risks`, {
+          method: "POST",
+          headers: { "content-type": "application/json", cookie: c.req.header("cookie") ?? "", authorization: c.req.header("authorization") ?? "", origin: c.req.header("origin") ?? base.origin, "x-forwarded-for": c.req.header("x-forwarded-for") ?? "", "x-contix-company": p.companyId },
+          body: JSON.stringify(payload),
+        }),
+      );
+      const body = (await res.json().catch(() => null)) as { id?: string; error?: string } | null;
+      if (!res.ok || !body?.id) throw new HTTPException(res.status === 403 ? 403 : 400, { message: body?.error ?? "Riziko se nepodařilo založit." });
+      await db.update(riskScenarioProposals).set({ status: "accepted", riskId: body.id, ...decided(c, p.fingerprint) }).where(eq(riskScenarioProposals.id, p.id));
+      await audit(db, { c, user: currentUser(c), action: "risk.scenario_accepted", entityType: "risk", entityId: body.id, details: { proposalId: p.id, template: p.templateKey, assetId: p.primaryAssetId } });
+      return body.id;
+  }
+
+  /** Volání API rizik jménem uživatele (stejné validace, oprávnění a audit jako z formuláře). */
+  async function callRisks(c: Ctx, method: "POST" | "PATCH", path: string, companyId: string, json: unknown): Promise<{ id?: string; error?: string }> {
+    const base = new URL(c.req.url);
+    const res = await deps.dispatch()(
+      new Request(`${base.origin}/api/risks${path}`, {
+        method,
+        headers: { "content-type": "application/json", cookie: c.req.header("cookie") ?? "", authorization: c.req.header("authorization") ?? "", origin: c.req.header("origin") ?? base.origin, "x-forwarded-for": c.req.header("x-forwarded-for") ?? "", "x-contix-company": companyId },
+        body: JSON.stringify(json),
+      }),
+    );
+    const body = (await res.json().catch(() => null)) as { id?: string; error?: string } | null;
+    if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`);
+    return body ?? {};
+  }
+
+  /* ---------- model prostředí → návrh stromu rizik (v1.172, ADR-259) ---------- */
+  async function riskModel(companyId: string): Promise<RiskModelDto> {
+    const m = await measureCompany(db, companyId);
+    const caps = await capabilityDtos(db, companyId, m);
+    const policy = (await settingsFor(db, null, companyId)).riskPolicy;
+    const ex = (r: typeof risks.$inferSelect): ModelExisting => ({ id: r.id, code: r.code, name: r.name, tier: r.tier, level: riskScore(policy, r, r.scaleLevels).level, parentId: r.parentId });
+    const rows = await db
+      .select({ p: riskScenarioProposals, asset: assets.name, r: risks })
+      .from(riskScenarioProposals)
+      .innerJoin(assets, eq(assets.id, riskScenarioProposals.primaryAssetId))
+      .leftJoin(risks, eq(risks.id, riskScenarioProposals.riskId))
+      .where(and(eq(riskScenarioProposals.companyId, companyId), inArray(riskScenarioProposals.status, ["proposed", "accepted", "linked"])));
+    const proposals: ModelProposal[] = rows
+      // přijatý scénář s uzavřeným nebo smazaným rizikem do modelu nepatří
+      .filter((x) => x.p.status === "proposed" || (x.r && x.r.status !== "closed"))
+      .map(({ p, asset, r }) => {
+        const e = p.evidence as { hits?: SignalHit[]; capabilities?: { key: CapabilityKey; status: CapabilityStatus }[] };
+        return {
+          id: p.id,
+          templateKey: p.templateKey,
+          name: `${RISK_SCENARIO_LABELS.template[p.templateKey as keyof typeof RISK_SCENARIO_LABELS.template] ?? p.templateKey}: ${asset}`,
+          assetId: p.primaryAssetId,
+          assetName: asset,
+          status: p.status as ModelProposal["status"],
+          level: riskScore(policy, { impact: p.impact, threatLevel: p.threatLevel, vulnLevel: p.vulnLevel, likelihood: p.likelihood }, p.levels).level,
+          lowConfidence: p.lowConfidence,
+          hits: e.hits ?? [],
+          capabilities: e.capabilities ?? [],
+          risk: r && p.status !== "proposed" ? ex(r) : null,
+        };
+      });
+    const keyed = await db.select().from(risks).where(and(eq(risks.companyId, companyId), isNotNull(risks.modelKey), ne(risks.status, "closed")));
+    const root = buildModelTree(proposals, new Map(keyed.map((r) => [r.modelKey!, ex(r)])));
+    const last = rows.reduce<Date | null>((mx, x) => (!mx || x.p.generatedAt > mx ? x.p.generatedAt : mx), null);
+    return {
+      root,
+      capabilities: caps.map((x) => ({ key: x.key, status: x.status, confidence: x.confidence })),
+      counts: modelCounts(root),
+      generatedAt: last?.toISOString() ?? null,
+    };
+  }
 
   return new Hono<AppEnv>()
     .use("*", requireModule(db, "risks"))
+    .get("/model", requirePerm("risks:read"), async (c) => c.json(await riskModel(targetCompany(c, c.req.query("companyId") ?? null))))
+    /** Vybrané uzly návrhu → rizika (shora dolů); stávající rizika se jen zařadí, jejich hodnocení se nemění. */
+    .post("/model/apply", requirePerm("risks:write"), zValidator("json", RiskModelApplyInput), async (c) => {
+      const companyId = targetCompany(c, null, "risks:write");
+      const { keys, ownerPositionId } = c.req.valid("json");
+      const want = new Set(keys);
+      const model = await riskModel(companyId);
+      const out: RiskModelApplyResult = { created: [], attached: [], skipped: [] };
+      const idOf = new Map<string, string>();
+      const capText = (n: { weakCapabilities: { key: CapabilityKey; status: CapabilityStatus }[] }) =>
+        n.weakCapabilities.map((x) => `${RISK_SCENARIO_LABELS.capability[x.key]} (${RISK_SCENARIO_LABELS.status[x.status].toLowerCase()})`).join(", ");
+      for (const n of flattenModel(model.root)) {
+        if (n.existing) idOf.set(n.key, n.existing.id);
+        const parentId = n.tier === "strategic" ? null : n.tier === "area" ? (idOf.get(MODEL_ROOT_KEY) ?? null) : (idOf.get(modelAreaKey(n.area!)) ?? idOf.get(MODEL_ROOT_KEY) ?? null);
+        if (!want.has(n.key)) continue;
+        try {
+          if (n.action === "create" && n.proposalId) {
+            const [p] = await db.select().from(riskScenarioProposals).where(eq(riskScenarioProposals.id, n.proposalId));
+            if (!p || p.status !== "proposed" || p.companyId !== companyId) {
+              out.skipped.push({ key: n.key, reason: "Návrh už byl rozhodnut." });
+              continue;
+            }
+            const id = await acceptProposal(c, p, { ownerPositionId: ownerPositionId ?? null }, { parentId, tier: "operational", systems: ["isms"] });
+            idOf.set(n.key, id);
+            out.created.push({ key: n.key, riskId: id, name: n.name });
+          } else if (n.action === "create") {
+            // uzavřené riziko se stejným uzlem modelu uvolní klíč
+            await db.update(risks).set({ modelKey: null }).where(and(eq(risks.companyId, companyId), eq(risks.modelKey, n.key)));
+            const description = [
+              `Vytvořeno z modelu prostředí CONTIX (${n.tier === "strategic" ? "strategické riziko" : "oblast"}) – sdružuje rizikové scénáře z dat.`,
+              n.children.length ? `Pod ním: ${n.children.map((k) => k.name).join("; ")}.` : null,
+              capText(n) ? `Slabé a částečné schopnosti: ${capText(n)}.` : null,
+              "Hodnocení stanoví vlastník; CONTIX navrhne úroveň z větve.",
+            ]
+              .filter(Boolean)
+              .join("\n")
+              .slice(0, 10000);
+            const body = await callRisks(c, "POST", "", companyId, { companyId, name: n.name, tier: n.tier, parentId, systems: ["isms"], ownerPositionId: ownerPositionId ?? null, description });
+            await db.update(risks).set({ modelKey: n.key }).where(eq(risks.id, body.id!));
+            idOf.set(n.key, body.id!);
+            out.created.push({ key: n.key, riskId: body.id!, name: n.name });
+          } else if (n.action === "attach" && n.existing && parentId) {
+            await callRisks(c, "PATCH", `/${n.existing.id}`, companyId, { parentId });
+            out.attached.push({ key: n.key, riskId: n.existing.id });
+          } else out.skipped.push({ key: n.key, reason: n.action === "attach" ? "Chybí nadřazené riziko." : "Uzel nevyžaduje změnu." });
+        } catch (e) {
+          out.skipped.push({ key: n.key, reason: (e as Error).message });
+        }
+      }
+      await audit(db, { c, user: currentUser(c), action: "risk.model_applied", entityType: "company", entityId: companyId, details: { created: out.created.length, attached: out.attached.length, skipped: out.skipped.length } });
+      return c.json(out);
+    })
     .get("/capabilities", requirePerm("risks:read"), async (c) => {
       const companyId = targetCompany(c, c.req.query("companyId") ?? null);
       return c.json(await capabilityDtos(db, companyId, await measureCompany(db, companyId)));
@@ -928,53 +1099,8 @@ export function scenarioRoutes(db: Db, deps: { dispatch: () => Dispatch }) {
     .post("/:id/accept", requirePerm("risks:write"), zValidator("json", ScenarioAcceptInput), async (c) => {
       const p = await proposal(c, c.req.param("id"));
       if (p.status !== "proposed") throw new HTTPException(409, { message: "Návrh už byl rozhodnut." });
-      const t = templateByKey(p.templateKey);
-      if (!t) throw new HTTPException(409, { message: "Šablona scénáře už neexistuje." });
-      const o = c.req.valid("json");
-      const e = p.evidence as Record<string, any>;
-      const cat = await db.select({ id: riskCatalog.id, code: riskCatalog.code, kind: riskCatalog.kind }).from(riskCatalog).where(inArray(riskCatalog.code, [t.threat, ...t.moreThreats, ...t.weaknesses]));
-      const idOf = (code: string, kind: string) => cat.find((x) => x.code === code && x.kind === kind)?.id ?? null;
-      const policy = (await settingsFor(db, null, p.companyId)).riskPolicy;
-      const [asset] = await db.select({ name: assets.name }).from(assets).where(eq(assets.id, p.primaryAssetId));
-      const impact = o.impact ?? p.impact;
-      const threatLevel = o.threatLevel ?? p.threatLevel;
-      const vulnLevel = o.vulnLevel ?? p.vulnLevel;
-      const builtin = policy.methodology === "zkb409" || !policy.methodology;
-      const levelsOk = p.levels === policy.levels;
-      const scored = builtin && levelsOk ? (policy.method === "two_factor" ? { impact, likelihood: Math.round((threatLevel + vulnLevel) / 2) } : { impact, threatLevel, vulnLevel }) : {};
-      const evidenceText = [
-        "Návrh z dat CONTIXu (rizikové scénáře, ADR-114).",
-        ...((e.hits ?? []) as { key: SignalKey; count: number }[]).map((h) => `• ${RISK_SCENARIO_LABELS.signal[h.key] ?? h.key}: ${h.count}`),
-        e.alerts ? `• alerty SOC se stejnými technikami ATT&CK za 90 dní: ${e.alerts}` : null,
-      ]
-        .filter(Boolean)
-        .join("\n");
-      const payload = {
-        companyId: p.companyId,
-        name: o.name ?? `${RISK_SCENARIO_LABELS.template[t.key as keyof typeof RISK_SCENARIO_LABELS.template] ?? t.key}: ${asset?.name ?? ""}`.slice(0, 500),
-        description: evidenceText.slice(0, 10000),
-        threatId: idOf(t.threat, "threat"),
-        weaknessId: idOf(t.weaknesses[0]!, "weakness"),
-        moreThreatIds: t.moreThreats.map((x) => idOf(x, "threat")).filter(Boolean),
-        moreWeaknessIds: t.weaknesses.slice(1).map((x) => idOf(x, "weakness")).filter(Boolean),
-        ownerPositionId: o.ownerPositionId ?? null,
-        assetIds: [p.primaryAssetId, ...((e.supportingAssets ?? []) as { id: string }[]).map((x) => x.id)],
-        controlIds: ((e.controls ?? []) as { id: string }[]).map((x) => x.id),
-        ...scored,
-      };
-      const base = new URL(c.req.url);
-      const res = await deps.dispatch()(
-        new Request(`${base.origin}/api/risks`, {
-          method: "POST",
-          headers: { "content-type": "application/json", cookie: c.req.header("cookie") ?? "", authorization: c.req.header("authorization") ?? "", origin: c.req.header("origin") ?? base.origin, "x-forwarded-for": c.req.header("x-forwarded-for") ?? "", "x-contix-company": p.companyId },
-          body: JSON.stringify(payload),
-        }),
-      );
-      const body = (await res.json().catch(() => null)) as { id?: string; error?: string } | null;
-      if (!res.ok || !body?.id) throw new HTTPException(res.status === 403 ? 403 : 400, { message: body?.error ?? "Riziko se nepodařilo založit." });
-      await db.update(riskScenarioProposals).set({ status: "accepted", riskId: body.id, ...decided(c, p.fingerprint) }).where(eq(riskScenarioProposals.id, p.id));
-      await audit(db, { c, user: currentUser(c), action: "risk.scenario_accepted", entityType: "risk", entityId: body.id, details: { proposalId: p.id, template: p.templateKey, assetId: p.primaryAssetId } });
-      return c.json({ riskId: body.id, proposal: (await proposalDtos(eq(riskScenarioProposals.id, p.id)))[0] }, 201);
+      const riskId = await acceptProposal(c, p, c.req.valid("json"));
+      return c.json({ riskId, proposal: (await proposalDtos(eq(riskScenarioProposals.id, p.id)))[0] }, 201);
     })
     .post("/:id/decision", requirePerm("risks:write"), zValidator("json", ScenarioDecisionInput), async (c) => {
       const p = await proposal(c, c.req.param("id"));

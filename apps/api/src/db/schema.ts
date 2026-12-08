@@ -1519,9 +1519,11 @@ export const risks = pgTable(
     parentId: uuid("parent_id").references((): AnyPgColumn => risks.id, { onDelete: "set null" }),
     /** Systémy řízení, kterých se riziko týká (stejný číselník jako u dokumentů: isms, qms, ems, ohs, enms…). */
     systems: text("systems").array().$type<RiskSystem[]>().notNull().default(sql`'{}'::text[]`),
+    /** Uzel modelu prostředí (v1.172, ADR-259): model:root, model:area:<oblast> – vazba návrhu stromu na riziko. */
+    modelKey: varchar("model_key", { length: 60 }),
     ...timestamps,
   },
-  (t) => [index("risks_status_idx").on(t.status), index("risks_parent_idx").on(t.parentId)],
+  (t) => [index("risks_status_idx").on(t.status), index("risks_parent_idx").on(t.parentId), uniqueIndex("risks_model_key_idx").on(t.companyId, t.modelKey)],
 );
 
 export const riskAssets = pgTable(

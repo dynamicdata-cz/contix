@@ -3614,6 +3614,30 @@ test("katalog pro systémy řízení (v1.167): doplnění BOZP a filtr", async (
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("model prostředí: návrh stromu rizik ze schopností a jeho přijetí (v1.172)", async () => {
+  // primární služba s podpůrným serverem; firewall a SIEM deklarované jako slabé
+  const mk = async (data: Record<string, unknown>) => (await (await page.request.post("/api/assets", { data })).json()).id as string;
+  const erp = await mk({ name: "E2E ERP model", assetType: "business_service", confidentiality: 3, integrity: 4, availability: 4, criticality: "high" });
+  const srv = await mk({ name: "E2E erp-srv model", assetType: "server" });
+  expect((await page.request.post("/api/assets/links", { data: { primaryId: erp, supportingId: srv } })).ok()).toBe(true);
+  for (const key of ["network_filtering", "detection"]) expect((await page.request.put(`/api/risks/scenarios/capabilities/${key}`, { data: { status: "weak", product: "E2E" } })).ok()).toBe(true);
+  await page.goto("/risks/model");
+  await page.getByTestId("risk-model-refresh").click();
+  const tree = page.getByTestId("risk-model-tree");
+  await expect(tree.getByTestId("risk-model-node-model:root")).toContainText("Kybernetický útok nebo selhání ICT");
+  await expect(tree.getByTestId("risk-model-node-model:area:network")).toContainText("Nové riziko");
+  // změřený stav (zóny z dřívějších testů) má přednost před deklarací – ověřujeme jen, že schopnost je v profilu
+  await expect(page.getByTestId("risk-model-capabilities")).toContainText("Firewall a filtrování provozu mezi zónami:");
+  await tree.getByTestId("risk-model-node-model:area:network").getByRole("button", { name: "proč" }).click();
+  await expect(tree).toContainText("Slabé a částečné schopnosti:");
+  await page.getByTestId("risk-model-apply").click();
+  await expect(page.getByTestId("risk-model-result")).toContainText("Založeno rizik:");
+  await expect(page.getByTestId("risk-model-counts")).toContainText("Založit 0");
+  await page.getByTestId("risk-model-result").getByRole("link", { name: "Zobrazit v hierarchii rizik" }).click();
+  await expect(page.getByText("Kybernetický útok nebo selhání ICT ohrozí klíčové služby organizace").first()).toBeVisible();
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("náhledy vzhledu (světlý a tmavý režim)", async () => {
   test.skip(!process.env.E2E_SHOTS, "jen s E2E_SHOTS");
   const dir = process.env.E2E_SHOTS!;

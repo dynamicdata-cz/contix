@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.172.0",
+    items: [{ text: "Model prostředí: návrh stromu rizik z firewallu, segmentace, EDR, SIEM a dalších schopností – vyberete, co založit.", link: "/risks/model" }],
+  },
+  {
     version: "1.171.0",
     items: [{ text: "Firewall a detekce (SIEM) jako bezpečnostní schopnosti měřené z bezpečnostních zón a sběru logů.", link: "/risks/scenarios?tab=capabilities" }],
   },

@@ -2,6 +2,16 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.172.0
+
+Model prostředí: návrh stromu rizik ze schopností obrany a scénářů z dat.
+
+- **Rizika → Model prostředí** (nová podsekce): profil deseti schopností (firewall, segmentace, EDR, SIEM, MFA…) a návrh hierarchie – strategické kybernetické riziko → 8 oblastí podle druhu útoku → provozní scénáře nad primárními aktivy. U uzlu navržená úroveň (oblasti a strategické = nejhorší ve větvi), slabé schopnosti a doložené signály.
+- **Porovnání se stávajícími riziky**: nové riziko / zařadit pod oblast / už v hierarchii / jinde v hierarchii. Riziko navázané na víc scénářů je ve stromu jen jednou.
+- **Přijetí**: vybrané uzly (výběr uzlu vybere i nadřazené) a vlastník → rizika přes běžné API rizik se stejnými kontrolami a auditní stopou; provozní z přijetí scénáře (katalog, aktiva, opatření, hodnocení), oblasti a strategické bez hodnocení, se systémem ISMS. Stávající rizika se jen zařadí – hodnocení se nemění. Opakované spuštění najde vytvořené uzly (sloupec `model_key`, migrace 0163).
+- Přijetí scénáře z dat se sjednotilo do jedné funkce (scénáře i model). Při převodu rizika do jiné společnosti se vazba na model zruší.
+- API: `GET /api/risks/scenarios/model`, `POST /api/risks/scenarios/model/apply` (`{ keys, ownerPositionId }` → `{ created, attached, skipped }`). ADR-259.
+
 ## 1.171.0
 
 Firewall a detekce (SIEM) jako bezpečnostní schopnosti – první krok modelování prostředí.

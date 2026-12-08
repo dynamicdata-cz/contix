@@ -9,6 +9,11 @@ import {
   riskKriBand,
   riskKriStatus,
   worstRiskKriStatus,
+  buildModelTree,
+  flattenModel,
+  modelCounts,
+  modelAreaKey,
+  MODEL_ROOT_KEY,
   RiskKriInput,
   flattenTree,
   treeDiff,
@@ -4997,5 +5002,35 @@ describe("Schopnosti firewall a detekce (v1.171, ADR-258)", () => {
     expect(scenarioFingerprint([], { ...caps, network_filtering: "strong", detection: "partial" }, rw)).toBe(fp0);
     expect(scenarioFingerprint([], { ...caps, network_filtering: "weak" }, rw)).not.toBe(fp0);
     expect(scenarioFingerprint([{ key: "unmonitored", count: 1, items: [] }], caps, rw)).not.toBe(fp0);
+  });
+});
+
+describe("Model prostředí → strom rizik (v1.172, ADR-259)", () => {
+  const prop = (id: string, templateKey: string, level: any, risk: any = null) => ({ id, templateKey, name: `${templateKey}: ERP`, assetId: "a", assetName: "ERP", status: risk ? "accepted" : "proposed", level, lowConfidence: false, hits: [], capabilities: [{ key: "detection", status: "weak" }, { key: "edr", status: "strong" }], risk }) as any;
+  test("oblasti podle šablon, nejhorší úroveň nahoru, akce podle stávajících rizik", () => {
+    const root = buildModelTree([prop("1", "ransomware", "high"), prop("2", "lateral_movement", "medium"), prop("3", "phishing_credentials", "critical"), prop("4", "neznama", "low")], new Map())!;
+    expect(root).toMatchObject({ key: MODEL_ROOT_KEY, tier: "strategic", level: "critical", action: "create" });
+    expect(root.children.map((a) => a.area)).toEqual(["identity", "network"]);
+    const net = root.children.find((a) => a.area === "network")!;
+    expect(net).toMatchObject({ level: "high", weakCapabilities: [{ key: "detection", status: "weak" }] });
+    expect(net.children.map((k) => k.proposalId)).toEqual(["1", "2"]);
+    expect(modelCounts(root)).toEqual({ create: 6, attach: 0, keep: 0, elsewhere: 0 });
+  });
+  test("stávající rizika: na místě / zařadit / jinde; jedno riziko jen jednou", () => {
+    const rootEx = { id: "R", code: null, name: "Kyber", tier: "strategic", level: null, parentId: null };
+    const areaEx = { id: "A", code: null, name: "Síť", tier: "area", level: null, parentId: "R" };
+    const ex = new Map<string, any>([[MODEL_ROOT_KEY, rootEx], [modelAreaKey("network"), areaEx]]);
+    const r1 = { id: "x1", code: null, name: "Ransomware ERP", tier: "operational", level: "high", parentId: "A" };
+    const r2 = { id: "x2", code: null, name: "Pohyb sítí", tier: "operational", level: null, parentId: null };
+    const r3 = { id: "x3", code: null, name: "Jinde", tier: "operational", level: "low", parentId: "Z" };
+    const root = buildModelTree([prop("1", "ransomware", "high", r1), prop("2", "lateral_movement", "medium", r2), prop("5", "privileged_takeover", "low", r2), prop("6", "phishing_credentials", "low", r3)], ex)!;
+    const all = flattenModel(root);
+    expect(root.action).toBe("keep");
+    expect(all.find((n) => n.key === modelAreaKey("network"))!.name).toBe("Síť");
+    expect(all.find((n) => n.proposalId === "1")!.action).toBe("keep");
+    expect(all.filter((n) => n.existing?.id === "x2")).toHaveLength(1); // v první oblasti (identita)
+    expect(all.find((n) => n.existing?.id === "x2")!.action).toBe("attach");
+    expect(all.find((n) => n.proposalId === "6")!.action).toBe("elsewhere");
+    expect(buildModelTree([], new Map())).toBeNull();
   });
 });
