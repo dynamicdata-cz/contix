@@ -1660,6 +1660,33 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(sum.matrix.length).toBe(5);
     expect(sum.outdatedScale).toBeGreaterThan(0); // dřívější rizika hodnocena ve 4 úrovních
     expect((await admin.json("/api/risks", { method: "POST", json: { name: "Příliš vysoká", impact: 6 } })).status).toBe(400);
+    // hierarchie rizik (v1.166, ADR-253)
+    const hs = await admin.json("/api/risks", { method: "POST", json: { code: "H-S", name: "Kontinuita výroby", tier: "strategic", systems: ["qms"] } });
+    expect(hs.status).toBe(201);
+    const ha = await admin.json("/api/risks", { method: "POST", json: { code: "H-A", name: "Výpadek strojů", tier: "area", parentId: hs.body.id } });
+    expect(ha.status).toBe(201);
+    const ho = await admin.json("/api/risks", { method: "POST", json: { code: "H-O", name: "Porucha lisu", tier: "operational", parentId: ha.body.id, impact: 4, threatLevel: 4, vulnLevel: 4, systems: ["ohs"] } });
+    expect(ho.status).toBe(201);
+    expect(ho.body.ancestors.map((x: any) => x.code)).toEqual(["H-S", "H-A"]);
+    expect((await admin.json(`/api/risks/${ha.body.id}`)).body.children).toEqual([expect.objectContaining({ code: "H-O", tier: "operational", level: ho.body.level })]);
+    // nadřazené musí být vyšší úrovně; strategické nemá nadřazené; podřízení brání snížení úrovně
+    expect((await admin.json("/api/risks", { method: "POST", json: { name: "Špatně", tier: "area", parentId: ha.body.id } })).status).toBe(400);
+    expect((await admin.json(`/api/risks/${hs.body.id}`, { method: "PATCH", json: { parentId: ha.body.id } })).status).toBe(400);
+    expect((await admin.json(`/api/risks/${ha.body.id}`, { method: "PATCH", json: { tier: "operational" } })).status).toBe(409);
+    expect((await admin.json("/api/risks", { method: "POST", json: { name: "Bez rodiče", tier: "area", parentId: "00000000-0000-4000-8000-000000000000" } })).status).toBe(400);
+    // strom se souhrnem zdola nahoru
+    const h = (await admin.json("/api/risks/hierarchy")).body;
+    const sNode = h.roots.find((n: any) => n.id === hs.body.id);
+    expect(sNode.rollup).toMatchObject({ descendants: 2, worst: ho.body.level, systems: ["qms", "ohs"] });
+    expect(sNode.children[0].children[0].code).toBe("H-O");
+    expect(h.tiers.strategic).toBeGreaterThanOrEqual(1);
+    const hOhs = (await admin.json("/api/risks/hierarchy?system=ohs")).body;
+    expect(JSON.stringify(hOhs.roots)).toContain("H-O");
+    expect(hOhs.roots.find((n: any) => n.id === hs.body.id)).toBeTruthy();
+    expect((await admin.json("/api/risks?tier=strategic")).body.items.map((x: any) => x.code)).toContain("H-S");
+    expect((await admin.json("/api/risks?system=ohs")).body.items.map((x: any) => x.code)).toEqual(["H-O"]);
+    // smazání nadřazeného rozpojí vazbu
+    for (const x of [ho, ha, hs]) expect((await admin.req(`/api/risks/${x.body.id}`, { method: "DELETE" })).status).toBe(204);
     const r = await admin.json("/api/risks", { method: "POST", json: { code: "R-05", name: "Výpadek dodavatele cloudu", impact: 5, threatLevel: 4, vulnLevel: 4 } });
     expect(r.status).toBe(201);
     expect(r.body.scaleLevels).toBe(5);
@@ -3382,13 +3409,15 @@ describe.skipIf(!url)("API (integrace)", () => {
     const HA = { "x-contix-company": a.body.id };
     // riziko v A navázané na aktivum v A → přesun do B hlásí vazbu mimo B
     const asset = await admin.json("/api/assets", { method: "POST", headers: HA, json: { name: "Server A", assetType: "server" } });
-    const risk = await admin.json("/api/risks", { method: "POST", headers: HA, json: { name: "Riziko k přesunu", assetIds: [asset.body.id] } });
+    const strat = await admin.json("/api/risks", { method: "POST", headers: HA, json: { name: "Strategické v A", tier: "strategic" } });
+    const risk = await admin.json("/api/risks", { method: "POST", headers: HA, json: { name: "Riziko k přesunu", assetIds: [asset.body.id], tier: "area", parentId: strat.body.id } });
     const t1 = await admin.json("/api/companies/transfer", { method: "POST", json: { entity: "risks", ids: [risk.body.id], targetCompanyId: b.body.id } });
     expect(t1.body.needsConfirmation).toBe(true);
     expect(t1.body.warnings[0]).toContain("Server A");
     const t2 = await admin.json("/api/companies/transfer", { method: "POST", json: { entity: "risks", ids: [risk.body.id], targetCompanyId: b.body.id, force: true } });
     expect(t2.body.moved).toBe(1);
-    expect((await admin.json(`/api/risks/${risk.body.id}`)).body.companyId).toBe(b.body.id);
+    expect((await admin.json(`/api/risks/${risk.body.id}`)).body).toMatchObject({ companyId: b.body.id, parentId: null, ancestors: [] }); // hierarchie jen uvnitř společnosti (v1.166)
+    expect((await admin.json(`/api/risks/${strat.body.id}`)).body.children).toEqual([]);
     // proces s BIA se přesune i s BIA
     const proc = await admin.json("/api/processes", { method: "POST", headers: HA, json: { name: "Proces k přesunu" } });
     const bia = await admin.json("/api/bia", { method: "POST", headers: HA, json: { processId: proc.body.id } });

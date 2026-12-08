@@ -30,7 +30,7 @@ export const POLICY_COMMENT_STATUSES = ["open", "accepted", "rejected"] as const
 export type PolicyCommentStatus = (typeof POLICY_COMMENT_STATUSES)[number];
 export const CLASSIFICATIONS = ["public", "internal", "confidential", "restricted"] as const;
 /** Systém řízení / oblast, do které dokument patří (v0.33). Kontroly § 6 a pokrytí vyhlášky platí jen pro ISMS. */
-export const MANAGEMENT_SYSTEMS = ["isms", "qms", "ems", "ohs", "privacy", "bcm", "general"] as const;
+export const MANAGEMENT_SYSTEMS = ["isms", "qms", "ems", "ohs", "enms", "privacy", "bcm", "general"] as const;
 export type ManagementSystem = (typeof MANAGEMENT_SYSTEMS)[number];
 /** Výchozí rámec pro pokrytí požadavků podle systému řízení (ISMS = podle režimu ZKB). */
 export const SYSTEM_FRAMEWORK: Partial<Record<ManagementSystem, "iso9001" | "iso27001">> = { qms: "iso9001" };
@@ -54,6 +54,7 @@ export const POLICY_LABELS = {
     qms: "Kvalita (ISO 9001)",
     ems: "Životní prostředí (ISO 14001)",
     ohs: "BOZP (ISO 45001)",
+    enms: "Hospodaření s energií (ISO 50001)",
     privacy: "Ochrana osobních údajů (GDPR)",
     bcm: "Kontinuita činností (ISO 22301)",
     general: "Obecné vnitřní předpisy",

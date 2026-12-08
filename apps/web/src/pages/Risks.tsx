@@ -7,6 +7,7 @@ import { useUrlBatch, useUrlSort } from "@/lib/urlState";
 type RiskSortKey = "name" | "level" | "residual" | "status" | "owner" | "due";
 import { useDebounced } from "@/lib/utils";
 import { useUrlFlag, useUrlParam } from "@/lib/urlState";
+import { TierBadge } from "@/components/riskHierarchy";
 import { FrameworkBadge } from "@/components/frameworkBadge";
 import { useT } from "@/lib/i18n";
 import { CompanyCell, useGroupView } from "@/components/company";
@@ -19,7 +20,7 @@ import { Badge, Button, Card, CardHeader, EmptyState, ErrorBox, Input, PageHeade
 import { api } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { cn, fmtDay, plural } from "@/lib/utils";
-import { BUILTIN_RISK_METHODOLOGY, getRiskMethodology, RISK_LABELS, RISK_LEVELS, RISK_STATUSES, type RiskListItem, sortRows } from "@contix/shared";
+import { POLICY_LABELS, RISK_SYSTEMS, RISK_TIERS, BUILTIN_RISK_METHODOLOGY, getRiskMethodology, RISK_LABELS, RISK_LEVELS, RISK_STATUSES, type RiskListItem, sortRows } from "@contix/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CalendarCheck, Coins, BookOpen, ListChecks, Plus, Radar, Gauge } from "lucide-react";
@@ -37,13 +38,16 @@ export function RisksPage() {
   const [level, setLevel] = useUrlParam("level");
   const [status, setStatus] = useUrlParam("status");
   const [unit, setUnit] = useUrlParam("unit");
+  // hierarchie a systémy řízení (v1.166)
+  const [tier, setTier] = useUrlParam("tier");
+  const [system, setSystem] = useUrlParam("system");
   const [residual, setResidual] = useUrlFlag("residual");
   const [trig, setTrig] = useUrlFlag("triggers");
   const dq = useDebounced(q);
   const [sort, setSort] = useUrlSort<RiskSortKey>();
   const batch = useUrlBatch();
   const summary = useQuery({ queryKey: ["risks", "summary"], queryFn: api.risks.summary });
-  const list = useQuery({ queryKey: ["risks", "list", dq, level, status, trig, unit], queryFn: () => api.risks.list({ q: dq, level, status, unit: unit || undefined, ...(trig && { triggers: "1" as const }), limit: 500 }) });
+  const list = useQuery({ queryKey: ["risks", "list", dq, level, status, trig, unit, tier, system], queryFn: () => api.risks.list({ q: dq, level, status, unit: unit || undefined, tier: tier || undefined, system: system || undefined, ...(trig && { triggers: "1" as const }), limit: 500 }) });
   const s = summary.data;
   useMethodologies();
   const mk = s?.policy.methodology || BUILTIN_RISK_METHODOLOGY;
@@ -180,6 +184,22 @@ export function RisksPage() {
             ))}
           </Select>
           <UnitSelect className="w-56" value={unit || null} onChange={(v) => setUnit(v ?? "")} emptyLabel={t("org.f.anyUnit")} ariaLabel={t("org.f.unit")} />
+          <Select className="w-48" value={tier} onChange={(e) => setTier(e.target.value)} aria-label={t("rsk.f.anyTier")} data-testid="risks-tier-filter">
+            <option value="">{t("rsk.f.anyTier")}</option>
+            {RISK_TIERS.map((x) => (
+              <option key={x} value={x}>
+                {t(`rsk.tier.${x}`)}
+              </option>
+            ))}
+          </Select>
+          <Select className="w-52" value={system} onChange={(e) => setSystem(e.target.value)} aria-label={t("rsk.f.anySystem")}>
+            <option value="">{t("rsk.f.anySystem")}</option>
+            {RISK_SYSTEMS.map((x) => (
+              <option key={x} value={x}>
+                {t.lbl(POLICY_LABELS.system[x])}
+              </option>
+            ))}
+          </Select>
           <Select className="w-44" value={status} onChange={(e) => setStatus(e.target.value)} aria-label={t("rsk.vsechnyStavy")}>
             <option value="">{t("rsk.vsechnyStavy")}</option>
             {RISK_STATUSES.map((st) => (
@@ -235,6 +255,11 @@ export function RisksPage() {
                         {r.code && <span className="mr-1.5 text-slate-500">{r.code}</span>}
                         {r.name}
                       </Link>
+                      {r.tier !== "operational" && (
+                        <span className="ml-2 align-middle">
+                          <TierBadge tier={r.tier} />
+                        </span>
+                      )}
                       {group && <div><CompanyCell id={r.companyId} /></div>}
                       <div className="text-xs text-slate-500">
                         {r.triggers > 0 && (

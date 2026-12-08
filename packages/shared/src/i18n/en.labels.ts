@@ -3152,4 +3152,10 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Katalog hrozeb AI: tlačítkem Hrozby AI doplníte do katalogu rizika OWASP Top 10 pro aplikace s LLM 2026 a techniky MITRE ATLAS.": "AI threat catalog: the AI threats button adds the OWASP Top 10 for LLM Applications 2026 risks and MITRE ATLAS techniques to the catalog.",
   "lbl:TscopiX je v mapě propojení: režim, poslední webhook nebo hlášení sondy, vektory a evidence – a upozornění, když se sonda neozývá.": "TscopiX is on the connection map: mode, last webhook or probe heartbeat, vectors and evidence – with a warning when the probe goes silent.",
   "lbl:Aktiva lze filtrovat podle vlastníka a hledat podle jeho jména.": "Assets can be filtered by owner and searched by the owner's name.",
+  "lbl:Hospodaření s energií (ISO 50001)": "Energy management (ISO 50001)",
+  "lbl:Nadřazené riziko nenalezeno": "Parent risk not found",
+  "lbl:Nadřazené riziko musí být na vyšší úrovni řízení (strategické → oblastní → provozní)": "The parent risk must be on a higher management tier (strategic → area → operational)",
+  "lbl:Riziko nemůže být nadřazené samo sobě ani svému předkovi": "A risk cannot be its own parent or the parent of its ancestor",
+  "lbl:Riziko má podřízená rizika stejné nebo vyšší úrovně řízení – nejdřív je přeřaďte": "The risk has child risks of the same or a higher tier – move them first",
+  "lbl:Hierarchie rizik: strategická → oblastní → provozní rizika ve stromu se souhrnem zdola nahoru a systémy řízení (ISO 9001, 14001, 45001, 50001…).": "Risk hierarchy: strategic → area → operational risks in a tree with a bottom-up roll-up and management systems (ISO 9001, 14001, 45001, 50001…).",
 };

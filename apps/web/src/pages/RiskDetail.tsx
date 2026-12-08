@@ -13,6 +13,8 @@ import { LinkedDocsCard } from "@/components/linkedDocs";
 import { TransferButton } from "@/components/transfer";
 import { SeverityBadge } from "@/components/health";
 import { AssetPicker, PositionSelect, type PickedAsset } from "@/components/pickers";
+import { HierarchyFields, HierarchyView } from "./risk/Hierarchy";
+import { HierarchyPath } from "@/components/riskHierarchy";
 import { FactorEditor, useMethodologies } from "@/components/methodology";
 import { RiskLevelBadge, ScaleSelect, locScale } from "@/components/risk";
 import { Badge, Button, Card, CardHeader, Checkbox, ErrorBox, Facts, Field, Input, Kpi, Select, SuccessBox, Textarea, toggle, PageTitle } from "@/components/ui";
@@ -65,6 +67,9 @@ const blank = (): Form => ({
   moreThreatIds: [],
   moreWeaknessIds: [],
   ownerPositionId: null,
+  tier: "operational",
+  parentId: null,
+  systems: [],
   status: "identified",
   impact: null,
   threatLevel: null,
@@ -95,6 +100,9 @@ const fromDetail = (d: RiskDetail): Form => ({
   moreThreatIds: d.moreThreatIds,
   moreWeaknessIds: d.moreWeaknessIds,
   ownerPositionId: d.ownerPositionId,
+  tier: d.tier,
+  parentId: d.parentId,
+  systems: d.systems,
   status: d.status,
   impact: d.impact,
   threatLevel: d.threatLevel,
@@ -232,6 +240,7 @@ function RiskEditor({ detail, initial, onCreated }: { detail?: RiskDetail; initi
       {detail && <TagBar entityType="risk" entityId={detail.id} canEdit={can("risks:write")} />}
       <div className="sticky top-14 z-20 -mx-4 mb-4 flex flex-wrap items-start justify-between gap-4 border-b border-slate-200/70 bg-slate-50/85 px-4 py-3 backdrop-blur-md md:-mx-8 md:px-8">
         <div className="min-w-0">
+          {detail && <HierarchyPath ancestors={detail.ancestors} />}
           <PageTitle>{detail ? (detail.code ? `${detail.code} ${detail.name}` : detail.name) : t("rsk.noveRiziko")}</PageTitle>
           {cur && (editing || !detail) && (
             <div className="mt-2 flex flex-wrap items-center gap-4 text-sm text-slate-600">
@@ -358,6 +367,16 @@ function RiskEditor({ detail, initial, onCreated }: { detail?: RiskDetail; initi
                 </Select>
               </Field>
             </div>
+            <HierarchyFields
+              riskId={detail?.id ?? null}
+              companyId={detail?.companyId ?? null}
+              tier={f.tier ?? "operational"}
+              parentId={f.parentId ?? null}
+              systems={f.systems ?? []}
+              onTier={(v) => setF((x) => ({ ...x, tier: v, parentId: x.parentId && v === "strategic" ? null : x.parentId }))}
+              onParent={(v) => set("parentId", v)}
+              onSystems={(v) => set("systems", v)}
+            />
           </fieldset>
         </Card>
 
@@ -827,6 +846,7 @@ function RiskOverview({
             <ViewItem label={t("rsk.vlastnikRizikaFunkcniMisto")}>{d.ownerPositionName ?? <span className="text-amber-700">{t("rsk.ov.noOwner")}</span>}</ViewItem>
             <ViewItem label={t("rsk.stav")}>{t.lbl(RISK_LABELS.status[d.status])}</ViewItem>
           </ViewSection>
+          <HierarchyView d={d} />
           <ViewSection title={t("rsk.ov.affected")} cols={1}>
             <ViewItem label={t("rsk.aktiva")}>
               <Chips empty={t("rsk.ov.none")}>

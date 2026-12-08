@@ -533,6 +533,11 @@ V seznamu zranitelností lze nálezy zaškrtnout a hromadně **ověřit**, ozna�
     module: "risks",
     summary: "Registr rizik, katalog hrozeb, hodnocení podle vyhlášky a plán zvládání.",
     body: `
+## Hierarchie rizik
+Rizika lze uspořádat od **strategických** (vedení – např. ohrožení kontinuity výroby, ztráta klíčového zákazníka) přes **oblastní** (útvar nebo oblast – technický úsek, kvalita, nákup…) až po **provozní** (jednotlivé scénáře). V detailu rizika při úpravě zvolte **úroveň řízení**, **nadřazené riziko** (jen vyšší úrovně a stejné společnosti) a **systémy řízení**, kterých se týká – ISMS / kybernetická bezpečnost, ISO 9001 (kvalita), ISO 14001 (životní prostředí), ISO 45001 (BOZP), ISO 50001 (energie), GDPR, ISO 22301.
+
+**Rizika → Hierarchie** ukazuje strom od strategických rizik dolů. U každého rizika je jeho vlastní úroveň a **souhrn větve, počítaný zdola nahoru**: nejhorší úroveň pod ním, počet rizik a pruh rozložení úrovní (kritické → nízké → nehodnocené) a počet závažných rizik bez rozhodnutí o zvládání. Souhrn sčítá úrovně CONTIX, na které se mapuje každá stupnice – lze tedy kombinovat 3×3, 4×4, 5×5 i vlastní metodiku (Administrace → Rizika). Filtr systému řízení ponechá i nadřazená rizika, aby byla vidět cesta nahoru; v registru rizik filtrujete podle úrovně řízení a systému řízení. Detail rizika ukazuje cestu k předkům nad názvem a seznam podřízených rizik.
+
 ## Hodnocení rizika
 Riziko vzniká z hrozby a zranitelnosti a dotýká se aktiv. Hodnotí se dopad, hrozba a zranitelnost na stupnici podle přílohy č. 4 vyhlášky (nebo zvolené metodiky); úroveň rizika CONTIX spočítá. Za riziko odpovídá funkční místo.
 

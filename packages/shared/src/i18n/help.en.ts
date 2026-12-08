@@ -530,6 +530,11 @@ In the vulnerability list you can tick findings and in bulk **verify** them, mar
     title: "Risks and the treatment plan",
     summary: "Risk register, threat catalog, assessment under the Decree and the treatment plan.",
     body: `
+## Risk hierarchy
+Risks can be organised from **strategic** (management – e.g. threat to production continuity, loss of a key customer) through **area** (a unit or area – technical department, quality, purchasing…) down to **operational** (individual scenarios). In the risk detail, when editing, choose the **management tier**, the **parent risk** (only a higher tier of the same company) and the **management systems** it relates to – ISMS / cybersecurity, ISO 9001 (quality), ISO 14001 (environment), ISO 45001 (OH&S), ISO 50001 (energy), GDPR, ISO 22301.
+
+**Risks → Hierarchy** shows the tree from strategic risks down. Each risk shows its own level and a **branch roll-up computed bottom-up**: the worst level below it, the number of risks, a bar of the level distribution (critical → low → not assessed) and the number of severe risks without a treatment decision. The roll-up counts CONTIX levels that every scale maps to – so 3×3, 4×4, 5×5 and custom methodologies can be combined (Administration → Risks). The management system filter keeps parent risks so the path upwards stays visible; in the risk register you filter by management tier and management system. The risk detail shows the path to its ancestors above the title and a list of child risks.
+
 ## Risk assessment
 A risk arises from a threat and a vulnerability and affects assets. Impact, threat and vulnerability are rated on the scale from Annex 4 to the Decree (or the chosen methodology); CONTIX calculates the risk level. A position is responsible for the risk.
 

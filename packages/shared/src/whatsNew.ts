@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.166.0",
+    items: [{ text: "Hierarchie rizik: strategická → oblastní → provozní rizika ve stromu se souhrnem zdola nahoru a systémy řízení (ISO 9001, 14001, 45001, 50001…).", link: "/risks/hierarchy" }],
+  },
+  {
     version: "1.165.0",
     items: [{ text: "Aktiva lze filtrovat podle vlastníka a hledat podle jeho jména.", link: "/assets" }],
   },

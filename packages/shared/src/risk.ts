@@ -478,6 +478,10 @@ export const RiskInput = z.object({
   moreThreatIds: z.array(z.string().uuid()).max(50).optional(),
   moreWeaknessIds: z.array(z.string().uuid()).max(50).optional(),
   ownerPositionId: z.string().uuid().nullable().optional(),
+  /** Hierarchie (v1.166, ADR-253): úroveň řízení, nadřazené riziko vyšší úrovně, systémy řízení. */
+  tier: z.enum(["strategic", "area", "operational"]).optional(),
+  parentId: z.string().uuid().nullable().optional(),
+  systems: z.array(z.enum(["isms", "qms", "ems", "ohs", "enms", "privacy", "bcm"])).max(7).optional(),
   status: RiskStatus.default("identified"),
   impact: lvl.nullable().optional(),
   threatLevel: lvl.nullable().optional(),
@@ -518,6 +522,9 @@ export const RiskListQuery = z.object({
   triggers: z.enum(["1"]).optional(),
   /** Vlastník = funkce útvaru nebo podřízeného útvaru (v1.76). */
   unit: z.string().uuid().optional(),
+  /** Úroveň řízení a systém řízení (v1.166). */
+  tier: z.enum(["strategic", "area", "operational"]).optional(),
+  system: z.enum(["isms", "qms", "ems", "ohs", "enms", "privacy", "bcm"]).optional(),
   limit: z.coerce.number().int().min(1).max(500).default(100),
   offset: z.coerce.number().int().min(0).default(0),
 });
@@ -559,9 +566,25 @@ export interface RiskListItem {
   /** Poslední potvrzení hodnocení beze změny. */
   reviewedAt: string | null;
   updatedAt: string;
+  /** Hierarchie (v1.166, ADR-253). */
+  tier: "strategic" | "area" | "operational";
+  parentId: string | null;
+  systems: ("isms" | "qms" | "ems" | "ohs" | "enms" | "privacy" | "bcm")[];
+}
+
+/** Riziko v cestě hierarchie (předek) nebo přímý podřízený. */
+export interface RiskRefDto {
+  id: string;
+  code: string | null;
+  name: string;
+  tier: "strategic" | "area" | "operational";
+  level: RiskLevel | null;
 }
 
 export interface RiskDetail extends RiskListItem {
+  /** Předci od nejvyššího (strategického) po přímého nadřazeného a přímí podřízení (v1.166). */
+  ancestors: RiskRefDto[];
+  children: RiskRefDto[];
   description: string | null;
   threatId: string | null;
   weaknessId: string | null;

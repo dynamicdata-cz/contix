@@ -106,6 +106,33 @@ test("založení rizika", async () => {
   await expect(page.getByText("Ransomware na mzdovém serveru")).toBeVisible();
 });
 
+test("hierarchie rizik: strategické → provozní a strom se souhrnem (v1.166)", async () => {
+  await page.goto("/risks/new");
+  await page.getByLabel("Kód", { exact: true }).fill("S-E2E");
+  await page.getByLabel("Název rizika").fill("E2E Kontinuita výroby");
+  await page.getByLabel("Úroveň řízení").selectOption("strategic");
+  await page.getByTestId("risk-hierarchy-fields").getByRole("button", { name: "ISO 9001", exact: true }).click();
+  await page.getByRole("button", { name: "Založit riziko" }).click();
+  await expect(page).toHaveURL(/\/risks\/[0-9a-f-]{36}$/);
+  await page.goto("/risks/new");
+  await page.getByLabel("Kód", { exact: true }).fill("O-E2E");
+  await page.getByLabel("Název rizika").fill("E2E Porucha lisu");
+  await choose(page.getByTestId("risk-hierarchy-fields").getByRole("combobox", { name: "Nadřazené riziko" }), "S-E2E E2E Kontinuita výroby");
+  await page.getByRole("button", { name: "Založit riziko" }).click();
+  await expect(page).toHaveURL(/\/risks\/[0-9a-f-]{36}$/);
+  await expect(page.getByTestId("risk-path")).toContainText("E2E Kontinuita výroby");
+  await page.goto("/risks");
+  await page.getByTestId("subnav").getByRole("link", { name: "Hierarchie" }).click();
+  await expect(page).toHaveURL(/\/risks\/hierarchy/);
+  const node = page.getByTestId("risk-node-S-E2E");
+  await expect(node).toContainText("Strategické");
+  await expect(node).toContainText("1 riziko pod tím");
+  await expect(page.getByTestId("risk-node-O-E2E")).toBeVisible();
+  await page.getByTestId("risk-hierarchy-systems").getByRole("button", { name: "ISO 9001", exact: true }).click();
+  await expect(page.getByTestId("risk-node-S-E2E")).toBeVisible();
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("rizika: souhrnná lišta a záložky modulů (v1.147)", async () => {
   await page.goto("/risks");
   const bar = page.getByTestId("risk-summary-bar");

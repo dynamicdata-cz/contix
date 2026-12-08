@@ -138,6 +138,8 @@ import {
   type FacilityPhysical,
   type ScopeState,
   type DoraCriteria,
+  type RiskTier,
+  type RiskSystem,
 } from "@contix/shared";
 import { sql } from "drizzle-orm";
 import {
@@ -1509,9 +1511,15 @@ export const risks = pgTable(
     assessedAt: timestamp("assessed_at", { withTimezone: true }),
     /** Poslední rozhodnutí vlastníka o přehodnocení (změna nebo potvrzení beze změny, ADR-058). */
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    /** Úroveň řízení: strategické → oblastní → provozní (v1.166, ADR-253). */
+    tier: varchar("tier", { length: 20 }).$type<RiskTier>().notNull().default("operational"),
+    /** Nadřazené riziko vyšší úrovně řízení – souhrn se počítá zdola nahoru. */
+    parentId: uuid("parent_id").references((): AnyPgColumn => risks.id, { onDelete: "set null" }),
+    /** Systémy řízení, kterých se riziko týká (stejný číselník jako u dokumentů: isms, qms, ems, ohs, enms…). */
+    systems: text("systems").array().$type<RiskSystem[]>().notNull().default(sql`'{}'::text[]`),
     ...timestamps,
   },
-  (t) => [index("risks_status_idx").on(t.status)],
+  (t) => [index("risks_status_idx").on(t.status), index("risks_parent_idx").on(t.parentId)],
 );
 
 export const riskAssets = pgTable(

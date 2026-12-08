@@ -2,6 +2,9 @@ import {
   mitigationRequirements,
   techniqueMitigations,
   mitigationD3fend,
+  buildRiskTree,
+  parentProblem,
+  type RiskTreeInput,
   LLM_TOP10,
   ATLAS_TACTICS,
   ATLAS_TECHNIQUES,
@@ -4788,6 +4791,38 @@ describe("SOC – pokrytí ATT&CK a doby u incidentů (v1.143, ADR-233)", () => 
     expect(aiCatalogRows(["llm"]).every((r) => r.isActive)).toBe(true);
     expect(aiCatalogRows(["atlas"]).some((r) => r.isActive)).toBe(false);
     expect(aiCatalogRows(["atlas"]).every((r) => r.source === AI_SOURCE_ATLAS && r.description.includes("https://atlas.mitre.org/techniques/"))).toBe(true);
+  });
+
+  test("hierarchie rizik: souhrn zdola nahoru, řazení a rozpojení cyklu (v1.166, ADR-253)", () => {
+    const r = (id: string, tier: RiskTreeInput["tier"], parentId: string | null, level: RiskTreeInput["level"], extra: Partial<RiskTreeInput> = {}): RiskTreeInput => ({
+      id, code: id, name: id, tier, parentId, level, residualLevel: level === "critical" ? "medium" : level, status: "assessed", treatment: null, ownerPositionName: null, systems: [], ...extra,
+    });
+    const roots = buildRiskTree([
+      r("S1", "strategic", null, "low", { systems: ["qms"] }),
+      r("A1", "area", "S1", "medium"),
+      r("O1", "operational", "A1", "critical", { systems: ["ohs"] }),
+      r("O2", "operational", "A1", null, { treatment: "mitigate" }),
+      r("A2", "area", "S1", "high", { treatment: "mitigate" }),
+      r("S2", "strategic", null, "high"),
+      r("O9", "operational", "ZZZ", "low"), // nadřazené mimo seznam → kořen
+      r("C1", "area", "C2", "low"), // cyklus → oba kořeny
+      r("C2", "area", "C1", "low"),
+    ]);
+    // nejhorší větev první: S1 (kritické níže) před S2 (vysoké)
+    expect(roots.map((n) => n.id)).toEqual(["S1", "S2", "C1", "C2", "O9"]);
+    const s1 = roots[0]!;
+    expect(s1.rollup).toEqual({ descendants: 4, counts: { low: 0, medium: 1, high: 1, critical: 1, unassessed: 1 }, worst: "critical", worstResidual: "high", untreated: 1, systems: ["qms", "ohs"] });
+    expect(s1.children.map((c) => c.id)).toEqual(["A1", "A2"]);
+    expect(s1.children[0]!.rollup).toMatchObject({ descendants: 2, worst: "critical", untreated: 1 });
+    expect(s1.children[0]!.children[0]!.depth).toBe(2);
+    expect(roots[1]!.rollup).toMatchObject({ descendants: 0, worst: "high", untreated: 1 });
+    // kontrola nadřazeného
+    const co = "c";
+    expect(parentProblem({ id: null, tier: "area", companyId: co }, { id: "p", tier: "strategic", companyId: co }, [])).toBeNull();
+    expect(parentProblem({ id: null, tier: "area", companyId: co }, { id: "p", tier: "area", companyId: co }, [])).toBe("parent_tier");
+    expect(parentProblem({ id: null, tier: "operational", companyId: co }, { id: "p", tier: "area", companyId: "x" }, [])).toBe("parent_company");
+    expect(parentProblem({ id: "me", tier: "operational", companyId: co }, { id: "p", tier: "area", companyId: co }, ["me"])).toBe("parent_cycle");
+    expect(parentProblem({ id: null, tier: "operational", companyId: co }, null, [])).toBe("parent_missing");
   });
 
   test("MITRE D3FEND: protiopatření ATT&CK → obranné techniky podle vztahu stanoveného MITRE (v1.162, ADR-251)", () => {

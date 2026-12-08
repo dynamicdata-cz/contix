@@ -2,6 +2,18 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.166.0
+
+Hierarchie rizik od strategických po provozní (požadavek zákazníka).
+
+- **Úroveň řízení** u rizika: strategické → oblastní → provozní (výchozí provozní – stávající rizika se nemění) a **nadřazené riziko** vyšší úrovně stejné společnosti. Server hlídá, že nadřazené je výš, ve stejné společnosti a bez cyklu, a nedovolí snížit úroveň rizika, které má podřízená stejné nebo vyšší úrovně.
+- **Systémy řízení** u rizika (více najednou): ISMS / KB, ISO 9001, ISO 14001, ISO 45001, **ISO 50001** (nově i v číselníku systémů řízení u dokumentů), GDPR, ISO 22301.
+- **Rizika → Hierarchie**: strom od strategických rizik dolů. U každého rizika vlastní úroveň a **souhrn větve zdola nahoru** – nejhorší úroveň pod ním, počet rizik, pruh rozložení úrovní, počet závažných rizik bez rozhodnutí o zvládání a dotčené systémy řízení; barevný proužek karty = nejhorší úroveň větve. Počty podle úrovně řízení, počet rizik bez vazby v hierarchii, filtr systému řízení (ponechá i nadřazená rizika), rozbalit / sbalit vše. Uzavřená rizika se nepočítají.
+- Souhrn sčítá úrovně CONTIX (nízké – kritické), takže funguje pro jakoukoli stupnici – 3×3, 4×4, 5×5 i vlastní metodiku (volba stupnice zůstává v Administraci → Rizika).
+- **Detail rizika**: cesta k předkům nad názvem, sekce Hierarchie (úroveň, nadřazené, podřízená rizika s úrovní, systémy řízení); ve formuláři úroveň řízení, výběr nadřazeného a systémy řízení.
+- **Registr rizik**: filtry úroveň řízení a systém řízení, štítek u strategických a oblastních rizik.
+- API: `tier`, `parentId`, `systems` u rizika; `ancestors` a `children` v detailu; `GET /api/risks/hierarchy?system=`; filtry `tier` a `system` v seznamu. Migrace 0159. ADR-253.
+
 ## 1.165.0
 
 Aktiva podle vlastníka (požadavek zákazníka).

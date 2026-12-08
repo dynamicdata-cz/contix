@@ -132,6 +132,11 @@ export async function transferRecords(db: Db, c: Context<AppEnv>, input: Transfe
 
   await db.transaction(async (tx) => {
     await tx.update(d.t).set({ companyId: target.id, updatedAt: new Date() } as never).where(inArray(d.t.id, move));
+    // hierarchie rizik je uvnitř společnosti (v1.166, ADR-253) – vazby přes hranici přesunu se rozpojí
+    if (input.entity === "risks") {
+      await tx.update(risks).set({ parentId: null }).where(and(inArray(risks.id, move), sql`${risks.parentId} is not null and not (${inArray(risks.parentId, move)})`));
+      await tx.update(risks).set({ parentId: null }).where(and(inArray(risks.parentId, move), sql`not (${inArray(risks.id, move)})`));
+    }
     // odpovědný útvar patří společnosti – přesunuté aktivum je bez útvaru (text owner_name zůstává), v1.74
     if (input.entity === "assets")
       await tx

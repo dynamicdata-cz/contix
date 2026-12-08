@@ -447,6 +447,7 @@ import type {
   SocMetricsDto,
   AttackCoverageDto,
   TechniqueMitigationsDto,
+  RiskHierarchyDto,
   AiThreatImportInput,
   AiThreatImportDto,
   TiStatusDto,
@@ -1325,7 +1326,8 @@ export const api = {
     fromPackage: (packageName: string, companyId?: string) => post<RiskDetail>("/risks/from-package", { packageName, companyId }),
     fromVulns: (assetId: string, vulnerabilityIds?: string[]) => post<RiskDetail>("/risks/from-vulns", { assetId, vulnerabilityIds }),
     quant: () => request<QuantOverview>("/risks/quant"),
-    list: (q: { q?: string; level?: string; status?: string; assetId?: string; processId?: string; triggers?: "1"; unit?: string; limit?: number } = {}) =>
+    hierarchy: (system?: string) => request<RiskHierarchyDto>(`/risks/hierarchy?${qs({ system })}`),
+    list: (q: { q?: string; level?: string; status?: string; assetId?: string; processId?: string; triggers?: "1"; unit?: string; tier?: string; system?: string; limit?: number } = {}) =>
       request<{ items: RiskListItem[]; total: number }>(`/risks?${qs(q)}`),
     summary: () => request<RiskSummaryDto>("/risks/summary"),
     get: (id: string) => request<RiskDetail>(`/risks/${id}`),

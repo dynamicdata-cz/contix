@@ -246,6 +246,7 @@ export const RELATION_COVERAGE: Record<"assets" | "processes" | "risks" | "contr
     risk_reviews: "detail",
     risk_scenario_proposals: "backlink:scenario_proposal",
     risk_treatment_actions: "detail",
+    risks: "detail", // nadřazené / podřízená rizika – hierarchie v detailu (v1.166)
     supplier_questionnaires: "backlink:supplier_questionnaire",
     supplier_report_items: "backlink:supplier_report",
     supplier_risks: "backlink:supplier",

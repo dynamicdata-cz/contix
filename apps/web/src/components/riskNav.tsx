@@ -6,6 +6,7 @@ export function useRiskNav(): SubNavItem[] {
   const t = useT();
   return [
     { to: "/risks", label: t("rsk.nav.register"), exact: true },
+    { to: "/risks/hierarchy", label: t("rsk.h.nav") },
     { to: "/risks/cycles", label: t("rsk.rocniHodnoceni") },
     { to: "/risks/scenarios", label: t("rsc.button") },
     { to: "/risks/modeling", label: t("tm.nav") },

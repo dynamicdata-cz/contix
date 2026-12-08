@@ -37,6 +37,14 @@ import { methodologyMatrix, ACTION_STATUSES,
   type FactorValues,
   type CatalogItemDto,
   type RiskDetail,
+  type RiskRefDto,
+  type RiskTier,
+  type RiskHierarchyDto,
+  RISK_SYSTEMS,
+  RISK_TIERS,
+  buildRiskTree,
+  parentProblem,
+  tierRank,
   type RiskListItem,
   type RiskPolicy,
   type RiskSummaryDto,
@@ -305,9 +313,39 @@ export function riskRoutes(db: Db) {
       triggers,
       reviewedAt: x.r.reviewedAt?.toISOString() ?? null,
       updatedAt: x.r.updatedAt.toISOString(),
+      tier: x.r.tier,
+      parentId: x.r.parentId,
+      systems: x.r.systems ?? [],
       ale: x.r.quant ? (quantOf(x.r.id, x.r.quant, policy.quant)?.inherent.mean ?? null) : null,
       quantLevel: x.r.quant ? (quantOf(x.r.id, x.r.quant, policy.quant)?.level ?? null) : null,
     };
+  }
+
+  /** Předci rizika od přímého nadřazeného nahoru (ochrana proti cyklu omezením hloubky). */
+  async function ancestorIds(id: string | null): Promise<string[]> {
+    const out: string[] = [];
+    for (let cur = id; cur && out.length < 50; ) {
+      out.push(cur);
+      const [p] = await db.select({ parentId: risks.parentId }).from(risks).where(eq(risks.id, cur));
+      cur = p?.parentId ?? null;
+    }
+    return out;
+  }
+
+  /** Hierarchie (v1.166, ADR-253): nadřazené riziko vyšší úrovně řízení ze stejné společnosti, bez cyklu; podřízení zůstanou pod nižší úrovní. */
+  async function assertHierarchy(companyId: string, id: string | null, tier: RiskTier, parentId: string | null) {
+    if (parentId) {
+      const [p] = await db.select({ id: risks.id, tier: risks.tier, companyId: risks.companyId }).from(risks).where(eq(risks.id, parentId));
+      const problem = parentProblem({ id, tier, companyId }, p ?? null, p ? (await ancestorIds(p.id)).slice(1) : []);
+      if (problem === "parent_missing" || problem === "parent_company") throw new HTTPException(400, { message: "Nadřazené riziko nenalezeno" });
+      if (problem === "parent_tier") throw new HTTPException(400, { message: "Nadřazené riziko musí být na vyšší úrovni řízení (strategické → oblastní → provozní)" });
+      if (problem === "parent_cycle") throw new HTTPException(400, { message: "Riziko nemůže být nadřazené samo sobě ani svému předkovi" });
+    }
+    if (id) {
+      const kids = await db.select({ tier: risks.tier }).from(risks).where(eq(risks.parentId, id));
+      if (kids.some((k) => tierRank(k.tier) <= tierRank(tier)))
+        throw new HTTPException(409, { message: "Riziko má podřízená rizika stejné nebo vyšší úrovně řízení – nejdřív je přeřaďte" });
+    }
   }
 
   async function detail(c: Ctx, id: string): Promise<RiskDetail> {
@@ -362,8 +400,22 @@ export function riskRoutes(db: Db) {
     // dopad na C/I/A ze všech hrozeb scénáře (hlavní + další, ADR-085)
     const threats = [...threatRow, ...scenario.filter((x) => x.kind === "threat")];
     const t = threats.length ? { affectsC: threats.some((x) => x.affectsC), affectsI: threats.some((x) => x.affectsI), affectsA: threats.some((x) => x.affectsA) } : undefined;
+    // hierarchie (v1.166): cesta od nejvyššího předka a přímí podřízení s úrovní
+    const upIds = await ancestorIds(r.parentId);
+    const [upRows, kidRows] = await Promise.all([
+      upIds.length ? listRows(inArray(risks.id, upIds)) : Promise.resolve([]),
+      listRows(eq(risks.parentId, id)),
+    ]);
+    const ref = (x: (typeof kidRows)[number]): RiskRefDto => ({ id: x.r.id, code: x.r.code, name: x.r.name, tier: x.r.tier, level: scoreOf(policy, x.r).level });
+    const ancestors = upIds
+      .map((a) => upRows.find((x) => x.r.id === a))
+      .filter((x): x is (typeof kidRows)[number] => !!x)
+      .map(ref)
+      .reverse();
     return {
       ...toListItem(policy, row, trig.get(id)?.length ?? 0),
+      ancestors,
+      children: kidRows.map(ref),
       description: r.description,
       threatId: r.threatId,
       weaknessId: r.weaknessId,
@@ -952,6 +1004,8 @@ export function riskRoutes(db: Db) {
         if (q.assetId) where.push(sql`exists (select 1 from risk_assets x where x.risk_id = ${risks.id} and x.asset_id = ${q.assetId})`);
         if (q.processId) where.push(sql`exists (select 1 from risk_processes x where x.risk_id = ${risks.id} and x.process_id = ${q.processId})`);
         if (q.unit) where.push(sql`${risks.ownerPositionId} in ${unitPositionsSql(q.unit)}`);
+        if (q.tier) where.push(eq(risks.tier, q.tier));
+        if (q.system) where.push(sql`${q.system} = any(${risks.systems})`);
         const rows = await listRows(and(...where));
         const trig = await riskTriggers(db, rows.map((x) => x.r.id));
         let items = rows.map((x) => toListItem(policies.get(x.r.companyId)!, x, trig.get(x.r.id)?.length ?? 0));
@@ -975,6 +1029,7 @@ export function riskRoutes(db: Db) {
         await assertLinkableAll(db, c, "controls", controlIds, companyId);
         const policy = (await settingsFor(db, c, companyId)).riskPolicy;
         assertScale(input, policy);
+        await assertHierarchy(companyId, null, input.tier ?? "operational", input.parentId ?? null);
         const scored = [...SCORE_FIELDS, ...FACTOR_FIELDS].some((k) => input[k] != null);
         const [r] = await db
           .insert(risks)
@@ -985,6 +1040,28 @@ export function riskRoutes(db: Db) {
         await setScenario(r!.id, "weakness", moreWeaknessIds, r!.weaknessId);
         await audit(db, { c, user: currentUser(c), action: "risk.created", entityType: "risk", entityId: r!.id, details: { name: r!.name } });
         return c.json(await detail(c, r!.id), 201);
+      })
+
+      /** Strom rizik od strategických dolů se souhrnem zdola nahoru (v1.166, ADR-253); uzavřená rizika se nepočítají. */
+      .get("/hierarchy", requirePerm("risks:read"), zValidator("query", z.object({ system: z.enum(RISK_SYSTEMS).optional() })), async (c) => {
+        const { system } = c.req.valid("query");
+        const policies = await riskPolicies(db, await getSettings(db));
+        const rows = await listRows(and(inScope(c, risks.companyId), sql`${risks.status} <> 'closed'`));
+        const items = rows.map((x) => toListItem(policies.get(x.r.companyId)!, x));
+        // filtr systému řízení: rizika daného systému a jejich předci (aby strom zůstal souvislý)
+        let keep = items;
+        if (system) {
+          const byId = new Map(items.map((i) => [i.id, i]));
+          const ids = new Set<string>();
+          for (const i of items)
+            if (i.systems.includes(system)) for (let cur: string | null = i.id, n = 0; cur && !ids.has(cur) && n < 50; cur = byId.get(cur)?.parentId ?? null, n++) ids.add(cur);
+          keep = items.filter((i) => ids.has(i.id));
+        }
+        const roots = buildRiskTree(keep.map((i) => ({ id: i.id, code: i.code, name: i.name, tier: i.tier, parentId: i.parentId, level: i.level, residualLevel: i.residualLevel, status: i.status, treatment: i.treatment, ownerPositionName: i.ownerPositionName, systems: i.systems })));
+        const tiers = Object.fromEntries(RISK_TIERS.map((t) => [t, keep.filter((i) => i.tier === t).length])) as RiskHierarchyDto["tiers"];
+        const hasKids = new Set(keep.map((i) => i.parentId).filter(Boolean));
+        const unlinked = keep.filter((i) => (i.tier !== "operational" && !hasKids.has(i.id)) || (i.tier !== "strategic" && !i.parentId)).length;
+        return c.json({ roots, tiers, unlinked } satisfies RiskHierarchyDto);
       })
 
       .get("/:id", requirePerm("risks:read"), async (c) => c.json(await detail(c, c.req.param("id"))))
@@ -1038,6 +1115,7 @@ export function riskRoutes(db: Db) {
         await assertLinkableAll(db, c, "controls", controlIds, cur.companyId);
         const policy = (await settingsFor(db, c, cur.companyId)).riskPolicy;
         assertScale(input, policy);
+        if ("tier" in input || "parentId" in input) await assertHierarchy(cur.companyId, id, input.tier ?? cur.tier, "parentId" in input ? (input.parentId ?? null) : cur.parentId);
         // Změna hodnocení = nové hodnocení v aktuální stupnici metodiky (§ 8 odst. 1 písm. c).
         if (
           SCORE_FIELDS.some((k) => k in input && input[k] !== cur[k]) ||
