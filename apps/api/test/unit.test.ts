@@ -6,6 +6,10 @@ import {
   isUnderrated,
   simulateTree,
   suggestBowtieSide,
+  riskKriBand,
+  riskKriStatus,
+  worstRiskKriStatus,
+  RiskKriInput,
   flattenTree,
   treeDiff,
   msCatalogRows,
@@ -4948,5 +4952,28 @@ describe("Bow-tie – návrh strany bariéry (v1.169, ADR-256)", () => {
     expect(suggestBowtieSide("Pojištění odpovědnosti")).toBe("mitigating");
     expect(suggestBowtieSide("Vícefaktorová autentizace")).toBe("preventive");
     expect(suggestBowtieSide("Školení obsluhy lisu")).toBe("preventive");
+  });
+});
+
+describe("Ukazatele rizika – KRI (v1.170, ADR-257)", () => {
+  const k = { direction: "max" as const, warn: 5, alert: 10, frequency: "monthly" as const };
+  const now = new Date("2026-12-08T12:00:00Z");
+  test("pásmo a stav podle směru, prahů a stáří měření", () => {
+    expect(riskKriBand(k, 4)).toBe("ok");
+    expect(riskKriBand(k, 5)).toBe("warn");
+    expect(riskKriBand(k, 10)).toBe("alert");
+    expect(riskKriBand({ direction: "min", warn: 99, alert: 95 }, 96)).toBe("warn");
+    expect(riskKriBand({ direction: "min", warn: 99, alert: 95 }, 99.5)).toBe("ok");
+    expect(riskKriStatus(k, null, now)).toBe("none");
+    expect(riskKriStatus(k, { measuredAt: "2026-12-01", value: 3 }, now)).toBe("ok");
+    expect(riskKriStatus(k, { measuredAt: "2026-09-01", value: 3 }, now)).toBe("stale"); // > 1,5 měsíce
+    expect(riskKriStatus(k, { measuredAt: "2026-09-01", value: 12 }, now)).toBe("alert"); // překročení má přednost
+    expect(worstRiskKriStatus(["ok", "stale", "warn"])).toBe("warn");
+    expect(worstRiskKriStatus([])).toBeNull();
+  });
+  test("prahy musí odpovídat směru", () => {
+    expect(RiskKriInput.safeParse({ name: "Fluktuace", direction: "max", warn: 10, alert: 15 }).success).toBe(true);
+    expect(RiskKriInput.safeParse({ name: "Fluktuace", direction: "max", warn: 15, alert: 10 }).success).toBe(false);
+    expect(RiskKriInput.safeParse({ name: "Dostupnost", direction: "min", warn: 99, alert: 95 }).success).toBe(true);
   });
 });

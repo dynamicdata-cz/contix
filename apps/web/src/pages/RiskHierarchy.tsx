@@ -1,7 +1,7 @@
 /* Hierarchie rizik (v1.166, ADR-253): strom od strategických rizik dolů, souhrn zdola nahoru. */
 import { useRiskNav } from "@/components/riskNav";
 import { FrameworkBadge } from "@/components/frameworkBadge";
-import { RiskSchema, RiskTree, SimContext, systemShort } from "@/components/riskHierarchy";
+import { KriContext, RiskSchema, RiskTree, SimContext, systemShort } from "@/components/riskHierarchy";
 import { RiskLevelBadge } from "@/components/risk";
 import { Button, Card, EmptyState, ErrorBox, Modal, PageHeader } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -127,7 +127,7 @@ export function RiskHierarchyPage() {
       ) : (
         d && (
           <SimContext.Provider value={simOn ? { diff, onPick: setPick } : null}>
-            {view === "schema" ? <RiskSchema roots={shown} /> : <RiskTree key={system} roots={shown} />}
+            <KriContext.Provider value={d.kri ?? {}}>{view === "schema" ? <RiskSchema roots={shown} /> : <RiskTree key={system} roots={shown} />}</KriContext.Provider>
           </SimContext.Provider>
         )
       )}

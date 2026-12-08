@@ -1,9 +1,11 @@
 import type { RiskTrigger } from "@contix/shared";
-import { KRI_META, RISK_APPETITE_LABELS, RISK_SCENARIO_LABELS, templateByKey, type KriKey } from "@contix/shared";
+import { riskKriBand, KRI_META, RISK_APPETITE_LABELS, RISK_SCENARIO_LABELS, templateByKey, type KriKey } from "@contix/shared";
 import { and, eq, gt, inArray, ne, or, sql } from "drizzle-orm";
 import { union } from "drizzle-orm/pg-core";
 import type { Db } from "../../db/client";
 import {
+  riskKris,
+  riskKriValues,
   riskProcesses,
   processAssets,
   assetLinks,
@@ -305,6 +307,18 @@ export async function riskTriggers(db: Db, riskIds: string[]): Promise<Map<strin
     if (!meta?.capability || !templateByKey(k.template)?.capabilities.includes(meta.capability) || seenKri.has(`${k.riskId}|${k.key}`)) continue;
     seenKri.add(`${k.riskId}|${k.key}`);
     add(k.riskId, { kind: "kri", at: iso(k.at), link: "/risks/appetite", title: RISK_APPETITE_LABELS.kri[k.key as KriKey], detail: k.key, count: 1, strong: false });
+  }
+  // ukazatele u rizika (v1.170, ADR-257): poslední hodnota ve varování / překročení, zapsaná po posledním hodnocení
+  const kriRows = await db.execute(sql`
+    select distinct on (k.id) k.risk_id, k.id, k.name, k.unit, k.direction, k.warn, k.alert, v.value, v.measured_at::text as measured_at, v.created_at,
+      coalesce(greatest(r.assessed_at, r.reviewed_at), r.created_at) as baseline
+    from ${riskKris} k join ${risks} r on r.id = k.risk_id join ${riskKriValues} v on v.kri_id = k.id
+    where k.risk_id in (${idList}) and r.status <> 'closed'
+    order by k.id, v.measured_at desc, v.created_at desc`);
+  for (const k of kriRows as unknown as { risk_id: string; name: string; unit: string | null; direction: "max" | "min"; warn: number; alert: number; value: number; created_at: Date; baseline: Date }[]) {
+    const band = riskKriBand(k, k.value);
+    if (band === "ok" || new Date(k.created_at) <= new Date(k.baseline)) continue;
+    add(k.risk_id, { kind: "kri", at: iso(new Date(k.created_at)), link: `/risks/${k.risk_id}?tab=kri`, title: k.name, detail: `${k.value}${k.unit ? ` ${k.unit}` : ""}`, count: 1, strong: band === "alert" });
   }
   // otevřené nálezy bezpečnostních testů (střední a vyšší) na aktivech rizika nebo u navázaných opatření (v1.63, ADR-157)
   const secRows = await db.execute<{ risk_id: string; n: number; high: number; at: Date; titles: string[]; direct: boolean }>(sql`

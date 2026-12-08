@@ -3,7 +3,7 @@
 import { RiskLevelBadge, RISK_COLOR } from "@/components/risk";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { POLICY_LABELS, RISK_LEVELS, type LevelCounts, type RiskLevel, type RiskRefDto, type RiskSystem, type RiskTier, type RiskTreeNode } from "@contix/shared";
+import { POLICY_LABELS, RISK_LEVELS, type LevelCounts, type RiskLevel, type RiskRefDto, type RiskSystem, type RiskTier, type RiskTreeNode, type RiskKriStatus } from "@contix/shared";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, ChevronDown, ChevronRight, CornerDownRight } from "lucide-react";
 import { createContext, useContext, useState, type ReactNode } from "react";
@@ -11,6 +11,22 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 /* ---------- Simulace „co kdyby“ (v1.168): v režimu simulace se uzly neotevírají, ale vyberou ke změně ---------- */
 export type SimDiff = Map<string, { level: [RiskLevel | null, RiskLevel | null]; worst: [RiskLevel | null, RiskLevel | null] }>;
 export const SimContext = createContext<{ diff: SimDiff; onPick: (n: RiskTreeNode) => void } | null>(null);
+
+/* ---------- Stav ukazatelů rizika (KRI, v1.170) podle id rizika ---------- */
+export const KriContext = createContext<Record<string, RiskKriStatus>>({});
+const KRI_CHIP: Partial<Record<RiskKriStatus, string>> = { warn: "bg-amber-100 text-amber-900", alert: "bg-red-100 text-red-800", stale: "bg-slate-200 text-slate-700" };
+
+/** Štítek KRI u rizika – jen varování, překročení a neaktuální měření. */
+export function KriChip({ id }: { id: string }) {
+  const t = useT();
+  const s = useContext(KriContext)[id];
+  if (!s || !KRI_CHIP[s]) return null;
+  return (
+    <span className={cn("inline-flex items-center rounded px-1.5 py-px text-[11px] font-medium", KRI_CHIP[s])} title={t("rsk.kri.chipHint")} data-testid="risk-kri-chip">
+      KRI: {t(`rsk.kri.st.${s}`)}
+    </span>
+  );
+}
 
 /** Odkaz na detail rizika, v simulaci tlačítko pro výběr rizika. */
 function NodeLink({ n, className, children, testId, title }: { n: RiskTreeNode; className?: string; children: ReactNode; testId?: string; title?: string }) {
@@ -170,6 +186,7 @@ function NodeCard({ n, open, onToggle }: { n: RiskTreeNode; open: boolean; onTog
             </>
           )}
           {n.underrated && <UnderratedChip worst={r.childWorst} />}
+          <KriChip id={n.id} />
           <SimChange n={n} />
           {r.untreated > 0 && (
             <span className="rounded bg-red-50 px-1.5 py-px font-medium text-red-700" title={t("rsk.h.untreatedHint")}>
@@ -256,6 +273,7 @@ function MiniBar({ counts }: { counts: LevelCounts }) {
 function SchemaBox({ n }: { n: RiskTreeNode }) {
   const t = useT();
   const sim = useContext(SimContext);
+  const kri = useContext(KriContext);
   const r = n.rollup;
   const strategic = n.tier === "strategic";
   return (
@@ -291,9 +309,10 @@ function SchemaBox({ n }: { n: RiskTreeNode }) {
             {r.quantified > 0 && <span className="text-slate-500">ALE {fmtCzk(r.ale)}</span>}
           </div>
         )}
-        {(n.underrated || sim?.diff.get(n.id)) && (
+        {(n.underrated || sim?.diff.get(n.id) || kri[n.id] === "warn" || kri[n.id] === "alert" || kri[n.id] === "stale") && (
           <div className="flex flex-wrap gap-1">
             {n.underrated && <UnderratedChip worst={r.childWorst} />}
+            <KriChip id={n.id} />
             <SimChange n={n} />
           </div>
         )}

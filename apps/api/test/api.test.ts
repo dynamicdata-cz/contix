@@ -1729,6 +1729,26 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(bt1.body.consequences.map((x: any) => x.text)).toEqual(["Zastavení objednávek", "Smluvní pokuty"]);
     expect(bt1.body.barriers[0]).toMatchObject({ side: "mitigating", suggested: false });
     expect((await admin.json(`/api/risks/${r.body.id}/bowtie`, { method: "PUT", json: { causes: [""], consequences: [], barriers: {} } })).status).toBe(400);
+    // ukazatele rizika – KRI (v1.170, ADR-257): prahy, měření, podnět k přehodnocení, stav v hierarchii
+    expect((await admin.json(`/api/risks/${r.body.id}/kris`, { method: "POST", json: { name: "Prostoje", direction: "max", warn: 10, alert: 5 } })).status).toBe(400);
+    const kri = await admin.json(`/api/risks/${r.body.id}/kris`, { method: "POST", json: { name: "Prostoje cloudu", unit: "h/měsíc", direction: "max", warn: 4, alert: 8, frequency: "monthly" } });
+    expect(kri.status).toBe(201);
+    expect(kri.body).toMatchObject({ status: "none", band: null, last: null, values: [] });
+    const day = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString().slice(0, 10);
+    const v1 = await admin.json(`/api/risks/kris/${kri.body.id}/values`, { method: "POST", json: { measuredAt: day(40), value: 2 } });
+    expect(v1.body.status).toBe("ok");
+    expect((await admin.json(`/api/risks/${r.body.id}/reassessment`)).body.triggers.filter((x: any) => x.kind === "kri")).toEqual([]);
+    expect((await admin.json(`/api/risks/kris/${kri.body.id}/values`, { method: "POST", json: { measuredAt: "2999-01-01", value: 1 } })).status).toBe(400);
+    const v2 = await admin.json(`/api/risks/kris/${kri.body.id}/values`, { method: "POST", json: { measuredAt: day(1), value: 9.5, note: "výpadek zóny" } });
+    expect(v2.body).toMatchObject({ status: "alert", band: "alert", last: { value: 9.5, note: "výpadek zóny" } });
+    expect(v2.body.values.map((x: any) => x.value)).toEqual([2, 9.5]);
+    const tk = (await admin.json(`/api/risks/${r.body.id}/reassessment`)).body.triggers.find((x: any) => x.kind === "kri");
+    expect(tk).toMatchObject({ title: "Prostoje cloudu", detail: "9.5 h/měsíc", strong: true });
+    expect((await admin.json("/api/risks/hierarchy")).body.kri[r.body.id]).toBe("alert");
+    // smazání posledního měření vrátí stav
+    expect((await admin.json(`/api/risks/kris/values/${v2.body.last.id}`, { method: "DELETE" })).body.status).toBe("ok");
+    const upd = await admin.json(`/api/risks/kris/${kri.body.id}`, { method: "PATCH", json: { name: "Prostoje cloudu", unit: "h/měsíc", direction: "max", warn: 1, alert: 3 } });
+    expect(upd.body.status).toBe("warn");
     // čtenář plán neupraví
     const b = browser();
     await b.login("owner@test.cz", "Nove-Heslo-2026!!");

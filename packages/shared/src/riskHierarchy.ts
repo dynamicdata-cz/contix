@@ -194,4 +194,6 @@ export interface RiskHierarchyDto {
   unlinked: number;
   /** Strategická a oblastní rizika hodnocená níž než jejich větev (v1.168). */
   underrated: number;
+  /** Nejhorší stav ukazatelů rizika (KRI) podle id rizika – jen rizika s ukazateli (v1.170). */
+  kri: Record<string, "ok" | "warn" | "alert" | "stale" | "none">;
 }

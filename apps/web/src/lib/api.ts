@@ -84,6 +84,9 @@ import type {
   RiskReassessmentDto,
   BowtieDto,
   BowtieInput,
+  RiskKriDto,
+  RiskKriInput,
+  RiskKriValueInput,
   ExceptionDto,
   ExceptionKind,
   ExceptionsSummary,
@@ -1344,6 +1347,13 @@ export const api = {
     /** Bow-tie diagram rizika (v1.169, ADR-256). */
     bowtie: (id: string) => request<BowtieDto>(`/risks/${id}/bowtie`),
     saveBowtie: (id: string, data: BowtieInput) => put<BowtieDto>(`/risks/${id}/bowtie`, data),
+    /** Ukazatele rizika (KRI, v1.170, ADR-257). */
+    kris: (id: string) => request<RiskKriDto[]>(`/risks/${id}/kris`),
+    createKri: (id: string, data: RiskKriInput) => post<RiskKriDto>(`/risks/${id}/kris`, data),
+    updateKri: (kriId: string, data: RiskKriInput) => patch<RiskKriDto>(`/risks/kris/${kriId}`, data),
+    removeKri: (kriId: string) => del(`/risks/kris/${kriId}`),
+    addKriValue: (kriId: string, data: RiskKriValueInput) => post<RiskKriDto>(`/risks/kris/${kriId}/values`, data),
+    removeKriValue: (valueId: string) => del<RiskKriDto>(`/risks/kris/values/${valueId}`),
     review: (id: string, note: string) => post<RiskDetail>(`/risks/${id}/review`, { note }),
     remove: (id: string) => del(`/risks/${id}`),
     suggestImpact: (assetIds: string[], threatId?: string | null) =>

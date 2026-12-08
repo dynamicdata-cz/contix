@@ -5,6 +5,10 @@ import { methodologyMatrix, ACTION_STATUSES,
   AiThreatImportInput,
   MsCatalogImportInput,
   BowtieInput,
+  RiskKriInput,
+  RiskKriValueInput,
+  worstRiskKriStatus,
+  type RiskKriStatus,
   suggestBowtieSide,
   type BowtieDto,
   msCatalogRows,
@@ -73,6 +77,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { Hono, type Context } from "hono";
 import { quantOf } from "./quant";
 import { riskBaseline, riskTriggers } from "./triggers";
+import { loadRiskKris } from "./kris";
 import { markConfirmed, markReassessed } from "../cycles/routes";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -92,6 +97,8 @@ import {
   riskAssets,
   riskCatalog,
   riskBowties,
+  riskKris,
+  riskKriValues,
   riskCatalogLinks,
   riskCves,
   riskProcesses,
@@ -355,6 +362,21 @@ export function riskRoutes(db: Db) {
       if (kids.some((k) => tierRank(k.tier) <= tierRank(tier)))
         throw new HTTPException(409, { message: "Riziko má podřízená rizika stejné nebo vyšší úrovně řízení – nejdřív je přeřaďte" });
     }
+  }
+
+  /** Riziko pro práci s KRI – rozsah společnosti; úpravy jen vlastník nebo správce rizik. */
+  async function riskForKri(c: Ctx, id: string, write: boolean) {
+    const [r] = await db.select().from(risks).where(eq(risks.id, id));
+    if (!r) throw new HTTPException(404, { message: "Riziko nenalezeno" });
+    assertScope(c, r.companyId, "Riziko nenalezeno");
+    if (write && !(await canEdit(c, r))) throw new HTTPException(403, { message: "Riziko může upravovat jen vlastník nebo správce rizik" });
+    return r;
+  }
+  async function kriRow(c: Ctx, kriId: string) {
+    const [k] = await db.select().from(riskKris).where(eq(riskKris.id, kriId));
+    if (!k) throw new HTTPException(404, { message: "Ukazatel nenalezen" });
+    await riskForKri(c, k.riskId, true);
+    return k;
   }
 
   /** Bow-tie: příčiny z hrozby / slabého místa + vlastní, následky z C/I/A hrozby + vlastní, bariéry z opatření a akcí. */
@@ -998,6 +1020,48 @@ export function riskRoutes(db: Db) {
         return c.json(a, 201);
       })
       /** Návrhy akcí plánu zvládání z dat (v1.20, ADR-117) – nic se nezakládá samo. */
+      /* ukazatele rizika (KRI) u rizika (v1.170, ADR-257) */
+      .get("/:id/kris", requirePerm("risks:read"), async (c) => {
+        const r = await riskForKri(c, c.req.param("id"), false);
+        return c.json(await loadRiskKris(db, [r.id]));
+      })
+      .post("/:id/kris", requirePerm("risks:read"), zValidator("json", RiskKriInput), async (c) => {
+        const r = await riskForKri(c, c.req.param("id"), true);
+        const input = c.req.valid("json");
+        const [k] = await db.insert(riskKris).values({ riskId: r.id, ...input, unit: input.unit ?? null, note: input.note ?? null }).returning();
+        await audit(db, { c, user: currentUser(c), action: "risk.kri_created", entityType: "risk", entityId: r.id, details: { kri: input.name } });
+        return c.json((await loadRiskKris(db, [r.id])).find((x) => x.id === k!.id), 201);
+      })
+      .patch("/kris/:kriId", requirePerm("risks:read"), zValidator("json", RiskKriInput), async (c) => {
+        const k = await kriRow(c, c.req.param("kriId"));
+        const input = c.req.valid("json");
+        await db.update(riskKris).set({ ...input, unit: input.unit ?? null, note: input.note ?? null }).where(eq(riskKris.id, k.id));
+        await audit(db, { c, user: currentUser(c), action: "risk.kri_updated", entityType: "risk", entityId: k.riskId, details: { kri: input.name, warn: input.warn, alert: input.alert } });
+        return c.json((await loadRiskKris(db, [k.riskId])).find((x) => x.id === k.id));
+      })
+      .delete("/kris/:kriId", requirePerm("risks:read"), async (c) => {
+        const k = await kriRow(c, c.req.param("kriId"));
+        await db.delete(riskKris).where(eq(riskKris.id, k.id));
+        await audit(db, { c, user: currentUser(c), action: "risk.kri_deleted", entityType: "risk", entityId: k.riskId, details: { kri: k.name } });
+        return c.body(null, 204);
+      })
+      .post("/kris/:kriId/values", requirePerm("risks:read"), zValidator("json", RiskKriValueInput), async (c) => {
+        const k = await kriRow(c, c.req.param("kriId"));
+        const input = c.req.valid("json");
+        if (input.measuredAt > new Date().toISOString().slice(0, 10)) throw new HTTPException(400, { message: "Datum měření nesmí být v budoucnosti" });
+        await db.insert(riskKriValues).values({ kriId: k.id, measuredAt: input.measuredAt, value: input.value, note: input.note ?? null, createdById: currentUser(c).id });
+        const dto = (await loadRiskKris(db, [k.riskId])).find((x) => x.id === k.id)!;
+        await audit(db, { c, user: currentUser(c), action: "risk.kri_value", entityType: "risk", entityId: k.riskId, details: { kri: k.name, value: input.value, measuredAt: input.measuredAt, status: dto.status } });
+        return c.json(dto, 201);
+      })
+      .delete("/kris/values/:valueId", requirePerm("risks:read"), async (c) => {
+        const [v] = await db.select().from(riskKriValues).where(eq(riskKriValues.id, c.req.param("valueId")));
+        if (!v) throw new HTTPException(404, { message: "Hodnota nenalezena" });
+        const k = await kriRow(c, v.kriId);
+        await db.delete(riskKriValues).where(eq(riskKriValues.id, v.id));
+        await audit(db, { c, user: currentUser(c), action: "risk.kri_value_deleted", entityType: "risk", entityId: k.riskId, details: { kri: k.name, value: v.value, measuredAt: v.measuredAt } });
+        return c.json((await loadRiskKris(db, [k.riskId])).find((x) => x.id === k.id));
+      })
       /* bow-tie diagram rizika (v1.169, ADR-256) */
       .get("/:id/bowtie", requirePerm("risks:read"), async (c) => c.json(await bowtie(c, c.req.param("id"))))
       .put("/:id/bowtie", requirePerm("risks:read"), zValidator("json", BowtieInput), async (c) => {
@@ -1139,7 +1203,11 @@ export function riskRoutes(db: Db) {
         const hasKids = new Set(keep.map((i) => i.parentId).filter(Boolean));
         const unlinked = keep.filter((i) => (i.tier !== "operational" && !hasKids.has(i.id)) || (i.tier !== "strategic" && !i.parentId)).length;
         const countUnder = (ns: typeof roots): number => ns.reduce((s, n) => s + (n.underrated ? 1 : 0) + countUnder(n.children), 0);
-        return c.json({ roots, tiers, unlinked, underrated: countUnder(roots) } satisfies RiskHierarchyDto);
+        // stav ukazatelů rizika (v1.170): nejhorší u rizika, bez rizik bez ukazatelů
+        const kriBy = new Map<string, RiskKriStatus[]>();
+        for (const k of await loadRiskKris(db, keep.map((i) => i.id))) kriBy.set(k.riskId, [...(kriBy.get(k.riskId) ?? []), k.status]);
+        const kri = Object.fromEntries([...kriBy].map(([id, xs]) => [id, worstRiskKriStatus(xs)!]));
+        return c.json({ roots, tiers, unlinked, underrated: countUnder(roots), kri } satisfies RiskHierarchyDto);
       })
 
       .get("/:id", requirePerm("risks:read"), async (c) => c.json(await detail(c, c.req.param("id"))))

@@ -3164,4 +3164,9 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Ztráta integrity informací": "Loss of integrity of information",
   "lbl:Ztráta dostupnosti služby nebo informací": "Loss of availability of service or information",
   "lbl:Bow-tie diagram v detailu rizika: příčiny, preventivní a zmírňující bariéry a následky.": "Bow-tie diagram in the risk detail: causes, preventive and mitigating barriers and consequences.",
+  "lbl:Datum měření nesmí být v budoucnosti": "The measurement date must not be in the future",
+  "lbl:Ukazatel nenalezen": "Indicator not found",
+  "lbl:Hodnota nenalezena": "Value not found",
+  "lbl:Práh varování musí předcházet prahu překročení": "The warning threshold must come before the alert threshold",
+  "lbl:Ukazatele rizika (KRI) u rizik: hodnoty, prahy a automatický podnět k přehodnocení při překročení.": "Key risk indicators (KRI) on risks: values, thresholds and an automatic reassessment trigger when exceeded.",
 };

@@ -8,6 +8,7 @@ export * from "./risk";
 export * from "./riskHierarchy";
 export * from "./managementThreats";
 export * from "./riskBowtie";
+export * from "./riskKri";
 export * from "./zutil";
 export * from "./bpmn";
 export * from "./controls";

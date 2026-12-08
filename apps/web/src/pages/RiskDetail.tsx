@@ -1,5 +1,6 @@
 import { Tabs, useTab } from "@/components/ui/tabs";
 import { BowtieCard } from "./risk/Bowtie";
+import { KriCard } from "./risk/Kri";
 import { TagBar } from "@/components/tags";
 import { useFormGuard } from "@/lib/unsaved";
 import { askConfirm } from "@/components/ui/overlay";
@@ -239,7 +240,7 @@ function RiskEditor({ detail, initial, onCreated }: { detail?: RiskDetail; initi
   const threat = threats.find((tx) => tx.id === f.threatId);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
   // záložky detailu (v1.08) – formulář hodnocení zůstává v „Přehledu“
-  const [tab, setTab] = useTab(["overview", "treatment", "bowtie", "links", "tasks"] as const, "overview");
+  const [tab, setTab] = useTab(["overview", "treatment", "bowtie", "kri", "links", "tasks"] as const, "overview");
   const show = (k: typeof tab) => !detail || tab === k;
 
   return (
@@ -304,6 +305,7 @@ function RiskEditor({ detail, initial, onCreated }: { detail?: RiskDetail; initi
             { key: "overview" as const, label: t("detail.tab.overview") },
             { key: "treatment" as const, label: t("detail.tab.treatment"), badge: detail.actions.length ? <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 text-xs text-slate-600">{detail.actions.length}</span> : null },
             { key: "bowtie" as const, label: t("rsk.bt.tab") },
+            { key: "kri" as const, label: t("rsk.kri.tab") },
             { key: "links" as const, label: t("detail.tab.links") },
             { key: "tasks" as const, label: t("detail.tab.tasks") },
           ]}
@@ -688,6 +690,7 @@ function RiskEditor({ detail, initial, onCreated }: { detail?: RiskDetail; initi
         {detail && tab === "treatment" && <TreatmentPlanCard risk={detail} />}
         {detail && tab === "treatment" && <PlanSuggestionsCard risk={detail} />}
         {detail && tab === "bowtie" && <BowtieCard riskId={detail.id} canEdit={edit} />}
+        {detail && tab === "kri" && <KriCard riskId={detail.id} canEdit={edit} />}
         {detail && tab === "links" && <LinkedRecordsCard target="risk" id={detail.id} />}
         {detail && tab === "links" && <LinkedDocsCard kind="risk" id={detail.id} />}
         {detail && tab === "tasks" && <TasksCard kind="risk" id={detail.id} />}

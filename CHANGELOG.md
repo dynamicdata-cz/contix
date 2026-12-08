@@ -2,6 +2,17 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.170.0
+
+Ukazatele rizika (KRI) u rizik s automatickým podnětem k přehodnocení.
+
+- **Detail rizika → záložka Ukazatele (KRI)**: libovolný počet ukazatelů u rizika (u strategických např. fluktuace zaměstnanců, prostoje strojů) – jednotka, směr (horší je vyšší / nižší hodnota), práh varování a překročení, perioda měření (týdně – ročně), poznámka. Server hlídá, že práh varování předchází prahu překročení.
+- **Měření**: datum (ne v budoucnosti), hodnota, poznámka; historie s autorem, mazání chybného zápisu. Graf vývoje s pásmy varování a překročení. Stav ukazatele: v pořádku / varování / překročeno / neaktuální (poslední měření starší než 1,5× perioda) / neměřeno.
+- **Podnět k přehodnocení**: poslední hodnota ve varování nebo nad prahem překročení, zapsaná po posledním hodnocení rizika, je podnětem druhu *Překročený ukazatel KRI* (překročení = silný podnět) – v kartě Přehodnocení rizika, v počtu podnětů a se lhůtou 30 dní. Hodnocení se samo nemění, rozhoduje vlastník rizika.
+- **Hierarchie rizik**: štítek *KRI: varování / překročeno / neaktuální* ve schématu i v seznamu.
+- Ukazatele zakládá a hodnoty zapisuje vlastník rizika nebo správce rizik; změny jdou do auditní stopy. Liší se od KRI v Ochotě riskovat (metriky celé společnosti).
+- API: `GET` / `POST /api/risks/:id/kris`, `PATCH` / `DELETE /api/risks/kris/:id`, `POST /api/risks/kris/:id/values`, `DELETE /api/risks/kris/values/:id`, `kri` v `GET /api/risks/hierarchy`. Tabulky `risk_kris` a `risk_kri_values` (migrace 0162). ADR-257.
+
 ## 1.169.1
 
 Oprava ruční synchronizace identit během plánované synchronizace (padající test e2e v CI při vydání).

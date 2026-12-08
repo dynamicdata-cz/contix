@@ -166,6 +166,31 @@ test("bow-tie diagram rizika: příčiny, bariéry a následky (v1.169)", async 
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("ukazatele rizika (KRI): prahy, měření a podnět k přehodnocení (v1.170)", async () => {
+  await page.goto("/risks");
+  await page.getByText("Ransomware na mzdovém serveru").first().click();
+  await expect(page).toHaveURL(/\/risks\/[0-9a-f-]{36}/);
+  await page.getByRole("tab", { name: "Ukazatele (KRI)" }).click();
+  const box = page.getByTestId("risk-kris");
+  await box.getByTestId("risk-kri-add").click();
+  const form = box.getByTestId("risk-kri-form");
+  await form.getByLabel("Název ukazatele").fill("Fluktuace mzdové účtárny");
+  await form.getByLabel("Jednotka").fill("%");
+  await form.getByLabel("Práh varování").fill("10");
+  await form.getByLabel("Práh překročení").fill("20");
+  await form.getByTestId("risk-kri-save").click();
+  const item = box.getByTestId("risk-kri-Fluktuace mzdové účtárny");
+  await expect(item).toContainText("neměřeno");
+  await item.getByLabel("Hodnota Fluktuace mzdové účtárny").fill("25");
+  await item.getByTestId("risk-kri-record").click();
+  await expect(item).toContainText("překročeno");
+  await expect(item.getByTestId("risk-kri-last")).toContainText("25 %");
+  await expect(item).toContainText("podnět k přehodnocení");
+  await page.getByRole("tab", { name: "Přehled" }).click();
+  await expect(page.getByText("Fluktuace mzdové účtárny").first()).toBeVisible();
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("rizika: souhrnná lišta a záložky modulů (v1.147)", async () => {
   await page.goto("/risks");
   const bar = page.getByTestId("risk-summary-bar");

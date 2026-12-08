@@ -1662,6 +1662,43 @@ export const riskBowties = pgTable("risk_bowties", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Ukazatele rizika (KRI) u konkrétního rizika (v1.170, ADR-257) – prahy varování a překročení. */
+export const riskKris = pgTable(
+  "risk_kris",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    riskId: uuid("risk_id")
+      .notNull()
+      .references(() => risks.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    unit: text("unit"),
+    direction: text("direction").$type<"max" | "min">().notNull().default("max"),
+    warn: doublePrecision("warn").notNull(),
+    alert: doublePrecision("alert").notNull(),
+    frequency: text("frequency").$type<"weekly" | "monthly" | "quarterly" | "yearly">().notNull().default("monthly"),
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("risk_kris_risk_idx").on(t.riskId)],
+);
+
+/** Naměřené hodnoty ukazatele rizika (v1.170). */
+export const riskKriValues = pgTable(
+  "risk_kri_values",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kriId: uuid("kri_id")
+      .notNull()
+      .references(() => riskKris.id, { onDelete: "cascade" }),
+    measuredAt: date("measured_at").notNull(),
+    value: doublePrecision("value").notNull(),
+    note: text("note"),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("risk_kri_values_kri_idx").on(t.kriId, t.measuredAt)],
+);
+
 /** Historie přehodnocení rizika – rozhodnutí vlastníka s podněty v okamžiku rozhodnutí (ADR-058). */
 export const riskReviews = pgTable(
   "risk_reviews",
