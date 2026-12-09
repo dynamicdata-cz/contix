@@ -2,6 +2,12 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.180.1
+
+Pojistka proti vydání starší verze přes novější.
+
+- `infra/scripts/publish.sh` odmítne zveřejnit verzi starší, než je poslední tag ve veřejném repozitáři. Vydání je celý strom zdrojů k tagu, takže by starší verze vrátila starší kód přes už vydanou novější (kód starší verze je v novější obsažen). Ověřeno na zkušebních repozitářích.
+
 ## 1.180.0
 
 Jednostránková zpráva o strategických rizicích pro vedení.

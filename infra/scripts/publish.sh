@@ -63,6 +63,11 @@ TAG="v$VERSION"
 
 if [ -n "$(git -C "$TARGET" status --porcelain)" ]; then die "Veřejný klon má neuložené změny."; fi
 if git -C "$TARGET" rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then die "Tag $TAG ve veřejném repozitáři už existuje."; fi
+# starší verze nesmí přepsat novější (v1.180.1): vydání je celý strom k tagu, ne rozdíl – vrátil by se starší kód
+LAST_PUB="$(git -C "$TARGET" tag -l 'v[0-9]*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)"
+if [ -n "$LAST_PUB" ] && [ "$(printf '%s\n%s\n' "${LAST_PUB#v}" "$VERSION" | sort -V | tail -1)" != "$VERSION" ]; then
+  die "Verze $VERSION je starší než už vydaná $LAST_PUB – vydání by vrátilo starší kód. Kód $VERSION je obsažen v novějších verzích."
+fi
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
