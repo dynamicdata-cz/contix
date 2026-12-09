@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.181.0",
+    items: [{ text: "Postup řízení rizik: devět kroků se stavem z dat a tlačítkem přímo na místo, kde se krok dělá.", link: "/risks/guide" }],
+  },
+  {
     version: "1.180.0",
     items: [{ text: "Zpráva o strategických rizicích pro vedení na jednu stranu – tisk, Word nebo PDF z Hierarchie rizik.", link: "/risks/hierarchy" }],
   },

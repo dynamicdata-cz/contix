@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.181.0
+
+Průvodce řízením rizik.
+
+- **Rizika → Postup** (první položka menu rizik): devět kroků – primární aktiva s C/I/A, profil schopností, scénáře z dat, strom rizik, vlastníci, hodnocení provozních rizik, zvládání vysokých a kritických rizik, ukazatele (KRI), zpráva pro vedení. U každého stav z dat („Rizika bez vlastníka: 3 z 12“), co krok znamená a tlačítko na místo, kde se dělá; první nehotový krok je zvýrazněný. Ukazatel postupu nahoře.
+- Kroky bez předmětu (žádná vysoká rizika) jsou hotové; bez primárních aktiv, návrhů scénářů nebo strategického rizika zůstává krok otevřený s nápovědou, co spustit.
+- API: `GET /api/risks/scenarios/guide`. ADR-268.
+
 ## 1.180.2
 
 Oprava: `infra/scripts/publish.sh` přišel ve verzi 1.180.1 o příznak spustitelnosti (100755 → 100644), takže by `vydani.sh` vydání zastavil kontrolou skriptů. Příznak je zpět; obsah skriptu se nemění.

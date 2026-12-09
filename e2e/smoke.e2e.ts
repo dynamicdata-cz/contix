@@ -3672,6 +3672,17 @@ test("model prostředí: návrh stromu rizik ze schopností a jeho přijetí (v1
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("průvodce řízením rizik: kroky se stavem a přechod na místo kroku (v1.181)", async () => {
+  await page.goto("/risks/guide");
+  const steps = page.getByTestId("risk-guide-steps");
+  await expect(steps.locator("li")).toHaveCount(9);
+  await expect(page.getByTestId("risk-guide-progress")).toContainText("z 9 kroků");
+  await expect(page.getByTestId("risk-guide-owners")).toContainText("Určit vlastníky rizik");
+  await page.getByTestId("risk-guide-capabilities").getByRole("link").click();
+  await expect(page).toHaveURL(/\/risks\/scenarios\?tab=capabilities/);
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("model systému řízení BOZP: strom z vzorového katalogu a zařazení rizika (v1.179)", async () => {
   // katalog BOZP doplnil test v1.167; riziko BOZP s hrozbou z katalogu
   const cat = (await (await page.request.get("/api/risks/catalog")).json()) as { id: string; code: string | null }[];

@@ -14138,6 +14138,37 @@ describe.skipIf(!url)("API (integrace)", () => {
     await db.delete(schema.riskCatalog).where(inArray(schema.riskCatalog.id, ohs.map((x) => x.id)));
   });
 
+  test("průvodce řízením rizik: stav kroků z dat a další krok (v1.181, ADR-268)", async () => {
+    const co = (await admin.json("/api/companies", { method: "POST", json: { name: "Průvodce rizik s.r.o.", regime: "lower" } })).body;
+    const H = { "x-contix-company": co.id };
+    let g = (await admin.json("/api/risks/scenarios/guide", { headers: H })).body;
+    expect(g.steps.map((s: any) => s.key)).toEqual(["assets", "capabilities", "scenarios", "model", "owners", "assess", "treat", "kri", "report"]);
+    expect(g.next).toBe("assets");
+    expect(g.steps.find((s: any) => s.key === "assets")).toMatchObject({ status: "todo", left: 0, total: 0, path: "/assets" });
+    // bez vysokých rizik nemá zvládání ani KRI co řešit
+    expect(g.steps.find((s: any) => s.key === "treat")).toMatchObject({ status: "done", total: 0 });
+    const a1 = (await admin.json("/api/assets", { method: "POST", headers: H, json: { name: "Fakturace", assetType: "business_service", confidentiality: 3, integrity: 3, availability: 3 } })).body;
+    await admin.json("/api/assets", { method: "POST", headers: H, json: { name: "Docházka", assetType: "business_service" } });
+    g = (await admin.json("/api/risks/scenarios/guide", { headers: H })).body;
+    expect(g.steps.find((s: any) => s.key === "assets")).toMatchObject({ status: "todo", left: 1, total: 2 });
+    const rr = await admin.json("/api/risks", { method: "POST", headers: H, json: { name: "Výpadek fakturace", impact: 4, threatLevel: 4, vulnLevel: 4, assetIds: [a1.id] } });
+    expect(rr.status, JSON.stringify(rr.body)).toBe(201);
+    const r = rr.body;
+    g = (await admin.json("/api/risks/scenarios/guide", { headers: H })).body;
+    expect(g.steps.find((s: any) => s.key === "owners")).toMatchObject({ status: "todo", left: 1, total: 1 });
+    expect(g.steps.find((s: any) => s.key === "assess")).toMatchObject({ status: "done", left: 0, total: 1 });
+    expect(g.steps.find((s: any) => s.key === "treat")).toMatchObject({ status: "todo", left: 1, total: 1, path: "/risks/plan" });
+    expect(g.steps.find((s: any) => s.key === "kri")).toMatchObject({ status: "todo", left: 1, total: 1 });
+    await admin.json(`/api/risks/${r.id}`, { method: "PATCH", headers: H, json: { treatment: "mitigate" } });
+    await admin.json(`/api/risks/${r.id}/kris`, { method: "POST", headers: H, json: { name: "Výpadky fakturace", direction: "max", warn: 1, alert: 3 } });
+    g = (await admin.json("/api/risks/scenarios/guide", { headers: H })).body;
+    expect(g.steps.find((s: any) => s.key === "treat").status).toBe("done");
+    expect(g.steps.find((s: any) => s.key === "kri").status).toBe("done");
+    expect(g.steps.find((s: any) => s.key === "report")).toMatchObject({ status: "todo", total: 0 });
+    expect(g.done).toBe(g.steps.filter((s: any) => s.status === "done").length);
+    await db.delete(schema.risks).where(eq(schema.risks.companyId, co.id));
+  });
+
   test("model systému řízení BOZP: strom z katalogu a rizik systému, založení a zařazení (v1.179, ADR-266)", async () => {
     const co = (await admin.json("/api/companies", { method: "POST", json: { name: "Model BOZP s.r.o.", regime: "lower" } })).body;
     const H = { "x-contix-company": co.id };

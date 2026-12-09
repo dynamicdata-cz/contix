@@ -533,6 +533,9 @@ V seznamu zranitelností lze nálezy zaškrtnout a hromadně **ověřit**, ozna�
     module: "risks",
     summary: "Registr rizik, katalog hrozeb, hodnocení podle vyhlášky a plán zvládání.",
     body: `
+## Postup řízení rizik
+**Rizika → Postup** ukazuje devět kroků v doporučeném pořadí: ohodnotit primární aktiva, doplnit profil schopností, projít scénáře z dat, uspořádat rizika do stromu, určit vlastníky, ohodnotit provozní rizika, rozhodnout o zvládání vysokých rizik, nastavit ukazatele (KRI) a informovat vedení. Stav každého kroku se počítá z dat (kolik položek zbývá) a tlačítko *Pokračovat* vás vezme přímo na místo, kde se krok dělá. První nehotový krok je zvýrazněný jako *další krok*. Nic se tu neukládá – stránka jen ukazuje, kde jste.
+
 ## Hierarchie rizik
 Rizika lze uspořádat od **strategických** (vedení – např. ohrožení kontinuity výroby, ztráta klíčového zákazníka) přes **oblastní** (útvar nebo oblast – technický úsek, kvalita, nákup…) až po **provozní** (jednotlivé scénáře). V detailu rizika při úpravě zvolte **úroveň řízení**, **nadřazené riziko** (jen vyšší úrovně a stejné společnosti) a **systémy řízení**, kterých se týká – ISMS / kybernetická bezpečnost, ISO 9001 (kvalita), ISO 14001 (životní prostředí), ISO 45001 (BOZP), ISO 50001 (energie), GDPR, ISO 22301.
 

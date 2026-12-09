@@ -3226,4 +3226,5 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Model prostředí i pro kvalitu, životní prostředí, BOZP a energii: strom rizik z vzorového katalogu a rizik systému.": "Environment model also for quality, environment, OH&S and energy: a risk tree from the sample catalog and the system's risks.",
   "lbl:Neznámý systém řízení": "Unknown management system",
   "lbl:Zpráva o strategických rizicích pro vedení na jednu stranu – tisk, Word nebo PDF z Hierarchie rizik.": "One-page strategic risk report for management – print, Word or PDF from the Risk hierarchy.",
+  "lbl:Postup řízení rizik: devět kroků se stavem z dat a tlačítkem přímo na místo, kde se krok dělá.": "Risk management steps: nine steps with status from data and a button straight to where each step is done.",
 };

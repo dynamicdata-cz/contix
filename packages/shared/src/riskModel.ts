@@ -318,3 +318,22 @@ export interface CapabilitySimDto {
 const LV: (RiskLevel | null)[] = [null, "low", "medium", "high", "critical"];
 export const levelRank = (l: RiskLevel | null) => LV.indexOf(l);
 export const worstLevel = (xs: (RiskLevel | null)[]) => xs.reduce<RiskLevel | null>((m, x) => (levelRank(x) > levelRank(m) ? x : m), null);
+
+/* ---------- průvodce řízením rizik (v1.181, ADR-268) ---------- */
+export const RISK_GUIDE_STEPS = ["assets", "capabilities", "scenarios", "model", "owners", "assess", "treat", "kri", "report"] as const;
+export type RiskGuideStepKey = (typeof RISK_GUIDE_STEPS)[number];
+export interface RiskGuideStep {
+  key: RiskGuideStepKey;
+  status: "done" | "todo";
+  /** Kolik položek zbývá (např. rizik bez vlastníka). */
+  left: number;
+  total: number;
+  /** Kde se krok dělá (cesta v aplikaci, může mít ?query). */
+  path: string;
+}
+export interface RiskGuideDto {
+  steps: RiskGuideStep[];
+  /** První nehotový krok. */
+  next: RiskGuideStepKey | null;
+  done: number;
+}

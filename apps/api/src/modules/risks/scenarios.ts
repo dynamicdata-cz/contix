@@ -1064,6 +1064,11 @@ export function scenarioRoutes(db: Db, deps: { dispatch: () => Dispatch; config:
   return new Hono<AppEnv>()
     .use("*", requireModule(db, "risks"))
     .get("/model", requirePerm("risks:read"), async (c) => c.json(await riskModel(targetCompany(c, c.req.query("companyId") ?? null))))
+    /* průvodce řízením rizik (v1.181, ADR-268) */
+    .get("/guide", requirePerm("risks:read"), async (c) => {
+      const { riskGuide } = await import("./guide");
+      return c.json(await riskGuide(db, targetCompany(c, c.req.query("companyId") ?? null)));
+    })
     /* model dalších systémů řízení – ISO 9001 / 14001 / 45001 / 50001 (v1.179, ADR-266) */
     .get("/ms-model/:system", requirePerm("risks:read"), async (c) => {
       const system = c.req.param("system") as MsModelSystem;

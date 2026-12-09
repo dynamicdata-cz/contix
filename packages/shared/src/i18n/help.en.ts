@@ -530,6 +530,9 @@ In the vulnerability list you can tick findings and in bulk **verify** them, mar
     title: "Risks and the treatment plan",
     summary: "Risk register, threat catalog, assessment under the Decree and the treatment plan.",
     body: `
+## Risk management steps
+**Risks → Steps** shows nine steps in the recommended order: assess primary assets, complete the capability profile, review data-driven scenarios, arrange risks into a tree, assign owners, assess operational risks, decide treatment of high risks, set up indicators (KRI) and inform management. The status of each step is computed from data (how many items are left) and *Continue* takes you straight to where the step is done. The first unfinished step is highlighted as *next step*. Nothing is saved here – the page only shows where you are.
+
 ## Risk hierarchy
 Risks can be organised from **strategic** (management – e.g. threat to production continuity, loss of a key customer) through **area** (a unit or area – technical department, quality, purchasing…) down to **operational** (individual scenarios). In the risk detail, when editing, choose the **management tier**, the **parent risk** (only a higher tier of the same company) and the **management systems** it relates to – ISMS / cybersecurity, ISO 9001 (quality), ISO 14001 (environment), ISO 45001 (OH&S), ISO 50001 (energy), GDPR, ISO 22301.
 

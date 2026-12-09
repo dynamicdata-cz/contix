@@ -5,6 +5,7 @@ import { useT } from "@/lib/i18n";
 export function useRiskNav(): SubNavItem[] {
   const t = useT();
   return [
+    { to: "/risks/guide", label: t("rgd.nav") },
     { to: "/risks", label: t("rsk.nav.register"), exact: true },
     { to: "/risks/hierarchy", label: t("rsk.h.nav") },
     { to: "/risks/model", label: t("rmd.nav") },
