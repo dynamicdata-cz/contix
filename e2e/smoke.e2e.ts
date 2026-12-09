@@ -3661,6 +3661,7 @@ test("model prostředí: návrh stromu rizik ze schopností a jeho přijetí (v1
   await expect(tree.getByTestId("risk-model-node-model:area:network")).toContainText("Nové riziko");
   // změřený stav (zóny z dřívějších testů) má přednost před deklarací – ověřujeme jen, že schopnost je v profilu
   await expect(page.getByTestId("risk-model-capabilities")).toContainText("Firewall a filtrování provozu mezi zónami:");
+  await expect(page.getByTestId("risk-model-capabilities").locator("[data-term=capability]")).toHaveAttribute("title", /Obranná schopnost organizace/);
   // Co s tím u slabých schopností (v1.183)
   await page.goto("/risks/scenarios?tab=capabilities");
   await expect(page.locator("[data-testid^=cap-fix-]").first()).toBeVisible();
@@ -3728,6 +3729,9 @@ test("průvodce řízením rizik: kroky se stavem a přechod na místo kroku (v1
   await expect(steps.locator("li")).toHaveCount(9);
   await expect(page.getByTestId("risk-guide-progress")).toContainText("z 9 kroků");
   await expect(page.getByTestId("risk-guide-owners")).toContainText("Určit vlastníky rizik");
+  // slovníček pojmů (v1.187)
+  await expect(page.getByTestId("risk-glossary")).toContainText("Návrh z větve");
+  await expect(page.getByTestId("risk-glossary").locator("dt")).toHaveCount(16);
   await page.getByTestId("risk-guide-capabilities").getByRole("link").click();
   await expect(page).toHaveURL(/\/risks\/scenarios\?tab=capabilities/);
   expect(errors, errors.join("\n")).toEqual([]);

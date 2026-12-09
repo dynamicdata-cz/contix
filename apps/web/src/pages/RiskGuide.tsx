@@ -4,7 +4,7 @@ import { Button, Card, ErrorBox, PageHeader } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import type { RiskGuideStep } from "@contix/shared";
+import { GLOSSARY_TERMS, type RiskGuideStep } from "@contix/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CheckCircle2, Circle, ArrowRight } from "lucide-react";
@@ -33,6 +33,17 @@ export function RiskGuidePage() {
               <StepRow key={s.key} s={s} n={i + 1} next={d.next === s.key} />
             ))}
           </ol>
+          <Card className="mt-6 p-4" data-testid="risk-glossary">
+            <div className="mb-2 text-sm font-semibold text-slate-800">{t("gl.title")}</div>
+            <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+              {GLOSSARY_TERMS.map((k) => (
+                <div key={k}>
+                  <dt className="font-medium text-slate-800">{t.dyn(`gl.${k}.t`, k)}</dt>
+                  <dd className="text-slate-600">{t.dyn(`gl.${k}.d`, "")}</dd>
+                </div>
+              ))}
+            </dl>
+          </Card>
           {d.next === null && (
             <Card className="mt-4 p-4 text-sm text-emerald-800" data-testid="risk-guide-done">
               {t("rgd.allDone")}

@@ -1,4 +1,5 @@
 /* Model prostředí → návrh stromu rizik (v1.172, ADR-259): profil schopností, návrh hierarchie, porovnání a přijetí. */
+import { Term } from "@/components/term";
 import { useRiskNav } from "@/components/riskNav";
 import { FrameworkBadge } from "@/components/frameworkBadge";
 import { PositionSelect } from "@/components/pickers";
@@ -95,7 +96,9 @@ function IsmsModel() {
       <ErrorBox error={q.error ?? regen.error ?? apply.error} />
       <Card className="mb-4 p-4" data-testid="risk-model-capabilities">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="text-sm font-semibold text-slate-800">{t("rmd.caps")}</div>
+          <div className="text-sm font-semibold text-slate-800">
+            <Term k="capability">{t("rmd.caps")}</Term>
+          </div>
           <Link to="/risks/scenarios" search={{ tab: "capabilities" } as never} className="text-xs text-sky-700 hover:underline">
             {t("rmd.capsLink")}
           </Link>
@@ -204,7 +207,11 @@ function ModelTree({ n, depth, sel, onToggle }: { n: ModelNode; depth: number; s
         </span>
         <RiskLevelBadge level={n.level ?? "unassessed"} />
         <span className={cn("rounded px-1.5 py-px text-[11px] font-medium", ACTION_TONE[n.action])}>{t.lbl(RISK_MODEL_LABELS.action[n.action])}</span>
-        {n.lowConfidence && <span className="text-[11px] text-slate-500">{t("rmd.lowConfidence")}</span>}
+        {n.lowConfidence && (
+          <Term k="lowConfidence" className="text-[11px] text-slate-500">
+            {t("rmd.lowConfidence")}
+          </Term>
+        )}
         {(n.weakCapabilities.length > 0 || n.hits.length > 0) && (
           <button type="button" onClick={() => setWhy(!why)} className="text-[11px] text-sky-700 hover:underline">
             {why ? t("rmd.hideWhy") : t("rmd.why")}
@@ -215,7 +222,7 @@ function ModelTree({ n, depth, sel, onToggle }: { n: ModelNode; depth: number; s
         <div className="mb-2 ml-11 space-y-1 text-xs text-slate-600">
           {n.weakCapabilities.length > 0 && (
             <div>
-              {t("rmd.weakCaps")}{" "}
+              <Term k="capability">{t("rmd.weakCaps")}</Term>{" "}
               {n.weakCapabilities.map((c) => (
                 <span key={c.key} className={cn("mr-1 inline-block rounded px-1.5 py-px ring-1 ring-inset", CAP_TONE[c.status])}>
                   {t.lbl(RISK_SCENARIO_LABELS.capability[c.key])}

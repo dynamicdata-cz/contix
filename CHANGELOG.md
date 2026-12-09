@@ -2,6 +2,15 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.187.0
+
+Srozumitelnější pojmy řízení rizik.
+
+- **Nápověda k pojmům**: tečkovaně podtržená slova vysvětlí pojem po najetí myší nebo fokusu klávesnicí – *Profil schopností* a *Slabé a částečné schopnosti* v Modelu prostředí, *Nízká jistota*, *Deklarace* u schopnosti, *Nejhorší ve větvi* v hierarchii, *Bariéry* v bow-tie; štítky úrovní řízení (strategické / oblastní / provozní) a štítek *Návrh z větve* vysvětlí, co znamenají.
+- **Rizika → Postup → Slovníček pojmů**: 16 pojmů (schopnost, signál, scénář z dat, strategické / oblastní / provozní riziko, větev, návrh z větve, podnět k přehodnocení, KRI, apetit, bariéra, zbytkové riziko, ALE, nízká jistota, deklarace) srozumitelně i pro vlastníka rizika, který není bezpečák. Česky i anglicky.
+- Anglická nápověda doplněna o segmentaci ze zón (1.177), účinnost bariér (1.178) a model pro další systémy řízení (1.179).
+- ADR-274.
+
 ## 1.186.0
 
 Doporučené ukazatele rizik jedním kliknutím.

@@ -1,4 +1,5 @@
 /* Bow-tie diagram rizika (v1.169, ADR-256): příčiny → událost → následky, preventivní bariéry vlevo, zmírňující vpravo. */
+import { Term } from "@/components/term";
 import { RiskLevelBadge } from "@/components/risk";
 import { Button, Card, CardHeader, Input, Select } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -247,7 +248,9 @@ function BowtieEditor({ d, edit, onChange }: { d: BowtieDto; edit: Edit; onChang
     <div className="grid gap-6 lg:grid-cols-3">
       {list("causes", d.causes.filter((x) => x.auto), t("rsk.bt.causes"), "risk-bowtie-causes")}
       <div className="space-y-2" data-testid="risk-bowtie-barriers">
-        <div className="text-sm font-medium text-slate-700">{t("rsk.bt.barriers")}</div>
+        <div className="text-sm font-medium text-slate-700">
+          <Term k="barrier">{t("rsk.bt.barriers")}</Term>
+        </div>
         {d.barriers.length === 0 && <p className="text-sm text-slate-500">{t("rsk.bt.noLinked")}</p>}
         {d.barriers.map((b) => (
           <div key={b.id} className="flex items-center gap-2">

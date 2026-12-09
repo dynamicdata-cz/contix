@@ -1,4 +1,5 @@
 import { useRiskNav } from "@/components/riskNav";
+import { Term } from "@/components/term";
 import { Tabs, useTab } from "@/components/ui/tabs";
 import { askConfirm, toast } from "@/components/ui/overlay";
 import { CompanyCell, useGroupView } from "@/components/company";
@@ -796,7 +797,10 @@ function CapabilityCard({ c }: { c: CapabilityDto }) {
       {d && !editing && (
         <div className="mt-3 rounded-md border border-slate-200 bg-slate-50 p-2 text-sm">
           <div>
-            <b>{t("rsc.declared")}</b> {t.lbl(RISK_SCENARIO_LABELS.status[d.status])}
+            <b>
+              <Term k="declaration">{t("rsc.declared")}</Term>
+            </b>{" "}
+            {t.lbl(RISK_SCENARIO_LABELS.status[d.status])}
             {d.product && ` · ${d.product}`}
             {d.expired && <Badge tone="amber">{t("rsc.expired")}</Badge>}
           </div>

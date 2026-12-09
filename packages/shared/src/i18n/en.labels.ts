@@ -3232,4 +3232,5 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Simulace „co kdyby“ s předvolbami (MFA, EDR, SIEM…) a uložením – uložené simulace jsou i ve zprávě pro vedení.": "What-if simulation with presets (MFA, EDR, SIEM…) and saving – saved simulations also appear in the management report.",
   "lbl:Zpráva pro vedení s trendem oproti minulému měsíci a pravidelným rozesíláním e-mailem.": "Management report with the trend vs last month and regular e-mail distribution.",
   "lbl:Doporučené ukazatele (KRI) u rizik ze scénářů – s prahy a dnešní hodnotou, přidání jedním kliknutím.": "Recommended indicators (KRI) for risks from scenarios – with thresholds and today's value, added in one click.",
+  "lbl:Nápověda k pojmům po najetí myší a slovníček pojmů řízení rizik v Postupu.": "Term hints on hover and a risk management glossary in Steps.",
 };

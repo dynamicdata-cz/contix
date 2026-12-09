@@ -411,3 +411,7 @@ export interface StrategicReportScheduleDto {
   mailConfigured: boolean;
   pdfAvailable: boolean;
 }
+
+/* ---------- slovníček pojmů řízení rizik (v1.187, ADR-274) ---------- */
+export const GLOSSARY_TERMS = ["capability", "signal", "scenario", "strategic", "area", "operational", "branch", "branchSuggestion", "trigger", "kri", "appetite", "barrier", "residual", "ale", "lowConfidence", "declaration"] as const;
+export type GlossaryTerm = (typeof GLOSSARY_TERMS)[number];

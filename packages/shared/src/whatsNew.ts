@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.187.0",
+    items: [{ text: "Nápověda k pojmům po najetí myší a slovníček pojmů řízení rizik v Postupu.", link: "/risks/guide" }],
+  },
+  {
     version: "1.186.0",
     items: [{ text: "Doporučené ukazatele (KRI) u rizik ze scénářů – s prahy a dnešní hodnotou, přidání jedním kliknutím.", link: "/risks" }],
   },

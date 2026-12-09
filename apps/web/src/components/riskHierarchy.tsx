@@ -1,5 +1,6 @@
 /* Hierarchie rizik (v1.166, ADR-253): štítky úrovně řízení a systémů řízení, cesta k předkům,
  * souhrnný pruh úrovní ve větvi a strom od strategických rizik dolů se souhrnem zdola nahoru. */
+import { Term } from "@/components/term";
 import { RiskLevelBadge, RISK_COLOR } from "@/components/risk";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -60,7 +61,7 @@ function SimChange({ n }: { n: RiskTreeNode }) {
 export function UnderratedChip({ worst }: { worst: RiskLevel | null }) {
   const t = useT();
   return (
-    <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-px text-[11px] font-medium text-amber-900" title={t("rsk.under.hint")} data-testid="risk-underrated">
+    <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-px text-[11px] font-medium text-amber-900" title={`${t("rsk.under.hint")} ${t("gl.branchSuggestion.d")}`} data-testid="risk-underrated">
       <AlertTriangle size={11} aria-hidden /> {t("rsk.under.chip", { level: t(`rsk.lvlShort.${worst ?? "unassessed"}`) })}
     </span>
   );
@@ -74,7 +75,11 @@ const TIER_STYLE: Record<RiskTier, string> = {
 
 export function TierBadge({ tier }: { tier: RiskTier }) {
   const t = useT();
-  return <span className={cn("inline-flex items-center whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide", TIER_STYLE[tier])}>{t(`rsk.tier.${tier}`)}</span>;
+  return (
+    <span className={cn("inline-flex cursor-help items-center whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide", TIER_STYLE[tier])} title={t.dyn(`gl.${tier}.d`, "")}>
+      {t(`rsk.tier.${tier}`)}
+    </span>
+  );
 }
 
 /** Zkratka systému řízení z názvu (ISO 9001…), jinak krátký název. */
@@ -179,7 +184,7 @@ function NodeCard({ n, open, onToggle }: { n: RiskTreeNode; open: boolean; onTog
           {hasKids && (
             <>
               <span className="inline-flex items-center gap-1.5" data-testid="risk-node-worst">
-                {t("rsk.h.branchWorst")} <RiskLevelBadge level={r.worst} />
+                <Term k="branch">{t("rsk.h.branchWorst")}</Term> <RiskLevelBadge level={r.worst} />
               </span>
               <span>{t("rsk.h.below", { n: r.descendants })}</span>
               <RollupBar counts={r.counts} />
