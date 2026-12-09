@@ -2,6 +2,10 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.180.2
+
+Oprava: `infra/scripts/publish.sh` přišel ve verzi 1.180.1 o příznak spustitelnosti (100755 → 100644), takže by `vydani.sh` vydání zastavil kontrolou skriptů. Příznak je zpět; obsah skriptu se nemění.
+
 ## 1.180.1
 
 Pojistka proti vydání starší verze přes novější.
