@@ -71,6 +71,8 @@ import { methodologyMatrix, ACTION_STATUSES,
   tierRank,
   type RiskListItem,
   type RiskTodayDto,
+  StrategicReportScheduleInput,
+  type Translate,
   type SavedSimDto,
   type RiskPolicy,
   type RiskSummaryDto,
@@ -93,7 +95,7 @@ import { quantOf } from "./quant";
 import { riskBaseline, riskTriggers } from "./triggers";
 import { loadRiskKris, sampleAutoKris } from "./kris";
 import { capabilityDtos, measureCompany } from "./scenarios";
-import { strategicReportPage } from "./strategicReport";
+import { strategicReportPage, withHistory, type ReportHistoryEntry, type StrategicReportData } from "./strategicReport";
 import type { Config } from "../../config";
 import { docxResponse, htmlToDocx } from "../documents/docx";
 import { convertToPdf } from "../policies/convert";
@@ -279,6 +281,104 @@ export async function loadActions(db: Db, policy: RiskPolicy | Map<string, RiskP
   }));
 }
 
+const threat = alias(riskCatalog, "threat");
+const weakness = alias(riskCatalog, "weakness");
+
+/** Řádky registru rizik s názvy hrozeb, vlastníka a počty vazeb (sdílené s plánovačem zprávy pro vedení). */
+export async function riskListRows(db: Db, where: ReturnType<typeof and> | undefined) {
+  return db
+    .select({
+      r: risks,
+      threatName: threat.name,
+      weaknessName: weakness.name,
+      moreThreatNames: sql<string[]>`coalesce((select array_agg(k.name order by k.code, k.name) from risk_catalog_links l join risk_catalog k on k.id = l.catalog_id where l.risk_id = ${risks.id} and k.kind = 'threat'), '{}')`,
+      moreWeaknessNames: sql<string[]>`coalesce((select array_agg(k.name order by k.code, k.name) from risk_catalog_links l join risk_catalog k on k.id = l.catalog_id where l.risk_id = ${risks.id} and k.kind = 'weakness'), '{}')`,
+      ownerPositionName: positions.name,
+      assetCount: sql<number>`(select count(*)::int from risk_assets x where x.risk_id = ${risks.id})`,
+      processCount: sql<number>`(select count(*)::int from risk_processes x where x.risk_id = ${risks.id})`,
+    })
+    .from(risks)
+    .leftJoin(threat, eq(threat.id, risks.threatId))
+    .leftJoin(weakness, eq(weakness.id, risks.weaknessId))
+    .leftJoin(positions, eq(positions.id, risks.ownerPositionId))
+    .where(where)
+    .orderBy(asc(risks.code), asc(risks.name));
+}
+
+export function riskListItem(policy: RiskPolicy, x: Awaited<ReturnType<typeof riskListRows>>[number], triggers = 0): RiskListItem {
+  const s = scoreOf(policy, x.r);
+  return {
+    id: x.r.id,
+    companyId: x.r.companyId,
+    code: x.r.code,
+    name: x.r.name,
+    status: x.r.status,
+    threatName: x.threatName,
+    weaknessName: x.weaknessName,
+    moreThreatNames: x.moreThreatNames ?? [],
+    moreWeaknessNames: x.moreWeaknessNames ?? [],
+    ownerPositionName: x.ownerPositionName,
+    score: s.score,
+    level: s.level,
+    residualScore: s.residualScore,
+    residualLevel: s.residualLevel,
+    treatment: x.r.treatment,
+    treatmentDue: x.r.treatmentDue,
+    assetCount: x.assetCount,
+    processCount: x.processCount,
+    scaleLevels: x.r.scaleLevels,
+    outdatedScale: isOutdated(policy, x.r) && !!s.score,
+    acceptable: s.level ? isAcceptable(policy, s.level, x.r.methodologyKey) : null,
+    assessedAt: x.r.assessedAt?.toISOString() ?? null,
+    reviewDue: reviewDue(policy, x.r),
+    triggers,
+    reviewedAt: x.r.reviewedAt?.toISOString() ?? null,
+    updatedAt: x.r.updatedAt.toISOString(),
+    tier: x.r.tier,
+    parentId: x.r.parentId,
+    systems: x.r.systems ?? [],
+    ale: x.r.quant ? (quantOf(x.r.id, x.r.quant, policy.quant)?.inherent.mean ?? null) : null,
+    quantLevel: x.r.quant ? (quantOf(x.r.id, x.r.quant, policy.quant)?.level ?? null) : null,
+  };
+}
+
+/**
+ * Data zprávy o strategických rizicích pro vedení (v1.180) s historií pro trend (v1.185, ADR-272): měsíční stav
+ * se uloží do nastavení společnosti, porovnává se s posledním předchozím měsícem.
+ */
+export async function strategicReportBuild(db: Db, companyId: string, t: Translate, now = new Date()) {
+  const settings = await settingsFor(db, null, companyId);
+  const rows = await riskListRows(db, and(eq(risks.companyId, companyId), sql`${risks.status} <> 'closed'`));
+  const trig = await riskTriggers(db, rows.map((x) => x.r.id));
+  const items = rows.map((x) => riskListItem(settings.riskPolicy, x, trig.get(x.r.id)?.length ?? 0));
+  const ids = items.map((i) => i.id);
+  const kriBy = new Map<string, RiskKriStatus[]>();
+  for (const k of await loadRiskKris(db, ids)) kriBy.set(k.riskId, [...(kriBy.get(k.riskId) ?? []), k.status]);
+  const today = now.toISOString().slice(0, 10);
+  const overdue = ids.length
+    ? await db
+        .select({ riskId: riskTreatmentActions.riskId, n: count() })
+        .from(riskTreatmentActions)
+        .where(and(inArray(riskTreatmentActions.riskId, ids), sql`${riskTreatmentActions.dueDate} < ${today}`, inArray(riskTreatmentActions.status, ["planned", "in_progress"])))
+        .groupBy(riskTreatmentActions.riskId)
+    : [];
+  const setting = async <T>(key: string) => ((await db.select().from(appSettings).where(eq(appSettings.key, key)))[0]?.value as T | undefined) ?? null;
+  const data: StrategicReportData = {
+    organizationName: settings.organizationName,
+    now,
+    items,
+    kri: new Map([...kriBy].map(([id, xs]) => [id, worstRiskKriStatus(xs)!])),
+    overdueActions: new Map(overdue.map((x) => [x.riskId, x.n])),
+    sims: (await setting<SavedSimDto[]>(`risks.simulations.${companyId}`)) ?? [],
+  };
+  const hKey = `risks.reportHistory.${companyId}`;
+  const h = withHistory((await setting<ReportHistoryEntry[]>(hKey)) ?? [], data);
+  await db.insert(appSettings).values({ key: hKey, value: h.history }).onConflictDoUpdate({ target: appSettings.key, set: { value: h.history, updatedAt: new Date() } });
+  data.prev = h.prev;
+  const { title, page } = strategicReportPage(data, t);
+  return { title, page, settings, items, today, data };
+}
+
 export function riskRoutes(db: Db, config?: Config) {
   async function planSuggestionsFor(riskId: string) {
     const [ctrls, acts, props] = await Promise.all([
@@ -290,8 +390,6 @@ export function riskRoutes(db: Db, config?: Config) {
     return planSuggestions({ controls: ctrls, capabilities: caps, actions: acts });
   }
 
-  const threat = alias(riskCatalog, "threat");
-  const weakness = alias(riskCatalog, "weakness");
 
   async function canEdit(c: Ctx, r: { ownerPositionId: string | null }) {
     if (hasPerm(c, "risks:write")) return true;
@@ -303,62 +401,8 @@ export function riskRoutes(db: Db, config?: Config) {
     return h!.n > 0;
   }
 
-  async function listRows(where: ReturnType<typeof and> | undefined) {
-    return db
-      .select({
-        r: risks,
-        threatName: threat.name,
-        weaknessName: weakness.name,
-        moreThreatNames: sql<string[]>`coalesce((select array_agg(k.name order by k.code, k.name) from risk_catalog_links l join risk_catalog k on k.id = l.catalog_id where l.risk_id = ${risks.id} and k.kind = 'threat'), '{}')`,
-        moreWeaknessNames: sql<string[]>`coalesce((select array_agg(k.name order by k.code, k.name) from risk_catalog_links l join risk_catalog k on k.id = l.catalog_id where l.risk_id = ${risks.id} and k.kind = 'weakness'), '{}')`,
-        ownerPositionName: positions.name,
-        assetCount: sql<number>`(select count(*)::int from risk_assets x where x.risk_id = ${risks.id})`,
-        processCount: sql<number>`(select count(*)::int from risk_processes x where x.risk_id = ${risks.id})`,
-      })
-      .from(risks)
-      .leftJoin(threat, eq(threat.id, risks.threatId))
-      .leftJoin(weakness, eq(weakness.id, risks.weaknessId))
-      .leftJoin(positions, eq(positions.id, risks.ownerPositionId))
-      .where(where)
-      .orderBy(asc(risks.code), asc(risks.name));
-  }
-
-  function toListItem(policy: RiskPolicy, x: Awaited<ReturnType<typeof listRows>>[number], triggers = 0): RiskListItem {
-    const s = scoreOf(policy, x.r);
-    return {
-      id: x.r.id,
-      companyId: x.r.companyId,
-      code: x.r.code,
-      name: x.r.name,
-      status: x.r.status,
-      threatName: x.threatName,
-      weaknessName: x.weaknessName,
-      moreThreatNames: x.moreThreatNames ?? [],
-      moreWeaknessNames: x.moreWeaknessNames ?? [],
-      ownerPositionName: x.ownerPositionName,
-      score: s.score,
-      level: s.level,
-      residualScore: s.residualScore,
-      residualLevel: s.residualLevel,
-      treatment: x.r.treatment,
-      treatmentDue: x.r.treatmentDue,
-      assetCount: x.assetCount,
-      processCount: x.processCount,
-      scaleLevels: x.r.scaleLevels,
-      outdatedScale: isOutdated(policy, x.r) && !!s.score,
-      acceptable: s.level ? isAcceptable(policy, s.level, x.r.methodologyKey) : null,
-      assessedAt: x.r.assessedAt?.toISOString() ?? null,
-      reviewDue: reviewDue(policy, x.r),
-      triggers,
-      reviewedAt: x.r.reviewedAt?.toISOString() ?? null,
-      updatedAt: x.r.updatedAt.toISOString(),
-      tier: x.r.tier,
-      parentId: x.r.parentId,
-      systems: x.r.systems ?? [],
-      ale: x.r.quant ? (quantOf(x.r.id, x.r.quant, policy.quant)?.inherent.mean ?? null) : null,
-      quantLevel: x.r.quant ? (quantOf(x.r.id, x.r.quant, policy.quant)?.level ?? null) : null,
-    };
-  }
+  const listRows = (where: ReturnType<typeof and> | undefined) => riskListRows(db, where);
+  const toListItem = riskListItem;
 
   /** Předci rizika od přímého nadřazeného nahoru (ochrana proti cyklu omezením hloubky). */
   async function ancestorIds(id: string | null): Promise<string[]> {
@@ -1326,39 +1370,38 @@ export function riskRoutes(db: Db, config?: Config) {
         return c.json(out);
       })
 
+      /* rozesílání zprávy pro vedení (v1.185, ADR-272) */
+      .get("/strategic-report/schedule", requirePerm("risks:read"), async (c) => {
+        const companyId = targetCompany(c, c.req.query("companyId") ?? null);
+        const { reportScheduleDto } = await import("./strategicReportMail");
+        const { notificationMailer } = await import("../notifications/service");
+        return c.json(await reportScheduleDto(db, config, companyId, !!(config && (await notificationMailer(db, config)))));
+      })
+      .put("/strategic-report/schedule", requirePerm("risks:write"), zValidator("json", StrategicReportScheduleInput), async (c) => {
+        const companyId = targetCompany(c, null, "risks:write");
+        const { reportScheduleDto, saveReportSchedule } = await import("./strategicReportMail");
+        const { notificationMailer } = await import("../notifications/service");
+        const input = c.req.valid("json");
+        await saveReportSchedule(db, companyId, input);
+        await audit(db, { c, user: currentUser(c), action: "risk.report_schedule_saved", entityType: "company", entityId: companyId, details: { enabled: input.enabled, day: input.day, recipients: input.recipients.length } });
+        return c.json(await reportScheduleDto(db, config, companyId, !!(config && (await notificationMailer(db, config)))));
+      })
+      .post("/strategic-report/schedule/send", requirePerm("risks:write"), async (c) => {
+        const companyId = targetCompany(c, null, "risks:write");
+        const { sendStrategicReport } = await import("./strategicReportMail");
+        const { notificationMailer } = await import("../notifications/service");
+        const mailer = config ? await notificationMailer(db, config) : null;
+        if (!mailer) throw new HTTPException(409, { message: "Odesílání e-mailů není nastavené (Nastavení → Upozornění)." });
+        const r = await sendStrategicReport(db, config, mailer, companyId);
+        await audit(db, { c, user: currentUser(c), action: "risk.strategic_report_sent", entityType: "company", entityId: companyId, details: r });
+        return c.json(r);
+      })
       /* jednostránková zpráva o strategických rizicích pro vedení (v1.180, ADR-267) */
       .get("/strategic-report/:format{(html|docx|pdf)}", requirePerm("risks:read"), async (c) => {
         const format = c.req.param("format") as "html" | "docx" | "pdf";
         const companyId = targetCompany(c, c.req.query("companyId") ?? null);
         if (format === "pdf" && !config?.CONVERTER_URL) throw new HTTPException(409, { message: "Převodní služba pro PDF není nastavená – použijte tisk stránky do PDF." });
-        const settings = await settingsFor(db, null, companyId);
-        const rows = await listRows(and(eq(risks.companyId, companyId), sql`${risks.status} <> 'closed'`));
-        // podněty k přehodnocení do počtů zprávy (oprava v1.182 – dříve vždy 0)
-        const trig = await riskTriggers(db, rows.map((x) => x.r.id));
-        const items = rows.map((x) => toListItem(settings.riskPolicy, x, trig.get(x.r.id)?.length ?? 0));
-        const ids = items.map((i) => i.id);
-        const kriBy = new Map<string, RiskKriStatus[]>();
-        for (const k of await loadRiskKris(db, ids)) kriBy.set(k.riskId, [...(kriBy.get(k.riskId) ?? []), k.status]);
-        const today = new Date().toISOString().slice(0, 10);
-        const overdue = ids.length
-          ? await db
-              .select({ riskId: riskTreatmentActions.riskId, n: count() })
-              .from(riskTreatmentActions)
-              .where(and(inArray(riskTreatmentActions.riskId, ids), sql`${riskTreatmentActions.dueDate} < ${today}`, inArray(riskTreatmentActions.status, ["planned", "in_progress"])))
-              .groupBy(riskTreatmentActions.riskId)
-          : [];
-        const t = await tFor(db, c);
-        const { title, page } = strategicReportPage(
-          {
-            organizationName: settings.organizationName,
-            now: new Date(),
-            items,
-            kri: new Map([...kriBy].map(([id, xs]) => [id, worstRiskKriStatus(xs)!])),
-            overdueActions: new Map(overdue.map((x) => [x.riskId, x.n])),
-            sims: ((await db.select().from(appSettings).where(eq(appSettings.key, `risks.simulations.${companyId}`)))[0]?.value as SavedSimDto[] | undefined) ?? [],
-          },
-          t,
-        );
+        const { title, page, settings, items, today } = await strategicReportBuild(db, companyId, await tFor(db, c));
         await audit(db, { c, user: currentUser(c), action: "risk.strategic_report_exported", entityType: "company", entityId: companyId, details: { format, risks: items.length } });
         if (format === "html") return c.html(page, 200, { "cache-control": "private, no-store" });
         const base = `strategicka-rizika-${today}`;

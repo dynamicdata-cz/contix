@@ -96,6 +96,8 @@ import type {
   RiskTodayDto,
   SavedSimDto,
   SavedSimInput,
+  StrategicReportScheduleDto,
+  StrategicReportScheduleInput,
   MsModelApplyInput,
   RiskKriInput,
   RiskKriValueInput,
@@ -1339,6 +1341,10 @@ export const api = {
     savedSimulations: () => request<SavedSimDto[]>("/risks/scenarios/model/simulations"),
     saveSimulation: (data: SavedSimInput) => post<SavedSimDto[]>("/risks/scenarios/model/simulations", data),
     deleteSimulation: (id: string) => del<SavedSimDto[]>(`/risks/scenarios/model/simulations/${id}`),
+    /** Rozesílání zprávy pro vedení (v1.185). */
+    reportSchedule: () => request<StrategicReportScheduleDto>("/risks/strategic-report/schedule"),
+    saveReportSchedule: (data: StrategicReportScheduleInput) => put<StrategicReportScheduleDto>("/risks/strategic-report/schedule", data),
+    sendReportNow: () => post<{ sent: number; status: string }>("/risks/strategic-report/schedule/send"),
     /** Model dalších systémů řízení (v1.179, ADR-266). */
     /** Průvodce řízením rizik (v1.181). */
     guide: () => request<RiskGuideDto>("/risks/scenarios/guide"),

@@ -389,3 +389,25 @@ export interface SavedSimDto {
   counts: CapabilitySimDto["counts"];
   ale: CapabilitySimDto["ale"];
 }
+
+/* ---------- rozesílání zprávy pro vedení (v1.185, ADR-272) ---------- */
+export const StrategicReportScheduleInput = z.object({
+  enabled: z.boolean(),
+  /** Den v měsíci, od kterého se zpráva odešle (1–28). */
+  day: z.number().int().min(1).max(28),
+  recipients: z.array(z.string().trim().email().max(200)).max(20),
+  /** Jazyk zprávy v e-mailu. */
+  locale: z.enum(["cs", "en"]).default("cs"),
+});
+export type StrategicReportScheduleInput = z.input<typeof StrategicReportScheduleInput>;
+export interface StrategicReportScheduleDto {
+  enabled: boolean;
+  day: number;
+  recipients: string[];
+  locale: "cs" | "en";
+  lastSentAt: string | null;
+  lastStatus: string | null;
+  /** Odesílání e-mailů je nastavené (Nastavení → Upozornění). */
+  mailConfigured: boolean;
+  pdfAvailable: boolean;
+}

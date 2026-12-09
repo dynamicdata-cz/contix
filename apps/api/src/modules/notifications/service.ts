@@ -510,6 +510,15 @@ export async function runNotifications(d: RunDeps): Promise<{ emails: number; te
         result.errors.push(`Reporty identit: ${(e as Error).message}`);
       }
     }
+    // měsíční zpráva o strategických rizicích vedení (v1.185, ADR-272)
+    if (mailer && (base.enabledModules as string[]).includes("risks")) {
+      const { processStrategicReports } = await import("../risks/strategicReportMail");
+      try {
+        result.emails += await processStrategicReports(db, config, mailer, now);
+      } catch (e) {
+        result.errors.push(`Zpráva pro vedení: ${(e as Error).message}`);
+      }
+    }
     s.lastDigestDay = day;
   }
   s.lastRunAt = now.toISOString();

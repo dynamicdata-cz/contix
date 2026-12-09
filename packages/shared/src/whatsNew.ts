@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.185.0",
+    items: [{ text: "Zpráva pro vedení s trendem oproti minulému měsíci a pravidelným rozesíláním e-mailem.", link: "/risks/hierarchy" }],
+  },
+  {
     version: "1.184.0",
     items: [{ text: "Simulace „co kdyby“ s předvolbami (MFA, EDR, SIEM…) a uložením – uložené simulace jsou i ve zprávě pro vedení.", link: "/risks/model" }],
   },

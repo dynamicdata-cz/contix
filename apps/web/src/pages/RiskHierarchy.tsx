@@ -5,13 +5,15 @@ import { KriContext, RiskSchema, RiskTree, SimContext, systemShort } from "@/com
 import { RiskLevelBadge } from "@/components/risk";
 import { Button, Card, EmptyState, ErrorBox, Modal, PageHeader } from "@/components/ui";
 import { api, withCompany } from "@/lib/api";
+import { useCan } from "@/lib/auth";
+import { toast } from "@/components/ui/overlay";
 import { useT } from "@/lib/i18n";
 import { useUrlParam } from "@/lib/urlState";
-import { cn } from "@/lib/utils";
+import { cn, fmtDate } from "@/lib/utils";
 import { POLICY_LABELS, RISK_LEVELS, RISK_SYSTEMS, RISK_TIERS, flattenTree, simulateTree, treeDiff, type RiskLevel, type RiskSystem, type RiskTreeNode, type WhatIfOverrides } from "@contix/shared";
 import { FileText, FlaskConical } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
 export function RiskHierarchyPage() {
@@ -19,6 +21,7 @@ export function RiskHierarchyPage() {
   const riskNav = useRiskNav();
   const [system, setSystem] = useUrlParam<RiskSystem | "">("system", "");
   const [view, setView] = useUrlParam<"schema" | "list">("view", "schema");
+  const [schOpen, setSchOpen] = useState(false);
   const q = useQuery({ queryKey: ["risks", "hierarchy", system], queryFn: () => api.risks.hierarchy(system || undefined) });
   const d = q.data;
   // simulace „co kdyby“ (v1.168) – jen v prohlížeči, nic se neukládá
@@ -55,10 +58,14 @@ export function RiskHierarchyPage() {
                 <Button variant="secondary">PDF</Button>
               </a>
             )}
+            <Button variant="secondary" onClick={() => setSchOpen(true)} data-testid="risk-report-schedule">
+              {t("rsk.h.schedule")}
+            </Button>
           </div>
         }
       />
       <ErrorBox error={q.error} />
+      {schOpen && <ScheduleModal onClose={() => setSchOpen(false)} />}
       <div className="mb-4 grid gap-3 sm:grid-cols-5" data-testid="risk-hierarchy-tiers">
         {RISK_TIERS.map((tier) => (
           <Card key={tier} className="px-4 py-3">
@@ -178,5 +185,70 @@ export function RiskHierarchyPage() {
         </Modal>
       )}
     </>
+  );
+}
+
+/** Rozesílání zprávy pro vedení e-mailem (v1.185, ADR-272). */
+function ScheduleModal({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  const can = useCan();
+  const q = useQuery({ queryKey: ["risks", "report-schedule"], queryFn: api.risks.reportSchedule });
+  const [f, setF] = useState<{ enabled: boolean; day: number; recipients: string; locale: "cs" | "en" } | null>(null);
+  const d = q.data;
+  const v = f ?? (d ? { enabled: d.enabled, day: d.day, recipients: d.recipients.join("\n"), locale: d.locale } : null);
+  const input = () => ({ enabled: v!.enabled, day: v!.day, locale: v!.locale, recipients: v!.recipients.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean) });
+  const save = useMutation({ mutationFn: () => api.risks.saveReportSchedule(input()), onSuccess: () => (toast(t("rsk.h.sch.saved")), q.refetch(), setF(null)) });
+  const send = useMutation({ mutationFn: async () => (await api.risks.saveReportSchedule(input()), api.risks.sendReportNow()), onSuccess: (r) => (toast(r.status), q.refetch(), setF(null)) });
+  const edit = can("risks:write");
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={t("rsk.h.sch.title")}
+      footer={
+        edit && v ? (
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={() => send.mutate()} disabled={send.isPending || !d?.mailConfigured} data-testid="risk-report-send">
+              {t("rsk.h.sch.sendNow")}
+            </Button>
+            <Button onClick={() => save.mutate()} disabled={save.isPending} data-testid="risk-report-save">
+              {t("rsk.h.sch.save")}
+            </Button>
+          </div>
+        ) : null
+      }
+    >
+      <ErrorBox error={q.error ?? save.error ?? send.error} />
+      {!v ? (
+        <p className="text-sm text-slate-500">{t("common.loading")}</p>
+      ) : (
+        <div className="space-y-3 text-sm" data-testid="risk-report-schedule-form">
+          {!d!.mailConfigured && <p className="rounded bg-amber-50 p-2 text-amber-800">{t("rsk.h.sch.noMail")}</p>}
+          <label className="flex items-center gap-2">
+            <input type="checkbox" className="size-4" checked={v.enabled} disabled={!edit} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
+            {t("rsk.h.sch.enabled")}
+          </label>
+          <div className="flex flex-wrap gap-4">
+            <label className="flex items-center gap-2">
+              {t("rsk.h.sch.day")}
+              <input type="number" min={1} max={28} className="w-16 rounded border border-slate-300 px-2 py-1" value={v.day} disabled={!edit} onChange={(e) => setF({ ...v, day: Math.min(28, Math.max(1, Number(e.target.value) || 1)) })} />
+            </label>
+            <label className="flex items-center gap-2">
+              {t("rsk.h.sch.locale")}
+              <select className="rounded border border-slate-300 px-2 py-1" value={v.locale} disabled={!edit} onChange={(e) => setF({ ...v, locale: e.target.value as "cs" | "en" })}>
+                <option value="cs">Čeština</option>
+                <option value="en">English</option>
+              </select>
+            </label>
+          </div>
+          <label className="block">
+            <span className="mb-1 block">{t("rsk.h.sch.recipients")}</span>
+            <textarea className="h-28 w-full rounded border border-slate-300 p-2 font-mono text-xs" value={v.recipients} disabled={!edit} onChange={(e) => setF({ ...v, recipients: e.target.value })} data-testid="risk-report-recipients" />
+          </label>
+          <p className="text-xs text-slate-500">{t("rsk.h.sch.attach", { pdf: d!.pdfAvailable ? t("rsk.h.sch.pdf") : "" })}</p>
+          {d!.lastStatus && <p className="text-xs text-slate-600" data-testid="risk-report-last">{t("rsk.h.sch.last", { at: d!.lastSentAt ? fmtDate(d!.lastSentAt) : "–", status: d!.lastStatus })}</p>}
+        </div>
+      )}
+    </Modal>
   );
 }

@@ -2,6 +2,15 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.185.0
+
+Zpráva pro vedení s trendem a pravidelným rozesíláním.
+
+- **Trend**: zpráva ukazuje u klíčových čísel změnu oproti minulému měsíci (▲ horší červeně, ▼ lepší zeleně, = beze změny) a u strategických rizik šipku, když se nejhorší úroveň větve změnila. Měsíční stav se uloží při každém vytvoření zprávy (jeden záznam za měsíc, 24 měsíců).
+- **Rizika → Hierarchie → Rozesílání**: měsíční odesílání e-mailem – zapnutí, den v měsíci (1–28), příjemci, jazyk (čeština / angličtina). Příloha Word, s převodní službou i PDF; v těle klíčová čísla se změnou. *Odeslat teď*. Odesílá plánovač upozornění jednou za měsíc; stav posledního odeslání je vidět. Bez nastaveného e-mailu upozornění.
+- Náhled zprávy zůstává v *Zpráva pro vedení (1 strana)* (tisková stránka).
+- API: `GET/PUT /api/risks/strategic-report/schedule`, `POST …/schedule/send`; historie i plán v nastavení společnosti (bez migrace). ADR-272.
+
 ## 1.184.0
 
 Simulace „co kdyby“ s předvolbami a uložením.

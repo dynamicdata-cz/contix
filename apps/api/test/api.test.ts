@@ -9483,6 +9483,36 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(await (await admin.req("/api/risks/strategic-report/html", { headers: H })).text()).toContain("Zavedení MFA 2027");
     const sv3 = (await admin.json(`/api/risks/scenarios/model/simulations/${sv2[0].id}`, { method: "DELETE", headers: H })).body;
     expect(sv3.map((x: any) => x.name)).toEqual(["Zavedení MFA 2027"]);
+    // trend a rozesílání zprávy pro vedení (v1.185, ADR-272)
+    const hKey = `risks.reportHistory.${H["x-contix-company"]}`;
+    const cur = new Date().toISOString().slice(0, 7);
+    const prevMonth = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 1, 15)).toISOString().slice(0, 7);
+    await db.insert(schema.appSettings).values({ key: hKey, value: [{ month: prevMonth, kpi: { risks: 0, critHigh: 0, above: 0, untreated: 0, triggers: 0, kri: 0, overdue: 0 }, worst: {} }] }).onConflictDoUpdate({ target: schema.appSettings.key, set: { value: [{ month: prevMonth, kpi: { risks: 0, critHigh: 0, above: 0, untreated: 0, triggers: 0, kri: 0, overdue: 0 }, worst: {} }] } });
+    const trendHtml = await (await admin.req("/api/risks/strategic-report/html", { headers: H })).text();
+    expect(trendHtml).toContain(`oproti ${prevMonth}`);
+    expect(trendHtml).toContain("▲");
+    const hist = (await db.select().from(schema.appSettings).where(eq(schema.appSettings.key, hKey)))[0]!.value as any[];
+    expect(hist.map((x) => x.month)).toEqual([cur, prevMonth]);
+    let sch = (await admin.json("/api/risks/strategic-report/schedule", { headers: H })).body;
+    expect(sch).toMatchObject({ enabled: false, day: 1, recipients: [], lastSentAt: null });
+    expect((await admin.json("/api/risks/strategic-report/schedule", { method: "PUT", headers: H, json: { enabled: true, day: 3, recipients: ["neplatny"], locale: "cs" } })).status).toBe(400);
+    sch = (await admin.json("/api/risks/strategic-report/schedule", { method: "PUT", headers: H, json: { enabled: true, day: 1, recipients: ["Reditel@vzor.cz", "reditel@vzor.cz", "cfo@vzor.cz"], locale: "cs" } })).body;
+    expect(sch.recipients).toEqual(["reditel@vzor.cz", "cfo@vzor.cz"]);
+    const { processStrategicReports } = await import("../src/modules/risks/strategicReportMail");
+    const outbox: any[] = [];
+    const fake = { send: async (m: any) => void outbox.push(m) };
+    expect(await processStrategicReports(db, undefined, fake)).toBeGreaterThanOrEqual(2);
+    const mine = outbox.filter((m) => ["reditel@vzor.cz", "cfo@vzor.cz"].includes(m.to));
+    expect(mine).toHaveLength(2);
+    expect(mine[0].subject).toContain("Strategická rizika – přehled pro vedení");
+    expect(mine[0].attachments.map((x: any) => x.filename)).toEqual([`strategicka-rizika-${cur}.docx`]);
+    expect(mine[0].text).toContain("otevřených rizik");
+    // podruhé v témže měsíci se neposílá
+    outbox.length = 0;
+    await processStrategicReports(db, undefined, fake);
+    expect(outbox.filter((m) => m.to === "cfo@vzor.cz")).toHaveLength(0);
+    expect((await admin.json("/api/risks/strategic-report/schedule", { headers: H })).body).toMatchObject({ lastStatus: "Odesláno 2 příjemcům." });
+    await admin.json("/api/risks/strategic-report/schedule", { method: "PUT", headers: H, json: { enabled: false, day: 1, recipients: [], locale: "cs" } });
     // bow-tie oblasti modelu: bariéry ze schopností větve s účinností z profilu (v1.178, ADR-265)
     const bta = (await admin.json(`/api/risks/${areaId}/bowtie`, { headers: H })).body;
     const capB = bta.barriers.filter((b: any) => b.kind === "capability");

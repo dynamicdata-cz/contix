@@ -3740,6 +3740,12 @@ test("model systému řízení BOZP: strom z vzorového katalogu a zařazení ri
   const rep = page.getByTestId("risk-strategic-report");
   await expect(rep.getByRole("link", { name: "Zpráva pro vedení (1 strana)" })).toHaveAttribute("href", /\/api\/risks\/strategic-report\/html/);
   await expect(rep.getByRole("link", { name: "Word" })).toBeVisible();
+  // rozesílání zprávy (v1.185): nastavení příjemců a uložení
+  await page.getByTestId("risk-report-schedule").click();
+  await page.getByTestId("risk-report-recipients").fill("vedeni@e2e.test");
+  await page.getByTestId("risk-report-save").click();
+  await expect(page.getByTestId("risk-report-recipients")).toHaveValue("vedeni@e2e.test");
+  await page.keyboard.press("Escape");
   const html = await (await page.request.get("/api/risks/strategic-report/html")).text();
   expect(html).toContain("Strategická rizika – přehled pro vedení");
   expect(html).toContain("Pracovní úraz, nemoc z povolání nebo porušení povinností BOZP");
