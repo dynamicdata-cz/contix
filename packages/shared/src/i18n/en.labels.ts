@@ -3228,4 +3228,5 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Zpráva o strategických rizicích pro vedení na jednu stranu – tisk, Word nebo PDF z Hierarchie rizik.": "One-page strategic risk report for management – print, Word or PDF from the Risk hierarchy.",
   "lbl:Postup řízení rizik: devět kroků se stavem z dat a tlačítkem přímo na místo, kde se krok dělá.": "Risk management steps: nine steps with status from data and a button straight to where each step is done.",
   "lbl:Moje rizika dnes: přehodnocení, zápis ukazatelů a splnění akcí přímo z jedné stránky.": "My risks today: reassessment, recording indicators and completing actions right from one page.",
+  "lbl:Co s tím: konkrétní kroky ke zlepšení slabých schopností a test opatření naplánovaný přímo z bow-tie.": "What to do: concrete steps to improve weak capabilities and a control test planned right from the bow-tie.",
 };

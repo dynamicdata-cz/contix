@@ -727,3 +727,67 @@ export type DetectionDeclarationInput = z.input<typeof DetectionDeclarationInput
 export const DETECTION_LABELS = {
   state: { detected: "Zachyceno (alerty za 90 dní)", hunted: "Plánované hledání", declared: "Deklarované pravidlo", blind: "Slepé místo" } satisfies Record<DetectionState, string>,
 };
+
+/* ---------- Co s tím: konkrétní kroky ke zlepšení schopnosti (v1.183, ADR-270) ---------- */
+export interface CapabilityFix {
+  /** Klíč textu `rsc.fix.*` (parametr n = počet). */
+  key: string;
+  n?: number;
+  path: string;
+}
+
+/** Kroky ke zlepšení schopnosti z jejích metrik; silná schopnost nic nepotřebuje. */
+export function capabilityFixes(c: { key: CapabilityKey; status: CapabilityStatus; metrics: { key: string; value: number; total?: number | null }[] }): CapabilityFix[] {
+  if (c.status === "strong") return [];
+  const m = (k: string) => c.metrics.find((x) => x.key === k);
+  const missing = (k: string) => {
+    const x = m(k);
+    return x && x.total != null ? Math.max(0, x.total - x.value) : 0;
+  };
+  const val = (k: string) => m(k)?.value ?? 0;
+  const out: CapabilityFix[] = [];
+  const add = (key: string, n: number, path: string) => n > 0 && out.push({ key, n, path });
+  switch (c.key) {
+    case "edr":
+      add("rsc.fix.edr", missing("endpoints_covered"), "/assets");
+      break;
+    case "mfa":
+      add("rsc.fix.mfa", missing("users_mfa"), "/identity");
+      break;
+    case "privileged_access":
+      add("rsc.fix.privMfa", val("privileged_no_mfa"), "/identity");
+      add("rsc.fix.identityFindings", val("identity_findings"), "/identity");
+      break;
+    case "segmentation":
+      add("rsc.fix.misplaced", val("zone_misplaced"), "/assets/zones");
+      add("rsc.fix.unzoned", missing("zones_assigned"), "/assets/zones");
+      add("rsc.fix.unmanaged", val("unmanaged_devices"), "/discovery");
+      if (m("zones_used") && val("zones_used") < 2) out.push({ key: "rsc.fix.flat", path: "/assets/zones" });
+      break;
+    case "vuln_mgmt":
+      add("rsc.fix.kev", val("kev_exposed_assets"), "/vulnerabilities");
+      add("rsc.fix.overdue", val("overdue_assets"), "/vulnerabilities");
+      add("rsc.fix.eol", val("eol_assets"), "/assets");
+      break;
+    case "hardening":
+      add("rsc.fix.sca", val("sca_low_assets"), "/controls/sca");
+      break;
+    case "backup_recovery":
+      add("rsc.fix.restore", missing("processes_restore_tested"), "/bia");
+      break;
+    case "supplier_assurance":
+      add("rsc.fix.suppliers", missing("suppliers_assured"), "/suppliers");
+      break;
+    case "network_filtering":
+      add("rsc.fix.flows", missing("flows_controlled"), "/assets/zones");
+      add("rsc.fix.dmz", val("exposed_outside_dmz"), "/assets/zones");
+      break;
+    case "detection":
+      add("rsc.fix.logs", missing("infra_logged"), "/admin/connectors");
+      add("rsc.fix.blind", val("techniques_blind"), "/risks/scenarios?tab=detection");
+      break;
+  }
+  // bez dat: připojit zdroj, nebo doplnit deklaraci
+  if (!out.length && c.status === "unknown") out.push({ key: "rsc.fix.noData", path: c.key === "segmentation" || c.key === "network_filtering" ? "/assets/zones" : "/admin/connectors" });
+  return out;
+}

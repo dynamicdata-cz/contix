@@ -6,6 +6,7 @@ import { RiskLevelBadge } from "@/components/risk";
 import { TierBadge } from "@/components/riskHierarchy";
 import { Button, Card, EmptyState, ErrorBox, PageHeader } from "@/components/ui";
 import { api } from "@/lib/api";
+import { toast } from "@/components/ui/overlay";
 import { useT } from "@/lib/i18n";
 import { cn, fmtDate } from "@/lib/utils";
 import { CAPABILITY_KEYS, MS_MODEL_LABELS, MS_MODEL_SYSTEMS, type MsModelSystem, MODEL_REVIEW_LABELS, RISK_MODEL_LABELS, RISK_SCENARIO_LABELS, flattenModel, fmtCzk, type CapabilityKey, type CapabilitySimDto, type ModelAction, type ModelNode, type RiskModelApplyResult } from "@contix/shared";
@@ -396,6 +397,11 @@ function MsModelView({ system }: { system: MsModelSystem }) {
   const [result, setResult] = useState<RiskModelApplyResult | null>(null);
   // výchozí výběr: kořen, oblasti a zařazení existujících rizik; nepokryté hrozby katalogu vybírá uživatel
   useEffect(() => setSel(new Set(nodes.filter((n) => selectable(n) && (n.tier !== "operational" || n.action === "attach")).map((n) => n.key))), [nodes]);
+  const can = useCan();
+  const importCat = useMutation({
+    mutationFn: () => api.risks.importManagementCatalog([system]),
+    onSuccess: (r) => (toast(t("rmd.ms.imported", { n: r.added })), qc.invalidateQueries({ queryKey: ["risks", "ms-model", system] })),
+  });
   const apply = useMutation({
     mutationFn: () => api.risks.applyMsModel({ system, keys: [...sel], ownerPositionId: owner }),
     onSuccess: async (r) => {
@@ -414,13 +420,20 @@ function MsModelView({ system }: { system: MsModelSystem }) {
   };
   return (
     <>
-      <ErrorBox error={q.error ?? apply.error} />
+      <ErrorBox error={q.error ?? apply.error ?? importCat.error} />
       {d && !d.catalogImported && (
         <Card className="mb-4 p-4 text-sm text-slate-700" data-testid="risk-ms-model-nocatalog">
-          {t("rmd.ms.noCatalog")}{" "}
-          <Link to="/risks/catalog" className="text-sky-700 hover:underline">
-            {t("rmd.ms.toCatalog")}
-          </Link>
+          <div>{t("rmd.ms.noCatalog")}</div>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            {can("risks:catalog") && (
+              <Button onClick={() => importCat.mutate()} disabled={importCat.isPending} data-testid="risk-ms-model-import">
+                {t("rmd.ms.import")}
+              </Button>
+            )}
+            <Link to="/risks/catalog" className="text-sky-700 hover:underline">
+              {t("rmd.ms.toCatalog")}
+            </Link>
+          </div>
         </Card>
       )}
       {d && (

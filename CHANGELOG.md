@@ -2,6 +2,15 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.183.0
+
+Akce přímo z problému.
+
+- **Profil schopností → Co s tím**: schopnost, která není silná, ukáže konkrétní kroky z dat s odkazem na místo, kde se dělají – např. *Nasaďte agenta (EDR / Wazuh) na 12 koncových zařízení bez něj*, *Zapněte MFA 8 uživatelským účtům*, *Přesuňte 2 aktiva do správné bezpečnostní zóny*, *Rozdělte síť alespoň do dvou zón*, *Otestujte obnovu 3 kritických procesů*, *Zapněte sběr logů na 5 serverech*. Bez dat: připojit zdroj nebo vyplnit deklaraci.
+- **Bow-tie → Naplánovat test**: u opatření s neověřenou nebo neúčinnou účinností založí test účinnosti (provozní, inspekce, termín za 30 dní) a nabídne odkaz na něj. Jen s oprávněním testovat nebo spravovat opatření.
+- **Model prostředí (ISO 9001/14001/45001/50001)**: bez vzorového katalogu tlačítko *Doplnit vzorový katalog* přímo na stránce (oprávnění ke katalogu).
+- ADR-270.
+
 ## 1.182.0
 
 Moje rizika dnes – vše, co má vlastník rizika vyřídit, na jednom místě.

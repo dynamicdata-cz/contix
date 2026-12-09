@@ -7,6 +7,7 @@ import {
   simulateTree,
   suggestBowtieSide,
   controlBarrierEffectiveness,
+  capabilityFixes,
   capabilityBarrierEffectiveness,
   BowtieInput,
   riskKriBand,
@@ -4964,6 +4965,20 @@ describe("Bow-tie – návrh strany bariéry (v1.169, ADR-256)", () => {
     expect(suggestBowtieSide("Pojištění odpovědnosti")).toBe("mitigating");
     expect(suggestBowtieSide("Vícefaktorová autentizace")).toBe("preventive");
     expect(suggestBowtieSide("Školení obsluhy lisu")).toBe("preventive");
+  });
+});
+
+describe("Co s tím – kroky ke zlepšení schopnosti (v1.183, ADR-270)", () => {
+  test("počty z metrik, silná schopnost nic, bez dat zdroj", () => {
+    expect(capabilityFixes({ key: "edr", status: "partial", metrics: [{ key: "endpoints_covered", value: 40, total: 50 }] })).toEqual([{ key: "rsc.fix.edr", n: 10, path: "/assets" }]);
+    expect(capabilityFixes({ key: "edr", status: "strong", metrics: [{ key: "endpoints_covered", value: 49, total: 50 }] })).toEqual([]);
+    expect(capabilityFixes({ key: "segmentation", status: "weak", metrics: [{ key: "zones_assigned", value: 3, total: 5 }, { key: "zones_used", value: 1 }, { key: "zone_misplaced", value: 2 }, { key: "unmanaged_devices", value: 0 }] }).map((f) => [f.key, f.n])).toEqual([
+      ["rsc.fix.misplaced", 2],
+      ["rsc.fix.unzoned", 2],
+      ["rsc.fix.flat", undefined],
+    ]);
+    expect(capabilityFixes({ key: "detection", status: "unknown", metrics: [{ key: "infra", value: 4 }] })).toEqual([{ key: "rsc.fix.noData", path: "/admin/connectors" }]);
+    expect(capabilityFixes({ key: "network_filtering", status: "unknown", metrics: [] })[0]!.path).toBe("/assets/zones");
   });
 });
 

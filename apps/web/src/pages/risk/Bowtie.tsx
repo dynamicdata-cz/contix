@@ -2,6 +2,8 @@
 import { RiskLevelBadge } from "@/components/risk";
 import { Button, Card, CardHeader, Input, Select } from "@/components/ui";
 import { api } from "@/lib/api";
+import { useCan } from "@/lib/auth";
+import { toast } from "@/components/ui/overlay";
 import { useT } from "@/lib/i18n";
 import { cn, fmtDate } from "@/lib/utils";
 import { RISK_SCENARIO_LABELS, type BarrierEffectiveness, type BarrierEvidence, type BowtieBarrier, type BowtieDto, type BowtieItem, type BowtieSide } from "@contix/shared";
@@ -208,6 +210,7 @@ function BarrierBox({ b }: { b: BowtieBarrier }) {
           {b.evidence.map((ev, i) => (
             <EvidenceLine key={i} ev={ev} />
           ))}
+          {b.kind === "control" && b.effectiveness !== "effective" && b.effectiveness !== "partial" && <PlanTestButton controlId={b.id} name={b.name} />}
         </div>
       </div>
     </div>
@@ -309,4 +312,33 @@ function EvidenceLine({ ev }: { ev: BarrierEvidence }) {
 export function barrierSummary(bs: BowtieBarrier[], side: BowtieSide) {
   const xs = bs.filter((b) => b.side === side);
   return { total: xs.length, effective: xs.filter((b) => b.effectiveness === "effective").length, weak: xs.filter((b) => b.effectiveness === "ineffective").length, unknown: xs.filter((b) => b.effectiveness === "unknown").length };
+}
+
+/** Neověřené nebo neúčinné opatření: naplánovat test účinnosti přímo z diagramu (v1.183, ADR-270). */
+function PlanTestButton({ controlId, name }: { controlId: string; name: string }) {
+  const t = useT();
+  const can = useCan();
+  const qc = useQueryClient();
+  const [testId, setTestId] = useState<string | null>(null);
+  const plan = useMutation({
+    mutationFn: () => {
+      const due = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+      return api.assurance.createTest({ controlId, kind: "operating", methods: ["inspection"], dueDate: due, title: t("rsk.bt.testTitle", { name }).slice(0, 300) });
+    },
+    onSuccess: (x) => {
+      setTestId(x.id);
+      toast(t("rsk.bt.planned"));
+      qc.invalidateQueries({ queryKey: ["risks"] });
+    },
+  });
+  if (!(can("controls:test") || can("controls:write"))) return null;
+  return testId ? (
+    <Link to="/controls/tests/$testId" params={{ testId }} className="mt-1 inline-block text-[11px] text-sky-700 hover:underline">
+      {t("rsk.bt.openTest")} →
+    </Link>
+  ) : (
+    <button type="button" onClick={() => plan.mutate()} disabled={plan.isPending} className="mt-1 block text-[11px] font-medium text-sky-700 hover:underline" data-testid={`bt-plan-${controlId}`}>
+      {t("rsk.bt.planTest")}
+    </button>
+  );
 }

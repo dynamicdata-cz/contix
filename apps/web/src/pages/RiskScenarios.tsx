@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { cn, fmtDay } from "@/lib/utils";
-import { DECLARED_STATUSES, DETECTION_LABELS, DETECTION_STATES, RISK_SCENARIO_LABELS, THREAT_COVERAGE_STATES, type DetectionState, type CapabilityDto, type CapabilityStatus, type ScenarioProposalDto, type ScenarioStatus, type ThreatCoverageCell, type ThreatCoverageDto, type ThreatCoverageState } from "@contix/shared";
+import { DECLARED_STATUSES, DETECTION_LABELS, DETECTION_STATES, RISK_SCENARIO_LABELS, capabilityFixes, THREAT_COVERAGE_STATES, type DetectionState, type CapabilityDto, type CapabilityStatus, type ScenarioProposalDto, type ScenarioStatus, type ThreatCoverageCell, type ThreatCoverageDto, type ThreatCoverageState } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { AlertTriangle, Check, Link2, RefreshCw, X } from "lucide-react";
@@ -761,6 +761,23 @@ function CapabilityCard({ c }: { c: CapabilityDto }) {
         </ul>
       )}
       {c.measuredStatus === "unknown" && <p className="mt-2 text-sm text-slate-500">{t("rsc.noData")}</p>}
+      {(() => {
+        const fixes = capabilityFixes(c);
+        return fixes.length ? (
+          <div className="mt-2 rounded-md bg-amber-50 p-2 text-sm" data-testid={`cap-fix-${c.key}`}>
+            <div className="text-xs font-semibold uppercase tracking-wide text-amber-800">{t("rsc.fix.title")}</div>
+            <ul className="mt-1 space-y-0.5">
+              {fixes.map((f) => (
+                <li key={f.key}>
+                  <a href={f.path} className="text-brand-700 hover:underline">
+                    {t.dyn(f.key, f.key, { n: f.n ?? 0 })} →
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null;
+      })()}
       {c.conflict && (
         <p className="mt-2 flex items-center gap-1 text-sm text-amber-800">
           <AlertTriangle size={14} /> {t("rsc.conflict")}

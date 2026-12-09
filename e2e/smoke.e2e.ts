@@ -173,6 +173,14 @@ test("bow-tie diagram rizika: příčiny, bariéry a následky (v1.169)", async 
   await expect(box).toContainText("účinná");
   await expect(box).toContainText("Hodnocení opatření: účinné (bez testu)");
   await expect(page.getByTestId("risk-bowtie-eff")).toContainText("účinné");
+  // neověřené opatření: test účinnosti naplánovaný přímo z diagramu (v1.183)
+  const ctl2 = await (await page.request.post("/api/controls", { data: { name: "E2E bow-tie neověřené školení", status: "implemented" } })).json();
+  const cur2 = await (await page.request.get(`/api/risks/${riskId}`)).json();
+  await page.request.patch(`/api/risks/${riskId}`, { data: { controlIds: [...cur2.controls.map((x: { id: string }) => x.id), ctl2.id] } });
+  await page.reload();
+  await page.getByTestId(`bt-plan-${ctl2.id}`).click();
+  await page.getByRole("link", { name: "Otevřít test →" }).click();
+  await expect(page).toHaveURL(/\/controls\/tests\/[0-9a-f-]{36}/);
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
@@ -3653,6 +3661,12 @@ test("model prostředí: návrh stromu rizik ze schopností a jeho přijetí (v1
   await expect(tree.getByTestId("risk-model-node-model:area:network")).toContainText("Nové riziko");
   // změřený stav (zóny z dřívějších testů) má přednost před deklarací – ověřujeme jen, že schopnost je v profilu
   await expect(page.getByTestId("risk-model-capabilities")).toContainText("Firewall a filtrování provozu mezi zónami:");
+  // Co s tím u slabých schopností (v1.183)
+  await page.goto("/risks/scenarios?tab=capabilities");
+  await expect(page.locator("[data-testid^=cap-fix-]").first()).toBeVisible();
+  await expect(page.locator("[data-testid^=cap-fix-]").first()).toContainText("Co s tím");
+  await page.goto("/risks/model");
+  await expect(page.getByTestId("risk-model-apply")).toBeEnabled({ timeout: 30_000 });
   await tree.getByTestId("risk-model-node-model:area:network").getByRole("button", { name: "proč" }).click();
   await expect(tree).toContainText("Slabé a částečné schopnosti:");
   await page.getByTestId("risk-model-apply").click();
