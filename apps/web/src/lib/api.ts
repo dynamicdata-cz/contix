@@ -93,6 +93,7 @@ import type {
   CapabilitySimInput,
   MsModelDto,
   RiskGuideDto,
+  RiskTodayDto,
   MsModelApplyInput,
   RiskKriInput,
   RiskKriValueInput,
@@ -1335,6 +1336,8 @@ export const api = {
     /** Model dalších systémů řízení (v1.179, ADR-266). */
     /** Průvodce řízením rizik (v1.181). */
     guide: () => request<RiskGuideDto>("/risks/scenarios/guide"),
+    /** Moje rizika dnes (v1.182). */
+    today: (all = false) => request<RiskTodayDto>(`/risks/today${all ? "?all=1" : ""}`),
     msModel: (system: string) => request<MsModelDto>(`/risks/scenarios/ms-model/${system}`),
     applyMsModel: (data: MsModelApplyInput) => post<RiskModelApplyResult>("/risks/scenarios/ms-model/apply", data),
     generateScenarios: () => post<{ created: number; updated: number; reopened: number; obsolete: number; primaryAssets: number }>("/risks/scenarios/generate"),

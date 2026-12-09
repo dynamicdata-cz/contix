@@ -533,6 +533,9 @@ V seznamu zranitelností lze nálezy zaškrtnout a hromadně **ověřit**, ozna�
     module: "risks",
     summary: "Registr rizik, katalog hrozeb, hodnocení podle vyhlášky a plán zvládání.",
     body: `
+## Moje rizika dnes
+**Rizika → Moje rizika dnes** ukazuje vlastníkovi rizik (rizika pozic, které zastáváte) vše, co čeká na něj: rizika **k přehodnocení** (podněty nebo propadlé pravidelné hodnocení) – *Potvrdit beze změny* se zdůvodněním, nebo *Přehodnotit* v detailu; **ukazatele k zapsání** (ruční KRI bez aktuální hodnoty) – hodnotu zapíšete rovnou, uloží se jako dnešní měření; **akce po termínu** – *Hotovo* ji uzavře; rizika nad apetitem **bez rozhodnutí o zvládání**. Správce rizik si zaškrtnutím *Všechna rizika* zobrazí celou společnost. Všechny akce jdou přes stejné API a auditní stopu jako v detailu rizika.
+
 ## Postup řízení rizik
 **Rizika → Postup** ukazuje devět kroků v doporučeném pořadí: ohodnotit primární aktiva, doplnit profil schopností, projít scénáře z dat, uspořádat rizika do stromu, určit vlastníky, ohodnotit provozní rizika, rozhodnout o zvládání vysokých rizik, nastavit ukazatele (KRI) a informovat vedení. Stav každého kroku se počítá z dat (kolik položek zbývá) a tlačítko *Pokračovat* vás vezme přímo na místo, kde se krok dělá. První nehotový krok je zvýrazněný jako *další krok*. Nic se tu neukládá – stránka jen ukazuje, kde jste.
 

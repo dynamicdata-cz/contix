@@ -3672,6 +3672,23 @@ test("model prostředí: návrh stromu rizik ze schopností a jeho přijetí (v1
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("Moje rizika dnes: zápis ukazatele a splnění akce přímo ze stránky (v1.182)", async () => {
+  const r = await (await page.request.post("/api/risks", { data: { name: "E2E dnes: výpadek tiskárny štítků" } })).json();
+  const k = await (await page.request.post(`/api/risks/${r.id}/kris`, { data: { name: "E2E dnes: prostoje tiskárny", unit: "h", direction: "max", warn: 2, alert: 5 } })).json();
+  await page.request.post(`/api/risks/${r.id}/actions`, { data: { title: "E2E dnes: náhradní tiskárna", dueDate: "2020-03-31" } });
+  await page.goto("/risks/today");
+  await page.getByTestId("risk-today-all").check();
+  const kri = page.getByTestId("risk-today-kri");
+  await expect(kri).toContainText("E2E dnes: prostoje tiskárny");
+  await page.getByTestId(`risk-today-kri-${k.id}`).fill("1,5");
+  await kri.locator("li", { hasText: "E2E dnes: prostoje tiskárny" }).getByRole("button", { name: "Zapsat" }).click();
+  await expect(page.getByText("E2E dnes: prostoje tiskárny")).toHaveCount(0);
+  const acts = page.getByTestId("risk-today-actions");
+  await acts.locator("li", { hasText: "E2E dnes: náhradní tiskárna" }).getByRole("button", { name: "Hotovo" }).click();
+  await expect(page.getByText("E2E dnes: náhradní tiskárna")).toHaveCount(0);
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("průvodce řízením rizik: kroky se stavem a přechod na místo kroku (v1.181)", async () => {
   await page.goto("/risks/guide");
   const steps = page.getByTestId("risk-guide-steps");

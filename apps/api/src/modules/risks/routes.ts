@@ -70,6 +70,7 @@ import { methodologyMatrix, ACTION_STATUSES,
   parentProblem,
   tierRank,
   type RiskListItem,
+  type RiskTodayDto,
   type RiskPolicy,
   type RiskSummaryDto,
   RiskReviewInput,
@@ -1291,6 +1292,38 @@ export function riskRoutes(db: Db, config?: Config) {
         return c.json({ roots, tiers, unlinked, underrated: countUnder(roots), kri, pdfAvailable: !!config?.CONVERTER_URL } satisfies RiskHierarchyDto);
       })
 
+      /* Moje rizika dnes (v1.182, ADR-269): co má vlastník rizika rozhodnout nebo zapsat – s akcemi na místě */
+      .get("/today", requirePerm("risks:read"), async (c) => {
+        const companyId = targetCompany(c, c.req.query("companyId") ?? null);
+        const all = c.req.query("all") === "1" && hasPerm(c, "risks:write");
+        const settings = await settingsFor(db, null, companyId);
+        const mine = new Set((await db.select({ p: positionHolders.positionId }).from(positionHolders).where(eq(positionHolders.userId, currentUser(c).id))).map((x) => x.p));
+        const rows = (await listRows(and(eq(risks.companyId, companyId), sql`${risks.status} <> 'closed'`))).filter((x) => all || (x.r.ownerPositionId && mine.has(x.r.ownerPositionId)));
+        const trig = await riskTriggers(db, rows.map((x) => x.r.id));
+        const items = rows.map((x) => toListItem(settings.riskPolicy, x, trig.get(x.r.id)?.length ?? 0));
+        const ref = (i: RiskListItem) => ({ id: i.id, code: i.code, name: i.name, level: i.level, ownerPositionName: i.ownerPositionName });
+        const ids = items.map((i) => i.id);
+        const byId = new Map(items.map((i) => [i.id, i]));
+        const kris = (await loadRiskKris(db, ids)).filter((k) => k.source === "manual" && (k.status === "stale" || k.status === "none"));
+        const today = new Date().toISOString().slice(0, 10);
+        const acts = ids.length
+          ? await db
+              .select({ id: riskTreatmentActions.id, title: riskTreatmentActions.title, dueDate: riskTreatmentActions.dueDate, riskId: riskTreatmentActions.riskId, status: riskTreatmentActions.status })
+              .from(riskTreatmentActions)
+              .where(and(inArray(riskTreatmentActions.riskId, ids), sql`${riskTreatmentActions.dueDate} < ${today}`, inArray(riskTreatmentActions.status, ["planned", "in_progress"])))
+              .orderBy(asc(riskTreatmentActions.dueDate))
+          : [];
+        const out: RiskTodayDto = {
+          scope: all ? "all" : "mine",
+          ownsPositions: mine.size > 0,
+          review: items.filter((i) => i.triggers > 0 || i.reviewDue).map((i) => ({ risk: ref(i), triggers: i.triggers, reviewDue: i.reviewDue })),
+          kris: kris.map((k) => ({ id: k.id, name: k.name, unit: k.unit, status: k.status, frequency: k.frequency, last: k.last, risk: ref(byId.get(k.riskId)!) })),
+          actions: acts.map((a) => ({ id: a.id, title: a.title, dueDate: a.dueDate!, status: a.status, risk: ref(byId.get(a.riskId)!) })),
+          decide: items.filter((i) => i.acceptable === false && !i.treatment).map((i) => ({ risk: ref(i) })),
+        };
+        return c.json(out);
+      })
+
       /* jednostránková zpráva o strategických rizicích pro vedení (v1.180, ADR-267) */
       .get("/strategic-report/:format{(html|docx|pdf)}", requirePerm("risks:read"), async (c) => {
         const format = c.req.param("format") as "html" | "docx" | "pdf";
@@ -1298,7 +1331,9 @@ export function riskRoutes(db: Db, config?: Config) {
         if (format === "pdf" && !config?.CONVERTER_URL) throw new HTTPException(409, { message: "Převodní služba pro PDF není nastavená – použijte tisk stránky do PDF." });
         const settings = await settingsFor(db, null, companyId);
         const rows = await listRows(and(eq(risks.companyId, companyId), sql`${risks.status} <> 'closed'`));
-        const items = rows.map((x) => toListItem(settings.riskPolicy, x));
+        // podněty k přehodnocení do počtů zprávy (oprava v1.182 – dříve vždy 0)
+        const trig = await riskTriggers(db, rows.map((x) => x.r.id));
+        const items = rows.map((x) => toListItem(settings.riskPolicy, x, trig.get(x.r.id)?.length ?? 0));
         const ids = items.map((i) => i.id);
         const kriBy = new Map<string, RiskKriStatus[]>();
         for (const k of await loadRiskKris(db, ids)) kriBy.set(k.riskId, [...(kriBy.get(k.riskId) ?? []), k.status]);

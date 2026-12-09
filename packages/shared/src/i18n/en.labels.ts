@@ -3227,4 +3227,5 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Neznámý systém řízení": "Unknown management system",
   "lbl:Zpráva o strategických rizicích pro vedení na jednu stranu – tisk, Word nebo PDF z Hierarchie rizik.": "One-page strategic risk report for management – print, Word or PDF from the Risk hierarchy.",
   "lbl:Postup řízení rizik: devět kroků se stavem z dat a tlačítkem přímo na místo, kde se krok dělá.": "Risk management steps: nine steps with status from data and a button straight to where each step is done.",
+  "lbl:Moje rizika dnes: přehodnocení, zápis ukazatelů a splnění akcí přímo z jedné stránky.": "My risks today: reassessment, recording indicators and completing actions right from one page.",
 };

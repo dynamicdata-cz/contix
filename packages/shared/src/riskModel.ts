@@ -337,3 +337,26 @@ export interface RiskGuideDto {
   next: RiskGuideStepKey | null;
   done: number;
 }
+
+/* ---------- Moje rizika dnes (v1.182, ADR-269) ---------- */
+export interface RiskTodayRef {
+  id: string;
+  code: string | null;
+  name: string;
+  level: RiskLevel | null;
+  ownerPositionName: string | null;
+}
+export interface RiskTodayDto {
+  /** mine = rizika pozic, které uživatel zastává; all = všechna (správce rizik). */
+  scope: "mine" | "all";
+  /** Uživatel zastává nějakou pozici – jinak „moje“ nemůže nic obsahovat. */
+  ownsPositions: boolean;
+  /** Podněty k přehodnocení nebo propadlé pravidelné hodnocení. */
+  review: { risk: RiskTodayRef; triggers: number; reviewDue: boolean }[];
+  /** Ruční ukazatele bez aktuální hodnoty. */
+  kris: { id: string; name: string; unit: string | null; status: string; frequency: string; last: { measuredAt: string; value: number } | null; risk: RiskTodayRef }[];
+  /** Akce plánu zvládání po termínu. */
+  actions: { id: string; title: string; dueDate: string; status: string; risk: RiskTodayRef }[];
+  /** Neakceptovatelná rizika bez rozhodnutí o zvládání. */
+  decide: { risk: RiskTodayRef }[];
+}

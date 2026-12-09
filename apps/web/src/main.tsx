@@ -122,6 +122,7 @@ const RiskPlanPage = lazyRouteComponent(() => import("./pages/RiskPlan"), "RiskP
 const RiskHierarchyPage = lazyRouteComponent(() => import("./pages/RiskHierarchy"), "RiskHierarchyPage");
 const RiskModelPage = lazyRouteComponent(() => import("./pages/RiskModel"), "RiskModelPage");
 const RiskGuidePage = lazyRouteComponent(() => import("./pages/RiskGuide"), "RiskGuidePage");
+const RiskTodayPage = lazyRouteComponent(() => import("./pages/RiskToday"), "RiskTodayPage");
 const ControlsPage = lazyRouteComponent(() => import("./pages/Controls"), "ControlsPage");
 const ControlDetailPage = lazyRouteComponent(() => import("./pages/ControlDetail"), "ControlDetailPage");
 const ControlNewPage = lazyRouteComponent(() => import("./pages/ControlDetail"), "ControlNewPage");
@@ -330,6 +331,7 @@ const routeTree = root.addChildren([
     r("/risks/hierarchy", RiskHierarchyPage),
     r("/risks/model", RiskModelPage),
     r("/risks/guide", RiskGuidePage),
+    r("/risks/today", RiskTodayPage),
     r("/risks/quant", RiskQuantPage),
     r("/risks/scenarios", RiskScenariosPage),
     r("/risks/modeling", ThreatModelingPage),

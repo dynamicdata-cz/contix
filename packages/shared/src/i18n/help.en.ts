@@ -530,6 +530,9 @@ In the vulnerability list you can tick findings and in bulk **verify** them, mar
     title: "Risks and the treatment plan",
     summary: "Risk register, threat catalog, assessment under the Decree and the treatment plan.",
     body: `
+## My risks today
+**Risks → My risks today** shows a risk owner (risks of the positions you hold) everything waiting for them: risks **to reassess** (triggers or an overdue regular assessment) – *Confirm unchanged* with a reason, or *Reassess* in the detail; **indicators to record** (manual KRIs without a current value) – enter the value right here, it is saved as today's measurement; **overdue actions** – *Done* closes them; risks above appetite **without a treatment decision**. A risk manager can tick *All risks* to see the whole company. All actions go through the same API and audit trail as the risk detail.
+
 ## Risk management steps
 **Risks → Steps** shows nine steps in the recommended order: assess primary assets, complete the capability profile, review data-driven scenarios, arrange risks into a tree, assign owners, assess operational risks, decide treatment of high risks, set up indicators (KRI) and inform management. The status of each step is computed from data (how many items are left) and *Continue* takes you straight to where the step is done. The first unfinished step is highlighted as *next step*. Nothing is saved here – the page only shows where you are.
 

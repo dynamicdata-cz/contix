@@ -2,6 +2,15 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.182.0
+
+Moje rizika dnes – vše, co má vlastník rizika vyřídit, na jednom místě.
+
+- **Rizika → Moje rizika dnes** (první položka menu rizik): rizika pozic, které uživatel zastává, ve čtyřech kartách – *K přehodnocení* (podněty nebo propadlé pravidelné hodnocení; *Potvrdit beze změny* se zdůvodněním přímo na stránce, nebo *Přehodnotit*), *Ukazatele k zapsání* (ruční KRI bez aktuální hodnoty; hodnota se zapíše jako dnešní měření, desetinná čárka funguje), *Akce po termínu* (*Hotovo*) a *Čeká na rozhodnutí o zvládání* (rizika nad apetitem bez zvoleného zvládání).
+- Správce rizik (`risks:write`) přepne na *Všechna rizika* společnosti. Bez zastávané pozice stránka vysvětlí, jak vlastnictví nastavit.
+- **Oprava**: zpráva pro vedení (1.180) počítala podněty k přehodnocení vždy jako 0 – nyní je načítá stejně jako registr rizik.
+- API: `GET /api/risks/today[?all=1]`. ADR-269.
+
 ## 1.181.0
 
 Průvodce řízením rizik.

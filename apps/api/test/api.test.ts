@@ -14138,6 +14138,39 @@ describe.skipIf(!url)("API (integrace)", () => {
     await db.delete(schema.riskCatalog).where(inArray(schema.riskCatalog.id, ohs.map((x) => x.id)));
   });
 
+  test("Moje rizika dnes: podněty, ukazatele k zapsání, akce po termínu a rozhodnutí podle vlastnictví (v1.182, ADR-269)", async () => {
+    const co = (await admin.json("/api/companies", { method: "POST", json: { name: "Moje rizika s.r.o.", regime: "lower" } })).body;
+    const H = { "x-contix-company": co.id };
+    // správce bez vlastních pozic: „moje“ je prázdné, „vše“ ukáže rizika společnosti
+    let d = (await admin.json("/api/risks/today", { headers: H })).body;
+    expect(d).toMatchObject({ scope: "mine", review: [], kris: [], actions: [], decide: [] });
+    const r = (await admin.json("/api/risks", { method: "POST", headers: H, json: { name: "Výpadek skladu", impact: 4, threatLevel: 4, vulnLevel: 4 } })).body;
+    const kri = (await admin.json(`/api/risks/${r.id}/kris`, { method: "POST", headers: H, json: { name: "Výpadky skladu", unit: "h", direction: "max", warn: 2, alert: 5 } })).body;
+    const act = (await admin.json(`/api/risks/${r.id}/actions`, { method: "POST", headers: H, json: { title: "Záložní napájení skladu", dueDate: "2020-01-31" } })).body;
+    d = (await admin.json("/api/risks/today?all=1", { headers: H })).body;
+    expect(d.scope).toBe("all");
+    expect(d.kris).toEqual([expect.objectContaining({ id: kri.id, status: "none", last: null, risk: expect.objectContaining({ id: r.id, name: "Výpadek skladu" }) })]);
+    expect(d.actions).toEqual([expect.objectContaining({ id: act.id, dueDate: "2020-01-31", risk: expect.objectContaining({ id: r.id }) })]);
+    expect(d.decide.map((x: any) => x.risk.id)).toEqual([r.id]);
+    // vlastnictví přes pozici, kterou uživatel zastává
+    const me = (await admin.json("/api/auth/me")).body.user;
+    const unit = (await admin.json("/api/org/units", { method: "POST", headers: H, json: { name: "Sklad", unitType: "organization" } })).body;
+    const posR = await admin.json("/api/org/positions", { method: "POST", headers: H, json: { orgUnitId: unit.id, name: "Vedoucí skladu", holderIds: [me.id] } });
+    expect(posR.status, JSON.stringify(posR.body)).toBeLessThan(300);
+    const pos = posR.body;
+    await admin.json(`/api/risks/${r.id}`, { method: "PATCH", headers: H, json: { ownerPositionId: pos.id } });
+    d = (await admin.json("/api/risks/today", { headers: H })).body;
+    expect(d).toMatchObject({ scope: "mine", ownsPositions: true });
+    expect(d.kris.map((x: any) => x.id)).toEqual([kri.id]);
+    // zápis hodnoty a splnění akce položky odstraní
+    await admin.json(`/api/risks/kris/${kri.id}/values`, { method: "POST", headers: H, json: { measuredAt: new Date().toISOString().slice(0, 10), value: 1 } });
+    await admin.json(`/api/risks/actions/${act.id}`, { method: "PATCH", headers: H, json: { status: "done" } });
+    await admin.json(`/api/risks/${r.id}`, { method: "PATCH", headers: H, json: { treatment: "mitigate" } });
+    d = (await admin.json("/api/risks/today", { headers: H })).body;
+    expect(d).toMatchObject({ kris: [], actions: [], decide: [] });
+    await db.delete(schema.risks).where(eq(schema.risks.companyId, co.id));
+  });
+
   test("průvodce řízením rizik: stav kroků z dat a další krok (v1.181, ADR-268)", async () => {
     const co = (await admin.json("/api/companies", { method: "POST", json: { name: "Průvodce rizik s.r.o.", regime: "lower" } })).body;
     const H = { "x-contix-company": co.id };
