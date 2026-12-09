@@ -360,3 +360,32 @@ export interface RiskTodayDto {
   /** Neakceptovatelná rizika bez rozhodnutí o zvládání. */
   decide: { risk: RiskTodayRef }[];
 }
+
+/* ---------- předvolby a uložené simulace (v1.184, ADR-271) ---------- */
+type SimOverrides = Partial<Record<CapabilityKey, "strong" | "partial" | "weak">>;
+/** Časté investice a výpadky jako předvolby simulace. */
+export const SIM_PRESETS: { key: string; overrides: SimOverrides }[] = [
+  { key: "mfa_all", overrides: { mfa: "strong", privileged_access: "strong" } },
+  { key: "edr_all", overrides: { edr: "strong" } },
+  { key: "siem", overrides: { detection: "strong" } },
+  { key: "segmentation", overrides: { segmentation: "strong", network_filtering: "strong" } },
+  { key: "patching", overrides: { vuln_mgmt: "strong", hardening: "strong" } },
+  { key: "backup", overrides: { backup_recovery: "strong" } },
+  { key: "suppliers", overrides: { supplier_assurance: "strong" } },
+  { key: "edr_lost", overrides: { edr: "weak" } },
+];
+
+export const SavedSimInput = CapabilitySimInput.extend({ name: z.string().trim().min(1).max(200) });
+export type SavedSimInput = z.input<typeof SavedSimInput>;
+
+export interface SavedSimDto {
+  id: string;
+  name: string;
+  overrides: SimOverrides;
+  createdAt: string;
+  byName: string | null;
+  /** Výsledek v době uložení – pro porovnání a zprávu pro vedení. */
+  root: { base: RiskLevel | null; sim: RiskLevel | null };
+  counts: CapabilitySimDto["counts"];
+  ale: CapabilitySimDto["ale"];
+}

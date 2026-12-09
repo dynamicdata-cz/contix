@@ -3681,6 +3681,12 @@ test("model prostředí: návrh stromu rizik ze schopností a jeho přijetí (v1
   await page.getByTestId("risk-model-sim-run").click();
   await expect(page.getByTestId("risk-model-sim-result")).toContainText("Strategické riziko");
   await expect(page.getByTestId("risk-model-sim-counts")).toContainText("zhoršeno 0");
+  // předvolba a uložení simulace (v1.184)
+  await page.getByTestId("risk-model-sim-preset-mfa_all").click();
+  await expect(page.getByTestId("risk-model-sim-result")).toContainText("Strategické riziko");
+  await page.getByTestId("risk-model-sim-name").fill("E2E MFA všude");
+  await page.getByTestId("risk-model-sim-save").click();
+  await expect(page.getByTestId("risk-model-sim-saved")).toContainText("E2E MFA všude");
   await page.getByTestId("risk-model-result").getByRole("link", { name: "Zobrazit v hierarchii rizik" }).click();
   await expect(page.getByText("Kybernetický útok nebo selhání ICT ohrozí klíčové služby organizace").first()).toBeVisible();
   expect(errors, errors.join("\n")).toEqual([]);

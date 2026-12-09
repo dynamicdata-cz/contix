@@ -2,6 +2,15 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.184.0
+
+Simulace „co kdyby“ s předvolbami a uložením.
+
+- **Model prostředí → Co kdyby**: předvolby jedním kliknutím – *MFA všude*, *EDR na všech stanicích*, *SIEM a detekce*, *Segmentace a firewall*, *Záplatování a hardening*, *Otestovaná obnova*, *Ověření dodavatelé*, *Výpadek EDR (licence)*; nastaví schopnosti a hned spočítají dopad.
+- **Uložit simulaci** pod názvem (`risks:write`): uloží se nastavení i výsledek (strategické riziko před/po, počty, ALE), kdo a kdy. Seznam uložených simulací s *Načíst* a *Smazat*; nejvýš 20 na společnost.
+- **Zpráva pro vedení** ukazuje tři nejnovější uložené simulace – podklad k rozhodnutí o investici.
+- API: `GET/POST /api/risks/scenarios/model/simulations`, `DELETE …/:id` (uloženo v nastavení společnosti, bez migrace). ADR-271.
+
 ## 1.183.0
 
 Akce přímo z problému.

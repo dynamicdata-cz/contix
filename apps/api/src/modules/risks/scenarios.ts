@@ -66,6 +66,8 @@ import {
   msRootKey,
   type MsModelDto,
   type MsModelSystem,
+  SavedSimInput,
+  type SavedSimDto,
 } from "@contix/shared";
 import { zValidator } from "@hono/zod-validator";
 import { and, eq, gte, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
@@ -101,6 +103,7 @@ import {
   riskAssets,
   riskCatalog,
   riskCatalogLinks,
+  appSettings,
   riskReviews,
   riskScenarioProposals,
   risks,
@@ -985,6 +988,83 @@ export function scenarioRoutes(db: Db, deps: { dispatch: () => Dispatch; config:
     return body ?? {};
   }
 
+  /* ---------- simulace „co kdyby“ (v1.176, ADR-263; uložené v1.184, ADR-271) ---------- */
+  type SimOv = Partial<Record<CapabilityKey, "strong" | "partial" | "weak">>;
+  async function simulate(companyId: string, overrides: SimOv): Promise<CapabilitySimDto> {
+      const now = new Date();
+      const [base, sim] = [await evaluateCompany(db, companyId, now), await evaluateCompany(db, companyId, now, overrides)];
+      const policy = (await settingsFor(db, null, companyId)).riskPolicy;
+      const sc = (ev: ScenarioEvaluation | null, levels: number) => (ev ? riskScore(policy, { impact: ev.impact, threatLevel: ev.threatLevel, vulnLevel: ev.vulnLevel, likelihood: ev.likelihood }, levels) : { score: null, level: null });
+      const factor = (ev: ScenarioEvaluation | null) => (ev ? (policy.method === "two_factor" ? (ev.likelihood ?? 1) : ev.vulnLevel) : 1);
+      const simBy = new Map(sim.items.map((x) => [`${x.t.key}|${x.primaryId}`, x]));
+      const props = await db
+        .select({ t: riskScenarioProposals.templateKey, a: riskScenarioProposals.primaryAssetId, riskId: riskScenarioProposals.riskId, status: riskScenarioProposals.status, quant: risks.quant, rid: risks.id, rstatus: risks.status })
+        .from(riskScenarioProposals)
+        .leftJoin(risks, eq(risks.id, riskScenarioProposals.riskId))
+        .where(eq(riskScenarioProposals.companyId, companyId));
+      const propOf = new Map(props.map((p) => [`${p.t}|${p.a}`, p]));
+      const rows: CapabilitySimRow[] = [];
+      const counts = { improved: 0, worsened: 0, unchanged: 0, resolved: 0 };
+      const areaAcc = new Map<ModelArea, { base: (RiskLevel | null)[]; sim: (RiskLevel | null)[] }>();
+      let aleBase = 0;
+      let aleSim = 0;
+      const aleRisks = new Set<string>();
+      for (const b of base.items) {
+        if (!b.applies) continue;
+        // zamítnuté scénáře do simulace nepatří – organizace je nepovažuje za relevantní
+        const p = propOf.get(`${b.t.key}|${b.primaryId}`);
+        if (p?.status === "rejected") continue;
+        const s2 = simBy.get(`${b.t.key}|${b.primaryId}`);
+        const bs = sc(b.ev, base.levels);
+        const ss = s2?.applies ? sc(s2.ev, sim.levels) : { score: null, level: null };
+        const bl = bs.level;
+        const sl = ss.level;
+        const resolved = !s2?.applies;
+        const area = (TEMPLATE_AREA[b.t.key] ?? null) as ModelArea | null;
+        if (area) {
+          const acc = areaAcc.get(area) ?? { base: [], sim: [] };
+          acc.base.push(bl);
+          acc.sim.push(sl);
+          areaAcc.set(area, acc);
+        }
+        const d = levelRank(sl) - levelRank(bl) || Math.sign((ss.score ?? 0) - (bs.score ?? 0));
+        if (resolved) counts.resolved++;
+        else if (d < 0) counts.improved++;
+        else if (d > 0) counts.worsened++;
+        else counts.unchanged++;
+        let ale: CapabilitySimRow["ale"] = null;
+        if (p?.quant && p.rid && p.rstatus !== "closed" && !aleRisks.has(p.rid)) {
+          const q = quantOf(p.rid, p.quant, policy.quant);
+          if (q) {
+            // orientačně: četnost události úměrná úrovni zranitelnosti / pravděpodobnosti scénáře
+            const ratio = (resolved ? 1 : factor(s2!.ev)) / Math.max(1, factor(b.ev));
+            ale = { base: q.inherent.mean, sim: q.inherent.mean * ratio };
+            aleRisks.add(p.rid);
+            aleBase += ale.base;
+            aleSim += ale.sim;
+          }
+        }
+        if (resolved || d !== 0)
+          rows.push({ templateKey: b.t.key, primaryAssetId: b.primaryId, name: `${RISK_SCENARIO_LABELS.template[b.t.key as keyof typeof RISK_SCENARIO_LABELS.template] ?? b.t.key}: ${base.m.assets.get(b.primaryId)?.name ?? "?"}`, area, base: bl, sim: sl, baseScore: bs.score, simScore: ss.score, resolved, riskId: p?.riskId ?? null, ale });
+      }
+      const delta = (r: CapabilitySimRow) => levelRank(r.sim) - levelRank(r.base) || ((r.simScore ?? 0) - (r.baseScore ?? 0)) / 1000;
+      rows.sort((x, y) => delta(x) - delta(y) || x.name.localeCompare(y.name, "cs"));
+      const areas = MODEL_AREAS.filter((a) => areaAcc.has(a)).map((a) => ({ area: a, base: worstLevel(areaAcc.get(a)!.base), sim: worstLevel(areaAcc.get(a)!.sim), scenarios: areaAcc.get(a)!.base.length }));
+      return {
+        overrides,
+        root: { base: worstLevel(areas.map((a) => a.base)), sim: worstLevel(areas.map((a) => a.sim)) },
+        areas,
+        scenarios: rows.slice(0, 200),
+        counts,
+        ale: aleRisks.size ? { base: aleBase, sim: aleSim, risks: aleRisks.size } : null,
+      } satisfies CapabilitySimDto;
+  }
+  const simKey = (companyId: string) => `risks.simulations.${companyId}`;
+  async function savedSims(companyId: string): Promise<SavedSimDto[]> {
+    const [r] = await db.select().from(appSettings).where(eq(appSettings.key, simKey(companyId)));
+    return (r?.value as SavedSimDto[] | undefined) ?? [];
+  }
+
   /* ---------- model systému řízení (v1.179, ADR-266) ---------- */
   async function msModel(companyId: string, system: MsModelSystem): Promise<MsModelDto & { threats: { id: string; code: string; name: string; category: string }[] }> {
     const policy = (await settingsFor(db, null, companyId)).riskPolicy;
@@ -1165,74 +1245,26 @@ export function scenarioRoutes(db: Db, deps: { dispatch: () => Dispatch; config:
     /* simulace „co kdyby“ nad schopnostmi (v1.176, ADR-263) – nic se neukládá */
     .post("/model/simulate", requirePerm("risks:read"), zValidator("json", CapabilitySimInput), async (c) => {
       const companyId = targetCompany(c, null);
-      const overrides = c.req.valid("json").overrides as Partial<Record<CapabilityKey, "strong" | "partial" | "weak">>;
-      const now = new Date();
-      const [base, sim] = [await evaluateCompany(db, companyId, now), await evaluateCompany(db, companyId, now, overrides)];
-      const policy = (await settingsFor(db, null, companyId)).riskPolicy;
-      const sc = (ev: ScenarioEvaluation | null, levels: number) => (ev ? riskScore(policy, { impact: ev.impact, threatLevel: ev.threatLevel, vulnLevel: ev.vulnLevel, likelihood: ev.likelihood }, levels) : { score: null, level: null });
-      const factor = (ev: ScenarioEvaluation | null) => (ev ? (policy.method === "two_factor" ? (ev.likelihood ?? 1) : ev.vulnLevel) : 1);
-      const simBy = new Map(sim.items.map((x) => [`${x.t.key}|${x.primaryId}`, x]));
-      const props = await db
-        .select({ t: riskScenarioProposals.templateKey, a: riskScenarioProposals.primaryAssetId, riskId: riskScenarioProposals.riskId, status: riskScenarioProposals.status, quant: risks.quant, rid: risks.id, rstatus: risks.status })
-        .from(riskScenarioProposals)
-        .leftJoin(risks, eq(risks.id, riskScenarioProposals.riskId))
-        .where(eq(riskScenarioProposals.companyId, companyId));
-      const propOf = new Map(props.map((p) => [`${p.t}|${p.a}`, p]));
-      const rows: CapabilitySimRow[] = [];
-      const counts = { improved: 0, worsened: 0, unchanged: 0, resolved: 0 };
-      const areaAcc = new Map<ModelArea, { base: (RiskLevel | null)[]; sim: (RiskLevel | null)[] }>();
-      let aleBase = 0;
-      let aleSim = 0;
-      const aleRisks = new Set<string>();
-      for (const b of base.items) {
-        if (!b.applies) continue;
-        // zamítnuté scénáře do simulace nepatří – organizace je nepovažuje za relevantní
-        const p = propOf.get(`${b.t.key}|${b.primaryId}`);
-        if (p?.status === "rejected") continue;
-        const s2 = simBy.get(`${b.t.key}|${b.primaryId}`);
-        const bs = sc(b.ev, base.levels);
-        const ss = s2?.applies ? sc(s2.ev, sim.levels) : { score: null, level: null };
-        const bl = bs.level;
-        const sl = ss.level;
-        const resolved = !s2?.applies;
-        const area = (TEMPLATE_AREA[b.t.key] ?? null) as ModelArea | null;
-        if (area) {
-          const acc = areaAcc.get(area) ?? { base: [], sim: [] };
-          acc.base.push(bl);
-          acc.sim.push(sl);
-          areaAcc.set(area, acc);
-        }
-        const d = levelRank(sl) - levelRank(bl) || Math.sign((ss.score ?? 0) - (bs.score ?? 0));
-        if (resolved) counts.resolved++;
-        else if (d < 0) counts.improved++;
-        else if (d > 0) counts.worsened++;
-        else counts.unchanged++;
-        let ale: CapabilitySimRow["ale"] = null;
-        if (p?.quant && p.rid && p.rstatus !== "closed" && !aleRisks.has(p.rid)) {
-          const q = quantOf(p.rid, p.quant, policy.quant);
-          if (q) {
-            // orientačně: četnost události úměrná úrovni zranitelnosti / pravděpodobnosti scénáře
-            const ratio = (resolved ? 1 : factor(s2!.ev)) / Math.max(1, factor(b.ev));
-            ale = { base: q.inherent.mean, sim: q.inherent.mean * ratio };
-            aleRisks.add(p.rid);
-            aleBase += ale.base;
-            aleSim += ale.sim;
-          }
-        }
-        if (resolved || d !== 0)
-          rows.push({ templateKey: b.t.key, primaryAssetId: b.primaryId, name: `${RISK_SCENARIO_LABELS.template[b.t.key as keyof typeof RISK_SCENARIO_LABELS.template] ?? b.t.key}: ${base.m.assets.get(b.primaryId)?.name ?? "?"}`, area, base: bl, sim: sl, baseScore: bs.score, simScore: ss.score, resolved, riskId: p?.riskId ?? null, ale });
-      }
-      const delta = (r: CapabilitySimRow) => levelRank(r.sim) - levelRank(r.base) || ((r.simScore ?? 0) - (r.baseScore ?? 0)) / 1000;
-      rows.sort((x, y) => delta(x) - delta(y) || x.name.localeCompare(y.name, "cs"));
-      const areas = MODEL_AREAS.filter((a) => areaAcc.has(a)).map((a) => ({ area: a, base: worstLevel(areaAcc.get(a)!.base), sim: worstLevel(areaAcc.get(a)!.sim), scenarios: areaAcc.get(a)!.base.length }));
-      return c.json({
-        overrides,
-        root: { base: worstLevel(areas.map((a) => a.base)), sim: worstLevel(areas.map((a) => a.sim)) },
-        areas,
-        scenarios: rows.slice(0, 200),
-        counts,
-        ale: aleRisks.size ? { base: aleBase, sim: aleSim, risks: aleRisks.size } : null,
-      } satisfies CapabilitySimDto);
+      return c.json(await simulate(companyId, c.req.valid("json").overrides as SimOv));
+    })
+    /* uložené simulace (v1.184, ADR-271) – do zprávy pro vedení a k porovnání */
+    .get("/model/simulations", requirePerm("risks:read"), async (c) => c.json(await savedSims(targetCompany(c, c.req.query("companyId") ?? null))))
+    .post("/model/simulations", requirePerm("risks:write"), zValidator("json", SavedSimInput), async (c) => {
+      const companyId = targetCompany(c, null, "risks:write");
+      const { name, overrides } = c.req.valid("json");
+      const r = await simulate(companyId, overrides as SimOv);
+      const u = currentUser(c);
+      const item: SavedSimDto = { id: crypto.randomUUID(), name, overrides: r.overrides, createdAt: new Date().toISOString(), byName: u.displayName || u.email || null, root: r.root, counts: r.counts, ale: r.ale };
+      const list = [item, ...(await savedSims(companyId))].slice(0, 20);
+      await db.insert(appSettings).values({ key: simKey(companyId), value: list }).onConflictDoUpdate({ target: appSettings.key, set: { value: list, updatedAt: new Date() } });
+      await audit(db, { c, user: u, action: "risk.simulation_saved", entityType: "company", entityId: companyId, details: { name, overrides } });
+      return c.json(list);
+    })
+    .delete("/model/simulations/:simId", requirePerm("risks:write"), async (c) => {
+      const companyId = targetCompany(c, null, "risks:write");
+      const list = (await savedSims(companyId)).filter((x) => x.id !== c.req.param("simId"));
+      await db.insert(appSettings).values({ key: simKey(companyId), value: list }).onConflictDoUpdate({ target: appSettings.key, set: { value: list, updatedAt: new Date() } });
+      return c.json(list);
     })
     /* revize návrhu stromu pomocí AI (v1.173, ADR-260) – jen upozornění, nic se nemění */
     .get("/model/review", requirePerm("risks:read"), async (c) => c.json(await lastModelReview(db, targetCompany(c, c.req.query("companyId") ?? null))))

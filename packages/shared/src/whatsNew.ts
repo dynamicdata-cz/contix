@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.184.0",
+    items: [{ text: "Simulace „co kdyby“ s předvolbami (MFA, EDR, SIEM…) a uložením – uložené simulace jsou i ve zprávě pro vedení.", link: "/risks/model" }],
+  },
+  {
     version: "1.183.0",
     items: [{ text: "Co s tím: konkrétní kroky ke zlepšení slabých schopností a test opatření naplánovaný přímo z bow-tie.", link: "/risks/scenarios?tab=capabilities" }],
   },

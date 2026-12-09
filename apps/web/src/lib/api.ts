@@ -94,6 +94,8 @@ import type {
   MsModelDto,
   RiskGuideDto,
   RiskTodayDto,
+  SavedSimDto,
+  SavedSimInput,
   MsModelApplyInput,
   RiskKriInput,
   RiskKriValueInput,
@@ -1333,6 +1335,10 @@ export const api = {
     runModelReview: () => post<RiskModelReviewDto>("/risks/scenarios/model/review"),
     /** Simulace „co kdyby“ nad schopnostmi (v1.176, ADR-263) – nic neukládá. */
     simulateCapabilities: (data: CapabilitySimInput) => post<CapabilitySimDto>("/risks/scenarios/model/simulate", data),
+    /** Uložené simulace (v1.184). */
+    savedSimulations: () => request<SavedSimDto[]>("/risks/scenarios/model/simulations"),
+    saveSimulation: (data: SavedSimInput) => post<SavedSimDto[]>("/risks/scenarios/model/simulations", data),
+    deleteSimulation: (id: string) => del<SavedSimDto[]>(`/risks/scenarios/model/simulations/${id}`),
     /** Model dalších systémů řízení (v1.179, ADR-266). */
     /** Průvodce řízením rizik (v1.181). */
     guide: () => request<RiskGuideDto>("/risks/scenarios/guide"),

@@ -3,7 +3,7 @@
  * úrovní ve větvi, klíčová čísla (nad apetitem, bez zvládání, podněty, KRI, akce po termínu) a nejzávažnější
  * rizika nad apetitem. HTML pro tisk, DOCX, PDF přes převodní službu.
  * ============================================================ */
-import { POLICY_LABELS, RISK_LABELS, buildRiskTree, type RiskKriStatus, type RiskLevel, type RiskListItem, type RiskTreeNode, type Translate } from "@contix/shared";
+import { POLICY_LABELS, RISK_LABELS, buildRiskTree, type RiskKriStatus, type RiskLevel, type RiskListItem, type RiskTreeNode, type SavedSimDto, type Translate } from "@contix/shared";
 import { html, printPage } from "../documents/render";
 
 const { esc } = html;
@@ -16,6 +16,8 @@ export interface StrategicReportData {
   items: RiskListItem[];
   kri: Map<string, RiskKriStatus>;
   overdueActions: Map<string, number>;
+  /** Uložené simulace „co kdyby“ (v1.184) – ve zprávě nejvýš tři nejnovější. */
+  sims?: SavedSimDto[];
 }
 
 export interface StrategicRow {
@@ -109,6 +111,15 @@ export function renderStrategicReport(d: StrategicReportData, t: Translate): { t
         .map((i) => `<tr><td>${esc(i.code ? `${i.code} ` : "")}${esc(i.name)}</td><td>${lvl(i.level)}</td><td class="small">${esc(i.treatment ? t(`srv.srep.treat.${i.treatment}`) : t("srv.srep.treat.none"))}${i.treatmentDue ? ` · ${esc(i.treatmentDue)}` : ""}</td><td class="small">${esc(i.ownerPositionName ?? "–")}</td></tr>`)
         .join("")}</tbody></table>`
     : `<p>${esc(t("srv.srep.topNone"))}</p>`;
+  const sims = (d.sims ?? []).slice(0, 3);
+  if (sims.length) {
+    body += `<h2>${esc(t("srv.srep.sims"))}</h2><ul class="small">${sims
+      .map(
+        (x) =>
+          `<li><b>${esc(x.name)}</b>: ${esc(t("srv.srep.simRow", { base: x.root.base ? t.lbl(RISK_LABELS.level[x.root.base]) : t("srv.srep.unassessed"), sim: x.root.sim ? t.lbl(RISK_LABELS.level[x.root.sim]) : t("srv.srep.unassessed"), improved: x.counts.improved, resolved: x.counts.resolved, worsened: x.counts.worsened }))}${x.ale ? esc(t("srv.srep.simAle", { base: Math.round(x.ale.base).toLocaleString("cs-CZ"), sim: Math.round(x.ale.sim).toLocaleString("cs-CZ") })) : ""}</li>`,
+      )
+      .join("")}</ul>`;
+  }
   body += `<p class="small muted">${esc(t("srv.srep.note"))}</p></div>`;
   return { title, body };
 }

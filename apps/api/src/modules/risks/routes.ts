@@ -71,6 +71,7 @@ import { methodologyMatrix, ACTION_STATUSES,
   tierRank,
   type RiskListItem,
   type RiskTodayDto,
+  type SavedSimDto,
   type RiskPolicy,
   type RiskSummaryDto,
   RiskReviewInput,
@@ -127,6 +128,7 @@ import {
   users,
   controlTests,
   secTestFindings,
+  appSettings,
 } from "../../db/schema";
 import { assertLinkable, assertLinkableAll, assertUuids } from "../links/single";
 import { ApiError } from "../../lib/apiError";
@@ -1347,7 +1349,14 @@ export function riskRoutes(db: Db, config?: Config) {
           : [];
         const t = await tFor(db, c);
         const { title, page } = strategicReportPage(
-          { organizationName: settings.organizationName, now: new Date(), items, kri: new Map([...kriBy].map(([id, xs]) => [id, worstRiskKriStatus(xs)!])), overdueActions: new Map(overdue.map((x) => [x.riskId, x.n])) },
+          {
+            organizationName: settings.organizationName,
+            now: new Date(),
+            items,
+            kri: new Map([...kriBy].map(([id, xs]) => [id, worstRiskKriStatus(xs)!])),
+            overdueActions: new Map(overdue.map((x) => [x.riskId, x.n])),
+            sims: ((await db.select().from(appSettings).where(eq(appSettings.key, `risks.simulations.${companyId}`)))[0]?.value as SavedSimDto[] | undefined) ?? [],
+          },
           t,
         );
         await audit(db, { c, user: currentUser(c), action: "risk.strategic_report_exported", entityType: "company", entityId: companyId, details: { format, risks: items.length } });

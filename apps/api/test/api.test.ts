@@ -9470,6 +9470,19 @@ describe.skipIf(!url)("API (integrace)", () => {
     const worse = (await admin.json("/api/risks/scenarios/model/simulate", { method: "POST", headers: H, json: { overrides: { mfa: "weak", privileged_access: "weak", edr: "weak" } } })).body;
     expect(worse.counts.improved + worse.counts.resolved).toBe(0);
     expect(((await admin.json("/api/risks/scenarios", { headers: H })).body as any[]).map((x) => `${x.id}:${x.vulnLevel}`).sort()).toEqual(before);
+    // uložené simulace (v1.184, ADR-271): výsledek se uloží s předvolbou a objeví se ve zprávě pro vedení
+    expect((await admin.json("/api/risks/scenarios/model/simulations", { headers: H })).body).toEqual([]);
+    expect((await admin.json("/api/risks/scenarios/model/simulations", { method: "POST", headers: H, json: { name: "", overrides: { mfa: "strong" } } })).status).toBe(400);
+    const sv = await admin.json("/api/risks/scenarios/model/simulations", { method: "POST", headers: H, json: { name: "Zavedení MFA 2027", overrides: { mfa: "strong", privileged_access: "strong" } } });
+    expect(sv.status).toBe(200);
+    expect(sv.body).toHaveLength(1);
+    expect(sv.body[0]).toMatchObject({ name: "Zavedení MFA 2027", overrides: { mfa: "strong", privileged_access: "strong" }, counts: { worsened: 0 } });
+    expect(sv.body[0].counts.improved + sv.body[0].counts.resolved).toBeGreaterThan(0);
+    const sv2 = (await admin.json("/api/risks/scenarios/model/simulations", { method: "POST", headers: H, json: { name: "Výpadek EDR", overrides: { edr: "weak" } } })).body;
+    expect(sv2.map((x: any) => x.name)).toEqual(["Výpadek EDR", "Zavedení MFA 2027"]);
+    expect(await (await admin.req("/api/risks/strategic-report/html", { headers: H })).text()).toContain("Zavedení MFA 2027");
+    const sv3 = (await admin.json(`/api/risks/scenarios/model/simulations/${sv2[0].id}`, { method: "DELETE", headers: H })).body;
+    expect(sv3.map((x: any) => x.name)).toEqual(["Zavedení MFA 2027"]);
     // bow-tie oblasti modelu: bariéry ze schopností větve s účinností z profilu (v1.178, ADR-265)
     const bta = (await admin.json(`/api/risks/${areaId}/bowtie`, { headers: H })).body;
     const capB = bta.barriers.filter((b: any) => b.kind === "capability");

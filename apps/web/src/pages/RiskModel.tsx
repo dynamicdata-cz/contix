@@ -9,7 +9,7 @@ import { api } from "@/lib/api";
 import { toast } from "@/components/ui/overlay";
 import { useT } from "@/lib/i18n";
 import { cn, fmtDate } from "@/lib/utils";
-import { CAPABILITY_KEYS, MS_MODEL_LABELS, MS_MODEL_SYSTEMS, type MsModelSystem, MODEL_REVIEW_LABELS, RISK_MODEL_LABELS, RISK_SCENARIO_LABELS, flattenModel, fmtCzk, type CapabilityKey, type CapabilitySimDto, type ModelAction, type ModelNode, type RiskModelApplyResult } from "@contix/shared";
+import { CAPABILITY_KEYS, SIM_PRESETS, MS_MODEL_LABELS, MS_MODEL_SYSTEMS, type MsModelSystem, MODEL_REVIEW_LABELS, RISK_MODEL_LABELS, RISK_SCENARIO_LABELS, flattenModel, fmtCzk, type CapabilityKey, type CapabilitySimDto, type ModelAction, type ModelNode, type RiskModelApplyResult } from "@contix/shared";
 import { useCan } from "@/lib/auth";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -297,8 +297,22 @@ function SimCard({ current }: { current: Record<string, string> }) {
   const t = useT();
   const [ov, setOv] = useState<Partial<Record<CapabilityKey, SimStatus>>>({});
   const [res, setRes] = useState<CapabilitySimDto | null>(null);
-  const run = useMutation({ mutationFn: () => api.risks.simulateCapabilities({ overrides: ov }), onSuccess: setRes });
+  const run = useMutation({ mutationFn: (o: Partial<Record<CapabilityKey, SimStatus>> = ov) => api.risks.simulateCapabilities({ overrides: o }), onSuccess: setRes });
   const n = Object.keys(ov).length;
+  const can = useCan();
+  const qc = useQueryClient();
+  const [name, setName] = useState("");
+  const saved = useQuery({ queryKey: ["risks", "simulations"], queryFn: api.risks.savedSimulations });
+  const save = useMutation({
+    mutationFn: () => api.risks.saveSimulation({ name, overrides: ov }),
+    onSuccess: (l) => (qc.setQueryData(["risks", "simulations"], l), setName(""), toast(t("rmd.sim.saved"))),
+  });
+  const del = useMutation({ mutationFn: (id: string) => api.risks.deleteSimulation(id), onSuccess: (l) => qc.setQueryData(["risks", "simulations"], l) });
+  const load = (o: Partial<Record<CapabilityKey, SimStatus>>) => {
+    setOv(o);
+    setRes(null);
+    run.mutate(o);
+  };
   const set = (k: CapabilityKey, v: string) => {
     const next = { ...ov };
     if (v) next[k] = v as SimStatus;
@@ -315,11 +329,19 @@ function SimCard({ current }: { current: Record<string, string> }) {
           </div>
           <div className="text-xs text-slate-500">{t("rmd.sim.sub")}</div>
         </div>
-        <Button variant="secondary" onClick={() => run.mutate()} disabled={!n || run.isPending} data-testid="risk-model-sim-run">
+        <Button variant="secondary" onClick={() => run.mutate(ov)} disabled={!n || run.isPending} data-testid="risk-model-sim-run">
           {run.isPending ? t("rmd.sim.running") : t("rmd.sim.run")}
         </Button>
       </div>
-      <ErrorBox error={run.error} />
+      <ErrorBox error={run.error ?? save.error} />
+      <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs" data-testid="risk-model-sim-presets">
+        <span className="text-slate-500">{t("rmd.sim.presets")}</span>
+        {SIM_PRESETS.map((p) => (
+          <button key={p.key} type="button" onClick={() => load(p.overrides)} className="rounded-full bg-sky-50 px-2.5 py-0.5 font-medium text-sky-800 ring-1 ring-inset ring-sky-200 hover:bg-sky-100" data-testid={`risk-model-sim-preset-${p.key}`}>
+            {t.dyn(`rmd.sim.preset.${p.key}`, p.key)}
+          </button>
+        ))}
+      </div>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {CAPABILITY_KEYS.map((k) => (
           <label key={k} className="flex items-center justify-between gap-2 text-xs text-slate-700">
@@ -379,6 +401,39 @@ function SimCard({ current }: { current: Record<string, string> }) {
             <p className="text-xs text-slate-500">{t("rmd.sim.none")}</p>
           )}
           <p className="text-xs text-slate-500">{t("rmd.sim.note")}</p>
+          {can("risks:write") && (
+            <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2">
+              <input className="min-w-56 flex-1 rounded border border-slate-300 px-2 py-1 text-sm" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} placeholder={t("rmd.sim.saveName")} aria-label={t("rmd.sim.saveName")} data-testid="risk-model-sim-name" />
+              <Button variant="secondary" onClick={() => save.mutate()} disabled={!name.trim() || !n || save.isPending} data-testid="risk-model-sim-save">
+                {t("rmd.sim.save")}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+      {(saved.data ?? []).length > 0 && (
+        <div className="mt-3 border-t border-slate-100 pt-3" data-testid="risk-model-sim-saved">
+          <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("rmd.sim.savedTitle")}</div>
+          <ul className="space-y-1 text-sm">
+            {saved.data!.map((x) => (
+              <li key={x.id} className="flex flex-wrap items-center gap-2">
+                <span className="font-medium text-slate-800">{x.name}</span>
+                <RiskLevelBadge level={x.root.base} /> → <RiskLevelBadge level={x.root.sim} />
+                <span className="text-xs text-slate-500">
+                  {t("rmd.sim.savedRow", { improved: x.counts.improved, resolved: x.counts.resolved, worsened: x.counts.worsened })} · {fmtDate(x.createdAt)}
+                  {x.byName ? ` · ${x.byName}` : ""}
+                </span>
+                <button type="button" className="text-xs text-sky-700 hover:underline" onClick={() => load(x.overrides as Partial<Record<CapabilityKey, SimStatus>>)}>
+                  {t("rmd.sim.load")}
+                </button>
+                {can("risks:write") && (
+                  <button type="button" className="text-xs text-rose-700 hover:underline" onClick={() => del.mutate(x.id)}>
+                    {t("rmd.sim.delete")}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </Card>
