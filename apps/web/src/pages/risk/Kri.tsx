@@ -1,9 +1,10 @@
 /* Ukazatele rizika (KRI) v detailu rizika (v1.170, ADR-257): prahy, měření, vývoj a stav. */
 import { Button, Card, CardHeader, ErrorBox, Field, Input, Select } from "@/components/ui";
 import { api } from "@/lib/api";
+import { toast } from "@/components/ui/overlay";
 import { useT } from "@/lib/i18n";
 import { cn, fmtDay } from "@/lib/utils";
-import { RISK_KRI_AUTO, RISK_KRI_AUTO_KEYS, RISK_KRI_DIRECTIONS, RISK_KRI_FREQUENCIES, autoKeyOf, type RiskKriDto, type RiskKriImportResult, type RiskKriInput, type RiskKriStatus } from "@contix/shared";
+import { kriFromSuggestion, type RiskKriSuggestionDto, RISK_KRI_AUTO, RISK_KRI_AUTO_KEYS, RISK_KRI_DIRECTIONS, RISK_KRI_FREQUENCIES, autoKeyOf, type RiskKriDto, type RiskKriImportResult, type RiskKriInput, type RiskKriStatus } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Database, Pencil, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
 import { useState } from "react";
@@ -128,6 +129,7 @@ export function KriCard({ riskId, canEdit }: { riskId: string; canEdit: boolean 
         ) : (
           items.map((k) => <KriItem key={k.id} k={k} canEdit={canEdit} onChanged={refresh} onEdit={() => setForm({ id: k.id, v: { name: k.name, unit: k.unit, direction: k.direction, warn: k.warn, alert: k.alert, frequency: k.frequency, note: k.note, source: k.source } })} />)
         )}
+        {canEdit && <KriSuggestions riskId={riskId} onAdded={refresh} />}
       </div>
     </Card>
   );
@@ -301,5 +303,52 @@ function KriSpark({ k }: { k: RiskKriDto }) {
         <circle key={i} cx={x(i)} cy={y(v)} r={3} className="fill-slate-700" />
       ))}
     </svg>
+  );
+}
+
+/** Doporučené ukazatele ze schopností scénářů rizika – přidání jedním kliknutím (v1.186, ADR-273). */
+function KriSuggestions({ riskId, onAdded }: { riskId: string; onAdded: () => void }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["risks", riskId, "kris", "suggest"], queryFn: () => api.risks.kriSuggestions(riskId) });
+  const add = useMutation({
+    mutationFn: async (xs: RiskKriSuggestionDto[]) => {
+      for (const x of xs) await api.risks.createKri(riskId, kriFromSuggestion(x));
+    },
+    onSuccess: () => (toast(t("rkri.sug.added")), qc.invalidateQueries({ queryKey: ["risks", riskId, "kris"] }), onAdded()),
+  });
+  const xs = q.data ?? [];
+  if (!xs.length) return null;
+  return (
+    <div className="mt-4 rounded-md border border-sky-200 bg-sky-50/60 p-3" data-testid="kri-suggestions">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="text-sm font-semibold text-slate-800">{t("rkri.sug.title")}</div>
+          <div className="text-xs text-slate-600">{t("rkri.sug.sub")}</div>
+        </div>
+        {xs.length > 1 && (
+          <Button variant="secondary" onClick={() => add.mutate(xs)} disabled={add.isPending} data-testid="kri-suggest-all">
+            {t("rkri.sug.addAll", { n: xs.length })}
+          </Button>
+        )}
+      </div>
+      <ErrorBox error={add.error} />
+      <ul className="mt-2 space-y-1.5">
+        {xs.map((x) => (
+          <li key={x.key} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span>
+              <span className="font-medium text-slate-800">{t.lbl(x.label)}</span>{" "}
+              <span className="text-xs text-slate-500">
+                · {x.current == null ? t("rkri.sug.noData") : t("rkri.sug.now", { v: x.current, unit: x.unit })} · {t("rkri.sug.thr", { warn: x.warn, alert: x.alert })}
+              </span>
+            </span>
+            <Button variant="secondary" onClick={() => add.mutate([x])} disabled={add.isPending} data-testid={`kri-suggest-${x.key}`}>
+              <Plus className="mr-1 size-4" />
+              {t("rkri.sug.add")}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

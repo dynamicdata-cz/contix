@@ -155,3 +155,34 @@ export function parseKriCsv(csv: string, today: string): { rows: { line: number;
   });
   return { rows: rows.slice(0, 2000), skipped };
 }
+
+/* ============================================================
+ * Doporučené ukazatele (v1.186, ADR-273): automatické KRI ze schopností scénářů rizika s výchozími prahy.
+ * ============================================================ */
+export const RISK_KRI_SUGGEST: Record<RiskKriAutoKey, { warn: number; alert: number }> = {
+  edr_missing: { warn: 5, alert: 15 },
+  mfa_missing: { warn: 5, alert: 20 },
+  privileged_no_mfa: { warn: 1, alert: 3 },
+  kev_exposed: { warn: 1, alert: 3 },
+  patch_overdue: { warn: 1, alert: 10 },
+  eol_assets: { warn: 1, alert: 5 },
+  unmanaged_devices: { warn: 1, alert: 10 },
+  uncontrolled_flows: { warn: 1, alert: 5 },
+  infra_unlogged: { warn: 10, alert: 30 },
+  restore_untested: { warn: 20, alert: 50 },
+  suppliers_unassured: { warn: 20, alert: 50 },
+};
+
+export interface RiskKriSuggestionDto {
+  key: RiskKriAutoKey;
+  label: string;
+  unit: string;
+  capability: string;
+  warn: number;
+  alert: number;
+  /** Dnešní hodnota z dat (null = bez dat). */
+  current: number | null;
+}
+
+/** Návrh hodnoty KRI pro založení – stejný tvar jako ruční zadání. */
+export const kriFromSuggestion = (s: RiskKriSuggestionDto) => ({ name: s.label, unit: s.unit, direction: "max" as const, warn: s.warn, alert: s.alert, frequency: "monthly" as const, source: `contix:${s.key}` });

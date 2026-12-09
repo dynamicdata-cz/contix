@@ -9513,6 +9513,19 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(outbox.filter((m) => m.to === "cfo@vzor.cz")).toHaveLength(0);
     expect((await admin.json("/api/risks/strategic-report/schedule", { headers: H })).body).toMatchObject({ lastStatus: "Odesláno 2 příjemcům." });
     await admin.json("/api/risks/strategic-report/schedule", { method: "PUT", headers: H, json: { enabled: false, day: 1, recipients: [], locale: "cs" } });
+    // doporučené ukazatele ze schopností oblasti (v1.186, ADR-273)
+    const sugg = (await admin.json(`/api/risks/${areaId}/kris/suggest`, { headers: H })).body;
+    expect(sugg.length).toBeGreaterThan(0);
+    // pozor: toMatchObject s expect.any v bun přepisuje hodnoty objektu – kontrola typů ručně
+    expect(sugg.every((x: any) => typeof x.label === "string" && typeof x.warn === "number" && x.warn <= x.alert)).toBe(true);
+    const s0 = sugg[0];
+    const added = await admin.json(`/api/risks/${areaId}/kris`, { method: "POST", headers: H, json: { name: s0.label, unit: s0.unit, direction: "max", warn: s0.warn, alert: s0.alert, frequency: "monthly", source: `contix:${s0.key}` } });
+    expect(added.status, JSON.stringify(added.body)).toBe(201);
+    expect(((await admin.json(`/api/risks/${areaId}/kris/suggest`, { headers: H })).body as any[]).map((x) => x.key)).not.toContain(s0.key);
+    // riziko bez scénářů nemá co doporučit
+    const plain = (await admin.json("/api/risks", { method: "POST", headers: H, json: { name: "Ruční riziko bez scénáře" } })).body;
+    expect((await admin.json(`/api/risks/${plain.id}/kris/suggest`, { headers: H })).body).toEqual([]);
+    await admin.req(`/api/risks/${plain.id}`, { method: "DELETE", headers: H });
     // bow-tie oblasti modelu: bariéry ze schopností větve s účinností z profilu (v1.178, ADR-265)
     const bta = (await admin.json(`/api/risks/${areaId}/bowtie`, { headers: H })).body;
     const capB = bta.barriers.filter((b: any) => b.kind === "capability");

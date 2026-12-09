@@ -3231,4 +3231,5 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Co s tím: konkrétní kroky ke zlepšení slabých schopností a test opatření naplánovaný přímo z bow-tie.": "What to do: concrete steps to improve weak capabilities and a control test planned right from the bow-tie.",
   "lbl:Simulace „co kdyby“ s předvolbami (MFA, EDR, SIEM…) a uložením – uložené simulace jsou i ve zprávě pro vedení.": "What-if simulation with presets (MFA, EDR, SIEM…) and saving – saved simulations also appear in the management report.",
   "lbl:Zpráva pro vedení s trendem oproti minulému měsíci a pravidelným rozesíláním e-mailem.": "Management report with the trend vs last month and regular e-mail distribution.",
+  "lbl:Doporučené ukazatele (KRI) u rizik ze scénářů – s prahy a dnešní hodnotou, přidání jedním kliknutím.": "Recommended indicators (KRI) for risks from scenarios – with thresholds and today's value, added in one click.",
 };

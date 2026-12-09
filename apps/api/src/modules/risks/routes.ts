@@ -72,6 +72,11 @@ import { methodologyMatrix, ACTION_STATUSES,
   type RiskListItem,
   type RiskTodayDto,
   StrategicReportScheduleInput,
+  RISK_KRI_AUTO,
+  RISK_KRI_AUTO_KEYS,
+  RISK_KRI_SUGGEST,
+  autoKriValue,
+  type RiskKriSuggestionDto,
   type Translate,
   type SavedSimDto,
   type RiskPolicy,
@@ -446,6 +451,19 @@ export function riskRoutes(db: Db, config?: Config) {
     return k;
   }
 
+  /** Schopnosti, které riziko zmírňují: ze šablon jeho scénářů; u oblasti / kořene modelu ze šablon větve (v1.178, v1.186). */
+  async function riskCapabilityKeys(id: string, modelKey: string | null): Promise<CapabilityKey[]> {
+    const tkeys =
+      modelKey === MODEL_ROOT_KEY
+        ? SCENARIO_TEMPLATES.map((t) => t.key)
+        : modelKey?.startsWith("model:area:")
+          ? Object.entries(TEMPLATE_AREA)
+              .filter(([, a]) => modelAreaKey(a) === modelKey)
+              .map(([k]) => k)
+          : (await db.select({ t: riskScenarioProposals.templateKey }).from(riskScenarioProposals).where(and(eq(riskScenarioProposals.riskId, id), inArray(riskScenarioProposals.status, ["accepted", "linked"])))).map((x) => x.t);
+    return CAPABILITY_KEYS.filter((k) => SCENARIO_TEMPLATES.some((t) => tkeys.includes(t.key) && t.capabilities.includes(k)));
+  }
+
   /** Bow-tie: příčiny z hrozby / slabého místa + vlastní, následky z C/I/A hrozby + vlastní, bariéry z opatření a akcí. */
   async function bowtie(c: Ctx, id: string): Promise<BowtieDto> {
     const d = await detail(c, id);
@@ -494,8 +512,7 @@ export function riskRoutes(db: Db, config?: Config) {
     const stA = { critical: stAssets.find((x) => x.severity === "critical")?.n ?? 0, high: stAssets.find((x) => x.severity === "high")?.n ?? 0 };
     // schopnosti ze scénářů rizika; u oblasti a strategického rizika modelu ze všech šablon větve
     const [rk] = await db.select({ companyId: risks.companyId, modelKey: risks.modelKey }).from(risks).where(eq(risks.id, id));
-    const tkeys = rk!.modelKey === MODEL_ROOT_KEY ? SCENARIO_TEMPLATES.map((t) => t.key) : rk!.modelKey?.startsWith("model:area:") ? Object.entries(TEMPLATE_AREA).filter(([, a]) => modelAreaKey(a) === rk!.modelKey).map(([k]) => k) : (await db.select({ t: riskScenarioProposals.templateKey }).from(riskScenarioProposals).where(and(eq(riskScenarioProposals.riskId, id), inArray(riskScenarioProposals.status, ["accepted", "linked"])))).map((x) => x.t);
-    const capKeys = CAPABILITY_KEYS.filter((k) => SCENARIO_TEMPLATES.some((t) => tkeys.includes(t.key) && t.capabilities.includes(k)));
+    const capKeys = await riskCapabilityKeys(id, rk!.modelKey);
     const capDtos = capKeys.length ? await capabilityDtos(db, rk!.companyId, await measureCompany(db, rk!.companyId)) : [];
     const capSide = (k: CapabilityKey) => (`cap:${k}` in saved ? { side: saved[`cap:${k}`] ?? null, suggested: false } : { side: BOWTIE_CAPABILITY_SIDE[k], suggested: false });
     return {
@@ -1132,6 +1149,26 @@ export function riskRoutes(db: Db, config?: Config) {
       .get("/:id/kris", requirePerm("risks:read"), async (c) => {
         const r = await riskForKri(c, c.req.param("id"), false);
         return c.json(await loadRiskKris(db, [r.id]));
+      })
+      /* doporučené ukazatele ze schopností scénářů rizika (v1.186, ADR-273) */
+      .get("/:id/kris/suggest", requirePerm("risks:read"), async (c) => {
+        const id = c.req.param("id");
+        const [cur] = await db.select({ companyId: risks.companyId, modelKey: risks.modelKey }).from(risks).where(eq(risks.id, id));
+        assertScope(c, cur?.companyId, "Riziko nenalezeno");
+        const caps = await riskCapabilityKeys(id, cur!.modelKey);
+        if (!caps.length) return c.json([] satisfies RiskKriSuggestionDto[]);
+        const have = new Set((await db.select({ source: riskKris.source }).from(riskKris).where(eq(riskKris.riskId, id))).map((x) => x.source));
+        const m = await measureCompany(db, cur!.companyId);
+        const dtos = await capabilityDtos(db, cur!.companyId, m);
+        const out: RiskKriSuggestionDto[] = RISK_KRI_AUTO_KEYS.filter((k) => caps.includes(RISK_KRI_AUTO[k].capability as CapabilityKey) && !have.has(`contix:${k}`)).map((k) => ({
+          key: k,
+          label: RISK_KRI_AUTO[k].label,
+          unit: RISK_KRI_AUTO[k].unit,
+          capability: RISK_KRI_AUTO[k].capability,
+          ...RISK_KRI_SUGGEST[k],
+          current: autoKriValue(k, dtos.find((d) => d.key === RISK_KRI_AUTO[k].capability)?.metrics),
+        }));
+        return c.json(out);
       })
       .post("/:id/kris", requirePerm("risks:read"), zValidator("json", RiskKriInput), async (c) => {
         const r = await riskForKri(c, c.req.param("id"), true);

@@ -12608,4 +12608,12 @@ export const CS = {
   "rsk.h.sch.noMail": "Odesílání e-mailů není nastavené (Nastavení → Upozornění) – zprávu zatím nepůjde odeslat.",
   "rsk.h.sch.attach": "V příloze Word{pdf}; v těle e-mailu klíčová čísla a trend oproti minulému měsíci.",
   "rsk.h.sch.pdf": " a PDF",
+  "rkri.sug.title": "Doporučené ukazatele",
+  "rkri.sug.sub": "Podle schopností, které riziko zmírňují. Hodnotu počítá CONTIX z dat každý den; prahy jdou později upravit.",
+  "rkri.sug.add": "Přidat",
+  "rkri.sug.addAll": "Přidat všechny ({n})",
+  "rkri.sug.now": "dnes {v} {unit}",
+  "rkri.sug.noData": "zatím bez dat",
+  "rkri.sug.thr": "varování {warn}, překročení {alert}",
+  "rkri.sug.added": "Ukazatel přidán.",
 } as const;

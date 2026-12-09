@@ -12609,4 +12609,12 @@ export const EN: Record<keyof typeof CS, string> = {
   "rsk.h.sch.noMail": "E-mail sending is not configured (Settings → Notifications) – the report cannot be sent yet.",
   "rsk.h.sch.attach": "Attached as Word{pdf}; the e-mail body has the key figures and the trend vs last month.",
   "rsk.h.sch.pdf": " and PDF",
+  "rkri.sug.title": "Recommended indicators",
+  "rkri.sug.sub": "Based on the capabilities that mitigate the risk. CONTIX computes the value from data daily; thresholds can be changed later.",
+  "rkri.sug.add": "Add",
+  "rkri.sug.addAll": "Add all ({n})",
+  "rkri.sug.now": "today {v} {unit}",
+  "rkri.sug.noData": "no data yet",
+  "rkri.sug.thr": "warning {warn}, breach {alert}",
+  "rkri.sug.added": "Indicator added.",
 };

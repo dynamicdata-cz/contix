@@ -2,6 +2,13 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.186.0
+
+Doporučené ukazatele rizik jedním kliknutím.
+
+- **Detail rizika → Ukazatele (KRI) → Doporučené ukazatele**: u rizika ze scénářů z dat (a u oblastí a strategického rizika Modelu prostředí) CONTIX nabídne automatické ukazatele podle schopností, které riziko zmírňují, s výchozími prahy a dnešní hodnotou z dat – např. *Koncová zařízení bez EDR* (varování 5 %, překročení 15 %), *Privilegované účty bez MFA* (1 / 3), *Servery a síťová zařízení bez sběru logů* (10 % / 30 %). *Přidat* / *Přidat všechny* založí ukazatele se zdrojem z dat CONTIX; už založené se nenabízejí. Jen pro toho, kdo smí riziko upravovat.
+- API: `GET /api/risks/:id/kris/suggest`. Výběr schopností rizika je společný s bow-tie (v1.178). ADR-273.
+
 ## 1.185.0
 
 Zpráva pro vedení s trendem a pravidelným rozesíláním.

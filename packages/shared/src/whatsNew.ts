@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.186.0",
+    items: [{ text: "Doporučené ukazatele (KRI) u rizik ze scénářů – s prahy a dnešní hodnotou, přidání jedním kliknutím.", link: "/risks" }],
+  },
+  {
     version: "1.185.0",
     items: [{ text: "Zpráva pro vedení s trendem oproti minulému měsíci a pravidelným rozesíláním e-mailem.", link: "/risks/hierarchy" }],
   },

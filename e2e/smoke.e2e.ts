@@ -3673,6 +3673,19 @@ test("model prostředí: návrh stromu rizik ze schopností a jeho přijetí (v1
   await expect(page.getByTestId("risk-model-result")).toContainText("Založeno rizik:");
   await expect(page.getByTestId("risk-model-result").locator("li")).toHaveCount(0); // nic se nepřeskočilo
   await expect(page.getByTestId("risk-model-counts")).toContainText("Založit 0", { timeout: 30_000 });
+  // doporučené ukazatele u oblasti sítě (v1.186): přidání jedním kliknutím
+  await page.getByTestId("risk-model-tree").getByTestId("risk-model-node-model:area:network").getByRole("link").first().click();
+  await expect(page).toHaveURL(/\/risks\/[0-9a-f-]{36}/);
+  await page.getByRole("tab", { name: "Ukazatele (KRI)" }).click();
+  const sug = page.getByTestId("kri-suggestions");
+  await expect(sug).toContainText("Doporučené ukazatele");
+  const firstSug = sug.locator("li").first();
+  const sugName = (await firstSug.locator("span.font-medium").textContent())!;
+  await firstSug.getByRole("button", { name: "Přidat" }).click();
+  await expect(page.getByText(sugName).first()).toBeVisible();
+  await expect(sug.locator("li", { hasText: sugName })).toHaveCount(0);
+  await page.goto("/risks/model");
+  await expect(page.getByTestId("risk-model-sim")).toBeVisible({ timeout: 30_000 });
   // simulace „co kdyby“ (v1.176): silný firewall a detekce → nic se nezhorší, nic se neuloží
   const sim = page.getByTestId("risk-model-sim");
   await expect(page.getByTestId("risk-model-sim-run")).toBeDisabled();
@@ -3687,7 +3700,7 @@ test("model prostředí: návrh stromu rizik ze schopností a jeho přijetí (v1
   await page.getByTestId("risk-model-sim-name").fill("E2E MFA všude");
   await page.getByTestId("risk-model-sim-save").click();
   await expect(page.getByTestId("risk-model-sim-saved")).toContainText("E2E MFA všude");
-  await page.getByTestId("risk-model-result").getByRole("link", { name: "Zobrazit v hierarchii rizik" }).click();
+  await page.goto("/risks/hierarchy");
   await expect(page.getByText("Kybernetický útok nebo selhání ICT ohrozí klíčové služby organizace").first()).toBeVisible();
   expect(errors, errors.join("\n")).toEqual([]);
 });

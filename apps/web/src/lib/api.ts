@@ -98,6 +98,7 @@ import type {
   SavedSimInput,
   StrategicReportScheduleDto,
   StrategicReportScheduleInput,
+  RiskKriSuggestionDto,
   MsModelApplyInput,
   RiskKriInput,
   RiskKriValueInput,
@@ -1388,6 +1389,8 @@ export const api = {
     /** Ukazatele rizika (KRI, v1.170, ADR-257). */
     kris: (id: string) => request<RiskKriDto[]>(`/risks/${id}/kris`),
     createKri: (id: string, data: RiskKriInput) => post<RiskKriDto>(`/risks/${id}/kris`, data),
+    /** Doporučené ukazatele (v1.186). */
+    kriSuggestions: (id: string) => request<RiskKriSuggestionDto[]>(`/risks/${id}/kris/suggest`),
     updateKri: (kriId: string, data: RiskKriInput) => patch<RiskKriDto>(`/risks/kris/${kriId}`, data),
     removeKri: (kriId: string) => del(`/risks/kris/${kriId}`),
     addKriValue: (kriId: string, data: RiskKriValueInput) => post<RiskKriDto>(`/risks/kris/${kriId}/values`, data),
