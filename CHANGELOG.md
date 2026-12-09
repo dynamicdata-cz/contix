@@ -2,6 +2,13 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.187.1
+
+Oprava: test obnovy zálohy selhával při vytváření indexu vektorů.
+
+- Obnova (`restore.sh`, automatický test obnovy i skutečná obnova) skončila chybou *could not resize shared memory segment … No space left on device* u indexu `record_vectors_hnsw_768`: paralelní sestavení indexu HNSW potřebuje víc sdílené paměti, než má kontejner databáze (výchozí 64 MB). Obnova teď staví indexy bez paralelních pracovníků (`max_parallel_maintenance_workers=0`) a kontejner databáze má 512 MB sdílené paměti (`shm_size`).
+- Změna `shm_size` se projeví po znovuvytvoření kontejneru databáze (`update.sh` / `docker compose up -d`) – krátký výpadek databáze při aktualizaci.
+
 ## 1.187.0
 
 Srozumitelnější pojmy řízení rizik.

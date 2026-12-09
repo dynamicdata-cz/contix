@@ -10,6 +10,8 @@ services:
     restart: unless-stopped
     # JIT vypnutý: u přehledů s mnoha poddotazy trval překlad déle než dotaz (ADR-165); API ho vypíná i ve spojení
     command: ["postgres", "-c", "jit=off"]
+    # sdílená paměť pro paralelní sestavení indexů (HNSW u vektorů) – výchozích 64 MB Dockeru nestačí (v1.187.1)
+    shm_size: 512mb
     environment:
       POSTGRES_USER: contix
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-contix}

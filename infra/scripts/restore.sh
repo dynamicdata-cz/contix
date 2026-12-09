@@ -48,6 +48,10 @@ values (:'started'::timestamptz, now(), :'status', :'file', :'enc'::boolean, :'h
 SQL
 }
 
+# index HNSW (vektory záznamů) se při paralelním sestavení nevejde do sdílené paměti kontejneru databáze –
+# obnova staví indexy bez paralelních pracovníků (v1.187.1); spojení pg_restore převezme nastavení z PGOPTIONS
+export PGOPTIONS="${PGOPTIONS:+$PGOPTIONS }-c max_parallel_maintenance_workers=0"
+
 if [[ "$MODE" == test ]]; then
   DB="contix_restore_test_$(date +%s)"
   T0=$(date +%s)
