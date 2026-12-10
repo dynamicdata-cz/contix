@@ -146,12 +146,15 @@ export function createWazuhConnector(fetchImpl: FetchLike = fetch as FetchLike):
             ...new Set(ifaces.map((i: any) => i.mac).filter((m: string | undefined) => m && m !== "00:00:00:00:00:00")),
           ] as string[];
 
+          // Identita zařízení = registrované jméno agenta (Wazuh ho drží unikátní). Hostname z inventáře OS
+          // (syscollector) bývá u starých či klonovaných agentů zastaralý a spojoval různé servery (v1.187.2).
+          const osHostname: string | undefined = os?.hostname || undefined;
           const item: DiscoveredAsset = {
             sourceType: "wazuh",
             sourceRef: agent.id,
-            name: os?.hostname ?? agent.name,
+            name: agent.name,
             assetType: guessAssetType(osName, os?.os?.platform ?? agent.os?.platform),
-            hostname: os?.hostname ?? agent.name,
+            hostname: agent.name,
             ipAddresses: ips,
             macAddresses: macs,
             osName: osName ?? null,
@@ -164,6 +167,7 @@ export function createWazuhConnector(fetchImpl: FetchLike = fetch as FetchLike):
                 version: agent.version,
                 groups: agent.group,
                 lastKeepAlive: agent.lastKeepAlive,
+                ...(osHostname && osHostname.split(".")[0]!.toLowerCase() !== String(agent.name).split(".")[0]!.toLowerCase() ? { osHostname } : {}),
               },
               cpu: hw?.cpu?.name,
               cpuCores: hw?.cpu?.cores,

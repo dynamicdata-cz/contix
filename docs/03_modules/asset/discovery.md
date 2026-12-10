@@ -20,10 +20,14 @@ Přidání nového zdroje = nový soubor v `connectors/` + route. Párování a 
 |---|---|
 | `POST /security/user/authenticate` | JWT token |
 | `GET /agents` (stránkováno) | ID, jméno, IP, stav, verze agenta, skupiny, OS |
-| `GET /syscollector/{id}/os` | hostname, OS, verze, architektura |
+| `GET /syscollector/{id}/os` | OS, verze, architektura (hostname z inventáře jen pro informaci) |
 | `GET /syscollector/{id}/hardware` | sériové číslo desky, CPU, RAM |
 | `GET /syscollector/{id}/netiface`, `/netaddr` | MAC a IP adresy |
 | `GET /syscollector/{id}/packages` | instalovaný software |
+
+**Identita zařízení:** název a hostname aktiva = registrované jméno agenta (Wazuh ho drží unikátní). Hostname z inventáře OS se
+nepoužívá – u starého nebo klonovaného agenta bývá zastaralý a spojoval různé servery do jednoho aktiva. Liší-li se od jména agenta,
+uloží se do atributu `wazuh.osHostname` (v1.187.2).
 
 **Nastavení:** Administrace → **Konektory** → Wazuh (URL, uživatel, heslo, TLS) → *Otestovat připojení* → *Uložit*.
 Heslo se ukládá šifrovaně (AES-256-GCM, klíč z `APP_SECRET`) a do prohlížeče se nevrací.

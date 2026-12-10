@@ -288,6 +288,36 @@ describe("wazuh", () => {
       macAddresses: ["02:42:ac:11:00:02"],
     });
   });
+
+  test("identita podle jména agenta, ne zastaralého hostname z inventáře OS (v1.187.2)", async () => {
+    const routes: Record<string, unknown> = {
+      "/security/user/authenticate": { data: { token: "t" } },
+      "/agents?limit=500&offset=0": {
+        data: {
+          affected_items: [
+            { id: "030", name: "srv-a", ip: "10.0.0.2", status: "disconnected" },
+            { id: "055", name: "srv-b", ip: "10.0.0.3", status: "active" },
+          ],
+          total_affected_items: 2,
+        },
+      },
+      // starý agent má v inventáři hostname nového serveru
+      "/syscollector/030/os": { data: { affected_items: [{ hostname: "srv-b" }] } },
+      "/syscollector/055/os": { data: { affected_items: [{ hostname: "srv-b.example.local" }] } },
+    };
+    const fakeFetch = async (url: string) => {
+      const path = url.replace("https://wazuh:55000", "");
+      return path in routes ? Response.json(routes[path]) : new Response("nf", { status: 404 });
+    };
+    const out: DiscoveredAsset[] = [];
+    for await (const a of createWazuhConnector(fakeFetch).collect({ url: "https://wazuh:55000", user: "u", password: "p" }, { log: () => {} })) out.push(a);
+    expect(out.map((a) => [a.sourceRef, a.name, a.hostname])).toEqual([
+      ["030", "srv-a", "srv-a"],
+      ["055", "srv-b", "srv-b"],
+    ]);
+    expect((out[0]!.attributes as any).wazuh.osHostname).toBe("srv-b");
+    expect((out[1]!.attributes as any).wazuh.osHostname).toBeUndefined();
+  });
 });
 
 import { effectiveCia } from "@contix/shared";
@@ -345,7 +375,7 @@ describe("wazuh – popis síťových chyb", () => {
 });
 
 import { computeHealth, HealthPolicySchema, osSupport } from "@contix/shared";
-import { fromIndexerDoc, normSeverity } from "../src/modules/vulnerabilities/sources";
+import { dt as vulnDate, fromIndexerDoc, normSeverity } from "../src/modules/vulnerabilities/sources";
 
 describe("semafor a konec podpory", () => {
   const now = new Date("2026-09-30");
@@ -377,6 +407,16 @@ describe("semafor a konec podpory", () => {
       fromIndexerDoc({ agent: { id: "003" }, package: { name: "bash", version: "5.1" }, vulnerability: { id: "CVE-1", severity: "Critical", score: { base: 9.1 } } }),
     ).toMatchObject({ agentId: "003", cveId: "CVE-1", severity: "critical", cvssScore: 9.1, packageName: "bash" });
     expect(fromIndexerDoc({ vulnerability: { id: "CVE-1" } })).toBeNull();
+  });
+  test("nesmyslné datum ze zdroje → null (v1.187.2)", () => {
+    expect(vulnDate("0000-00-00T00:00:00Z")).toBeNull();
+    expect(vulnDate("0000-01-01T00:00:00Z")).toBeNull();
+    expect(vulnDate("nesmysl")).toBeNull();
+    expect(vulnDate("")).toBeNull();
+    expect(vulnDate("2024-03-05T10:00:00Z")?.toISOString()).toBe("2024-03-05T10:00:00.000Z");
+    const r = fromIndexerDoc({ agent: { id: "003" }, package: { name: "bash" }, vulnerability: { id: "CVE-2", published_at: "0000-01-01T00:00:00Z", detected_at: "2025-01-02T00:00:00Z" } });
+    expect(r?.publishedAt).toBeNull();
+    expect(r?.detectedAt?.getUTCFullYear()).toBe(2025);
   });
 });
 

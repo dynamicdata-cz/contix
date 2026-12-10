@@ -41,10 +41,13 @@ const num = (v: unknown) => {
   const n = typeof v === "number" ? v : typeof v === "string" ? Number.parseFloat(v) : NaN;
   return Number.isFinite(n) && n > 0 ? n : null;
 };
-const dt = (v: unknown) => {
+/** Datum ze zdroje; nesmyslná data (Wazuh u některých CVE posílá rok 0000) → null, PostgreSQL je nepřijme (v1.187.2). */
+export const dt = (v: unknown) => {
   if (!v) return null;
   const d = new Date(String(v));
-  return Number.isNaN(d.getTime()) ? null : d;
+  if (Number.isNaN(d.getTime())) return null;
+  const y = d.getUTCFullYear();
+  return y < 1970 || y > 9999 ? null : d;
 };
 const str = (v: unknown, max = 4000) => (v == null || v === "" ? null : String(Array.isArray(v) ? v.join(", ") : v).slice(0, max));
 

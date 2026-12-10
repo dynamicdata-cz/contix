@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.187.2
+
+Opravy konektoru Wazuh (podle hlášení z provozu u zákazníka).
+
+- **Párování agentů**: aktivum z Wazuhu se nově identifikuje podle registrovaného jména agenta, ne podle hostname z inventáře OS. Starý (vypnutý) agent měl v inventáři hostname jiného serveru, a CONTIX proto spojil dva různé servery do jednoho aktiva a přiřazoval mu historické, už opravené zranitelnosti. Odlišný hostname z inventáře zůstane pro informaci v atributu `wazuh.osHostname`. Dříve chybně spojená aktiva se rozdělí při příští synchronizaci aktiv (oprava z v1.103.1) a staré zranitelnosti se uzavřou při následující synchronizaci zranitelností.
+- **Import zranitelností**: Wazuh u některých CVE posílá datum s rokem 0000, které PostgreSQL odmítne, a synchronizace zranitelností mohla selhat. Nesmyslné datum (před rokem 1970 nebo po roce 9999) se nově uloží jako prázdné.
+- Pokud jste obě opravy drželi jako vlastní úpravu zdrojového kódu, po aktualizaci na 1.187.2 ji můžete zahodit – řešení je shodné.
+
 ## 1.187.1
 
 Oprava: test obnovy zálohy selhával při vytváření indexu vektorů.
