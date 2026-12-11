@@ -468,6 +468,16 @@ Kliknutím na označení CVE (v seznamu zranitelností, u aktiva nebo v plánu o
 ## Primární a podpůrná aktiva
 Primární aktiva jsou informace a služby (co chráníme), podpůrná aktiva jsou servery, aplikace, sítě a zařízení, na kterých stojí. Vazby mezi nimi určují, jak se dědí hodnocení důvěrnosti, integrity a dostupnosti.
 
+## Stav aktiva
+Nahoře na kartě aktiva je panel **Stav aktiva**: celkový semafor s důvody a dlaždice, které shrnují, co o aktivu CONTIX ví. Barva dlaždice ukazuje stav (zelená v pořádku, oranžová pozor, červená řešit), kliknutím se pod dlaždicemi rozbalí detail s odkazy dál. Dlaždice, ke kterým aktivum nemá data nebo které nesmíte vidět, se nezobrazí.
+- **Agent a data** – zda se agent CONTIX a agent Wazuhu ozývají (online = za posledních 24 hodin), verze, poslední inventář a další zdroje dat.
+- **Hardening** – skóre z kontrol agenta CONTIX a nejzávažnější nesplněné kontroly.
+- **Zranitelnosti** – počty podle závažnosti a priority, zranitelnosti po termínu opravy, nejvyšší EPSS a pět nejdůležitějších (KEV vždy první).
+- **Aktivně zneužívané (KEV)** – u každé zranitelnosti z katalogu CISA KEV dvě části: *co říká katalog* (výrobce a produkt, popis útoku, zneužívání ransomwarem, CWE, požadovaná náprava a termín CISA) a *co se děje u vás* (kterého balíčku nebo služby se týká, termín opravy a alerty SOC na tomto aktivu za 90 dní, které CVE zmiňují nebo byly vyhodnoceny jako pokus o její zneužití). Popis útoku a nápravu CONTIX doplní při příští aktualizaci katalogu KEV.
+- **Incidenty** – otevřené incidenty, ke kterým je aktivum přiřazené, a počet za 12 měsíců.
+- **Rizikovost** – napojená rizika, nejvyšší úroveň, zbytkové riziko a rizika nad apetitem.
+- **Záznam a dokumentace** – úplnost záznamu (vlastník, technický garant, CIA, zóna, umístění, popis, posouzení rozsahu, napojené riziko a dokumentace – posuzuje se jen to, co pro daný druh aktiva dává smysl), propojené dokumenty po termínu přezkumu a otevřené úkoly.
+
 ## Odpovědný útvar, štítky a výběry
 **Odpovědný útvar** se vybírá z organizační struktury (dřívější volný text zůstává vidět, dokud útvar nevyberete; při importu se text přiřadí k útvaru se stejným názvem). Seznam aktiv lze filtrovat podle útvaru – včetně podřízených útvarů – i podle **vlastníka** (osoby); pole Hledat najde aktivum i podle jména vlastníka. V Organizaci je u útvaru odkaz na jeho aktiva. **Štítky** jsou ze společného katalogu (stejné jako u rizik, procesů a dodavatelů): ve formuláři vyberete existující nebo napíšete nový, v detailu je přidáte či odeberete přímo, v seznamu se zobrazí u názvu a kliknutím podle nich filtrujete. Všechny výběry vazeb (útvary, funkce, osoby, aktiva, opatření…) se rozbalí kliknutím a filtrují psaním – bez ohledu na diakritiku, se skupinami a doplňujícím údajem (cesta útvaru, držitel funkce, hostname). U aktiva jsou v záložce Řízení nově i certifikáty (TLS), oprávnění z žádostí o přístup a otevřené návrhy rizik ze scénářů.
 

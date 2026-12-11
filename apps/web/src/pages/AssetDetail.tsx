@@ -15,15 +15,16 @@ import { AssetSharingCard } from "@/components/assetSharing";
 import { AssetInfoItemsCard } from "@/components/assetInfoItems";
 import { Badge, Button, Card, CardHeader, criticalityTone, EmptyState, ErrorBox, Field, Input, Modal, PageHeader } from "@/components/ui";
 import { api } from "@/lib/api";
-import { HealthIndicator, SupportBadge, VulnCounts } from "@/components/health";
+import { SupportBadge, VulnCounts } from "@/components/health";
 import { VulnTable } from "@/components/VulnTable";
 import { AssetGrcCard } from "@/components/AssetGrcCard";
+import { AssetStatusPanel } from "@/components/assetStatusPanel";
 import { AssetMapsCard } from "@/pages/SiteMaps";
 import { useCan, useModule } from "@/lib/auth";
 import { AssetScaCard } from "./Sca";
 import { cn, fmtDate } from "@/lib/utils";
 import { SCOPE_TONE } from "@/components/assetScope";
-import { ASSET_GRAPH_LABELS, hostKeyOfAsset, isNetworkedAsset, isTechnicalAsset, LABELS, recordPath, type HealthStatus, type AssetClass, type LinkedAssetDto, type SourceType } from "@contix/shared";
+import { ASSET_GRAPH_LABELS, hostKeyOfAsset, isNetworkedAsset, isTechnicalAsset, LABELS, recordPath, type AssetClass, type LinkedAssetDto, type SourceType } from "@contix/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { ArrowDownRight, ArrowUpRight, Link2, Network, Pencil, Plus, Radar, Trash2, X } from "lucide-react";
@@ -106,7 +107,7 @@ export function AssetDetailPage() {
       <ErrorBox error={del.error ?? unlink.error} />
 
       <TagBar entityType="asset" entityId={a.id} canEdit={a.canEdit} />
-      <HealthBanner asset={a} />
+      <AssetStatusPanel asset={a} onTab={setTab} />
       <AssetSharingCard asset={a} />
       <Tabs
         value={tab}
@@ -387,42 +388,6 @@ export function AssetDetailPage() {
         />
       )}
     </>
-  );
-}
-
-function HealthBanner({ asset }: { asset: { healthStatus: HealthStatus; healthReasons: { level: string; text: string }[]; vulnCritical: number; vulnHigh: number; vulnMedium: number; vulnLow: number } }) {
-  const t = useT();
-  const tone = {
-    red: "border-red-200 bg-red-50",
-    orange: "border-orange-200 bg-orange-50",
-    green: "border-emerald-200 bg-emerald-50",
-    unknown: "border-slate-200 bg-slate-50",
-  }[asset.healthStatus];
-  return (
-    <div className={`mb-6 flex flex-wrap items-start justify-between gap-4 rounded-lg border px-5 py-4 ${tone}`}>
-      <div>
-        <HealthIndicator status={asset.healthStatus} withLabel size={22} />
-        {asset.healthReasons.length > 0 ? (
-          <ul className="mt-2 space-y-0.5 text-sm text-slate-700">
-            {asset.healthReasons.map((r, i) => (
-              <li key={i}>
-                {r.level === "red" ? "●" : "○"} {r.text}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-1 text-sm text-slate-600">
-            {asset.healthStatus === "green"
-              ? t("ast.zadneOtevreneVysokeAniKriticke")
-              : t("ast.proTotoAktivumZatimNejsou")}
-          </p>
-        )}
-      </div>
-      <VulnCounts
-        className="text-sm"
-        c={{ critical: asset.vulnCritical, high: asset.vulnHigh, medium: asset.vulnMedium, low: asset.vulnLow }}
-      />
-    </div>
   );
 }
 

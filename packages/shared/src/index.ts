@@ -136,3 +136,4 @@ export * from "./consultant";
 export * from "./whatsNew";
 export * from "./maturity";
 export * from "./wombat";
+export * from "./assetStatus";

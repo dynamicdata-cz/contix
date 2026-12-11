@@ -990,6 +990,12 @@ export const vulnIntel = pgTable("vuln_intel", {
   kevDateAdded: date("kev_date_added"),
   kevDueDate: date("kev_due_date"),
   kevRansomware: boolean("kev_ransomware").notNull().default(false),
+  /** Výrobce a produkt, popis útoku, požadovaná náprava a CWE z katalogu KEV (v1.188). */
+  kevVendor: varchar("kev_vendor", { length: 200 }),
+  kevProduct: varchar("kev_product", { length: 200 }),
+  kevDescription: text("kev_description"),
+  kevAction: text("kev_action"),
+  kevCwes: text("kev_cwes").array().notNull().default(sql`'{}'::text[]`),
   epss: real("epss"),
   epssPercentile: real("epss_percentile"),
   epssDate: date("epss_date"),

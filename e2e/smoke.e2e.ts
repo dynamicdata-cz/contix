@@ -3769,6 +3769,25 @@ test("model systému řízení BOZP: strom z vzorového katalogu a zařazení ri
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("stav aktiva: panel s dlaždicemi, detail úplnosti záznamu a rizik (v1.188)", async () => {
+  const a = (await (await page.request.post("/api/assets", { data: { name: "E2E stav serveru", assetType: "server", hostname: "e2e-stav-01" } })).json()) as { id: string };
+  expect((await page.request.post("/api/risks", { data: { name: "E2E výpadek serveru stavu", impact: 3, threatLevel: 3, vulnLevel: 3, assetIds: [a.id] } })).ok()).toBe(true);
+  await page.goto(`/assets/${a.id}`);
+  const panel = page.getByTestId("asset-status-panel");
+  await expect(panel.getByTestId("asset-status-risks")).toContainText("1 nad apetitem z 1");
+  await expect(panel.getByTestId("asset-status-agent")).toHaveCount(0);
+  await panel.getByTestId("asset-status-governance").click();
+  const gov = panel.getByTestId("asset-status-detail-governance");
+  await expect(gov).toContainText("V záznamu chybí:");
+  await expect(gov).toContainText("technický garant");
+  await expect(gov).toContainText("bezpečnostní zóna");
+  await panel.getByTestId("asset-status-risks").click();
+  await expect(panel.getByTestId("asset-status-detail-risks")).toContainText("E2E výpadek serveru stavu");
+  await panel.getByRole("button", { name: "Rizika a procesy aktiva →" }).click();
+  await expect(page).toHaveURL(/tab=governance/);
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("náhledy vzhledu (světlý a tmavý režim)", async () => {
   test.skip(!process.env.E2E_SHOTS, "jen s E2E_SHOTS");
   const dir = process.env.E2E_SHOTS!;

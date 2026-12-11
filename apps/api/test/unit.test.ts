@@ -5150,3 +5150,50 @@ describe("KRI z dat a import CSV (v1.174, ADR-261)", () => {
     expect(r.skipped).toEqual([{ line: 4, reason: "Neplatné datum" }, { line: 5, reason: "Datum měření nesmí být v budoucnosti" }]);
   });
 });
+
+import { assetRecordGaps, parseKev, statusTone } from "@contix/shared";
+
+describe("stav aktiva (v1.188, ADR-275)", () => {
+  const base = { assetType: "server", assetClass: "supporting" as const, description: null, location: null, ownerUserId: null, ownerName: null, ownerUnitId: null, technicalOwnerUserId: null, confidentiality: null, integrity: null, availability: null, zoneId: null, scopeState: null, riskCount: null, docCount: null };
+  test("úplnost záznamu podle druhu aktiva", () => {
+    // server: vlastník, technický správce, zóna, popis; CIA, rozsah a rizika jen u primárních
+    expect(assetRecordGaps(base)).toEqual({ gaps: ["owner", "techOwner", "zone", "description"], completeness: 0 });
+    expect(assetRecordGaps({ ...base, ownerName: "IT", technicalOwnerUserId: "u", zoneId: "z", description: "DB server" })).toEqual({ gaps: [], completeness: 100 });
+    // primární služba: CIA, rozsah, rizika a dokumentace (jen když je uživatel vidí)
+    const svc = { ...base, assetType: "business_service", assetClass: "primary" as const, ownerName: "Obchod", description: "Fakturace", confidentiality: 3, integrity: 3, availability: null, scopeState: "unassessed" };
+    expect(assetRecordGaps(svc).gaps).toEqual(["cia", "scope"]);
+    expect(assetRecordGaps({ ...svc, riskCount: 0, docCount: 2 }).gaps).toEqual(["cia", "scope", "risks"]);
+    expect(assetRecordGaps({ ...svc, availability: 2, scopeState: "in_scope", riskCount: 1, docCount: 1 })).toEqual({ gaps: [], completeness: 100 });
+  });
+  test("barvy dlaždic", () => {
+    expect(statusTone.agent({ contixOnline: null, wazuhStatus: null })).toBe("slate");
+    expect(statusTone.agent({ contixOnline: true, wazuhStatus: "active" })).toBe("green");
+    expect(statusTone.agent({ contixOnline: true, wazuhStatus: "disconnected" })).toBe("amber");
+    expect(statusTone.agent({ contixOnline: false, wazuhStatus: null })).toBe("red");
+    expect([statusTone.hardening(null), statusTone.hardening(90), statusTone.hardening(70), statusTone.hardening(40)]).toEqual(["slate", "green", "amber", "red"]);
+    const v = { open: 3, kev: 0, critical: 0, high: 0, overdue: 0, exploitAlerts: null };
+    expect(statusTone.vulns(v)).toBe("green");
+    expect(statusTone.vulns({ ...v, high: 1 })).toBe("amber");
+    expect(statusTone.vulns({ ...v, kev: 1 })).toBe("red");
+    expect(statusTone.vulns({ ...v, exploitAlerts: 2 })).toBe("red");
+    expect([statusTone.incidents(1, 1), statusTone.incidents(0, 2), statusTone.incidents(0, 0)]).toEqual(["red", "amber", "green"]);
+    expect(statusTone.risks({ count: 2, worst: "medium", overAppetite: 1 })).toBe("red");
+    expect(statusTone.risks({ count: 2, worst: "high", overAppetite: 0 })).toBe("amber");
+    expect(statusTone.governance(100, 0)).toBe("green");
+    expect(statusTone.governance(100, 1)).toBe("amber");
+    expect(statusTone.governance(50, 0)).toBe("red");
+  });
+  test("katalog KEV: výrobce, produkt, popis útoku, náprava a CWE", () => {
+    const { entries } = parseKev(
+      JSON.stringify({
+        catalogVersion: "2026.12.01",
+        vulnerabilities: [
+          { cveID: "CVE-2097-0001", vendorProject: "Acme", product: "Gateway", vulnerabilityName: "Acme Gateway RCE", shortDescription: "  Remote code execution.  ", requiredAction: "Apply updates.", knownRansomwareCampaignUse: "Known", cwes: ["CWE-78", "nesmysl", 5] },
+          { cveID: "CVE-2097-0002", vulnerabilityName: "Bez detailu" },
+        ],
+      }),
+    );
+    expect(entries[0]).toMatchObject({ vendor: "Acme", product: "Gateway", description: "Remote code execution.", action: "Apply updates.", cwes: ["CWE-78"], ransomware: true });
+    expect(entries[1]).toMatchObject({ vendor: null, product: null, description: null, action: null, cwes: [], ransomware: false });
+  });
+});

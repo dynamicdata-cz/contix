@@ -867,6 +867,7 @@ export const api = {
     list: (q: Partial<AssetListQuery> & { withGroup?: "1" }) => request<Paged<AssetListItem>>(`/assets?${qs(q)}`),
     locations: () => request<string[]>("/assets/locations"),
     stats: () => request<Stats>("/assets/stats"),
+    status: (id: string) => request<import("@contix/shared").AssetStatusDto>(`/assets/${id}/status`),
     get: (id: string) => request<AssetDetail>(`/assets/${id}`),
     create: (data: AssetInput) => post<AssetDto>("/assets", data),
     update: (id: string, data: AssetPatch) => patch<AssetDto>(`/assets/${id}`, data),

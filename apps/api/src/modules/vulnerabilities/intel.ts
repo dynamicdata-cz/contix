@@ -85,10 +85,10 @@ export async function storeKev(db: Db, text: string) {
       const part = entries.slice(i, i + 1000);
       await tx
         .insert(vulnIntel)
-        .values(part.map((e) => ({ cveId: e.cveId, kev: true, kevName: e.name, kevDateAdded: e.dateAdded, kevDueDate: e.dueDate, kevRansomware: e.ransomware })))
+        .values(part.map((e) => ({ cveId: e.cveId, kev: true, kevName: e.name, kevDateAdded: e.dateAdded, kevDueDate: e.dueDate, kevRansomware: e.ransomware, kevVendor: e.vendor ?? null, kevProduct: e.product ?? null, kevDescription: e.description ?? null, kevAction: e.action ?? null, kevCwes: e.cwes ?? [] })))
         .onConflictDoUpdate({
           target: vulnIntel.cveId,
-          set: { kev: true, kevName: sql`excluded.kev_name`, kevDateAdded: sql`excluded.kev_date_added`, kevDueDate: sql`excluded.kev_due_date`, kevRansomware: sql`excluded.kev_ransomware`, updatedAt: new Date() },
+          set: { kev: true, kevName: sql`excluded.kev_name`, kevDateAdded: sql`excluded.kev_date_added`, kevDueDate: sql`excluded.kev_due_date`, kevRansomware: sql`excluded.kev_ransomware`, kevVendor: sql`excluded.kev_vendor`, kevProduct: sql`excluded.kev_product`, kevDescription: sql`excluded.kev_description`, kevAction: sql`excluded.kev_action`, kevCwes: sql`excluded.kev_cwes`, updatedAt: new Date() },
         });
     }
   });

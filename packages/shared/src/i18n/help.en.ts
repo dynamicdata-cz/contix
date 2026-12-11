@@ -469,6 +469,16 @@ Click a CVE identifier (in the vulnerability list, on an asset or in the fix pla
 ## Primary and supporting assets
 Primary assets are information and services (what we protect); supporting assets are the servers, applications, networks and devices they run on. Links between them determine how confidentiality, integrity and availability ratings are inherited.
 
+## Asset status
+At the top of the asset card is the **Asset status** panel: the overall traffic light with its reasons and tiles that summarise what CONTIX knows about the asset. The tile colour shows the state (green fine, orange attention, red act); a click expands a detail below the tiles with links onward. Tiles for which the asset has no data, or which you are not allowed to see, are hidden.
+- **Agent and data** – whether the CONTIX agent and the Wazuh agent report (online = within the last 24 hours), versions, the latest inventory and other data sources.
+- **Hardening** – the score from the CONTIX agent checks and the most serious failed checks.
+- **Vulnerabilities** – counts by severity and priority, vulnerabilities past the fix deadline, the highest EPSS and the five most important (KEV always first).
+- **Actively exploited (KEV)** – for every vulnerability from the CISA KEV catalog two parts: *what the catalog says* (vendor and product, attack description, ransomware use, CWE, required action and CISA due date) and *what is happening here* (which package or service it affects, the fix deadline and SOC alerts on this asset in the last 90 days that mention the CVE or were assessed as an attempt to exploit it). CONTIX fills in the attack description and required action at the next KEV catalog update.
+- **Incidents** – open incidents the asset is assigned to and the number in the last 12 months.
+- **Risk** – linked risks, the highest level, residual risk and risks over appetite.
+- **Record and documentation** – record completeness (owner, technical guarantor, CIA, zone, location, description, scope assessment, linked risk and documentation – only what makes sense for the asset type is assessed), linked documents past their review date and open tasks.
+
 ## Responsible unit, tags and pickers
 The **responsible unit** is picked from the organisational structure (earlier free text stays visible until you pick a unit; on import the text is matched to a unit with the same name). The asset list can be filtered by unit – including sub-units – and by **owner** (person); the Search field also finds assets by the owner's name. Organisation links each unit to its assets. **Tags** come from the shared catalogue (the same as for risks, processes and suppliers): in the form pick an existing one or type a new one, on the detail add or remove them directly, in the list they are shown next to the name and clicking one filters by it. All relation pickers (units, positions, people, assets, controls…) open on click and filter as you type – ignoring diacritics, with groups and a secondary detail (unit path, position holder, hostname). The asset Governance tab now also shows certificates (TLS), entitlements from access requests and open risk proposals from scenarios.
 

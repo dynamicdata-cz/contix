@@ -88,6 +88,12 @@ Přehled (KPI vč. primárních/podpůrných a aktiv bez vlastníka) · Seznam a
 Detail (vazby primární ↔ podpůrná, efektivní CIA, řídicí a technické údaje, zdroje, software) · Formulář nové/upravit
 (třída, garant z uživatelů) · Discovery & import.
 
+## Stav aktiva (v1.188)
+
+Panel nahoře na kartě aktiva (ADR-275): semafor a dlaždice agent a data, hardening, zranitelnosti, aktivně zneužívané
+(KEV – popis útoku z katalogu CISA a alerty SOC na aktivu), incidenty, rizikovost, úplnost záznamu a dokumentace.
+API `GET /api/assets/:id/status`; oddíly bez oprávnění jsou `null`.
+
 ## Další kroky modulu
 
 1. Fronta konfliktů + ruční sloučení dvou aktiv (merge) a rozpojení.

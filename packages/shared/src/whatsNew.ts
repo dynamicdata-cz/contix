@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.188.0",
+    items: [{ text: "Karta aktiva: panel Stav aktiva – agent, hardening, zranitelnosti s detailem útoků z katalogu KEV a alertů SOC, incidenty, rizikovost a úplnost záznamu na jednom místě.", link: "/assets" }],
+  },
+  {
     version: "1.187.0",
     items: [{ text: "Nápověda k pojmům po najetí myší a slovníček pojmů řízení rizik v Postupu.", link: "/risks/guide" }],
   },

@@ -147,6 +147,11 @@ export interface VulnCveDetail {
   kevDateAdded: string | null;
   kevDueDate: string | null;
   kevRansomware: boolean;
+  /** Výrobce, produkt, popis a požadovaná náprava z katalogu KEV (v1.188). */
+  kevVendor?: string | null;
+  kevProduct?: string | null;
+  kevDescription?: string | null;
+  kevAction?: string | null;
   epss: number | null;
   epssPercentile: number | null;
   /** Nejvyšší priorita z otevřených výskytů (jinak z prvního). */

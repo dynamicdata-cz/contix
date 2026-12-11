@@ -63,6 +63,9 @@ function Overview({ d }: { d: VulnCveDetail }) {
         <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
           {t("vc.kevNote", { name: d.kevName ?? d.cveId, added: d.kevDateAdded ? fmtDay(d.kevDateAdded) : "—" })}
           {d.kevDueDate && ` ${t("vc.kevDue", { due: fmtDay(d.kevDueDate) })}`}
+          {(d.kevVendor || d.kevProduct) && <span className="mt-1 block">{t("astat.kev.product")}: {[d.kevVendor, d.kevProduct].filter(Boolean).join(" – ")}</span>}
+          {d.kevDescription && <span className="mt-1 block">{t("astat.kev.attack")}: {d.kevDescription}</span>}
+          {d.kevAction && <span className="mt-1 block">{t("astat.kev.action")}: {d.kevAction}</span>}
         </p>
       )}
       {d.description && <p className="mt-3 whitespace-pre-line text-sm text-slate-700">{d.description}</p>}

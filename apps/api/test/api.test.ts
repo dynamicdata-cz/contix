@@ -14304,6 +14304,70 @@ describe.skipIf(!url)("API (integrace)", () => {
     await db.delete(schema.riskCatalog).where(inArray(schema.riskCatalog.id, cat.map((x) => x.id)));
   });
 
+  test("stav aktiva: agent, zranitelnosti s detailem KEV a alerty SOC, incidenty, rizika, úplnost záznamu (v1.188, ADR-275)", async () => {
+    const co = (await admin.json("/api/companies", { method: "POST", json: { name: "Stav aktiva s.r.o.", regime: "lower" } })).body;
+    const H = { "x-contix-company": co.id };
+    const srv = (await admin.json("/api/assets", { method: "POST", headers: H, json: { name: "stav-srv-01", assetType: "server", hostname: "stav-srv-01" } })).body;
+    const svc = (await admin.json("/api/assets", { method: "POST", headers: H, json: { name: "Fakturace stav", assetType: "business_service", description: "Fakturace", confidentiality: 3, integrity: 3, availability: 3 } })).body;
+    // čisté aktivum bez dat: jen úplnost záznamu
+    let st = (await admin.json(`/api/assets/${svc.id}/status`, { headers: H })).body;
+    expect(st).toMatchObject({ assetId: svc.id, agent: null, hardening: [], vulns: null, incidents: null, risks: { count: 0, tone: "slate" } });
+    expect(st.governance.gaps).toEqual(expect.arrayContaining(["owner", "scope", "risks", "docs"]));
+    expect(st.governance.gaps).not.toContain("cia");
+
+    const cve = "CVE-2097-188001";
+    await db.insert(schema.vulnIntel).values({ cveId: cve, kev: true, kevName: "Testovací RCE", kevVendor: "Acme", kevProduct: "Gateway", kevDescription: "Vzdálené spuštění kódu.", kevAction: "Nainstalujte opravu.", kevCwes: ["CWE-78"], kevRansomware: true, kevDateAdded: "2026-11-01", kevDueDate: "2026-11-22", epss: 0.5 }).onConflictDoNothing();
+    await db.insert(schema.assetVulnerabilities).values([
+      { assetId: srv.id, cveId: cve, severity: "critical", status: "open", packageName: "acme-gw", packageVersion: "1.2" },
+      { assetId: srv.id, cveId: "CVE-2097-188002", severity: "medium", status: "open", packageName: "libx" },
+      { assetId: srv.id, cveId: "CVE-2097-188003", severity: "high", status: "resolved", packageName: "liby" },
+    ] as any);
+    await db.update(schema.assets).set({ attributes: { wazuh: { agentId: "188", status: "disconnected", version: "4.9.0" } } }).where(eq(schema.assets.id, srv.id));
+    await db.insert(schema.assetSources).values({ assetId: srv.id, sourceType: "wazuh", sourceRef: "188-stav" } as any);
+    const now = new Date();
+    const alert = (title: string, extra: Record<string, unknown>) => ({ companyId: co.id, source: "manual", groupKey: `stav-${title}`, ruleId: "stav", ruleLevel: 12, description: title, title, firstSeen: now, lastSeen: now, assetId: srv.id, ...extra });
+    await db.insert(schema.alertSuggestions).values([
+      alert("Pokus o zneužití gateway", { exposure: { exploit: true, reason: "cve_match", cves: [cve], highVulns: 1 }, mitreIds: ["T1190"] }),
+      alert(`IDS: ${cve} exploit signature`, {}),
+      alert("Nesouvisející alert", {}),
+    ] as never);
+    const inc = (await admin.json("/api/incidents", { method: "POST", headers: H, json: { title: "Napadení stav-srv-01", kind: "incident", detectedAt: now.toISOString() } })).body;
+    await db.insert(schema.incidentAssets).values({ incidentId: inc.id, targetId: srv.id });
+    const risk = (await admin.json("/api/risks", { method: "POST", headers: H, json: { name: "Zneužití brány", impact: 4, threatLevel: 4, vulnLevel: 4, assetIds: [srv.id] } })).body;
+    expect(risk.level).toBe("critical");
+
+    st = (await admin.json(`/api/assets/${srv.id}/status`, { headers: H })).body;
+    expect(st.agent).toMatchObject({ contix: null, wazuh: { agentId: "188", status: "disconnected" }, tone: "red" });
+    expect(st.vulns).toMatchObject({ open: 2, critical: 1, medium: 1, kev: 1, ransomware: 1, exploitAlerts: 1, tone: "red" });
+    expect(st.vulns.top[0]).toMatchObject({ cveId: cve, kev: true, priority: "p1" });
+    expect(st.vulns.kevItems).toHaveLength(1);
+    const k = st.vulns.kevItems[0];
+    expect(k).toMatchObject({ cveId: cve, packageName: "acme-gw", name: "Testovací RCE", vendor: "Acme", product: "Gateway", description: "Vzdálené spuštění kódu.", action: "Nainstalujte opravu.", cwes: ["CWE-78"], ransomware: true, kevDueDate: "2026-11-22" });
+    expect(k.alerts.map((a: any) => a.title).sort()).toEqual(["IDS: CVE-2097-188001 exploit signature", "Pokus o zneužití gateway"]);
+    expect(k.alerts.find((a: any) => a.exploit)).toMatchObject({ mitreIds: ["T1190"], ruleLevel: 12 });
+    expect(st.incidents).toMatchObject({ open: 1, last12m: 1, tone: "red" });
+    expect(st.incidents.items[0]).toMatchObject({ id: inc.id, title: "Napadení stav-srv-01" });
+    expect(st.risks).toMatchObject({ count: 1, worst: "critical", tone: "red" });
+    expect(st.risks.items[0]).toMatchObject({ id: risk.id, level: "critical" });
+    expect(st.governance.gaps).toEqual(expect.arrayContaining(["owner", "techOwner", "zone", "description"]));
+
+    // bez oprávnění k SOC, incidentům a dokumentaci: oddíly null, alerty u KEV null
+    const role = (await admin.json("/api/admin/roles", { method: "POST", json: { key: "asset_status_reader", name: "Čtenář stavu aktiv", permissions: ["assets:read", "risks:read"] } })).body;
+    await admin.json("/api/admin/users", { method: "POST", json: { email: "stav-aktiva@test.cz", displayName: "Čtenář stavu", password: PW } });
+    const uid = ((await admin.json("/api/admin/users")).body as any[]).find((u) => u.email === "stav-aktiva@test.cz").id;
+    await admin.json(`/api/admin/users/${uid}`, { method: "PATCH", json: { roleIds: [role.id] } });
+    const ro = browser();
+    await ro.login("stav-aktiva@test.cz");
+    await ro.json("/api/auth/password", { method: "POST", json: { currentPassword: PW, newPassword: "Stav-Aktiva-2026!!" } });
+    const st2 = (await ro.json(`/api/assets/${srv.id}/status`, { headers: H })).body;
+    expect(st2.incidents).toBeNull();
+    expect(st2.vulns.exploitAlerts).toBeNull();
+    expect(st2.vulns.kevItems[0].alerts).toBeNull();
+    expect(st2.governance.docs).toBeNull();
+    expect(st2.risks.count).toBe(1);
+    expect((await admin.json(`/api/assets/00000000-0000-0000-0000-000000000000/status`)).status).toBe(404);
+  });
+
   test("revize: žádná odpověď API ani auditní záznam neobsahuje hash hesla, tajemství ani hash tokenu", async () => {
     expect(secretLeaks).toEqual([]);
     const rows = await db.execute(sql`select action, details::text as d from audit_log where details::text ~ '(passwordHash|tokenHash|[a-zA-Z]+Enc|_enc)"\s*:\s*"'`);

@@ -22,6 +22,7 @@ import { audit, type AppEnv } from "../../auth/service";
 import { assertScope, hasPermIn, inScope, scopeOf, targetCompany, visibleIds } from "../../auth/scope";
 import { findDuplicates, mergeAssets } from "./duplicates";
 import { dependenciesOf } from "./graph";
+import { buildAssetStatus } from "./status";
 import { recomputeHealth } from "../vulnerabilities/service";
 import { reassignFindingTasks } from "../sectests/tasks";
 import type { Db } from "../../db/client";
@@ -303,6 +304,13 @@ export function assetRoutes(db: Db) {
         ]);
         const all = new Set<string>([...used.map((x) => x.l!), ...(maps as unknown as { l: string }[]).map((x) => x.l).filter(Boolean)]);
         return c.json([...all].sort((a, b) => a.localeCompare(b, "cs")));
+      })
+
+      /** Souhrn stavu aktiva pro panel na kartě (v1.188, ADR-275). */
+      .get("/:id/status", requirePerm("assets:read"), async (c) => {
+        const asset = await loadAsset(c.req.param("id"));
+        if (!(await assetVisible(db, c, asset))) throw new HTTPException(404, { message: "Aktivum nenalezeno" });
+        return c.json(await buildAssetStatus(db, c, asset));
       })
 
       .get("/:id", requirePerm("assets:read"), async (c) => {

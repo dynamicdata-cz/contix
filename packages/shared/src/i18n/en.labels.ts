@@ -3233,4 +3233,5 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Zpráva pro vedení s trendem oproti minulému měsíci a pravidelným rozesíláním e-mailem.": "Management report with the trend vs last month and regular e-mail distribution.",
   "lbl:Doporučené ukazatele (KRI) u rizik ze scénářů – s prahy a dnešní hodnotou, přidání jedním kliknutím.": "Recommended indicators (KRI) for risks from scenarios – with thresholds and today's value, added in one click.",
   "lbl:Nápověda k pojmům po najetí myší a slovníček pojmů řízení rizik v Postupu.": "Term hints on hover and a risk management glossary in Steps.",
+  "lbl:Karta aktiva: panel Stav aktiva – agent, hardening, zranitelnosti s detailem útoků z katalogu KEV a alertů SOC, incidenty, rizikovost a úplnost záznamu na jednom místě.": "Asset card: the Asset status panel – agent, hardening, vulnerabilities with attack details from the KEV catalog and SOC alerts, incidents, risk and record completeness in one place.",
 };

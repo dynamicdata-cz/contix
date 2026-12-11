@@ -148,6 +148,13 @@ export interface KevEntry {
   dateAdded: string | null;
   dueDate: string | null;
   ransomware: boolean;
+  vendor?: string | null;
+  product?: string | null;
+  /** Krátký popis zranitelnosti a jejího zneužití (shortDescription). */
+  description?: string | null;
+  /** Náprava požadovaná CISA (requiredAction). */
+  action?: string | null;
+  cwes?: string[];
 }
 
 /** Katalog CISA KEV (JSON: { catalogVersion, vulnerabilities: [{ cveID, vulnerabilityName, dateAdded, dueDate, knownRansomwareCampaignUse }] }). */
@@ -155,6 +162,7 @@ export function parseKev(text: string): { version: string | null; entries: KevEn
   const j = JSON.parse(text) as { catalogVersion?: unknown; vulnerabilities?: unknown };
   if (!j || !Array.isArray(j.vulnerabilities)) throw new Error("Soubor není katalog CISA KEV (chybí pole vulnerabilities).");
   const day = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null);
+  const txt = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
   const entries: KevEntry[] = [];
   for (const x of j.vulnerabilities as Record<string, unknown>[]) {
     const id = String(x?.cveID ?? "").trim().toUpperCase();
@@ -165,6 +173,12 @@ export function parseKev(text: string): { version: string | null; entries: KevEn
       dateAdded: day(x.dateAdded),
       dueDate: day(x.dueDate),
       ransomware: String(x.knownRansomwareCampaignUse ?? "").toLowerCase() === "known",
+      // popis útoku a nápravy pro kartu aktiva (v1.188)
+      vendor: txt(x.vendorProject, 200),
+      product: txt(x.product, 200),
+      description: txt(x.shortDescription, 2000),
+      action: txt(x.requiredAction, 1000),
+      cwes: Array.isArray(x.cwes) ? (x.cwes as unknown[]).filter((c): c is string => typeof c === "string" && /^CWE-\d+$/.test(c)).slice(0, 10) : [],
     });
   }
   return { version: typeof j.catalogVersion === "string" ? j.catalogVersion.slice(0, 50) : null, entries };

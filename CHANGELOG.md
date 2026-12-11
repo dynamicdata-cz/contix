@@ -2,6 +2,21 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.188.0
+
+Přehledná karta aktiva: stav na jednom místě.
+
+- **Panel Stav aktiva** nahoře na kartě aktiva (nahrazuje barevný pruh se semaforem, je vidět ve všech záložkách). Dlaždice s barvou podle stavu, kliknutím se rozbalí detail s odkazy dál; dlaždice bez dat nebo bez oprávnění se nezobrazí:
+  - **Agent a data** – agent CONTIX a agent Wazuhu (online / neozývá se, verze, kdy naposledy), poslední inventář a další zdroje.
+  - **Hardening** – skóre a nejzávažnější nesplněné kontroly s odkazem na všechny kontroly.
+  - **Zranitelnosti** – počty podle závažnosti a priority, po termínu opravy, nejvyšší EPSS, pět nejdůležitějších.
+  - **Aktivně zneužívané (KEV)** – u každé zranitelnosti z katalogu CISA KEV *co říká katalog* (výrobce a produkt, popis útoku, zneužívání ransomwarem, CWE, požadovaná náprava, termín CISA) a *co se děje u vás* (kterého balíčku se týká, termín opravy, alerty SOC na aktivu za 90 dní, které CVE zmiňují nebo byly vyhodnoceny jako pokus o zneužití).
+  - **Incidenty** – otevřené incidenty aktiva a počet za 12 měsíců.
+  - **Rizikovost** – napojená rizika, nejvyšší a zbytková úroveň, rizika nad apetitem.
+  - **Záznam a dokumentace** – úplnost záznamu podle druhu aktiva (vlastník, technický garant, CIA, zóna, umístění, popis, posouzení rozsahu, riziko, dokumentace), dokumenty po termínu přezkumu, otevřené úkoly.
+- Katalog CISA KEV se nově ukládá i s výrobcem, produktem, popisem útoku, požadovanou nápravou a CWE – vidět je také v detailu CVE. U existujících instalací se doplní při příští aktualizaci katalogu (automaticky jednou denně, nebo *Zdroje hrozeb → Stáhnout nyní*).
+- API: `GET /api/assets/:id/status`. Migrace 0165 (nové sloupce `vuln_intel`). ADR-275.
+
 ## 1.187.2
 
 Opravy konektoru Wazuh (podle hlášení z provozu u zákazníka).
