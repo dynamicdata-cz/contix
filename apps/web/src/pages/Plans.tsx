@@ -1,3 +1,4 @@
+import { TabRow } from "@/components/ui/tabs";
 import { askConfirm } from "@/components/ui/overlay";
 import { EditActions, FormView } from "@/components/detailView";
 import { FrameworkBadge } from "@/components/frameworkBadge";
@@ -37,7 +38,7 @@ export function ContinuityTabs({ active }: { active: "bia" | "plans" }) {
   const t = useT();
   const tab = (on: boolean) => cn("-mb-px border-b-2 px-3 py-2 text-sm font-medium", on ? "border-brand-600 text-brand-700" : "border-transparent text-slate-500 hover:text-slate-800");
   return (
-    <div className="mb-6 flex gap-2 border-b border-slate-200">
+    <TabRow activeKey={active}>
       <Link to="/bia" className={tab(active === "bia")}>
         {t("plan.analyzaDopaduBia")}
       </Link>
@@ -47,7 +48,7 @@ export function ContinuityTabs({ active }: { active: "bia" | "plans" }) {
       <Link to="/bia/cycles" className={tab(false)}>
         {t("plan.pravidelnePrezkoumaniBia")}
       </Link>
-    </div>
+    </TabRow>
   );
 }
 
@@ -80,7 +81,7 @@ export function PlansPage() {
           <AlertTriangle size={15} color={STATUS_COLORS.serious} /> {overdue} {overdue === 1 ? t("plan.planMa") : t("plan.planyMaji")} {t("plan.testPoTerminu")}
         </div>
       )}
-      <Card className="overflow-hidden">
+      <Card className="overflow-x-auto">
         {rows.length === 0 ? (
           <EmptyState>{t("plan.zatimZadnyPlanZaloztePlan")}</EmptyState>
         ) : (

@@ -77,7 +77,7 @@ export function ScaPage() {
             <Kpi label={t("sca.kpi.pass")} value={d.totals.pass} />
             <Kpi label={t("sca.kpi.fail")} value={d.totals.fail} tone={d.totals.fail > 0 ? "red" : "slate"} />
           </div>
-          <Card className="mb-6 overflow-hidden" data-testid="sca-policies">
+          <Card className="mb-6 overflow-x-auto" data-testid="sca-policies">
             <CardHeader title={t("sca.policies")} subtitle={t("sca.policiesSub")} />
             {d.policies.length === 0 ? (
               <EmptyState>{t("sca.empty")}</EmptyState>

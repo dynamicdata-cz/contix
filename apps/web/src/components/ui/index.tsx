@@ -6,7 +6,8 @@ import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { setPageTitle } from "@/lib/pageTitle";
 import { useEffect, useRef } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { useScrollRow } from "./scrollRow";
 import { MoreHorizontal } from "lucide-react";
 import { DropdownMenu, type MenuItem } from "./menu";
 import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
@@ -102,8 +103,9 @@ const badgeTones = {
   violet: "bg-violet-50 text-violet-700 ring-violet-200",
 };
 export type Tone = keyof typeof badgeTones;
-export const Badge = ({ tone = "slate", children }: { tone?: Tone; children: ReactNode }) => (
-  <span className={cn("inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset", badgeTones[tone])}>{children}</span>
+/** `wrap` (v1.188.1): dlouhý text se smí zalomit (úzké dlaždice), jinak zůstává na jednom řádku. */
+export const Badge = ({ tone = "slate", children, wrap }: { tone?: Tone; children: ReactNode; wrap?: boolean }) => (
+  <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset", wrap ? "max-w-full whitespace-normal" : "whitespace-nowrap", badgeTones[tone])}>{children}</span>
 );
 
 export const criticalityTone: Record<string, Tone> = { low: "slate", medium: "blue", high: "amber", critical: "red" };
@@ -276,8 +278,11 @@ export type SubNavItem = { to: string; label: string; icon?: ReactNode; exact?: 
 /** Podsekce modulu (Registr · Roční hodnocení · Scénáře…) – odkazy, aktivní podle adresy. */
 export function SubNav({ items }: { items: SubNavItem[] }) {
   const t = useT();
+  const ref = useRef<HTMLElement>(null);
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  useScrollRow(ref, '[aria-current="page"]', path);
   return (
-    <nav aria-label={t("ui.sections")} className="mt-4 flex gap-1 overflow-x-auto border-b border-slate-200" data-testid="subnav">
+    <nav ref={ref} aria-label={t("ui.sections")} className="scroll-row mt-4 flex gap-1 overflow-x-auto border-b border-slate-200" data-testid="subnav">
       {items.map((x) => (
         <Link
           key={x.to}

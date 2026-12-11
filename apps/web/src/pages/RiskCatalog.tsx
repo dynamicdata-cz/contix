@@ -74,7 +74,7 @@ export function RiskCatalogPage() {
           )
         }
       />
-      <div className="mb-4 flex items-center gap-4">
+      <div className="mb-4 flex flex-wrap items-center gap-4">
         <div className="flex rounded-md border border-slate-300 bg-white p-0.5">
           {(
             [
@@ -88,7 +88,7 @@ export function RiskCatalogPage() {
           ))}
         </div>
         <Checkbox checked={showInactive} onChange={setShowInactive} label={t("rsk.zobrazitINeaktivni")} />
-        <Select value={src} onChange={(e) => setSrc(e.target.value as typeof src)} className="w-auto" aria-label={t("rsk.ai.source")} data-testid="risk-catalog-source">
+        <Select value={src} onChange={(e) => setSrc(e.target.value as typeof src)} className="w-auto max-w-full" aria-label={t("rsk.ai.source")} data-testid="risk-catalog-source">
           <option value="">{t("rsk.ai.allSources")}</option>
           <option value="decree">{t("rsk.ai.srcDecree")}</option>
           <option value="llm">OWASP LLM Top 10</option>
@@ -98,7 +98,7 @@ export function RiskCatalogPage() {
         </Select>
       </div>
       <ErrorBox error={cat.error ?? del.error ?? setActive.error} />
-      <Card className="overflow-hidden">
+      <Card className="overflow-x-auto">
         <CardHeader title={kind === "threat" ? "Hrozby" : t("rsk.zranitelnostiSlabaMista")} />
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">

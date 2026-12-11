@@ -53,7 +53,7 @@ export function BiaListPage() {
       <ProcessGuide id="continuity" />
       <ContinuityTabs active="bia" />
       <ErrorBox error={list.error ?? create.error} />
-      <Card className="mb-6 overflow-hidden">
+      <Card className="mb-6 overflow-x-auto">
         <CardHeader title={t("bia.analyzyDopadu")} />
         {items.length === 0 ? (
           <EmptyState>{t("bia.zatimZadnaAnalyzaDopaduZalozte")}</EmptyState>

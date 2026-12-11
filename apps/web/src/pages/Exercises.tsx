@@ -36,7 +36,7 @@ export function ExercisesPage() {
         }
       />
       <ErrorBox error={q.error} />
-      <Card className="overflow-hidden" data-testid="exercises">
+      <Card className="overflow-x-auto" data-testid="exercises">
         {q.data?.length === 0 ? (
           <EmptyState>{t("ex.empty")}</EmptyState>
         ) : (

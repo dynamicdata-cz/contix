@@ -116,7 +116,7 @@ export function CraPage() {
       />
       <ErrorBox error={q.error ?? reps.error} />
       {tab === "products" ? (
-        <Card className="overflow-hidden">
+        <Card className="overflow-x-auto">
           {!q.data?.length ? (
             <EmptyState>{q.isLoading ? t("common.loading") : t("cra.empty")}</EmptyState>
           ) : (
@@ -332,7 +332,7 @@ function Deadlines({ r }: { r: CraReportDto }) {
 function ReportList({ reports, showProduct, onOpen }: { reports: CraReportDto[]; showProduct?: boolean; onOpen?: (r: CraReportDto) => void }) {
   const t = useT();
   return (
-    <Card className="overflow-hidden" data-testid="cra-reports">
+    <Card className="overflow-x-auto" data-testid="cra-reports">
       {!reports.length ? (
         <EmptyState>{t("cra.noReports")}</EmptyState>
       ) : (
@@ -786,7 +786,7 @@ function RequirementsCard({ p }: { p: CraProductDto }) {
   });
   const groups = (["part1", "part2", "obligation"] as const).filter((g) => p.requirements.some((r) => r.group === g));
   return (
-    <Card className="mt-6 overflow-hidden" data-testid="cra-requirements">
+    <Card className="mt-6 overflow-x-auto" data-testid="cra-requirements">
       <CardHeader title={t("cra.requirementsTitle")} subtitle={t("cra.requirementsSub")} />
       <table className="w-full text-sm">
         <tbody className="divide-y divide-slate-100">

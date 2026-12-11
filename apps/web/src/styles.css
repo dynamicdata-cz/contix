@@ -608,6 +608,22 @@ h3 {
   scrollbar-width: thin;
   scrollbar-color: var(--color-slate-300) transparent;
 }
+/* řádek záložek (v1.188.1): bez posuvníku, okraj se skrytými záložkami vybledne */
+.scroll-row {
+  scrollbar-width: none;
+}
+.scroll-row::-webkit-scrollbar {
+  display: none;
+}
+.scroll-row[data-fade-right] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+}
+.scroll-row[data-fade-left] {
+  mask-image: linear-gradient(to right, transparent, #000 40px);
+}
+.scroll-row[data-fade-left][data-fade-right] {
+  mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+}
 /* aktivní položka menu – svislá značka vlevo */
 .nav-active {
   box-shadow: inset 3px 0 0 var(--color-brand-600);

@@ -1,3 +1,4 @@
+import { TabRow } from "@/components/ui/tabs";
 import { RegisterCard } from "@/components/registers";
 import { askConfirm } from "@/components/ui/overlay";
 import { ProcessGuide } from "@/components/processGuide";
@@ -88,7 +89,7 @@ export function IdentityPage() {
         subtitle={t("idn.kontrolyUctuVActiveDirectory")}
       />
       <ProcessGuide id="identity" />
-      <div className="mb-6 flex gap-2 border-b border-slate-200">
+      <TabRow activeKey={tab}>
         {(
           [
             ["overview", t("idn.prehled")],
@@ -106,7 +107,7 @@ export function IdentityPage() {
             {l}
           </button>
         ))}
-      </div>
+      </TabRow>
       <ErrorBox error={ov.error} />
       {tab === "overview" && ov.data && (
         <Overview

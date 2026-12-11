@@ -322,7 +322,7 @@ function Entities({ d, write, onEdit }: { d: DoraRegisterDto; write: boolean; on
 function Concentration({ d }: { d: DoraRegisterDto }) {
   const t = useT();
   return (
-    <Card className="overflow-hidden" data-testid="dora-concentration">
+    <Card className="overflow-x-auto" data-testid="dora-concentration">
       <CardHeader title={t("dora.concentration")} subtitle={t("dora.concentrationSub")} />
       {d.concentration.length === 0 ? (
         <EmptyState>{t("dora.empty")}</EmptyState>

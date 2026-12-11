@@ -1,3 +1,4 @@
+import { TabRow } from "@/components/ui/tabs";
 import { RegisterCard } from "@/components/registers";
 import { useFormGuard } from "@/lib/unsaved";
 import { EditActions, FormView } from "@/components/detailView";
@@ -55,7 +56,7 @@ export function IsmsTabs({ active }: { active: "review" | "changes" | "evidence"
   const t = useT();
   const tab = (on: boolean) => cn("-mb-px border-b-2 px-3 py-2 text-sm font-medium", on ? "border-brand-600 text-brand-700" : "border-transparent text-slate-500 hover:text-slate-800");
   return (
-    <div className="mb-6 flex gap-2 border-b border-slate-200">
+    <TabRow activeKey={active}>
       <Link to="/isms" className={tab(active === "review")}>
         {t("isms.cileAPrezkoumani")}
       </Link>
@@ -68,7 +69,7 @@ export function IsmsTabs({ active }: { active: "review" | "changes" | "evidence"
       <Link to="/isms/maturity" className={tab(active === "maturity")}>
         {t("mat.tab")}
       </Link>
-    </div>
+    </TabRow>
   );
 }
 
@@ -357,7 +358,7 @@ export function ChangesPage() {
           </Select>
         </div>
       </Card>
-      <Card className="overflow-hidden">
+      <Card className="overflow-x-auto">
         {rows.length === 0 ? (
           <EmptyState>{t("isms.zadneZmeny")}</EmptyState>
         ) : (
@@ -853,7 +854,7 @@ export function EvidenceMapPage() {
       <IsmsTabs active="evidence" />
       <ErrorBox error={q.error} />
       {q.data && (
-        <Card className="overflow-hidden" data-testid="evidence-map">
+        <Card className="overflow-x-auto" data-testid="evidence-map">
           <CardHeader title={t("evm.title")} subtitle={t("evm.summary", { ok: n("ok"), total: rows.filter((r) => r.state !== "off").length, empty: n("empty"), stale: n("stale") })} />
           <div className="overflow-x-auto">
             <table className="w-full text-sm">

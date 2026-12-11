@@ -135,7 +135,7 @@ export function ManagementPage() {
             <TrendsCard id="management" className="mb-6" months={12} title={t("trend.mgmtTitle")} subtitle={t("chart.mgmtHint")} metrics={MGMT_METRICS} state={chart} />
 
             <div className="grid gap-6 lg:grid-cols-2">
-              <Card className="overflow-hidden">
+              <Card className="overflow-x-auto">
                 <CardHeader title={t("isms.shodaSPozadavky")} />
                 <table className="w-full text-sm">
                   <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">

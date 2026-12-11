@@ -189,7 +189,7 @@ export function IncidentList({ group: groupView }: { group: boolean }) {
         </div>
         )}
       </Card>
-      <Card className="overflow-hidden">
+      <Card className="overflow-x-auto">
         {rows.length === 0 ? (
           <EmptyState>{t("inc.zadneZaznamy")}</EmptyState>
         ) : (

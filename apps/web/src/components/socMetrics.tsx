@@ -160,7 +160,7 @@ export function PerformanceTab() {
 function GroupTable({ title, rows, label, mins, hrs, sla }: { title: string; rows: SocMetricGroup[]; label: (k: string) => React.ReactNode; mins: (x: number | null) => string; hrs: (x: number | null) => string; sla?: boolean }) {
   const t = useT();
   return (
-    <Card className="overflow-hidden">
+    <Card className="overflow-x-auto">
       <CardHeader title={title} />
       <div className="overflow-x-auto">
         <table className="w-full text-sm">

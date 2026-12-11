@@ -42,27 +42,30 @@ export function ZonesPage() {
   const d = map.data;
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="mr-auto">
-          <h1 className="flex items-center gap-2 text-2xl font-semibold text-slate-900">
-            <Layers size={22} className="text-slate-400" /> {t("zn.title")}
-          </h1>
-          <p className="mt-1 max-w-3xl text-sm text-slate-600">{t("zn.sub")}</p>
-          <SubNav items={assetsNav(t)} />
+      {/* záhlaví + záložky: záložky pod řádkem s tlačítky, ne uvnitř něj (jinak řádek roztáhly – v1.188.1) */}
+      <div>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="mr-auto min-w-0">
+            <h1 className="flex items-center gap-2 text-2xl font-semibold text-slate-900">
+              <Layers size={22} className="text-slate-400" /> {t("zn.title")}
+            </h1>
+            <p className="mt-1 max-w-3xl text-sm text-slate-600">{t("zn.sub")}</p>
+          </div>
+          {write && d && d.zones.length > 0 && (
+            <>
+              <Button variant="secondary" onClick={() => setSuggest(true)} data-testid="zn-suggest">
+                <Wand2 size={15} /> {t("zn.sg.open")}
+              </Button>
+              <Button variant="secondary" onClick={() => assign.mutate()} disabled={assign.isPending} data-testid="zn-assign">
+                <RefreshCw size={15} /> {t("zn.assign")}
+              </Button>
+              <Button onClick={() => setEdit("new")} data-testid="zn-new">
+                <Plus size={15} /> {t("zn.new")}
+              </Button>
+            </>
+          )}
         </div>
-        {write && d && d.zones.length > 0 && (
-          <>
-            <Button variant="secondary" onClick={() => setSuggest(true)} data-testid="zn-suggest">
-              <Wand2 size={15} /> {t("zn.sg.open")}
-            </Button>
-            <Button variant="secondary" onClick={() => assign.mutate()} disabled={assign.isPending} data-testid="zn-assign">
-              <RefreshCw size={15} /> {t("zn.assign")}
-            </Button>
-            <Button onClick={() => setEdit("new")} data-testid="zn-new">
-              <Plus size={15} /> {t("zn.new")}
-            </Button>
-          </>
-        )}
+        <SubNav items={assetsNav(t)} />
       </div>
       {(locs.data?.nodes.length ?? 0) > 0 && (
         <div className="flex items-center gap-2">

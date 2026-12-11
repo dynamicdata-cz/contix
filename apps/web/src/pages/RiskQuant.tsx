@@ -65,7 +65,7 @@ export function RiskQuantPage() {
         </div>
       )}
       {d && d.items.length > 0 && (
-        <Card className="overflow-hidden">
+        <Card className="overflow-x-auto">
           <CardHeader title={t("rsk.rizikaPodleOcekavaneZtraty")} subtitle={t("rsk.navratnostRosiSnizeniZtratyRocni")} />
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">

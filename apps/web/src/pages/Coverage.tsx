@@ -228,7 +228,7 @@ export function CoveragePage() {
       {fwMeta && !fwMeta.fullText && <p className="mt-2 text-xs text-slate-500">{t("cov.labelsOnly")}</p>}
 
       {docsVisible && !snapshotId && live.data && live.data.documents.length > 0 && (
-        <Card className="mt-6 overflow-hidden">
+        <Card className="mt-6 overflow-x-auto">
           <CardHeader title={t("cov.docs.title")} subtitle={t("cov.docs.subtitle")} />
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">

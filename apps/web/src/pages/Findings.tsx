@@ -535,7 +535,7 @@ function EscalationCard() {
   const q = useQuery({ queryKey: ["findings", "escalations"], queryFn: api.findings.escalations, retry: false });
   if (!q.data?.length) return null;
   return (
-    <Card className="mb-6 overflow-hidden border-red-200" data-testid="fnd-escalations">
+    <Card className="mb-6 overflow-x-auto border-red-200" data-testid="fnd-escalations">
       <CardHeader title={t("fnd.esc.title", { n: q.data.length })} subtitle={t("fnd.esc.subtitle")} />
       <div className="overflow-x-auto">
         <table className="w-full text-sm">

@@ -36,7 +36,7 @@ export function AdminLanguagesPage() {
   return (
     <div className="space-y-6">
       <ErrorBox error={setDefault.error ?? remove.error} />
-      <Card className="overflow-hidden">
+      <Card className="overflow-x-auto">
         <CardHeader title={t("adm.lang.title")} subtitle={t("adm.lang.subtitle")} />
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">

@@ -396,7 +396,8 @@ export function Layout() {
           <AboutLine />
         </div>
       </aside>
-      <main className="flex-1 overflow-y-auto">
+      {/* min-w-0: obsah se zúží na šířku okna (jinak ho roztáhne nejširší prvek, např. řádek záložek – v1.188.1) */}
+      <main className="min-w-0 flex-1 overflow-y-auto">
         <TopBar onMenu={() => setDrawer(true)} pending={pending} onLogout={() => logout.mutate()} />
         <div className="app-main mx-auto max-w-7xl px-4 pb-24 pt-5 md:px-8">
           <WhatsNewBanner />

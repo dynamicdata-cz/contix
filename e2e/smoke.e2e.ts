@@ -3788,6 +3788,29 @@ test("stav aktiva: panel s dlaždicemi, detail úplnosti záznamu a rizik (v1.18
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("řádek záložek v úzkém okně: bez posuvníku, aktivní záložka viditelná, vyblednutí okrajů (v1.188.1)", async () => {
+  await page.setViewportSize({ width: 900, height: 800 });
+  try {
+    await page.goto("/assets/zones");
+    const nav = page.getByTestId("subnav");
+    const active = nav.locator('[aria-current="page"]');
+    await expect(active).toContainText("Bezpečnostní zóny");
+    expect(await nav.evaluate((el) => getComputedStyle(el).scrollbarWidth)).toBe("none");
+    // záložky se do úzkého okna nevejdou: řádek se posouvá sám, ne celá stránka
+    expect(await nav.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    await expect(nav).toHaveAttribute("data-fade-left", "");
+    const [n, a] = [await nav.boundingBox(), await active.boundingBox()];
+    expect(a!.x).toBeGreaterThanOrEqual(n!.x);
+    expect(a!.x + a!.width).toBeLessThanOrEqual(n!.x + n!.width + 1);
+    // celý text záložky je vidět (řádek není oříznutý)
+    expect(await nav.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  } finally {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("náhledy vzhledu (světlý a tmavý režim)", async () => {
   test.skip(!process.env.E2E_SHOTS, "jen s E2E_SHOTS");
   const dir = process.env.E2E_SHOTS!;
@@ -3827,6 +3850,38 @@ test("odhlášení", async () => {
  * ============================================================ */
 const READABILITY_ROUTES =
   "/ /my /calendar /actions /ask /isms /isms/maturity /compliance-path /quality /management /group /projects /organization /processes /assets /assets/duplicates /assets/graph /assets/resilience /assets/certificates /assets/maps /assets/zones /assets/locations /suppliers /suppliers/dora /tags /risks /risks/catalog /risks/plan /risks/scenarios /risks/modeling /risks/appetite /findings /exceptions /vulnerabilities /security-tests /controls /controls/sca /controls/monitoring /controls/assurance /controls/library /bia /continuity/plans /continuity/exercises /incidents /soc /phishing /audits /identity /access /policies /legislation /infoservice /awareness /docs /knowledge /gdpr /aiact /cra /soc2 /trust /discovery /profile /admin/setup /admin/users /admin/roles /admin/settings /admin/companies /admin/notifications /admin/audit /admin/connectors /admin/ops /admin/consultant".split(" ");
+
+test("úzké okno: žádná obrazovka nepřetéká do strany (v1.188.1)", async () => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 900, height: 800 });
+  const problems: string[] = [];
+  // běží po testu odhlášení – přihlásit se
+  await page.goto("/");
+  await page.locator("input[type=password], nav a[href='/']").first().waitFor({ timeout: 15_000 });
+  if (!(await page.locator("nav a[href='/']").count())) {
+    await page.locator("input[type=email]").fill(ADMIN.email);
+    await page.locator("input[type=password]").fill(ADMIN.password);
+    await page.locator("button[type=submit]").click();
+    await expect(page.locator("nav a[href='/']").first()).toBeVisible({ timeout: 15_000 });
+    const skip = page.getByRole("button", { name: "Přeskočit" });
+    if (await skip.isVisible().catch(() => false)) await skip.click();
+  }
+  try {
+    for (const r of READABILITY_ROUTES) {
+      await page.goto(r);
+      await page.locator("main h1").first().waitFor({ timeout: 8000 }).catch(() => undefined);
+      await page.waitForTimeout(300);
+      const o = await page.evaluate(() => {
+        const m = document.querySelector("main")!;
+        return { main: m.scrollWidth - m.clientWidth, doc: document.documentElement.scrollWidth - window.innerWidth };
+      });
+      if (o.main > 2 || o.doc > 2) problems.push(`${r}: přetéká o ${Math.max(o.main, o.doc)} px`);
+    }
+  } finally {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+  expect(problems, problems.join("\n")).toEqual([]);
+});
 
 test("čitelnost a rozvržení všech obrazovek ve světlém i tmavém režimu (v1.102)", async () => {
   test.setTimeout(600_000);

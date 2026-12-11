@@ -163,7 +163,7 @@ export function ImportTab() {
             </div>
           </Card>
 
-          <Card className="overflow-hidden">
+          <Card className="overflow-x-auto">
             <div className="max-h-[32rem] overflow-auto">
               <table className="w-full text-sm">
                 <thead className="sticky top-0 bg-slate-50 text-left text-xs uppercase text-slate-500">

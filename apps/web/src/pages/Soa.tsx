@@ -127,7 +127,7 @@ function SoaInner() {
         )}
       </Card>
 
-      <Card className="overflow-hidden">
+      <Card className="overflow-x-auto">
         {rows.length === 0 ? (
           <EmptyState>{t("soa.zadnePozadavkyNeodpovidajiFiltru")}</EmptyState>
         ) : (

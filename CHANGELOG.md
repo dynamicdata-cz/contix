@@ -2,6 +2,15 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.188.1
+
+Oprava: rozvržení v užším okně.
+
+- **Řádky záložek** (podsekce modulů, např. *Aktiva → Bezpečnostní zóny*, záložky na kartách záznamů, v Identitě, Auditech, ISMS a Kontinuitě): v Safari s trvale zobrazenými posuvníky překrýval posuvník text záložek. Posuvník je skrytý, okraj se skrytými záložkami plynule vybledne, řádkem jde posouvat kolečkem myši i na trackpadu a aktivní záložka se sama posune do viditelné části.
+- **Obsah stránky se zúží na šířku okna**: dosud ho mohl roztáhnout nejširší prvek (řádek záložek, filtr) – vpravo se pak ořízl popis stránky a tlačítka se zbytečně zalomila pod záložky. Opraveno v rozvržení aplikace i v záhlaví stránky Bezpečnostní zóny.
+- Další místa, která v úzkém okně přetékala: filtry katalogu hrozeb a zranitelností (výběr zdroje), filtry seznamu zranitelností (na užší obrazovce ve dvou sloupcích), dlaždice tříd rizika v AI Act (dlouhý štítek se zalomí). Tabulky v kartách (31 míst) se v úzkém okně posouvají do strany místo oříznutí.
+- Nový automatický test projde všech 74 hlavních obrazovek v okně širokém 900 px a hlídá, že nic nepřetéká.
+
 ## 1.188.0
 
 Přehledná karta aktiva: stav na jednom místě.

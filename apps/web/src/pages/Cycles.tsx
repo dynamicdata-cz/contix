@@ -93,7 +93,7 @@ export function CyclesPage({ kind }: { kind: CycleKind }) {
           ))}
         </div>
       )}
-      <Card className="overflow-hidden">
+      <Card className="overflow-x-auto">
         {(list.data ?? []).length === 0 ? (
           <EmptyState>{list.isLoading ? t("common.loading") : t("cyc.zatimZadneHodnoceni")}</EmptyState>
         ) : (

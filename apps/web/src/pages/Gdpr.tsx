@@ -97,7 +97,7 @@ export function GdprPage() {
         )}
         {withGaps > 0 && <span className="text-sm text-amber-800">{t("gdpr.neuplneZaznamy", { withGaps: withGaps })}</span>}
       </div>
-      <Card className="overflow-hidden">
+      <Card className="overflow-x-auto">
         {rows.length === 0 ? (
           <EmptyState>{q.isLoading ? t("common.loading") : t("gdpr.zatimZadnaCinnostZpracovani")}</EmptyState>
         ) : (

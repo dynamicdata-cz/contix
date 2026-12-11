@@ -120,7 +120,7 @@ export function SuppliersPage() {
           )}
         </div>
       </Card>
-      <Card className="overflow-hidden">
+      <Card className="overflow-x-auto">
         {rows.length === 0 ? (
           <EmptyState>{t("sup.zadniDodavatele")}</EmptyState>
         ) : (

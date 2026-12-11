@@ -90,7 +90,7 @@ export function Soc2Page() {
       </div>
       <ErrorBox error={q.error} />
       {tab === "engagements" ? (
-        <Card className="overflow-hidden">
+        <Card className="overflow-x-auto">
           {!q.data?.length ? (
             <EmptyState>{q.isLoading ? t("common.loading") : t("soc2.empty")}</EmptyState>
           ) : (
@@ -656,7 +656,7 @@ function CriteriaTab({ d, edit, onSaved }: { d: Soc2DetailDto; edit: boolean; on
         {cross.data && <span className="text-sm text-slate-600">{t("soc2.crosswalkDone", { n: cross.data.total })}</span>}
       </div>
       <ErrorBox error={pbc.error ?? cross.error ?? mon.error} />
-      <Card className="overflow-hidden" data-testid="soc2-criteria">
+      <Card className="overflow-x-auto" data-testid="soc2-criteria">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
             <tr>

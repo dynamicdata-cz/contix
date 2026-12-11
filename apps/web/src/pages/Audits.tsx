@@ -1,3 +1,4 @@
+import { TabRow } from "@/components/ui/tabs";
 import { askConfirm } from "@/components/ui/overlay";
 import { EditActions, FormView } from "@/components/detailView";
 import { ProcessGuide } from "@/components/processGuide";
@@ -73,7 +74,7 @@ export function AuditsPage() {
         }
       />
       <ProcessGuide id="audits" />
-      <div className="mb-6 flex gap-2 border-b border-slate-200">
+      <TabRow activeKey={tab}>
         <button className={tx(tab === "audits")} onClick={() => setTab("audits")}>
           {t("aud.planAAudity")}
         </button>
@@ -83,10 +84,10 @@ export function AuditsPage() {
         <button className={tx(tab === "coverage")} onClick={() => setTab("coverage")}>
           {t("aud.pokrytiVyhlasky")}
         </button>
-      </div>
+      </TabRow>
       <ErrorBox error={list.error ?? findings.error ?? coverage.error} />
       {tab === "audits" && (
-        <Card className="overflow-hidden">
+        <Card className="overflow-x-auto">
           {(list.data ?? []).length === 0 ? (
             <EmptyState>{t("aud.zatimZadnyAuditZaloztePlan")}</EmptyState>
           ) : (
@@ -153,7 +154,7 @@ export function AuditsPage() {
       )}
       {tab === "coverage" && <ScopeCoverageCard />}
       {tab === "coverage" && (
-        <Card className="overflow-hidden">
+        <Card className="overflow-x-auto">
           <CardHeader title={t("aud.pokrytiOddiluVyhlaskyC2025", { p: decree === "cz410" ? "410" : "409" })} subtitle={t("aud.auditVPlnemRozsahuBez")} />
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">

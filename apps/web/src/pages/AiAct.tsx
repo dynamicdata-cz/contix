@@ -98,7 +98,7 @@ export function AiActPage() {
             <Card key={k} className="p-4">
               <div className="text-2xl font-semibold">{s.byClass[k]}</div>
               <div className="mt-1">
-                <Badge tone={clsTone[k]}>{t.lbl(AIACT_LABELS.cls[k])}</Badge>
+                <Badge tone={clsTone[k]} wrap>{t.lbl(AIACT_LABELS.cls[k])}</Badge>
               </div>
             </Card>
           ))}
@@ -122,7 +122,7 @@ export function AiActPage() {
               ))}
             </Select>
           </div>
-          <Card className="overflow-hidden">
+          <Card className="overflow-x-auto">
             {rows.length === 0 ? (
               <EmptyState>{q.isLoading ? t("common.loading") : t("aia.empty")}</EmptyState>
             ) : (
@@ -730,7 +730,7 @@ function ObligationsCard({ a }: { a: AiSystemDto }) {
   });
   const today = new Date().toISOString().slice(0, 10);
   return (
-    <Card className="mt-6 overflow-hidden" data-testid="aiact-obligations">
+    <Card className="mt-6 overflow-x-auto" data-testid="aiact-obligations">
       <CardHeader title={t("aia.obligationsTitle")} subtitle={t("aia.obligationsSub")} />
       <table className="w-full text-sm">
         <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">

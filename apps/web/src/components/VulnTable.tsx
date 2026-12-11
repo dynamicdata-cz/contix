@@ -86,7 +86,7 @@ export function VulnTable({
 
   return (
     <div>
-      <div className="grid gap-3 border-b border-slate-100 p-4 md:grid-cols-[1fr_11rem_11rem_13rem]">
+      <div className="grid gap-3 border-b border-slate-100 p-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_11rem_11rem_13rem]">
         <div className="relative">
           <Search size={16} className="absolute left-3 top-2.5 text-slate-400" />
           <Input
