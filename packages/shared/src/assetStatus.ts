@@ -18,11 +18,29 @@ export interface AssetStatusAgentDto {
   sources: { sourceType: string; lastSyncedAt: string | null }[];
   /** Poslední inventář serveru (agent nebo sběrač). */
   inventoryAt: string | null;
+  /**
+   * Všechny zdroje, ze kterých o aktivu CONTIX ví (v1.188.2): agent CONTIX (a koncentrátor, přes který hlásí),
+   * sběrač inventáře, Wazuh, Action1, sken sítě… `ok` = zdroj se hlásí včas (null = bez průběžného hlášení).
+   */
+  feeds: AssetStatusFeedDto[];
   tone: StatusTone;
+}
+
+export interface AssetStatusFeedDto {
+  kind: "agent" | "collector" | "wazuh" | "action1" | "network_scan" | "ad" | "netbox" | "other";
+  /** Název připojení (koncentrátor / sběrač / konektor), u agenta koncentrátor, přes který hlásí. */
+  connection: string | null;
+  /** Verze agenta, stav agenta Wazuhu… */
+  detail: string | null;
+  at: string | null;
+  ok: boolean | null;
+  /** Odkaz na detail serveru v Discovery (inventář sběrače / agenta). */
+  hostId: string | null;
 }
 
 export interface AssetStatusHardeningDto {
   hostId: string;
+  /** null = inventář nemá data kontrol (sběrač bez agenta CONTIX 0.3+). */
   score: number | null;
   pass: number;
   fail: number;
@@ -66,7 +84,10 @@ export interface AssetStatusKevDto {
 }
 
 export interface AssetStatusVulnsDto {
+  /** Otevřené se známou závažností (stejně jako počty na aktivu a v seznamu). */
   open: number;
+  /** Otevřené, které zdroj ještě nevyhodnotil (Wazuh „Pending evaluation“, závažnost neznámá). */
+  pending: number;
   critical: number;
   high: number;
   medium: number;
@@ -100,6 +121,20 @@ export interface AssetStatusRisksDto {
   tone: StatusTone;
 }
 
+export interface AssetStatusFindingsDto {
+  open: number;
+  critical: number;
+  high: number;
+  medium: number;
+  low: number;
+  /** Nejzávažnější otevřené nálezy (nejvýš 5): konfigurace serveru ze sběrače a bezpečnostní testy. */
+  items: { kind: "host" | "test"; id: string; code: string; subject: string | null; title: string | null; severity: string; hostId: string | null; runId: string | null; lastSeenAt: string }[];
+  /** Počet nálezů bezpečnostních testů (null = bez oprávnění). */
+  tests: number | null;
+  host: number;
+  tone: StatusTone;
+}
+
 export type AssetRecordGap = "owner" | "techOwner" | "cia" | "zone" | "location" | "description" | "scope" | "risks" | "docs";
 
 export interface AssetStatusGovernanceDto {
@@ -116,6 +151,7 @@ export interface AssetStatusDto {
   agent: AssetStatusAgentDto | null;
   hardening: AssetStatusHardeningDto[];
   vulns: AssetStatusVulnsDto | null;
+  findings: AssetStatusFindingsDto | null;
   incidents: AssetStatusIncidentsDto | null;
   risks: AssetStatusRisksDto | null;
   governance: AssetStatusGovernanceDto;
@@ -123,6 +159,8 @@ export interface AssetStatusDto {
 
 /** Agent se považuje za online, pokud se ozval za posledních 24 hodin. */
 export const AGENT_ONLINE_MS = 24 * 3600_000;
+/** Sběrač / inventář je aktuální, pokud přišel za posledních 48 hodin (sběr bývá denně). */
+export const FEED_FRESH_MS = 48 * 3600_000;
 
 export interface RecordGapInput {
   assetType: string;
@@ -169,6 +207,15 @@ export function assetRecordGaps(a: RecordGapInput): { gaps: AssetRecordGap[]; co
 
 /** Barva dlaždic – jedno místo pro pravidla, aby se dala otestovat. */
 export const statusTone = {
+  /** `ok` jednotlivých zdrojů: všechny včas zelená, část oranžová, žádný červená, bez průběžných zdrojů šedá. */
+  feeds(oks: (boolean | null)[]): StatusTone {
+    const vals = oks.filter((x): x is boolean => x !== null);
+    if (!vals.length) return "slate";
+    return vals.every(Boolean) ? "green" : vals.some(Boolean) ? "amber" : "red";
+  },
+  findings(f: { critical: number; high: number; medium: number }): StatusTone {
+    return f.critical + f.high > 0 ? "red" : f.medium > 0 ? "amber" : "green";
+  },
   agent(a: { contixOnline: boolean | null; wazuhStatus: string | null }): StatusTone {
     const vals = [a.contixOnline == null ? null : a.contixOnline, a.wazuhStatus == null ? null : a.wazuhStatus === "active"].filter((x): x is boolean => x !== null);
     if (!vals.length) return "slate";

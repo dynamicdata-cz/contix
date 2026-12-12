@@ -2,6 +2,16 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.188.2
+
+Opravy panelu Stav aktiva a načítání z Wazuh Indexeru.
+
+- **Zranitelnosti v panelu**: u aktiva s tisíci zranitelností ukazoval panel nejvýš 5000 a počty nesouhlasily se zbytkem karty. Počty teď počítá databáze ze všech záznamů (stejně jako na aktivu a v seznamu, tj. se známou závažností) a načítá jen řádky, které panel zobrazí – panel se u velkých aktiv i rychleji vykreslí. Zranitelnosti, které Wazuh ještě nevyhodnotil (*Pending evaluation*), jsou uvedené zvlášť.
+- **Agent a data** ukazuje všechny zdroje aktiva: agenta CONTIX (i když se k aktivu váže jen jménem hostitele) a koncentrátor, přes který hlásí, sběrač inventáře, Wazuh, Action1, sken sítě… u každého kdy se naposledy ozval a odkaz na detail serveru.
+- **Hardening** u serveru jen se sběračem ukáže *Bez dat* s vysvětlením (kontroly sbírá agent CONTIX od verze 0.3) místo toho, aby dlaždice chyběla.
+- Nová dlaždice **Nálezy**: otevřené nálezy konfigurace serveru ze sběrače a nálezy bezpečnostních testů.
+- **Wazuh Indexer**: počet záznamů se nově vyžaduje přesný (`track_total_hits`). Dosud mohl indexer ohlásit jen zaokrouhlený odhad a kontrola, že se načetlo vše, pak neplatila. V protokolu synchronizace je vidět i počet skutečně přečtených záznamů.
+
 ## 1.188.1
 
 Oprava: rozvržení v užším okně.

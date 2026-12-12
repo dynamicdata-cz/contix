@@ -148,7 +148,8 @@ export async function* fetchIndexerVulns(
   meta: VulnStreamMeta = { sortedByAgent: false, total: null, read: 0 },
 ): AsyncGenerator<VulnRecord> {
   const index = encodeURIComponent(p.indexPattern).replace(/%2A/g, "*");
-  const body = { size: 1000, _source: ["agent.id", "agent.name", "package.name", "package.version", "vulnerability"], query: { match_all: {} } };
+  // track_total_hits: přesný počet (jinak indexer ohlásí jen dolní odhad a kontrola úplnosti čtení by neplatila – v1.188.2)
+  const body = { size: 1000, track_total_hits: true, _source: ["agent.id", "agent.name", "package.name", "package.version", "vulnerability"], query: { match_all: {} } };
   let page: any;
   try {
     page = await indexerCall(p, `/${index}/_search?scroll=5m`, { ...body, sort: [{ "agent.id": "asc" }, "_doc"] }, fetchImpl);
@@ -160,8 +161,10 @@ export async function* fetchIndexerVulns(
     meta.sortedByAgent = false;
   }
   const rawTotal = page.hits?.total?.value ?? page.hits?.total;
-  meta.total = typeof rawTotal === "number" ? rawTotal : null;
-  log(`Wazuh Indexer: ${meta.total ?? "?"} záznamů o zranitelnostech`);
+  // relation "gte" = jen dolní odhad (starší indexer bez track_total_hits) – počet nekontrolovat, číst do konce
+  const lowerBound = page.hits?.total?.relation === "gte";
+  meta.total = typeof rawTotal === "number" && !lowerBound ? rawTotal : null;
+  log(`Wazuh Indexer: ${lowerBound ? `nejméně ${rawTotal}` : (meta.total ?? "?")} záznamů o zranitelnostech`);
   let scrollId: string | undefined = page._scroll_id;
   try {
     while (page.hits?.hits?.length) {
@@ -177,6 +180,7 @@ export async function* fetchIndexerVulns(
   } finally {
     if (scrollId) await indexerCall(p, "/_search/scroll", { scroll_id: [scrollId] }, fetchImpl, "DELETE").catch(() => {});
   }
+  if (meta.read !== meta.total) log(`Wazuh Indexer: přečteno ${meta.read} záznamů`);
   if (meta.total !== null && meta.read < meta.total) throw new Error(`Wazuh Indexer vrátil jen ${meta.read} z ${meta.total} záznamů – čtení bylo přerušené`);
 }
 

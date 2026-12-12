@@ -471,9 +471,10 @@ Primary assets are information and services (what we protect); supporting assets
 
 ## Asset status
 At the top of the asset card is the **Asset status** panel: the overall traffic light with its reasons and tiles that summarise what CONTIX knows about the asset. The tile colour shows the state (green fine, orange attention, red act); a click expands a detail below the tiles with links onward. Tiles for which the asset has no data, or which you are not allowed to see, are hidden.
-- **Agent and data** – whether the CONTIX agent and the Wazuh agent report (online = within the last 24 hours), versions, the latest inventory and other data sources.
-- **Hardening** – the score from the CONTIX agent checks and the most serious failed checks.
-- **Vulnerabilities** – counts by severity and priority, vulnerabilities past the fix deadline, the highest EPSS and the five most important (KEV always first).
+- **Agent and data** – every source CONTIX knows the asset from: the CONTIX agent (and the concentrator it reports through; online = reported within the last 24 hours), the inventory collector (current = inventory within the last 48 hours), Wazuh, Action1, network scan and others.
+- **Hardening** – the score from the CONTIX agent checks and the most serious failed checks. A server with only the collector shows *No data* – the checks are collected by the CONTIX agent from version 0.3.
+- **Findings** – open server configuration findings from the collector and security test findings, most serious first.
+- **Vulnerabilities** – counts by severity and priority, vulnerabilities past the fix deadline, the highest EPSS and the five most important (KEV always first). Those the source has not evaluated yet (Wazuh *Pending evaluation*) are counted separately.
 - **Actively exploited (KEV)** – for every vulnerability from the CISA KEV catalog two parts: *what the catalog says* (vendor and product, attack description, ransomware use, CWE, required action and CISA due date) and *what is happening here* (which package or service it affects, the fix deadline and SOC alerts on this asset in the last 90 days that mention the CVE or were assessed as an attempt to exploit it). CONTIX fills in the attack description and required action at the next KEV catalog update.
 - **Incidents** – open incidents the asset is assigned to and the number in the last 12 months.
 - **Risk** – linked risks, the highest level, residual risk and risks over appetite.

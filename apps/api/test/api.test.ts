@@ -1341,6 +1341,27 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(got).toEqual(["CVE-1", "CVE-2"]);
     expect(meta).toMatchObject({ sortedByAgent: true, total: 3, read: 2 });
     expect(bodies[0].sort[0]).toEqual({ "agent.id": "asc" });
+    // přesný počet záznamů (v1.188.2)
+    expect(bodies[0].track_total_hits).toBe(true);
+  });
+
+  test("Wazuh Indexer: počet jen jako dolní odhad (relation gte) – čte se do konce bez chyby (v1.188.2)", async () => {
+    const { fetchIndexerVulns } = await import("../src/modules/vulnerabilities/sources");
+    const doc = (id: string) => ({ _source: { agent: { id: "001" }, package: { name: "p", version: "1" }, vulnerability: { id } } });
+    let page = 0;
+    const fake = (async (url: string, init?: RequestInit) => {
+      if (init?.method === "DELETE") return Response.json({});
+      if (url.includes("/_search?scroll")) return Response.json({ _scroll_id: "x", hits: { total: { value: 2, relation: "gte" }, hits: [doc("CVE-1"), doc("CVE-2")] } });
+      page++;
+      return Response.json({ _scroll_id: "x", hits: { hits: page === 1 ? [doc("CVE-3")] : [] } });
+    }) as any;
+    const meta = { sortedByAgent: false, total: null as number | null, read: 0 };
+    const logs: string[] = [];
+    const got: string[] = [];
+    for await (const r of fetchIndexerVulns({ url: "http://ix", user: "u", password: "p", verifyTls: true, indexPattern: "wazuh-states-vulnerabilities-*" }, (m) => logs.push(m), fake, meta)) got.push(r.cveId);
+    expect(got).toEqual(["CVE-1", "CVE-2", "CVE-3"]);
+    expect(meta).toMatchObject({ total: null, read: 3 });
+    expect(logs).toEqual(expect.arrayContaining(["Wazuh Indexer: nejméně 2 záznamů o zranitelnostech", "Wazuh Indexer: přečteno 3 záznamů"]));
   });
 
   test("zranitelnosti: vyřešené zmizí, výjimka a její zrušení", async () => {
@@ -14350,6 +14371,40 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(st.risks).toMatchObject({ count: 1, worst: "critical", tone: "red" });
     expect(st.risks.items[0]).toMatchObject({ id: risk.id, level: "critical" });
     expect(st.governance.gaps).toEqual(expect.arrayContaining(["owner", "techOwner", "zone", "description"]));
+
+    // zdroje dat: agent CONTIX přes koncentrátor (spárovaný podle jména hostitele), sběrač, nálezy konfigurace (v1.188.2)
+    const konc = (await db.insert(schema.connections).values({ kind: "concentrator", name: "Stav-LAB", companyId: co.id } as any).returning())[0]!;
+    const col = (await db.insert(schema.connections).values({ kind: "collector", name: "Stav-Sběr", companyId: co.id } as any).returning())[0]!;
+    await db.insert(schema.agents).values({ connectionId: konc.id, companyId: co.id, hostId: "stav-host", hostname: "STAV-SRV-01.lab.local", version: "0.3.1", publicKey: "x".repeat(44), keyFingerprint: "fp-stav", status: "approved", lastSeenAt: new Date() } as any);
+    const inv = (await db.insert(schema.hostInventories).values({ connectionId: col.id, companyId: co.id, assetId: srv.id, hostKey: "stav-key", hostname: "stav-srv-01", collectedAt: new Date(Date.now() - 72 * 3600_000), data: {} } as any).returning())[0]!;
+    await db.insert(schema.hostFindings).values([
+      { companyId: co.id, inventoryId: inv.id, assetId: srv.id, key: "stav-f1", code: "firewall_default_accept", severity: "high", subject: "iptables" },
+      { companyId: co.id, inventoryId: inv.id, assetId: srv.id, key: "stav-f2", code: "container_root", severity: "medium", subject: "app" },
+      { companyId: co.id, inventoryId: inv.id, assetId: srv.id, key: "stav-f3", code: "container_root", severity: "medium", subject: "old", status: "fixed" },
+    ] as any);
+    await db.insert(schema.assetVulnerabilities).values({ assetId: srv.id, cveId: "CVE-2097-188009", severity: "unknown", status: "open", packageName: "linux-image" } as any);
+    st = (await admin.json(`/api/assets/${srv.id}/status`, { headers: H })).body;
+    expect(st.agent.feeds.map((f: any) => [f.kind, f.connection, f.ok])).toEqual([
+      ["agent", "Stav-LAB", true],
+      ["collector", "Stav-Sběr", false],
+      ["wazuh", null, false],
+    ]);
+    expect(st.agent.feeds[0].detail).toBe("v0.3.1");
+    expect(st.agent.tone).toBe("amber");
+    expect(st.hardening).toEqual([expect.objectContaining({ hostId: inv.id, score: null, tone: "slate" })]);
+    expect(st.findings).toMatchObject({ open: 2, high: 1, medium: 1, host: 2, tone: "red" });
+    expect(st.findings.items[0]).toMatchObject({ kind: "host", code: "firewall_default_accept", hostId: inv.id });
+    expect(st.vulns).toMatchObject({ open: 2, pending: 1 });
+
+    // tisíce zranitelností: počty ze všech záznamů, ne z omezeného výběru (v1.188.2)
+    await db.execute(sql`insert into asset_vulnerabilities (asset_id, cve_id, severity, status, package_name)
+      select ${srv.id}, 'CVE-2096-' || lpad(g::text, 6, '0'), (case when g % 2 = 0 then 'high' else 'low' end)::vuln_severity, 'open', 'linux-image-test'
+      from generate_series(1, 5200) g`);
+    st = (await admin.json(`/api/assets/${srv.id}/status`, { headers: H })).body;
+    expect(st.vulns).toMatchObject({ open: 5202, critical: 1, high: 2600, medium: 1, low: 2600, kev: 1 });
+    expect(st.vulns.byPriority.p1 + st.vulns.byPriority.p2 + st.vulns.byPriority.p3 + st.vulns.byPriority.p4).toBe(5202);
+    expect(st.vulns.top[0].cveId).toBe(cve);
+    expect(st.vulns.top).toHaveLength(5);
 
     // bez oprávnění k SOC, incidentům a dokumentaci: oddíly null, alerty u KEV null
     const role = (await admin.json("/api/admin/roles", { method: "POST", json: { key: "asset_status_reader", name: "Čtenář stavu aktiv", permissions: ["assets:read", "risks:read"] } })).body;

@@ -470,9 +470,10 @@ Primární aktiva jsou informace a služby (co chráníme), podpůrná aktiva js
 
 ## Stav aktiva
 Nahoře na kartě aktiva je panel **Stav aktiva**: celkový semafor s důvody a dlaždice, které shrnují, co o aktivu CONTIX ví. Barva dlaždice ukazuje stav (zelená v pořádku, oranžová pozor, červená řešit), kliknutím se pod dlaždicemi rozbalí detail s odkazy dál. Dlaždice, ke kterým aktivum nemá data nebo které nesmíte vidět, se nezobrazí.
-- **Agent a data** – zda se agent CONTIX a agent Wazuhu ozývají (online = za posledních 24 hodin), verze, poslední inventář a další zdroje dat.
-- **Hardening** – skóre z kontrol agenta CONTIX a nejzávažnější nesplněné kontroly.
-- **Zranitelnosti** – počty podle závažnosti a priority, zranitelnosti po termínu opravy, nejvyšší EPSS a pět nejdůležitějších (KEV vždy první).
+- **Agent a data** – všechny zdroje, ze kterých CONTIX o aktivu ví: agent CONTIX (a koncentrátor, přes který hlásí; online = ozval se za posledních 24 hodin), sběrač inventáře (aktuální = inventář za posledních 48 hodin), Wazuh, Action1, sken sítě a další.
+- **Hardening** – skóre z kontrol agenta CONTIX a nejzávažnější nesplněné kontroly. U serveru jen se sběračem ukáže *Bez dat* – kontroly sbírá agent CONTIX od verze 0.3.
+- **Nálezy** – otevřené nálezy konfigurace serveru ze sběrače a nálezy bezpečnostních testů, nejzávažnější první.
+- **Zranitelnosti** – počty podle závažnosti a priority, zranitelnosti po termínu opravy, nejvyšší EPSS a pět nejdůležitějších (KEV vždy první). Zvlášť je počet těch, které zdroj ještě nevyhodnotil (Wazuh *Pending evaluation*).
 - **Aktivně zneužívané (KEV)** – u každé zranitelnosti z katalogu CISA KEV dvě části: *co říká katalog* (výrobce a produkt, popis útoku, zneužívání ransomwarem, CWE, požadovaná náprava a termín CISA) a *co se děje u vás* (kterého balíčku nebo služby se týká, termín opravy a alerty SOC na tomto aktivu za 90 dní, které CVE zmiňují nebo byly vyhodnoceny jako pokus o její zneužití). Popis útoku a nápravu CONTIX doplní při příští aktualizaci katalogu KEV.
 - **Incidenty** – otevřené incidenty, ke kterým je aktivum přiřazené, a počet za 12 měsíců.
 - **Rizikovost** – napojená rizika, nejvyšší úroveň, zbytkové riziko a rizika nad apetitem.

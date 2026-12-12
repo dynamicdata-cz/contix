@@ -5,13 +5,13 @@ import { RiskLevelBadge } from "@/components/risk";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { cn, fmtDate, fmtDay } from "@/lib/utils";
-import { INCIDENT_LABELS, LABELS, type AssetStatusDto, type AssetStatusKevDto, type HealthStatus, type SourceType, type StatusTone } from "@contix/shared";
+import { FINDING_LABELS, hostFindingLabel, hostFindingSubject, INCIDENT_LABELS, LABELS, type AssetStatusDto, type AssetStatusKevDto, type HealthStatus, type SourceType, type StatusTone } from "@contix/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-type TileKey = "agent" | "hardening" | "vulns" | "kev" | "incidents" | "risks" | "governance";
+type TileKey = "agent" | "hardening" | "vulns" | "kev" | "findings" | "incidents" | "risks" | "governance";
 type TabKey = "overview" | "vulns" | "governance" | "security" | "tasks";
 
 const BORDER: Record<StatusTone, string> = {
@@ -53,13 +53,14 @@ export function AssetStatusPanel({ asset, onTab }: { asset: AssetLike; onTab: (t
   const tiles: { key: TileKey; tone: StatusTone; title: string; value: ReactNode; sub: ReactNode }[] = [];
   if (s?.agent) {
     const a = s.agent;
-    const parts = [a.contix && (a.contix.online ? t("astat.agent.contixOn") : t("astat.agent.contixOff")), a.wazuh && t("astat.agent.wazuh", { status: a.wazuh.status ?? "—" })].filter(Boolean);
+    const okN = a.feeds.filter((f) => f.ok === true).length;
+    const judged = a.feeds.filter((f) => f.ok !== null).length;
     tiles.push({
       key: "agent",
       tone: a.tone,
       title: t("astat.agent"),
-      value: a.tone === "green" ? t("astat.agent.online") : a.tone === "red" ? t("astat.agent.offline") : a.tone === "amber" ? t("astat.agent.partial") : t("astat.agent.noAgent"),
-      sub: parts.length ? parts.join(" · ") : a.inventoryAt ? t("astat.agent.inventory", { at: fmtDate(a.inventoryAt) }) : t("astat.agent.sourcesOnly"),
+      value: judged === 0 ? t("astat.agent.noAgent") : okN === judged ? t("astat.agent.online") : okN === 0 ? t("astat.agent.offline") : t("astat.agent.partialN", { ok: okN, n: judged }),
+      sub: [...new Set(a.feeds.map((f) => t(`astat.feed.${f.kind}`)))].join(" · ") || t("astat.agent.sourcesOnly"),
     });
   }
   const hard = s?.hardening[0];
@@ -68,8 +69,8 @@ export function AssetStatusPanel({ asset, onTab }: { asset: AssetLike; onTab: (t
       key: "hardening",
       tone: hard.tone,
       title: t("astat.hardening"),
-      value: `${hard.score} %`,
-      sub: hard.fail ? t("astat.hardening.fail", { n: hard.fail }) : t("astat.hardening.ok"),
+      value: hard.score == null ? t("astat.hardening.noData") : `${hard.score} %`,
+      sub: hard.score == null ? t("astat.hardening.needAgent") : hard.fail ? t("astat.hardening.fail", { n: hard.fail }) : t("astat.hardening.ok"),
     });
   if (s?.vulns) {
     const v = s.vulns;
@@ -78,7 +79,12 @@ export function AssetStatusPanel({ asset, onTab }: { asset: AssetLike; onTab: (t
       tone: v.tone,
       title: t("astat.vulns"),
       value: v.open,
-      sub: <VulnCounts c={{ critical: v.critical, high: v.high, medium: v.medium, low: v.low }} />,
+      sub: (
+        <>
+          <VulnCounts c={{ critical: v.critical, high: v.high, medium: v.medium, low: v.low }} />
+          {v.pending > 0 && <span className="mt-0.5 block">{t("astat.vulns.pending", { n: v.pending })}</span>}
+        </>
+      ),
     });
     if (v.kev > 0)
       tiles.push({
@@ -88,6 +94,16 @@ export function AssetStatusPanel({ asset, onTab }: { asset: AssetLike; onTab: (t
         value: v.kev,
         sub: [v.ransomware ? t("astat.kev.ransomware", { n: v.ransomware }) : t("astat.kev.sub"), v.exploitAlerts ? t("astat.kev.alerts", { n: v.exploitAlerts }) : null].filter(Boolean).join(" · "),
       });
+  }
+  if (s?.findings) {
+    const f = s.findings;
+    tiles.push({
+      key: "findings",
+      tone: f.tone,
+      title: t("astat.findings"),
+      value: f.open,
+      sub: <VulnCounts c={{ critical: f.critical, high: f.high, medium: f.medium, low: f.low }} />,
+    });
   }
   if (s?.incidents)
     tiles.push({
@@ -163,6 +179,7 @@ export function AssetStatusPanel({ asset, onTab }: { asset: AssetLike; onTab: (t
           {open === "hardening" && <HardeningDetail s={s} />}
           {open === "vulns" && <VulnsDetail s={s} onTab={onTab} />}
           {open === "kev" && <KevList items={s.vulns?.kevItems ?? []} />}
+          {open === "findings" && <FindingsDetail s={s} onTab={onTab} />}
           {open === "incidents" && <IncidentsDetail s={s} />}
           {open === "risks" && <RisksDetail s={s} onTab={onTab} />}
           {open === "governance" && <GovernanceDetail s={s} onTab={onTab} />}
@@ -186,27 +203,23 @@ function AgentDetail({ s }: { s: AssetStatusDto }) {
   const a = s.agent!;
   return (
     <div>
-      {a.contix && (
-        <Row label={t("astat.agent.contix")}>
-          <Badge tone={a.contix.online ? "green" : "red"}>{a.contix.online ? t("astat.agent.online") : t("astat.agent.offline")}</Badge>{" "}
-          {t("astat.agent.version", { v: a.contix.version || "—" })} · {t("astat.agent.lastSeen", { at: fmtDate(a.contix.lastSeenAt) })}
-          {!a.contix.approved && <span className="ml-2 text-amber-700">{t("astat.agent.notApproved")}</span>}
-        </Row>
-      )}
-      {a.wazuh && (
-        <Row label="Wazuh">
-          <Badge tone={a.wazuh.status === "active" ? "green" : "red"}>{a.wazuh.status ?? "—"}</Badge> {t("astat.agent.wazuhId", { id: a.wazuh.agentId })}
-          {a.wazuh.version && ` · ${a.wazuh.version}`}
-          {a.wazuh.lastKeepAlive && ` · ${t("astat.agent.lastSeen", { at: fmtDate(a.wazuh.lastKeepAlive) })}`}
-        </Row>
-      )}
-      {a.sources.map((x) => (
-        <Row key={x.sourceType} label={t.lbl(LABELS.source[x.sourceType as SourceType] ?? x.sourceType)}>
-          {t("astat.agent.synced", { at: fmtDate(x.lastSyncedAt) })}
-        </Row>
-      ))}
-      {a.inventoryAt && <Row label={t("astat.agent.inventoryLabel")}>{fmtDate(a.inventoryAt)}</Row>}
-      {!a.contix && <p className="mt-2 text-xs text-slate-500">{t("astat.agent.hint")}</p>}
+      <ul className="divide-y divide-slate-100">
+        {a.feeds.map((f, i) => (
+          <li key={i} className="flex flex-wrap items-center gap-2 py-1.5">
+            <span className="w-44 shrink-0 font-medium text-slate-800">{t(`astat.feed.${f.kind}`)}</span>
+            {f.ok !== null && <Badge tone={f.ok ? "green" : "red"}>{f.ok ? t("astat.agent.online") : t("astat.agent.offline")}</Badge>}
+            {f.connection && <span className="text-slate-600">{t(f.kind === "agent" ? "astat.feed.via" : "astat.feed.conn", { name: f.connection })}</span>}
+            {f.detail && <span className="text-slate-600">· {f.detail}</span>}
+            {f.at && <span className="text-xs text-slate-500">· {t("astat.agent.lastSeen", { at: fmtDate(f.at) })}</span>}
+            {f.hostId && (
+              <Link to="/discovery/hosts/$hostId" params={{ hostId: f.hostId }} className="ml-auto text-brand-700 hover:underline">
+                {t("astat.feed.server")}
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
+      {!a.feeds.some((f) => f.kind === "agent") && <p className="mt-2 text-xs text-slate-500">{t("astat.agent.hint")}</p>}
     </div>
   );
 }
@@ -217,7 +230,7 @@ function HardeningDetail({ s }: { s: AssetStatusDto }) {
     <div className="space-y-3">
       {s.hardening.map((h) => (
         <div key={h.hostId}>
-          <p className="text-slate-600">{t("astat.hardening.summary", { score: h.score ?? 0, pass: h.pass, fail: h.fail })}</p>
+          <p className="text-slate-600">{h.score == null ? t("astat.hardening.needAgentLong") : t("astat.hardening.summary", { score: h.score, pass: h.pass, fail: h.fail })}</p>
           {h.failed.length > 0 && (
             <ul className="mt-2 space-y-1">
               {h.failed.map((f) => (
@@ -345,6 +358,33 @@ export function KevList({ items }: { items: AssetStatusKevDto[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+function FindingsDetail({ s, onTab }: { s: AssetStatusDto; onTab: (tab: TabKey) => void }) {
+  const t = useT();
+  const f = s.findings!;
+  const tone = (sv: string): Tone => (sv === "critical" || sv === "high" ? "red" : sv === "medium" ? "amber" : "slate");
+  return (
+    <div>
+      <p className="mb-2 text-slate-600">
+        {t("astat.findings.split", { host: f.host })}
+        {f.tests != null && ` · ${t("astat.findings.tests", { n: f.tests })}`}
+      </p>
+      <ul className="divide-y divide-slate-100">
+        {f.items.map((x) => (
+          <li key={x.kind + x.id} className="flex flex-wrap items-center gap-2 py-1.5">
+            <Badge tone={tone(x.severity)}>{t.lbl(FINDING_LABELS.severity[x.severity as keyof typeof FINDING_LABELS.severity] ?? x.severity)}</Badge>
+            <span className="text-slate-800">{x.kind === "host" ? t.lbl(hostFindingLabel(x)) : x.title}</span>
+            {(x.kind === "test" ? x.subject : hostFindingSubject(x)) && <span className="font-mono text-xs text-slate-500">{x.kind === "test" ? x.subject : hostFindingSubject(x)}</span>}
+            <span className="text-xs text-slate-500">{t(x.kind === "host" ? "astat.findings.fromHost" : "astat.findings.fromTest")}</span>
+          </li>
+        ))}
+      </ul>
+      <button type="button" className="mt-2 text-brand-700 hover:underline" onClick={() => onTab("tasks")}>
+        {t("astat.gov.openTasks")}
+      </button>
+    </div>
   );
 }
 
