@@ -74,7 +74,7 @@ export function AuditRequestsPanel({ auditId }: { auditId: string }) {
           </thead>
           <tbody className="divide-y divide-slate-100">
             {rows.map((r) => (
-              <tr key={r.id} className={cn(r.status === "cancelled" && "opacity-50")}>
+              <tr key={r.id} className={cn(r.status === "cancelled" && "[&>td]:opacity-50")}>
                 <td className="px-4 py-2">
                   <button type="button" className="text-left font-medium text-brand-700 hover:underline" onClick={() => setOpen(r.id)}>
                     <span className="font-mono text-xs text-slate-500">{r.code}</span> {r.title}

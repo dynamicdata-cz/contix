@@ -282,3 +282,18 @@ describe("odkazy ze serveru vedou na existující stránky", () => {
     expect(bad).toEqual([]);
   });
 });
+
+describe("vykreslování v Safari", () => {
+  test("průhlednost se nenastavuje na části tabulky (thead/tbody/tr) – Safari pak obsah nevykreslí (v1.188.3)", () => {
+    const WEB = join(import.meta.dir, "../../web/src");
+    const walk = (dir: string): string[] =>
+      readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? walk(join(dir, f)) : f.endsWith(".tsx") ? [join(dir, f)] : []));
+    const bad = walk(WEB).flatMap((f) =>
+      readFileSync(f, "utf8")
+        .split("\n")
+        .map((l, i) => (/<(tbody|thead|tr)\b[^>]*(?<!:)opacity-/.test(l) ? `${f.slice(WEB.length + 1)}:${i + 1}` : null))
+        .filter((x): x is string => x !== null),
+    );
+    expect(bad).toEqual([]);
+  });
+});

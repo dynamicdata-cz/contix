@@ -2,7 +2,7 @@ import { assetsNav } from "@/components/moduleNav";
 import { BulkBar, RowCheck, useSelection } from "@/components/bulk";
 import { UnitSelect, UserSelect } from "@/components/pickers";
 import { Combobox } from "@/components/combobox";
-import { useDebounced } from "@/lib/utils";
+import { cn, useDebounced } from "@/lib/utils";
 import { ProcessGuide } from "@/components/processGuide";
 import { useUrlParam } from "@/lib/urlState";
 import { FrameworkBadge } from "@/components/frameworkBadge";
@@ -157,7 +157,8 @@ export function AssetsPage() {
 
       <ErrorBox error={error} />
 
-      <Card className="overflow-x-auto">
+      {/* obnova na pozadí: průhlednost na obalu, ne na <tbody> – Safari pak řádky nevykreslilo (v1.188.3) */}
+      <Card className={cn("overflow-x-auto transition-opacity", isFetching && "opacity-60")} aria-busy={isFetching}>
         <table className="w-full text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
             <tr>
@@ -176,7 +177,7 @@ export function AssetsPage() {
               <th className="px-4 py-3">{t("ast.naposledyVideno")}</th>
             </tr>
           </thead>
-          <tbody className={isFetching ? "opacity-60" : ""}>
+          <tbody>
             {data?.items.map((a) => (
               <tr
                 key={a.id}

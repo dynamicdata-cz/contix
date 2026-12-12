@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.188.3
+
+Oprava: seznam aktiv v Safari po návratu z jiné stránky.
+
+- V Safari se po návratu na seznam aktiv (z detailu aktiva, z Procesů…) zobrazila tabulka s prázdnými řádky a obsah naskočil až po chvíli. Příčinou byla chyba vykreslování v Safari: během obnovy dat na pozadí měla tabulka poloprůhledné tělo (`<tbody>`) a Safari jeho řádky nevykreslilo. Indikace obnovy je teď na obalu tabulky. Totéž v tabulce zranitelností.
+- Ztlumené neaktivní řádky (vypnuté segmenty, certifikáty, monitoring, neaktivní hrozby v katalogu, zrušené požadavky auditu, uzavřené projekty, neaktivní přístupy a kampaně) mají ztlumení na buňkách místo na celém řádku – ze stejného důvodu.
+- Nová kontrola v testech hlídá, aby se průhlednost na části tabulky znovu neobjevila.
+
 ## 1.188.2
 
 Opravy panelu Stav aktiva a načítání z Wazuh Indexeru.

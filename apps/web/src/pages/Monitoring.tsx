@@ -97,7 +97,7 @@ export function MonitoringPage() {
               </thead>
               <tbody>
                 {rows.map((m) => (
-                  <tr key={m.id} className={cn("border-b border-slate-100 align-top", !m.enabled && "opacity-60")}>
+                  <tr key={m.id} className={cn("border-b border-slate-100 align-top", !m.enabled && "[&>td]:opacity-60")}>
                     <td className="px-4 py-2.5">
                       <Link to="/controls/$controlId" params={{ controlId: m.controlId }} className="font-medium text-brand-700 hover:underline">
                         {m.controlName}

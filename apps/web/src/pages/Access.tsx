@@ -533,7 +533,7 @@ function ResourcesTab({ manage }: { manage: boolean }) {
             </thead>
             <tbody>
               {q.data?.map((r) => (
-                <tr key={r.id} className={`border-b border-slate-100 ${r.active ? "" : "opacity-50"}`}>
+                <tr key={r.id} className={`border-b border-slate-100 ${r.active ? "" : "[&>td]:opacity-50"}`}>
                   <td className="px-5 py-2">
                     <div className="font-medium">
                       {r.name} {r.privileged && <Badge tone="amber">{t("acc.privileged")}</Badge>}

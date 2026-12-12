@@ -79,7 +79,7 @@ export function CertificatesPage() {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {d.endpoints.map((e) => (
-                      <tr key={e.id} className={cn(!e.enabled && "opacity-50")}>
+                      <tr key={e.id} className={cn(!e.enabled && "[&>td]:opacity-50")}>
                         <td className="px-4 py-2">
                           <button type="button" className="font-mono text-xs font-medium text-brand-700 hover:underline" onClick={() => setOpen(open === e.id ? null : e.id)}>
                             {e.host}:{e.port}

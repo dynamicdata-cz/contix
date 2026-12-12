@@ -124,7 +124,7 @@ export function AwarenessPage() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {(list.data ?? []).map((c) => (
-                  <tr key={c.id} className={cn("hover:bg-slate-50", !c.active && "opacity-60")}>
+                  <tr key={c.id} className={cn("hover:bg-slate-50", !c.active && "[&>td]:opacity-60")}>
                     <td className="px-5 py-2.5">
                       <Link to="/awareness/$courseId" params={{ courseId: c.id }} className="font-medium hover:text-brand-700">
                         {c.code && <span className="mr-1.5 text-slate-500">{c.code}</span>}

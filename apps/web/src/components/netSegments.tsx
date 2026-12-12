@@ -90,7 +90,7 @@ export function NetSegmentsSection() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {(d?.segments ?? []).map((s) => (
-                  <tr key={s.id} className={cn(!s.enabled && "opacity-50")}>
+                  <tr key={s.id} className={cn(!s.enabled && "[&>td]:opacity-50")}>
                     <td className="px-4 py-2">
                       <div className="font-medium">{s.name}</div>
                       <div className="font-mono text-xs text-slate-500">

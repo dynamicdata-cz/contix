@@ -3,7 +3,7 @@ import { Badge, Button, EmptyState, ErrorBox, Field, Input, Modal, Select, Texta
 import { SeverityBadge } from "@/components/health";
 import { api } from "@/lib/api";
 import { useCan } from "@/lib/auth";
-import { fmtDate, fmtDay, useDebounced } from "@/lib/utils";
+import { cn, fmtDate, fmtDay, useDebounced } from "@/lib/utils";
 import { isCveId, SEVERITIES, VULN_INTEL_LABELS, VULN_LABELS, VULN_PRIORITIES, VULN_SCAN_LABELS, VULN_SCANNERS, VULN_STATUSES, type Severity, type VulnerabilityDto, type VulnPriority, type VulnStatus, type VulnTriageAction } from "@contix/shared";
 import { epssText, KevBadge, PriorityBadge } from "@/components/vulnPriority";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -166,7 +166,8 @@ export function VulnTable({
         </div>
       )}
       <ErrorBox error={list.error ?? reopen.error ?? quick.error} />
-      <div className="overflow-x-auto">
+      {/* obnova na pozadí: průhlednost na obalu, ne na <tbody> – Safari pak řádky nevykreslilo (v1.188.3) */}
+      <div className={cn("overflow-x-auto transition-opacity", list.isFetching && "opacity-60")} aria-busy={list.isFetching}>
         <table className="w-full text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
             <tr>
@@ -192,7 +193,7 @@ export function VulnTable({
               <th className="px-4 py-2.5" />
             </tr>
           </thead>
-          <tbody className={list.isFetching ? "opacity-60" : ""}>
+          <tbody>
             {list.data?.items.map((v) => (
               <tr key={v.id} className="border-b border-slate-100 align-top">
                 {canEdit && (

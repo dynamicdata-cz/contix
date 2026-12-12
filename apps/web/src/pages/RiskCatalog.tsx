@@ -113,7 +113,7 @@ export function RiskCatalogPage() {
           </thead>
           <tbody className="divide-y divide-slate-100">
             {items.map((x) => (
-              <tr key={x.id} className={cn(!x.isActive && "opacity-50")}>
+              <tr key={x.id} className={cn(!x.isActive && "[&>td]:opacity-50")}>
                 <td className="whitespace-nowrap px-5 py-2.5 font-mono text-xs">{x.code}</td>
                 <td className="px-3 py-2.5">
                   {x.name}

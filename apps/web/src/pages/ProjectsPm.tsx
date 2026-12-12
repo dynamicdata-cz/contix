@@ -526,7 +526,7 @@ export function RaidTab({ p, onChange }: { p: ProjectDetailDto; onChange: OnChan
               </thead>
               <tbody>
                 {list.map((x) => (
-                  <tr key={x.id} className={cn("cursor-pointer border-b border-slate-100 hover:bg-slate-50", x.status === "closed" && "opacity-60")} onClick={() => open(x)}>
+                  <tr key={x.id} className={cn("cursor-pointer border-b border-slate-100 hover:bg-slate-50", x.status === "closed" && "[&>td]:opacity-60")} onClick={() => open(x)}>
                     <td className="px-5 py-2">
                       <div className="flex items-center gap-2">
                         <Badge tone={x.kind === "issue" ? "red" : "slate"}>{t.lbl(PROJECT_LABELS2.issueKind[x.kind])}</Badge>
