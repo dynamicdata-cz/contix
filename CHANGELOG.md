@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.191.0
+
+Hardening: typy útoků a priorita oprav podle kontextu serveru.
+
+- **Útok u každé kontroly hardeningu**: jak se nesplnění zneužívá v praxi a techniky MITRE ATT&CK s odkazem na attack.mitre.org – u Windows i u hlavních kontrol pro Linux (SSH, účty, firewall, audit, kontejnery).
+- **Zneužíváno ve světě**: kde kontrola chrání před konkrétní zranitelností (EternalBlue u SMBv1, BlueKeep u RDP bez NLA, PrintNightmare u tiskové fronty), ukáže CONTIX z katalogu CISA KEV, že je zneužívaná ve světě, případně ransomwarem.
+- **Skóre v kontextu a pořadí oprav**: skóre podle CIS zůstává pro porovnání serverů; vedle něj je skóre, ve kterém nesplněné kontroly váží víc podle zóny serveru (DMZ, internet, OT, správa), dostupnosti z internetu, kritičnosti aktiva, role serveru (u řadiče domény účty a krádež hesel) a zneužívání ve světě. Karta **Pořadí oprav** ukazuje deset nejdůležitějších nesplněných kontrol s důvodem vyšší priority.
+
 ## 1.190.2
 
 Oprava: detail nálezu serveru z registru nálezů.

@@ -12800,4 +12800,12 @@ export const EN: Record<keyof typeof CS, string> = {
   "vex.rowAction": "Rule…",
   "vex.rowHint": "Exception rule for this CVE, product and version on all assets",
   "vex.byRule": "set by an exception rule",
+  "hd.hard.ctxScore": "In context:",
+  "hd.hard.ctxHint": "A score in which failed checks weigh more by zone, internet exposure, asset criticality, server role and exploitation in the wild (CISA KEV). The CIS score above stays for comparing servers.",
+  "hd.hard.prio.title": "Fix order",
+  "hd.hard.prio.sub": "Failed checks by severity and server context – what to fix first. Click to open the check.",
+  "hd.hard.prio.why": "Higher priority:",
+  "hd.hard.attack": "Attack:",
+  "hd.hard.kev": "exploited in the wild (CISA KEV)",
+  "hd.hard.kevRansom": "used by ransomware (CISA KEV)",
 };

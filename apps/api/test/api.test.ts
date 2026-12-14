@@ -11045,6 +11045,12 @@ describe.skipIf(!url)("API (integrace)", () => {
     const hostId = ((await admin.json("/api/hosts")).body as any[]).find((h) => h.assetId === res.assetId).id;
     const det = (await admin.json(`/api/hosts/${hostId}`)).body;
     expect(det.data.sshd.permitRootLogin).toBe("yes");
+    // kontext a KEV pro priority hardeningu (v1.191): kritičnost aktiva; KEV jen u CVE z katalogu
+    await db.insert(schema.vulnIntel).values({ cveId: "CVE-2017-0144", kev: true, kevName: "SMBv1 RCE", kevRansomware: true }).onConflictDoUpdate({ target: schema.vulnIntel.cveId, set: { kev: true, kevRansomware: true } });
+    const det2 = (await admin.json(`/api/hosts/${hostId}`)).body;
+    expect(det2.context).toMatchObject({ internetFacing: false, criticality: "medium" });
+    expect(det2.attackIntel["CVE-2017-0144"]).toMatchObject({ ransomware: true });
+    expect(det2.attackIntel["CVE-2019-0708"]).toBeUndefined();
     expect(det.findings.map((f: any) => f.code)).toEqual(expect.arrayContaining(["sshd_root_login", "sshd_password_auth", "updates_security", "no_auto_updates"]));
     const kinds = det.changes[0].changes.map((x: any) => x.kind);
     expect(kinds).toEqual(expect.arrayContaining(["user_added", "finding_new"]));

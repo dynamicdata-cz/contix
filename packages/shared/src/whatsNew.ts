@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.191.0",
+    items: [{ text: "Hardening serveru: útok MITRE ATT&CK a zneužívání ve světě (CISA KEV) u každé kontroly, skóre v kontextu a pořadí oprav podle zóny, role serveru a kritičnosti.", link: "/discovery" }],
+  },
+  {
     version: "1.190.0",
     items: [{ text: "Kontroly hardeningu pro servery s Windows podle CIS (hesla, UAC, LSA, SMB, RDP, Defender, audit) – data posílá agent pro Windows.", link: "/admin/connectors" }],
   },

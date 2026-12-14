@@ -4038,6 +4038,44 @@ describe("kontejnery a hardening serveru (v1.85, ADR-180)", () => {
     expect(linux.results.some((x) => x.id.startsWith("win."))).toBe(false);
   });
 
+  // útoky a kontext (v1.191, ADR-278)
+  test("útoky ATT&CK u kontrol a kontextové skóre / pořadí oprav podle zóny, role, internetu a KEV", () => {
+    const { HARDENING_ATTACK, ATTACK_TECHNIQUE_NAMES, attackTechniqueUrl, hardeningInContext, hardeningContextFactor, hardeningAttackCves, HARDENING_BY_ID } = require("@contix/shared") as typeof import("@contix/shared");
+    // každá namapovaná kontrola existuje, každá technika má název, všechny kontroly pro Windows mají útok
+    for (const [id, a] of Object.entries(HARDENING_ATTACK)) {
+      expect(HARDENING_BY_ID.has(id)).toBe(true);
+      for (const tid of a.t) expect(ATTACK_TECHNIQUE_NAMES[tid], tid).toBeTruthy();
+      for (const c of a.cves ?? []) expect(c).toMatch(/^CVE-\d{4}-\d{4,}$/);
+    }
+    for (const c of HARDENING_CHECKS.filter((x) => x.os === "windows")) expect(HARDENING_ATTACK[c.id], c.id).toBeTruthy();
+    expect(attackTechniqueUrl("T1003.001")).toBe("https://attack.mitre.org/techniques/T1003/001/");
+    expect(hardeningAttackCves()).toEqual(expect.arrayContaining(["CVE-2017-0144", "CVE-2019-0708"]));
+    // kontext: DMZ zdvojí vzdálený přístup, řadič domény krádež hesel, KEV s ransomwarem další ×2, strop 4
+    expect(hardeningContextFactor("win.rdp_nla", {}).factor).toBe(1);
+    expect(hardeningContextFactor("win.rdp_nla", { zoneKind: "dmz" }).factor).toBe(2);
+    expect(hardeningContextFactor("win.wdigest", { role: "domain_controller" }).factor).toBe(2);
+    expect(hardeningContextFactor("win.wdigest", { zoneKind: "dmz" }).factor).toBe(1); // DMZ se krádeže hesel netýká
+    expect(hardeningContextFactor("win.smb1", { internetFacing: true, kev: { "CVE-2017-0144": { ransomware: true } } })).toMatchObject({ factor: 4 });
+    expect(hardeningContextFactor("win.smb1", { kev: { "CVE-2017-0144": { ransomware: false } } }).factor).toBe(1.5);
+    expect(hardeningContextFactor("win.audit_process", { criticality: "critical" }).factor).toBe(1.5);
+    const results = [
+      { id: "win.wdigest", cat: "accounts" as const, sev: "high" as const, status: "pass" as const, actual: null },
+      { id: "win.lsa_ppl", cat: "accounts" as const, sev: "medium" as const, status: "fail" as const, actual: "vypnuto" },
+      { id: "win.llmnr", cat: "network" as const, sev: "low" as const, status: "fail" as const, actual: "zapnuto" },
+      { id: "win.rdp_nla", cat: "network" as const, sev: "high" as const, status: "fail" as const, actual: "bez NLA" },
+      { id: "win.secure_boot", cat: "boot" as const, sev: "low" as const, status: "na" as const, actual: null },
+    ];
+    const plain = hardeningInContext(results, {});
+    expect(plain.score).toBe(Math.round((3 / (3 + 2 + 1 + 3)) * 100)); // jako CIS bez kontextu
+    expect(plain.priorities.map((p) => p.id)).toEqual(["win.rdp_nla", "win.lsa_ppl", "win.llmnr"]);
+    const dc = hardeningInContext(results, { role: "domain_controller", zoneName: "Servery", zoneKind: "server", criticality: "high" });
+    // na řadiči domény předběhne ochrana LSA (2 × 2 × 1,25 = 5) RDP bez NLA (3 × 1,25 = 3,75); LLMNR 1 × 2 × 1,25
+    expect(dc.priorities.map((p) => p.id)).toEqual(["win.lsa_ppl", "win.rdp_nla", "win.llmnr"]);
+    expect(dc.priorities[0]!.reasons.map((r) => r.cs)).toEqual(["řadič domény – kompromitace = celá doména", "vysoká kritičnost aktiva"]);
+    expect(dc.score!).toBeLessThan(plain.score!);
+    expect(dc.context.map((c) => c.cs)).toEqual(["zóna Servery", "řadič domény", "kritičnost high"]);
+  });
+
   test("Windows: RDP vypnuté zásadou splní kontroly RDP, Defender vypnutý zásadou ne", () => {
     const inv = base({ firewall: { tool: "windows", rulesHash: null, savedHash: null, defaultInput: "drop", ruleCount: 0 }, hardening: { "os.family": "windows", "rdp.deny": "0", "rdp.deny.policy": "1", "rdp.nla": "0", "svc.windefend": "running", "defender.disable.policy": "1" } });
     const r = new Map(evaluateHardening(inv).results.map((x) => [x.id, x]));

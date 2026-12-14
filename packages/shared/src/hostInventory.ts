@@ -427,6 +427,10 @@ export type HostAssetInput = z.input<typeof HostAssetInput>;
 
 export interface HostDetailDto extends HostInventoryDto {
   changes: HostChangeDto[];
+  /** Kontext pro priority hardeningu (v1.191, ADR-278): zóna, dostupnost z internetu a kritičnost aktiva. */
+  context: { zoneKind: string | null; zoneName: string | null; internetFacing: boolean; criticality: string | null };
+  /** CVE z mapování kontrol na útoky, které jsou v katalogu CISA KEV. */
+  attackIntel: Record<string, { name: string | null; dateAdded: string | null; ransomware: boolean }>;
   /** Porty dostupné ze sítě podle posledního testu sondou (v1.56); prázdné = netestováno. */
   reachable: { port: number; proto: string; service: string; at: string | null }[];
 }

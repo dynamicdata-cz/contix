@@ -1,12 +1,12 @@
 import { syncHostFindings } from "./findings";
 import { recomputeHealth } from "../vulnerabilities/service";
-import { COLLECTOR_TOKEN_PREFIX, CONTIX_VERSION, diffHostInventory, evaluateHardening, evaluateHost, HostInventoryInput, ROOT_COMPANY_ID, type HostDetailDto, type HostInventoryDto, type CollectorConnectionDto, type CollectorConnectionInput, type HostInventory, type HostSummaryDto } from "@contix/shared";
+import { COLLECTOR_TOKEN_PREFIX, CONTIX_VERSION, diffHostInventory, evaluateHardening, evaluateHost, hardeningAttackCves, HostInventoryInput, ROOT_COMPANY_ID, type HostDetailDto, type HostInventoryDto, type CollectorConnectionDto, type CollectorConnectionInput, type HostInventory, type HostSummaryDto } from "@contix/shared";
 import { createHash, randomBytes } from "node:crypto";
 import { and, count, desc, eq, inArray, max, sql, type SQL } from "drizzle-orm";
 import { decrypt, encrypt } from "../../auth/crypto";
 import { appSecret, type Config } from "../../config";
 import type { Db } from "../../db/client";
-import { assetSoftware, assetSources, assets, connections, hostInventories, hostInventoryChanges } from "../../db/schema";
+import { assetSoftware, assetSources, assets, connections, hostInventories, hostInventoryChanges, securityZones, vulnIntel } from "../../db/schema";
 import { ingestDiscovered } from "../discovery/ingest";
 import type { DiscoveredAsset } from "../discovery/types";
 import { reachablePorts } from "../sectests/service";
@@ -222,7 +222,14 @@ export async function hostDetail(db: Db, id: string): Promise<HostDetailDto | nu
   const ch = await db.select().from(hostInventoryChanges).where(eq(hostInventoryChanges.inventoryId, id)).orderBy(desc(hostInventoryChanges.collectedAt)).limit(200);
   const dto = hostDto(r.h, r.conn, r.assetName);
   const reachable = (await reachablePorts(db, r.h.companyId, dto.data.host.ips)).map((p) => ({ port: p.port, proto: p.proto, service: p.service, at: p.at }));
-  return { ...dto, reachable, changes: ch.map((c) => ({ collectedAt: c.collectedAt.toISOString(), changes: c.changes as unknown as HostDetailDto["changes"][number]["changes"] })) };
+  // kontext a KEV pro priority hardeningu (v1.191, ADR-278)
+  const [ctx] = r.h.assetId
+    ? await db.select({ kind: securityZones.kind, zone: securityZones.name, inet: assets.internetFacing, crit: assets.criticality }).from(assets).leftJoin(securityZones, eq(securityZones.id, assets.zoneId)).where(eq(assets.id, r.h.assetId))
+    : [];
+  const kev = await db.select({ cve: vulnIntel.cveId, name: vulnIntel.kevName, added: vulnIntel.kevDateAdded, ransomware: vulnIntel.kevRansomware }).from(vulnIntel).where(and(inArray(vulnIntel.cveId, hardeningAttackCves()), eq(vulnIntel.kev, true)));
+  const context = { zoneKind: ctx?.kind ?? null, zoneName: ctx?.zone ?? null, internetFacing: ctx?.inet ?? false, criticality: ctx?.crit ?? null };
+  const attackIntel = Object.fromEntries(kev.map((k) => [k.cve, { name: k.name, dateAdded: k.added, ransomware: k.ransomware }]));
+  return { ...dto, reachable, context, attackIntel, changes: ch.map((c) => ({ collectedAt: c.collectedAt.toISOString(), changes: c.changes as unknown as HostDetailDto["changes"][number]["changes"] })) };
 }
 
 export async function hostSummaries(db: Db, where: SQL | undefined): Promise<HostSummaryDto[]> {

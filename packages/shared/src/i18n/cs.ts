@@ -12799,4 +12799,12 @@ export const CS = {
   "vex.rowAction": "Pravidlo…",
   "vex.rowHint": "Pravidlo výjimky pro toto CVE, produkt a verzi na všech aktivech",
   "vex.byRule": "nastaveno pravidlem výjimky",
+  "hd.hard.ctxScore": "V kontextu:",
+  "hd.hard.ctxHint": "Skóre, ve kterém nesplněné kontroly váží víc podle zóny, dostupnosti z internetu, kritičnosti aktiva, role serveru a zneužívání ve světě (CISA KEV). Skóre podle CIS nad ním zůstává pro porovnání serverů.",
+  "hd.hard.prio.title": "Pořadí oprav",
+  "hd.hard.prio.sub": "Nesplněné kontroly podle závažnosti a kontextu serveru – co opravit první. Kliknutím otevřete kontrolu.",
+  "hd.hard.prio.why": "Vyšší priorita:",
+  "hd.hard.attack": "Útok:",
+  "hd.hard.kev": "zneužíváno ve světě (CISA KEV)",
+  "hd.hard.kevRansom": "zneužíváno ransomwarem (CISA KEV)",
 } as const;

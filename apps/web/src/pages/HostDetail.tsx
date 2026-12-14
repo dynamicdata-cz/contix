@@ -7,7 +7,7 @@ import { FindingsTable } from "@/pages/Findings";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { fmtDate } from "@/lib/utils";
-import { evaluateHardening, evaluateHost, HARDENING_BY_ID, HARDENING_CATEGORIES, HARDENING_CATEGORY_LABELS, HOST_CHANGE_LABELS, hostFindingGuide, hostFindingLabel, hostFindingSubject, mountsEngineSocket, type HardeningResult, type HostDetailDto, type HostFinding, type HostInventory } from "@contix/shared";
+import { attackTechniqueUrl, ATTACK_TECHNIQUE_NAMES, evaluateHardening, evaluateHost, HARDENING_ATTACK, HARDENING_BY_ID, hardeningInContext, hostRole, HARDENING_CATEGORIES, HARDENING_CATEGORY_LABELS, HOST_CHANGE_LABELS, hostFindingGuide, hostFindingLabel, hostFindingSubject, mountsEngineSocket, type HardeningResult, type HostDetailDto, type HostFinding, type HostInventory } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
@@ -111,7 +111,7 @@ export function HostDetailPage() {
           <Findings h={h} />
         </div>
       )}
-      {tab === "hardening" && <Hardening d={d} />}
+      {tab === "hardening" && <Hardening d={d} h={h} />}
       {tab === "accounts" && <Accounts d={d} />}
       {tab === "containers" && <Containers d={d} />}
       {tab === "network" && <Network d={d} reachable={h.reachable} />}
@@ -770,10 +770,14 @@ const STATUS_ORDER = { fail: 0, pass: 1, na: 2 } as const;
 const SEV_ORDER = { high: 0, medium: 1, low: 2 } as const;
 
 /** Hardening serveru: skóre, výsledky po oblastech, u každé kontroly očekávaný stav, proč a jak opravit. */
-function Hardening({ d }: { d: HostInventory }) {
+function Hardening({ d, h: host }: { d: HostInventory; h: HostDetailDto }) {
   const t = useT();
-  const [check] = useUrlParam("check", "");
+  const tx = (x: { cs: string; en: string }) => (t.locale === "cs" ? x.cs : x.en);
+  const [check, setCheck] = useUrlParam<string>("check", "");
   const h = evaluateHardening(d);
+  // kontextové skóre a pořadí oprav (v1.191, ADR-278): zóna, internet, kritičnost, role, KEV
+  const kev = Object.fromEntries(Object.entries(host.attackIntel ?? {}).map(([c, v]) => [c, { ransomware: v.ransomware }]));
+  const cx = hardeningInContext(h.results, { ...(host.context ?? {}), role: hostRole(d), kev });
   // odkaz na konkrétní kontrolu (registr nálezů): když není mezi nesplněnými, ukázat všechny
   const [filter, setFilter] = useState<"fail" | "all" | "pass" | "na">(() => (check && h.results.find((r) => r.id === check)?.status !== "fail" ? "all" : "fail"));
   if (h.score == null && !h.results.length) return <EmptyState>{t("hd.hard.noData")}</EmptyState>;
@@ -793,6 +797,12 @@ function Hardening({ d }: { d: HostInventory }) {
               {h.score == null ? "—" : `${h.score} %`}
             </p>
             <p className="text-xs text-slate-500">{t("hd.hard.scoreHint")}</p>
+            {cx.score != null && cx.context.length > 0 && (
+              <p className="mt-2 text-sm" data-testid="hardening-ctx-score" title={t("hd.hard.ctxHint")}>
+                <span className="text-slate-500">{t("hd.hard.ctxScore")}</span> <span className={`font-semibold ${scoreTone(cx.score)}`}>{cx.score} %</span>
+                <span className="block text-xs text-slate-500">{cx.context.map(tx).join(" · ")}</span>
+              </p>
+            )}
           </div>
           <div className="flex gap-6 text-sm">
             <div>
@@ -833,6 +843,27 @@ function Hardening({ d }: { d: HostInventory }) {
         </div>
         <p className="mt-4 text-xs text-slate-500">{t("hd.hard.sub")}</p>
       </Card>
+      {filter === "fail" && cx.priorities.length > 0 && (
+        <Card data-testid="hardening-priorities">
+          <CardHeader title={t("hd.hard.prio.title")} subtitle={t("hd.hard.prio.sub")} />
+          <ol className="divide-y divide-slate-100 text-sm">
+            {cx.priorities.slice(0, 10).map((p, i) => {
+              const ch = HARDENING_BY_ID.get(p.id);
+              if (!ch) return null;
+              return (
+                <li key={p.id} className="flex flex-wrap items-center gap-2 px-5 py-2">
+                  <span className="w-5 tabular-nums text-slate-400">{i + 1}.</span>
+                  <button type="button" className="font-medium hover:text-brand-700" onClick={() => setCheck(p.id)}>
+                    {t.lbl(ch.title.cs)}
+                  </button>
+                  <Badge tone={tone[p.sev]}>{t(`hd.sev.${p.sev}`)}</Badge>
+                  {p.factor > 1 && <span className="text-xs text-slate-500">× {p.factor} – {p.reasons.map(tx).join(", ")}</span>}
+                </li>
+              );
+            })}
+          </ol>
+        </Card>
+      )}
       <div className="flex flex-wrap gap-2" role="group" aria-label={t("hd.hard.title")}>
         {(["fail", "all", "pass", "na"] as const).map((k) => (
           <Button key={k} className="px-2.5 py-1 text-xs" variant={filter === k ? "primary" : "secondary"} aria-pressed={filter === k} onClick={() => setFilter(k)} data-testid={`hardening-filter-${k}`}>
@@ -850,7 +881,7 @@ function Hardening({ d }: { d: HostInventory }) {
             {[...x.items]
               .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || SEV_ORDER[a.sev] - SEV_ORDER[b.sev])
               .map((r) => (
-                <HardeningRow key={r.id} r={r} focus={r.id === check} />
+                <HardeningRow key={r.id} r={r} focus={r.id === check} intel={host.attackIntel ?? {}} reasons={cx.priorities.find((p) => p.id === r.id)?.reasons.map(tx) ?? []} />
               ))}
           </Card>
         ))}
@@ -858,9 +889,10 @@ function Hardening({ d }: { d: HostInventory }) {
   );
 }
 
-function HardeningRow({ r, focus }: { r: HardeningResult; focus?: boolean }) {
+function HardeningRow({ r, focus, intel, reasons }: { r: HardeningResult; focus?: boolean; intel: HostDetailDto["attackIntel"]; reasons: string[] }) {
   const t = useT();
   const ch = HARDENING_BY_ID.get(r.id);
+  const atk = HARDENING_ATTACK[r.id];
   if (!ch) return null;
   const mark = r.status === "pass" ? <Badge tone="green">✓</Badge> : r.status === "fail" ? <Badge tone={tone[r.sev]}>✗</Badge> : <Badge>–</Badge>;
   return (
@@ -890,6 +922,35 @@ function HardeningRow({ r, focus }: { r: HardeningResult; focus?: boolean }) {
       {r.status !== "pass" && (
         <p>
           <span className="font-medium">{t("hd.fix")}</span> {t.lbl(ch.fix.cs)}
+        </p>
+      )}
+      {atk && (
+        <div data-testid={`hardening-attack-${r.id}`}>
+          <p>
+            <span className="font-medium">{t("hd.hard.attack")}</span> {t.locale === "cs" ? atk.how.cs : atk.how.en}
+          </p>
+          <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+            {atk.t.map((id) => (
+              <a key={id} href={attackTechniqueUrl(id)} target="_blank" rel="noreferrer" className="text-brand-700 hover:underline">
+                {id} {ATTACK_TECHNIQUE_NAMES[id] ?? ""}
+              </a>
+            ))}
+          </p>
+          {(atk.cves ?? []).length > 0 && (
+            <p className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+              {(atk.cves ?? []).map((c) => (
+                <span key={c} className="inline-flex items-center gap-1">
+                  <code>{c}</code>
+                  {intel[c] ? <Badge tone="red">{intel[c]!.ransomware ? t("hd.hard.kevRansom") : t("hd.hard.kev")}</Badge> : null}
+                </span>
+              ))}
+            </p>
+          )}
+        </div>
+      )}
+      {r.status === "fail" && reasons.length > 0 && (
+        <p className="text-xs text-slate-600">
+          <span className="font-medium">{t("hd.hard.prio.why")}</span> {reasons.join(", ")}
         </p>
       )}
       <p className="text-xs text-slate-500">
