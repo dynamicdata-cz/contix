@@ -211,7 +211,11 @@ export function findingRoutes(db: Db, deps: { config: Config; fetchImpl?: FetchL
               ...dueOf(t, f.status === "open" ? findingSlaDue(f.firstSeenAt, unifiedSeverity("host", f.severity)) : null),
               acceptedUntil: f.acceptedUntil,
               firstSeenAt: f.firstSeenAt.toISOString(),
-              link: `/discovery/hosts/${inv}`,
+              // přímo na kontrolu hardeningu / rozbalený nález v detailu serveru (v1.190.2)
+              link:
+                f.code === "hardening" && f.subject
+                  ? `/discovery/hosts/${inv}?tab=hardening&check=${encodeURIComponent(f.subject)}`
+                  : `/discovery/hosts/${inv}?tab=findings&finding=${encodeURIComponent(`${f.code}:${f.subject ?? ""}`)}`,
               priority: findingPriority({ severity: unifiedSeverity("host", f.severity), internetFacing: inet, criticality: crit, overdue: lateOf(f.status, t, findingSlaDue(f.firstSeenAt, unifiedSeverity("host", f.severity)), today) }),
             });
           }

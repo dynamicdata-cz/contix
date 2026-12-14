@@ -11546,6 +11546,8 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(hf.length).toBe(2);
     expect(hf.some((x: any) => x.title.includes("agent")) && hf.some((x: any) => x.title.includes("toor"))).toBe(true);
     expect(hf.every((x: any) => x.status === "open" && x.task === null && x.severity === "high")).toBe(true);
+    // odkaz vede rovnou na rozbalený nález v detailu serveru (v1.190.2)
+    expect(hf.every((x: any) => /^\/discovery\/hosts\/[0-9a-f-]+\?tab=findings&finding=(uid0_user|container_privileged)%3A/.test(x.link))).toBe(true);
     // garant aktiva → další hlášení založí úkoly k vysokým nálezům automaticky
     await admin.json(`/api/assets/${aid}`, { method: "PATCH", json: { ownerUserId: ids.owner, technicalOwnerUserId: tech.id } });
     await post({ ...inv, collectedAt: new Date(Date.now() + 1000).toISOString() });

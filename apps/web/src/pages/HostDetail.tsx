@@ -11,7 +11,8 @@ import { evaluateHardening, evaluateHost, HARDENING_BY_ID, HARDENING_CATEGORIES,
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useUrlParam } from "@/lib/urlState";
 
 /* ============================================================
  * Detail serveru ze sběrače (v1.55): nálezy s vysvětlením a nápravou, účty a klíče, kontejnery, služby a porty,
@@ -141,9 +142,17 @@ function uptime(s: number | null | undefined) {
 }
 
 /** Rozbalovací řádek (nativní details – klávesnice i čtečky). */
-function Row({ summary, children, testId }: { summary: ReactNode; children: ReactNode; testId?: string }) {
+/** Rozbalovací řádek; `focus` = otevřít a posunout do zobrazení (odkaz z registru nálezů, v1.190.2). */
+function Row({ summary, children, testId, focus }: { summary: ReactNode; children: ReactNode; testId?: string; focus?: boolean }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (focus && ref.current) {
+      ref.current.open = true;
+      ref.current.scrollIntoView({ block: "center" });
+    }
+  }, [focus]);
   return (
-    <details className="group border-b border-slate-100 last:border-0" data-testid={testId}>
+    <details ref={ref} className={`group border-b border-slate-100 last:border-0 ${focus ? "bg-brand-50/60" : ""}`} data-testid={testId}>
       <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-2.5 text-sm hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
         <ChevronRight size={14} className="shrink-0 text-slate-400 transition-transform group-open:rotate-90" />
         {summary}
@@ -155,6 +164,7 @@ function Row({ summary, children, testId }: { summary: ReactNode; children: Reac
 
 function Findings({ h }: { h: HostDetailDto }) {
   const t = useT();
+  const [focus] = useUrlParam("finding", "");
   if (!h.findings.length) return <Card className="p-5 text-sm text-emerald-700">{t("col.asset.ok")}</Card>;
   const order = { high: 0, medium: 1, low: 2 };
   const list = [...h.findings].sort((a, b) => order[a.severity] - order[b.severity]);
@@ -164,6 +174,7 @@ function Findings({ h }: { h: HostDetailDto }) {
         <Row
           key={i}
           testId={`host-finding-${f.code}`}
+          focus={!!focus && focus === `${f.code}:${f.subject ?? ""}`}
           summary={
             <>
               <Badge tone={tone[f.severity]}>{t(`hd.sev.${f.severity}`)}</Badge>
@@ -761,8 +772,10 @@ const SEV_ORDER = { high: 0, medium: 1, low: 2 } as const;
 /** Hardening serveru: skóre, výsledky po oblastech, u každé kontroly očekávaný stav, proč a jak opravit. */
 function Hardening({ d }: { d: HostInventory }) {
   const t = useT();
-  const [filter, setFilter] = useState<"fail" | "all" | "pass" | "na">("fail");
+  const [check] = useUrlParam("check", "");
   const h = evaluateHardening(d);
+  // odkaz na konkrétní kontrolu (registr nálezů): když není mezi nesplněnými, ukázat všechny
+  const [filter, setFilter] = useState<"fail" | "all" | "pass" | "na">(() => (check && h.results.find((r) => r.id === check)?.status !== "fail" ? "all" : "fail"));
   if (h.score == null && !h.results.length) return <EmptyState>{t("hd.hard.noData")}</EmptyState>;
   const shown = h.results.filter((r) => filter === "all" || r.status === filter);
   const cats = HARDENING_CATEGORIES.map((c) => {
@@ -837,7 +850,7 @@ function Hardening({ d }: { d: HostInventory }) {
             {[...x.items]
               .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || SEV_ORDER[a.sev] - SEV_ORDER[b.sev])
               .map((r) => (
-                <HardeningRow key={r.id} r={r} />
+                <HardeningRow key={r.id} r={r} focus={r.id === check} />
               ))}
           </Card>
         ))}
@@ -845,7 +858,7 @@ function Hardening({ d }: { d: HostInventory }) {
   );
 }
 
-function HardeningRow({ r }: { r: HardeningResult }) {
+function HardeningRow({ r, focus }: { r: HardeningResult; focus?: boolean }) {
   const t = useT();
   const ch = HARDENING_BY_ID.get(r.id);
   if (!ch) return null;
@@ -853,6 +866,7 @@ function HardeningRow({ r }: { r: HardeningResult }) {
   return (
     <Row
       testId={`hardening-${r.id}`}
+      focus={focus}
       summary={
         <>
           {mark}

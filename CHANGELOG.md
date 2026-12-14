@@ -2,6 +2,12 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.190.2
+
+Oprava: detail nálezu serveru z registru nálezů.
+
+- Kliknutí na nález serveru (v registru nálezů, v detailu serveru i na kartě aktiva) otevřelo jen detail serveru a nález bylo nutné hledat. Nález hardeningu teď otevře záložku **Hardening** s rozbalenou kontrolou (očekávaný stav, zjištěná hodnota, proč to vadí, jak to opravit). Ostatní nálezy otevřou záložku **Nálezy** s rozbaleným popisem a postupem opravy.
+
 ## 1.190.1
 
 Opravy po prvním ověření agenta pro Windows na řadiči domény v laboratoři.
