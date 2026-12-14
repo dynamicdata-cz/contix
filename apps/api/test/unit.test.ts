@@ -4141,6 +4141,16 @@ describe("provozní skripty (v1.95, ADR-189)", () => {
       for (const f of scripts) expect(modes.get(`infra/scripts/${f}`)?.toString(8), `${f} v gitu`).toBe("100755");
     } else for (const f of scripts) expect((statSync(join(dir, f)).mode & 0o111) !== 0, `${f} na disku`).toBe(true);
   });
+
+  // instalace rootem v /opt/contix (drwx------ root): `sudo -u $SUDO_USER git pull` tam nevidí → „not a git repository“ (1.189.1)
+  test("update.sh stahuje změny pod vlastníkem repozitáře, ne pod uživatelem ze sudo", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const src = readFileSync(join(import.meta.dir, "../../../infra/scripts/update.sh"), "utf8");
+    expect(src).not.toMatch(/sudo -u "\$SUDO_USER" git/);
+    expect(src).toContain('owner="$(stat -c %U .git');
+    expect(src).toMatch(/sudo -u "\$owner" git pull --ff-only; fi \|\| die/);
+  });
 });
 
 /** Režimy souborů z indexu gitu (formát v2/v3) bez programu git; null = index chybí nebo má jiný formát. */

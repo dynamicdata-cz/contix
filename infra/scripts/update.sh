@@ -42,7 +42,11 @@ if [ -n "$BUNDLE" ]; then
 else
   [ -d .git ] || die "Není to git repozitář – zadejte cestu k balíčku s novou verzí."
   info "Stahuji změny z repozitáře…"
-  if [ -n "${SUDO_USER:-}" ]; then sudo -u "$SUDO_USER" git pull --ff-only; else git pull --ff-only; fi
+  # git pull pod vlastníkem repozitáře (v1.189.1): instalace uživatele (jeho klíč ke GitLabu) i instalace rootem
+  # v /opt/contix, kam se uživatel spouštějící sudo nedostane – dřív selhalo „not a git repository“
+  owner="$(stat -c %U .git 2>/dev/null || echo root)"
+  if [ "$(id -un)" = "$owner" ]; then git pull --ff-only
+  else sudo -u "$owner" git pull --ff-only; fi || die "git pull selhal (vlastník repozitáře: $owner)."
   dc up -d --build --remove-orphans
 fi
 wait_healthy

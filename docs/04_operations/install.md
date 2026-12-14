@@ -95,6 +95,9 @@ sudo docker compose --profile full exec api bun src/scripts/demo-seed.ts
 
 **Aktualizace:** `cd /opt/contix && sudo ./infra/scripts/update.sh` (záloha → `git pull` → sestavení → restart).
 Novinky a změny jsou v `CHANGELOG.md`, vydání na stránce Releases repozitáře.
+`git pull` běží pod vlastníkem repozitáře (`/opt/contix/.git`), takže funguje i instalace rootem, kam se uživatel
+spouštějící `sudo` nedostane. Verze starší než 1.189.1 v tom případě hlásí `fatal: not a git repository` – jednorázově
+aktualizujte z rootovského shellu (`sudo -i`): `cd /opt/contix && env -u SUDO_USER ./infra/scripts/update.sh`.
 
 ## 4. Instalace B – u zákazníka z balíčku
 

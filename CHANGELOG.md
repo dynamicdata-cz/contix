@@ -2,6 +2,13 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.189.1
+
+Oprava: aktualizace serveru instalovaného rootem.
+
+- `update.sh` spouštěl `git pull` pod uživatelem, který zavolal `sudo`. Na serveru, kde repozitář v `/opt/contix` patří rootovi a uživatel do složky nevidí, aktualizace po záloze skončila chybou `fatal: not a git repository`. `git pull` teď běží pod vlastníkem repozitáře (root nebo uživatel se svým klíčem ke GitLabu) a při jeho selhání se aktualizace zastaví – dřív pokračovala sestavením staré verze.
+- Servery se starší verzí aktualizujte jednou z rootovského shellu: `sudo -i`, `cd /opt/contix`, `env -u SUDO_USER ./infra/scripts/update.sh`. Další aktualizace už fungují obvyklým příkazem.
+
 ## 1.189.0
 
 Pravidla výjimek u zranitelností.
