@@ -226,6 +226,11 @@ export async function authenticateConcentrator(db: Db, req: { method: string; pa
   return row;
 }
 
+/** Verze agenta / koncentrátoru bez „v“ (sestavení z tagu 0.4.0 hlásí „v0.4.0“, starší „0.3.0“) – v1.190. */
+export function normAgentVersion(v: string | null | undefined): string {
+  return (v ?? "").trim().replace(/^v(?=\d)/, "").slice(0, 40);
+}
+
 /** Hlášení stavu koncentrátoru: verze, fronta, poslední chyba (přepíše předchozí). */
 export async function recordHello(db: Db, conc: ConnRow, hello: Omit<ConcentratorHello, "receivedAt">, now = new Date()): Promise<void> {
   const [row] = await db.select().from(connections).where(eq(connections.id, conc.id));
@@ -234,7 +239,7 @@ export async function recordHello(db: Db, conc: ConnRow, hello: Omit<Concentrato
   const status: ConcentratorHello = { ...hello, receivedAt: now.toISOString() };
   await db
     .update(connections)
-    .set({ config: { ...cfg, status, version: hello.version || cfg.version, hostname: hello.hostname || cfg.hostname } as unknown as Record<string, unknown> })
+    .set({ config: { ...cfg, status, version: normAgentVersion(hello.version) || cfg.version, hostname: hello.hostname || cfg.hostname } as unknown as Record<string, unknown> })
     .where(eq(connections.id, conc.id));
 }
 
@@ -247,7 +252,7 @@ export async function recordHello(db: Db, conc: ConnRow, hello: Omit<Concentrato
 export async function registerAgent(db: Db, conc: ConnRow, i: AgentRegisterInput): Promise<{ agentId: string; status: AgentStatus }> {
   agentPublicKey(i.publicKey);
   const cfg = cfgOf(conc);
-  const info = { hostname: i.hostname, os: i.os ?? "", version: i.version ?? "", lastSeenAt: new Date(), updatedAt: new Date() };
+  const info = { hostname: i.hostname, os: i.os ?? "", version: normAgentVersion(i.version), lastSeenAt: new Date(), updatedAt: new Date() };
   return db.transaction(async (tx) => {
     const [existing] = await tx
       .select()
@@ -295,7 +300,7 @@ export async function ingestBatch(db: Db, conc: ConnRow, messages: unknown[]): P
     if (!v.ok) return void result.rejected.push({ ...ref, reason: v.reason });
     const env = v.envelope;
     touched.add(row.id);
-    if (env.kind === "hello" && typeof env.payload.version === "string") versions.set(row.id, env.payload.version.slice(0, 40));
+    if (env.kind === "hello" && typeof env.payload.version === "string") versions.set(row.id, normAgentVersion(env.payload.version));
     toInsert.push({ agentId: row.id, companyId: row.companyId, seq: env.seq, kind: env.kind, ts: new Date(env.ts), quarantined: row.status !== "approved", message: m as Record<string, unknown> });
   });
 

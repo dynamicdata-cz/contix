@@ -57,8 +57,14 @@ export interface HardeningCheck {
   dup?: boolean;
   /** Požadavky rámců, ke kterým je kontrola důkazem (ID požadavku CONTIXu, v1.87 – ADR-182). */
   reqs?: string[];
+  /** Operační systém (v1.190, ADR-277): bez uvedení Linux; Windows podle faktu agenta `os.family`. */
+  os?: HostFamily;
   run: (c: Ctx) => Outcome;
 }
+
+export type HostFamily = "linux" | "windows";
+/** Rodina OS serveru podle faktů agenta (Windows agent posílá `os.family = windows`). */
+export const hostFamily = (inv: HostInventory): HostFamily => (inv.hardening?.["os.family"] === "windows" ? "windows" : "linux");
 
 /* ---------- pomocné funkce ---------- */
 
@@ -895,6 +901,500 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
   },
 ];
 
+
+/* ============================================================
+ * Windows (v1.190, ADR-277): fakta posílá agent pro Windows (registr, NetUserModalsGet, auditní politika).
+ * Hodnota „-“ = nastavení chybí → platí výchozí hodnota Windows; chybějící fakt = nelze ověřit.
+ * Kontroly podle CIS Microsoft Windows Server Benchmark (Level 1) a bezpečnostních doporučení Microsoftu.
+ * ============================================================ */
+
+const wf = (c: Ctx, k: string) => c.f(k);
+/** Hodnota s výchozí hodnotou Windows pro „-“. */
+const wd = (c: Ctx, k: string, dflt: string) => {
+  const v = c.f(k);
+  return v === "-" ? dflt : v;
+};
+const wnum = (c: Ctx, k: string) => num(wf(c, k));
+const auditHas = (c: Ctx, sub: string, need: ("success" | "failure")[]): Outcome => {
+  const v = wf(c, `audit.${sub}`);
+  if (v == null) return NA;
+  const have = v.split(",");
+  return ok(need.every((n) => have.includes(n)), v === "none" ? "bez auditu" : v);
+};
+const auditAll = (c: Ctx, items: [string, ("success" | "failure")[]][]): Outcome => {
+  const rs = items.map(([s, n]) => [s, auditHas(c, s, n)] as const).filter(([, r]) => r.s !== "na");
+  if (!rs.length) return NA;
+  const bad = rs.filter(([, r]) => r.s === "fail");
+  return ok(!bad.length, (bad.length ? bad : rs).map(([s, r]) => `${s.replace(/_/g, " ")}: ${r.a}`).join(", "));
+};
+const WIN_EDR = ["sense", "wazuhsvc", "csfalconservice", "sentinelagent", "osqueryd", "sysmon", "sysmon64"];
+const WIN_RISKY = ["remoteregistry", "telnet", "tlntsvr", "ftpsvc", "simptcp", "snmp", "upnphost", "ssdpsrv", "browser"];
+const running = (c: Ctx, names: string[]) => names.filter((n) => wf(c, `svc.${n}`) === "running");
+const isServerOs = (c: Ctx) => /server/i.test(c.inv.host.os ?? "");
+/** RDP vypnuté (zásada má přednost před místním nastavením). */
+const rdpOff = (c: Ctx) => (wf(c, "rdp.deny.policy") && wf(c, "rdp.deny.policy") !== "-" ? wf(c, "rdp.deny.policy") : wd(c, "rdp.deny", "1")) === "1";
+const W = "windows" as const;
+
+const WINDOWS_CHECKS: HardeningCheck[] = [
+  /* ===== účty a hesla ===== */
+  {
+    id: "win.pw_min_len", os: W, cat: "accounts", sev: "medium", ref: "CIS 1.1.4, vyhl. 409 – autentizace",
+    title: t("Minimální délka hesla", "Minimum password length"),
+    expect: t("alespoň 14 znaků", "at least 14 characters"),
+    why: t("Krátká hesla jde prolomit hrubou silou nebo slovníkem.", "Short passwords can be cracked by brute force or dictionary attacks."),
+    fix: t("Zásady skupiny: Konfigurace počítače → Nastavení systému Windows → Nastavení zabezpečení → Zásady účtů → Zásady hesel → Minimální délka hesla = 14.", "Group Policy: Computer Configuration → Windows Settings → Security Settings → Account Policies → Password Policy → Minimum password length = 14."),
+    run: (c) => {
+      const n = wnum(c, "pw.min_len");
+      return n == null ? NA : ok(n >= 14, String(n));
+    },
+  },
+  {
+    id: "win.pw_history", os: W, cat: "accounts", sev: "low", ref: "CIS 1.1.1",
+    title: t("Historie hesel", "Password history"),
+    expect: t("pamatuje alespoň 24 hesel", "remembers at least 24 passwords"),
+    why: t("Bez historie si uživatel po vynucené změně nastaví zpět staré heslo.", "Without history a user sets the old password again after a forced change."),
+    fix: t("Zásady hesel → Vynutit historii hesel = 24.", "Password Policy → Enforce password history = 24."),
+    run: (c) => {
+      const n = wnum(c, "pw.history");
+      return n == null ? NA : ok(n >= 24, String(n));
+    },
+  },
+  {
+    id: "win.pw_max_age", os: W, cat: "accounts", sev: "low", ref: "CIS 1.1.2",
+    title: t("Maximální stáří hesla", "Maximum password age"),
+    expect: t("1–365 dní", "1–365 days"),
+    why: t("Heslo bez omezení platnosti zůstane platné i po úniku.", "A password that never expires stays valid even after a leak."),
+    fix: t("Zásady hesel → Maximální stáří hesla = 365 nebo méně (ne 0).", "Password Policy → Maximum password age = 365 or less (not 0)."),
+    run: (c) => {
+      const v = wf(c, "pw.max_age_days");
+      if (v == null) return NA;
+      const n = num(v);
+      return ok(n != null && n >= 1 && n <= 365, v === "never" ? "bez omezení" : v);
+    },
+  },
+  {
+    id: "win.lockout", os: W, cat: "accounts", sev: "medium", ref: "CIS 1.2.2, vyhl. 409 – autentizace",
+    title: t("Uzamčení účtu po neúspěšných pokusech", "Account lockout after failed attempts"),
+    expect: t("nejvýš 5 pokusů (ne 0)", "at most 5 attempts (not 0)"),
+    why: t("Bez uzamčení lze hesla místních účtů hádat bez omezení.", "Without lockout, local account passwords can be guessed without limit."),
+    fix: t("Zásady účtů → Zásady uzamčení účtů → Prahová hodnota pro uzamčení účtu = 5.", "Account Policies → Account Lockout Policy → Account lockout threshold = 5."),
+    run: (c) => {
+      const n = wnum(c, "lockout.threshold");
+      return n == null ? NA : ok(n >= 1 && n <= 5, n === 0 ? "bez uzamčení" : String(n));
+    },
+  },
+  {
+    id: "win.lockout_duration", os: W, cat: "accounts", sev: "low", ref: "CIS 1.2.1",
+    title: t("Doba uzamčení účtu", "Account lockout duration"),
+    expect: t("alespoň 15 minut", "at least 15 minutes"),
+    why: t("Krátké uzamčení hádání hesel jen mírně zpomalí.", "A short lockout barely slows down password guessing."),
+    fix: t("Zásady uzamčení účtů → Doba uzamčení účtu = 15 minut nebo více.", "Account Lockout Policy → Account lockout duration = 15 minutes or more."),
+    run: (c) => {
+      const v = wf(c, "lockout.duration_min");
+      if (v == null || wnum(c, "lockout.threshold") === 0) return NA;
+      return ok(v === "forever" || (num(v) ?? 0) >= 15, v === "forever" ? "do odemčení správcem" : `${v} min`);
+    },
+  },
+  {
+    id: "win.guest", os: W, cat: "accounts", sev: "medium", ref: "CIS 2.3.1.2",
+    title: t("Účet Guest je zakázaný", "The Guest account is disabled"),
+    expect: t("Guest zakázán", "Guest disabled"),
+    why: t("Účet Guest umožňuje přístup bez osobního účtu – nejde přiřadit konkrétní osobě.", "The Guest account allows access without a personal account – it cannot be attributed to a person."),
+    fix: t("net user Guest /active:no (nebo zásada Účty: Stav účtu hosta = Zakázáno).", "net user Guest /active:no (or policy Accounts: Guest account status = Disabled)."),
+    run: (c) => {
+      const v = wf(c, "account.guest.enabled");
+      return v == null ? NA : ok(v === "no", v === "no" ? "zakázán" : "povolen");
+    },
+  },
+  {
+    id: "win.admin_account", os: W, cat: "accounts", sev: "low", ref: "CIS 2.3.1.1, 2.3.1.5",
+    title: t("Vestavěný účet Administrator je zakázaný nebo přejmenovaný", "The built-in Administrator is disabled or renamed"),
+    expect: t("zakázán nebo jiný název", "disabled or another name"),
+    why: t("Účet Administrator má známý název i SID a je prvním cílem hádání hesel.", "The Administrator account has a well-known name and SID and is the first target of password guessing."),
+    fix: t("Používejte osobní účty správců; vestavěný účet zakažte (net user Administrator /active:no) nebo přejmenujte zásadou.", "Use personal admin accounts; disable the built-in account (net user Administrator /active:no) or rename it by policy."),
+    run: (c) => {
+      const en = wf(c, "account.admin.enabled");
+      const name = wf(c, "account.admin.name");
+      if (en == null) return NA;
+      return ok(en === "no" || (name ?? "").toLowerCase() !== "administrator", en === "no" ? "zakázán" : `povolen (${name})`);
+    },
+  },
+  {
+    id: "win.no_password_required", os: W, cat: "accounts", sev: "high", ref: "CIS 1.1.x, vyhl. 409 – autentizace",
+    title: t("Žádný aktivní účet bez povinného hesla", "No active account without a required password"),
+    expect: t("žádný účet s PASSWD_NOTREQD", "no account with PASSWD_NOTREQD"),
+    why: t("Účet s příznakem „heslo není vyžadováno“ může mít prázdné heslo.", "An account flagged “password not required” may have an empty password."),
+    fix: t("U uvedených účtů vypněte příznak (net user <účet> /passwordreq:yes) a nastavte heslo.", "Clear the flag on the listed accounts (net user <account> /passwordreq:yes) and set a password."),
+    run: (c) => {
+      if (wf(c, "account.admins_enabled") == null) return NA;
+      const v = wf(c, "account.no_password_required");
+      return ok(!v, v || "–");
+    },
+  },
+  {
+    id: "win.uac", os: W, cat: "accounts", sev: "medium", ref: "CIS 2.3.17.6",
+    title: t("Řízení uživatelských účtů (UAC) je zapnuté", "User Account Control (UAC) is enabled"),
+    expect: t("EnableLUA = 1", "EnableLUA = 1"),
+    why: t("Bez UAC běží každý program správce s plnými právy – škodlivý kód je dostane bez potvrzení.", "Without UAC every program of an administrator runs with full rights – malicious code gets them without confirmation."),
+    fix: t("Zásada Řízení uživatelských účtů: Spustit všechny správce v režimu schválení správcem = Povoleno.", "Policy User Account Control: Run all administrators in Admin Approval Mode = Enabled."),
+    run: (c) => {
+      const v = wd(c, "uac.enable_lua", "1");
+      return v == null ? NA : ok(v === "1", v === "1" ? "zapnuto" : "vypnuto");
+    },
+  },
+  {
+    id: "win.uac_prompt", os: W, cat: "accounts", sev: "low", ref: "CIS 2.3.17.2",
+    title: t("UAC žádá správce o souhlas na zabezpečené ploše", "UAC prompts administrators on the secure desktop"),
+    expect: t("ConsentPromptBehaviorAdmin = 1 nebo 2", "ConsentPromptBehaviorAdmin = 1 or 2"),
+    why: t("Tiché zvýšení oprávnění (0) nebo dotaz jen pro programy mimo Windows (5) usnadní zneužití práv správce.", "Silent elevation (0) or prompting only for non-Windows binaries (5) makes abuse of admin rights easier."),
+    fix: t("Zásada UAC: Chování výzvy ke zvýšení oprávnění pro správce = Vyzvat k souhlasu na zabezpečené ploše.", "UAC policy: Behavior of the elevation prompt for administrators = Prompt for consent on the secure desktop."),
+    run: (c) => {
+      const v = wd(c, "uac.consent_admin", "5");
+      return v == null ? NA : ok(v === "1" || v === "2", v);
+    },
+  },
+  {
+    id: "win.lsa_ppl", os: W, cat: "accounts", sev: "medium", ref: "Microsoft security baseline – ochrana LSA",
+    title: t("Ochrana LSA (RunAsPPL) je zapnutá", "LSA protection (RunAsPPL) is enabled"),
+    expect: t("RunAsPPL = 1 nebo 2", "RunAsPPL = 1 or 2"),
+    why: t("Chráněný proces LSA brání čtení přihlašovacích údajů z paměti (Mimikatz).", "A protected LSA process prevents credential dumping from memory (Mimikatz)."),
+    fix: t("HKLM\\SYSTEM\\CurrentControlSet\\Control\\Lsa: RunAsPPL = 1 (DWORD) a restart; nejdřív ověřte ovladače v režimu auditu.", "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Lsa: RunAsPPL = 1 (DWORD) and reboot; check drivers in audit mode first."),
+    run: (c) => {
+      const v = wd(c, "lsa.run_as_ppl", "0");
+      return v == null ? NA : ok(v === "1" || v === "2", v === "0" ? "vypnuto" : v);
+    },
+  },
+  {
+    id: "win.wdigest", os: W, cat: "accounts", sev: "high", ref: "CIS 18.4.8",
+    title: t("WDigest neukládá hesla v čitelné podobě", "WDigest does not store cleartext passwords"),
+    expect: t("UseLogonCredential ≠ 1", "UseLogonCredential ≠ 1"),
+    why: t("Se zapnutým WDigest jsou hesla přihlášených uživatelů v paměti v čitelné podobě.", "With WDigest enabled, passwords of logged-on users are kept in memory in cleartext."),
+    fix: t("HKLM\\SYSTEM\\CurrentControlSet\\Control\\SecurityProviders\\WDigest: UseLogonCredential = 0.", "HKLM\\SYSTEM\\CurrentControlSet\\Control\\SecurityProviders\\WDigest: UseLogonCredential = 0."),
+    run: (c) => {
+      const v = wf(c, "wdigest.logon_credential");
+      return v == null ? NA : ok(v !== "1", v === "-" ? "výchozí (vypnuto)" : v);
+    },
+  },
+  {
+    id: "win.lm_hash", os: W, cat: "accounts", sev: "high", ref: "CIS 2.3.11.5",
+    title: t("Neukládají se LM hashe hesel", "LM password hashes are not stored"),
+    expect: t("NoLMHash = 1", "NoLMHash = 1"),
+    why: t("LM hash jde prolomit během minut.", "An LM hash can be cracked within minutes."),
+    fix: t("Zásada Zabezpečení sítě: Neukládat hodnotu hash LAN Manageru při příští změně hesla = Povoleno.", "Policy Network security: Do not store LAN Manager hash value on next password change = Enabled."),
+    run: (c) => {
+      const v = wd(c, "lsa.no_lm_hash", "1");
+      return v == null ? NA : ok(v !== "0", v);
+    },
+  },
+  {
+    id: "win.ntlm", os: W, cat: "accounts", sev: "medium", ref: "CIS 2.3.11.7, NÚKIB – kryptografické prostředky",
+    title: t("Jen NTLMv2, LM a NTLMv1 odmítnuty", "NTLMv2 only, LM and NTLMv1 refused"),
+    expect: t("LmCompatibilityLevel = 5", "LmCompatibilityLevel = 5"),
+    why: t("NTLMv1 a LM jsou kryptograficky slabé – odchycenou výměnu jde prolomit nebo přeposlat.", "NTLMv1 and LM are cryptographically weak – a captured exchange can be cracked or relayed."),
+    fix: t("Zásada Zabezpečení sítě: Úroveň ověřování LAN Manager = Odesílat pouze odpověď NTLMv2, odmítat LM a NTLM.", "Policy Network security: LAN Manager authentication level = Send NTLMv2 response only. Refuse LM & NTLM."),
+    run: (c) => {
+      const v = wd(c, "lsa.lm_compat", "3");
+      return v == null ? NA : ok(v === "5", v);
+    },
+  },
+  {
+    id: "win.anonymous", os: W, cat: "accounts", sev: "medium", ref: "CIS 2.3.10.2, 2.3.10.3, 2.3.10.5",
+    title: t("Anonymní výčet účtů a sdílení je omezený", "Anonymous enumeration of accounts and shares is restricted"),
+    expect: t("RestrictAnonymousSAM = 1, RestrictAnonymous = 1, EveryoneIncludesAnonymous = 0", "RestrictAnonymousSAM = 1, RestrictAnonymous = 1, EveryoneIncludesAnonymous = 0"),
+    why: t("Anonymní výčet prozradí útočníkovi účty a sdílení bez přihlášení.", "Anonymous enumeration reveals accounts and shares to an attacker without logging in."),
+    fix: t("Zásady Síťový přístup: Nepovolit anonymní výčet účtů SAM a sdílených položek = Povoleno; Oprávnění Everyone platí pro anonymní uživatele = Zakázáno.", "Policies Network access: Do not allow anonymous enumeration of SAM accounts and shares = Enabled; Let Everyone permissions apply to anonymous users = Disabled."),
+    run: (c) => {
+      const sam = wd(c, "lsa.restrict_anonymous_sam", "1");
+      const ra = wd(c, "lsa.restrict_anonymous", "0");
+      const ev = wd(c, "lsa.everyone_anonymous", "0");
+      if (sam == null || ra == null) return NA;
+      return ok(sam === "1" && ra === "1" && ev !== "1", `SAM ${sam}, sdílení ${ra}, Everyone ${ev ?? "?"}`);
+    },
+  },
+
+  /* ===== síť a firewall ===== */
+  {
+    id: "win.firewall", os: W, cat: "network", sev: "high", ref: "CIS 9.1.1, 9.2.1, 9.3.1, vyhl. 409 – bezpečnost sítě",
+    title: t("Firewall je zapnutý ve všech profilech", "The firewall is enabled in all profiles"),
+    expect: t("doménový, soukromý i veřejný profil zapnutý", "domain, private and public profile on"),
+    why: t("Vypnutý profil otevře všechny naslouchající služby v síti daného typu.", "A disabled profile exposes all listening services on that network type."),
+    fix: t("Zásady skupiny: Brána Windows Defender Firewall s pokročilým zabezpečením → Stav brány firewall = Zapnuto pro všechny profily.", "Group Policy: Windows Defender Firewall with Advanced Security → Firewall state = On for all profiles."),
+    run: (c) => {
+      const ps = (["domain", "private", "public"] as const).map((p) => [p, wf(c, `fw.${p}.enabled`)] as const).filter(([, v]) => v != null);
+      if (!ps.length) return NA;
+      const off = ps.filter(([, v]) => v !== "1");
+      return ok(!off.length, off.length ? `vypnuto: ${off.map(([p]) => p).join(", ")}` : "zapnuto");
+    },
+  },
+  {
+    id: "win.firewall_inbound", os: W, cat: "network", sev: "medium", ref: "CIS 9.1.2, 9.2.2, 9.3.2", dup: true,
+    title: t("Firewall výchozí blokuje příchozí spojení", "The firewall blocks inbound connections by default"),
+    expect: t("výchozí příchozí akce = blokovat", "default inbound action = block"),
+    why: t("Výchozí povolení propustí každou novou službu bez pravidla.", "Allowing by default exposes every new service without a rule."),
+    fix: t("Vlastnosti brány firewall → u každého profilu Příchozí připojení = Blokovat (výchozí).", "Firewall properties → for each profile Inbound connections = Block (default)."),
+    run: (c) => {
+      const ps = (["domain", "private", "public"] as const).map((p) => [p, wf(c, `fw.${p}.inbound`)] as const).filter(([, v]) => v != null);
+      if (!ps.length) return NA;
+      const allow = ps.filter(([, v]) => v !== "block");
+      return ok(!allow.length, allow.length ? `povoleno: ${allow.map(([p]) => p).join(", ")}` : "blokovat");
+    },
+  },
+  {
+    id: "win.smb1", os: W, cat: "network", sev: "high", ref: "CIS 18.4.2, 18.4.3",
+    title: t("SMBv1 je vypnutý", "SMBv1 is disabled"),
+    expect: t("server SMB1 = 0, klient mrxsmb10 zakázán", "server SMB1 = 0, client mrxsmb10 disabled"),
+    why: t("SMBv1 zneužily WannaCry a NotPetya; protokol nemá ochranu proti mnoha útokům.", "SMBv1 was exploited by WannaCry and NotPetya; the protocol lacks protection against many attacks."),
+    fix: t("Odeberte funkci SMB 1.0/CIFS File Sharing Support, nebo HKLM\\SYSTEM\\CurrentControlSet\\Services\\LanmanServer\\Parameters: SMB1 = 0 a mrxsmb10 Start = 4.", "Remove the SMB 1.0/CIFS File Sharing Support feature, or set HKLM\\SYSTEM\\CurrentControlSet\\Services\\LanmanServer\\Parameters: SMB1 = 0 and mrxsmb10 Start = 4."),
+    run: (c) => {
+      const srv = wf(c, "smb.server.smb1");
+      const cli = wf(c, "smb.client.smb1.start");
+      if (srv == null && cli == null) return NA;
+      const srvOk = srv === "0";
+      const cliOk = cli == null || cli === "-" || cli === "4";
+      return ok(srvOk && cliOk, `server ${srv === "-" ? "nenastaveno" : srv}, klient ${cli === "-" ? "nenainstalován" : cli === "4" ? "zakázán" : cli}`);
+    },
+  },
+  {
+    id: "win.smb_signing", os: W, cat: "network", sev: "medium", ref: "CIS 2.3.8.1, 2.3.9.2",
+    title: t("Podepisování SMB je vyžadované", "SMB signing is required"),
+    expect: t("RequireSecuritySignature = 1 (server i klient)", "RequireSecuritySignature = 1 (server and client)"),
+    why: t("Bez podpisu jde komunikaci SMB přeposlat (NTLM relay) nebo změnit.", "Without signing SMB traffic can be relayed (NTLM relay) or tampered with."),
+    fix: t("Zásady Server / Klient sítě Microsoft: Digitálně podepisovat komunikaci (vždy) = Povoleno.", "Policies Microsoft network server / client: Digitally sign communications (always) = Enabled."),
+    run: (c) => {
+      const s = wd(c, "smb.server.signing", "0");
+      const k = wd(c, "smb.client.signing", "0");
+      if (s == null && k == null) return NA;
+      return ok(s === "1" && k === "1", `server ${s ?? "?"}, klient ${k ?? "?"}`);
+    },
+  },
+  {
+    id: "win.rdp_nla", os: W, cat: "network", sev: "high", ref: "CIS 18.10.57.3.9.4, vyhl. 409 – autentizace",
+    title: t("Vzdálená plocha vyžaduje ověření na úrovni sítě (NLA)", "Remote Desktop requires Network Level Authentication (NLA)"),
+    expect: t("RDP vypnuté, nebo UserAuthentication = 1", "RDP off, or UserAuthentication = 1"),
+    why: t("Bez NLA je přihlašovací obrazovka dostupná bez ověření – útoky hrubou silou a zranitelnosti typu BlueKeep.", "Without NLA the logon screen is reachable unauthenticated – brute force and BlueKeep-type vulnerabilities."),
+    fix: t("Vlastnosti systému → Vzdálený přístup → Povolit připojení jen z počítačů s ověřováním na úrovni sítě (nebo zásada Vyžadovat ověřování uživatelů na úrovni sítě).", "System Properties → Remote → Allow connections only from computers running Remote Desktop with NLA (or the policy Require user authentication using NLA)."),
+    run: (c) => {
+      if (wf(c, "rdp.deny") == null) return NA;
+      if (rdpOff(c)) return ok(true, "RDP vypnuté");
+      const pol = wf(c, "rdp.nla.policy");
+      const v = pol && pol !== "-" ? pol : wd(c, "rdp.nla", "1");
+      return ok(v === "1", v === "1" ? "NLA" : "bez NLA");
+    },
+  },
+  {
+    id: "win.rdp_encryption", os: W, cat: "network", sev: "low", ref: "CIS 18.10.57.3.9.2, 18.10.57.3.9.5",
+    title: t("Vzdálená plocha používá TLS a vysoké šifrování", "Remote Desktop uses TLS and high encryption"),
+    expect: t("SecurityLayer = 2, MinEncryptionLevel ≥ 3", "SecurityLayer = 2, MinEncryptionLevel ≥ 3"),
+    why: t("Nativní šifrování RDP bez TLS neověří server a je náchylné na odposlech.", "Native RDP encryption without TLS does not authenticate the server and is prone to interception."),
+    fix: t("Zásady Hostitel relace vzdálené plochy → Zabezpečení: Vyžadovat zabezpečení RDP = SSL, Úroveň šifrování = Vysoká.", "Remote Desktop Session Host → Security policies: Require use of specific security layer = SSL, encryption level = High."),
+    run: (c) => {
+      if (wf(c, "rdp.deny") == null) return NA;
+      if (rdpOff(c)) return ok(true, "RDP vypnuté");
+      const sl = wd(c, "rdp.security_layer", "1");
+      const enc = num(wd(c, "rdp.min_encryption", "2"));
+      return ok(sl === "2" && (enc ?? 0) >= 3, `vrstva ${sl ?? "?"}, šifrování ${enc ?? "?"}`);
+    },
+  },
+  {
+    id: "win.llmnr", os: W, cat: "network", sev: "low", ref: "CIS 18.6.4.4",
+    title: t("LLMNR je vypnuté", "LLMNR is disabled"),
+    expect: t("EnableMulticast = 0", "EnableMulticast = 0"),
+    why: t("Odpovědi na LLMNR jde podvrhnout a odchytit tak hashe hesel (Responder).", "LLMNR responses can be spoofed to capture password hashes (Responder)."),
+    fix: t("Zásada Klient DNS: Vypnout rozlišování názvů pomocí multicastu = Povoleno.", "Policy DNS Client: Turn off multicast name resolution = Enabled."),
+    run: (c) => {
+      const v = wf(c, "llmnr.multicast");
+      return v == null ? NA : ok(v === "0", v === "-" ? "zapnuto (výchozí)" : v);
+    },
+  },
+
+  /* ===== služby, ochrana proti malwaru ===== */
+  {
+    id: "win.defender", os: W, cat: "services", sev: "high", ref: "CIS 18.10.43, vyhl. 409 – ochrana před škodlivým kódem",
+    title: t("Ochrana proti malwaru běží", "Malware protection is running"),
+    expect: t("Defender s ochranou v reálném čase, nebo jiné EDR", "Defender with real-time protection, or another EDR"),
+    why: t("Bez ochrany v reálném čase se škodlivý kód spustí bez zábrany.", "Without real-time protection malicious code runs unhindered."),
+    fix: t("Zapněte Microsoft Defender (zrušte zásadu Vypnout Microsoft Defender Antivirus a Vypnout ochranu v reálném čase) nebo nasaďte jiné EDR.", "Enable Microsoft Defender (remove the policies Turn off Microsoft Defender Antivirus and Turn off real-time protection) or deploy another EDR."),
+    run: (c) => {
+      const edr = running(c, ["csfalconservice", "sentinelagent"]);
+      if (edr.length) return ok(true, edr.join(", "));
+      const svc = wf(c, "svc.windefend");
+      if (svc == null && wf(c, "defender.disable.policy") == null) return NA;
+      const off = wf(c, "defender.disable.policy") === "1" || wf(c, "defender.realtime_off.policy") === "1" || wf(c, "defender.realtime_off") === "1";
+      return ok(svc === "running" && !off, svc !== "running" ? `služba WinDefend: ${svc ?? "není"}` : off ? "ochrana v reálném čase vypnutá" : "Defender, reálný čas");
+    },
+  },
+  {
+    id: "win.defender_signatures", os: W, cat: "services", sev: "medium", ref: "vyhl. 409 – ochrana před škodlivým kódem",
+    title: t("Signatury Defenderu jsou aktuální", "Defender signatures are current"),
+    expect: t("aktualizace nejvýš před 7 dny", "updated at most 7 days ago"),
+    why: t("Zastaralé signatury nepoznají nový škodlivý kód.", "Outdated signatures do not recognise new malicious code."),
+    fix: t("Ověřte aktualizace Defenderu (Windows Update / WSUS / Update-MpSignature).", "Check Defender updates (Windows Update / WSUS / Update-MpSignature)."),
+    run: (c) => {
+      const v = wf(c, "defender.signature_updated");
+      if (!v || wf(c, "svc.windefend") !== "running") return NA;
+      const age = (Date.parse(c.inv.collectedAt) - Date.parse(v)) / 86400000;
+      if (!Number.isFinite(age)) return NA;
+      return ok(age <= 7, `${Math.max(0, Math.floor(age))} dní`);
+    },
+  },
+  {
+    id: "win.defender_exclusions", os: W, cat: "services", sev: "low", ref: "Microsoft security baseline",
+    title: t("Málo výjimek Defenderu", "Few Defender exclusions"),
+    expect: t("nejvýš 10 výjimek (cesty, přípony, procesy)", "at most 10 exclusions (paths, extensions, processes)"),
+    why: t("Výjimky jsou slepá místa ochrany – útočníci je hledají a zneužívají.", "Exclusions are blind spots of the protection – attackers look for and abuse them."),
+    fix: t("Projděte výjimky Defenderu a ponechte jen nezbytné (doporučení výrobců aplikací).", "Review Defender exclusions and keep only the necessary ones (application vendor guidance)."),
+    run: (c) => {
+      const n = wnum(c, "defender.exclusions");
+      if (n == null || wf(c, "svc.windefend") !== "running") return NA;
+      return ok(n <= 10, String(n));
+    },
+  },
+  {
+    id: "win.security_agent", os: W, cat: "services", sev: "low", ref: "vyhl. 409 – detekce kybernetických bezpečnostních událostí",
+    title: t("Běží agent detekce (SIEM / EDR)", "A detection agent (SIEM / EDR) is running"),
+    expect: t("např. Wazuh, Defender for Endpoint, Sysmon", "e.g. Wazuh, Defender for Endpoint, Sysmon"),
+    why: t("Bez agenta detekce se útok na počítači nemusí včas odhalit.", "Without a detection agent an attack on the computer may go unnoticed."),
+    fix: t("Nainstalujte agenta SIEM (Wazuh) nebo EDR a připojte ho k dohledovému centru.", "Install a SIEM (Wazuh) or EDR agent and connect it to the monitoring centre."),
+    run: (c) => {
+      if (wf(c, "os.family") == null) return NA;
+      const on = running(c, WIN_EDR);
+      return ok(on.length > 0, on.join(", ") || "–");
+    },
+  },
+  {
+    id: "win.risky_services", os: W, cat: "services", sev: "medium", ref: "CIS 5.x",
+    title: t("Neběží rizikové služby", "No risky services are running"),
+    expect: t("bez vzdáleného registru, Telnetu, FTP, SNMP, UPnP; na serveru bez tiskové fronty", "no Remote Registry, Telnet, FTP, SNMP, UPnP; no Print Spooler on servers"),
+    why: t("Nepotřebné služby rozšiřují plochu útoku (Print Spooler – PrintNightmare).", "Unneeded services widen the attack surface (Print Spooler – PrintNightmare)."),
+    fix: t("Nepotřebné služby zastavte a zakažte (services.msc → Typ spouštění = Zakázáno).", "Stop and disable unneeded services (services.msc → Startup type = Disabled)."),
+    run: (c) => {
+      if (wf(c, "os.family") == null) return NA;
+      const on = running(c, WIN_RISKY);
+      if (isServerOs(c) && wf(c, "svc.spooler") === "running") on.push("spooler");
+      return ok(!on.length, on.join(", ") || "–");
+    },
+  },
+
+  /* ===== záznamy a audit ===== */
+  {
+    id: "win.audit_logon", os: W, cat: "logging", sev: "medium", ref: "CIS 17.5.1, 17.5.4, vyhl. 409 – zaznamenávání",
+    title: t("Audit přihlášení a uzamčení účtů", "Logon and account lockout auditing"),
+    expect: t("Logon úspěch i neúspěch, Account Lockout neúspěch", "Logon success and failure, Account Lockout failure"),
+    why: t("Bez záznamů přihlášení nejde odhalit hádání hesel ani zneužití účtu.", "Without logon records password guessing and account misuse cannot be detected."),
+    fix: t("auditpol /set /subcategory:\"Logon\" /success:enable /failure:enable a /subcategory:\"Account Lockout\" /failure:enable (nebo zásady rozšířeného auditu).", "auditpol /set /subcategory:\"Logon\" /success:enable /failure:enable and /subcategory:\"Account Lockout\" /failure:enable (or advanced audit policy)."),
+    run: (c) => auditAll(c, [["logon", ["success", "failure"]], ["account_lockout", ["failure"]]]),
+  },
+  {
+    id: "win.audit_credential", os: W, cat: "logging", sev: "medium", ref: "CIS 17.1.1",
+    title: t("Audit ověřování přihlašovacích údajů", "Credential validation auditing"),
+    expect: t("Credential Validation úspěch i neúspěch", "Credential Validation success and failure"),
+    why: t("Záznamy ověření NTLM/Kerberos ukážou útoky na hesla i z jiných počítačů.", "NTLM/Kerberos validation records show password attacks from other computers too."),
+    fix: t("auditpol /set /subcategory:\"Credential Validation\" /success:enable /failure:enable.", "auditpol /set /subcategory:\"Credential Validation\" /success:enable /failure:enable."),
+    run: (c) => auditHas(c, "credential_validation", ["success", "failure"]),
+  },
+  {
+    id: "win.audit_accounts", os: W, cat: "logging", sev: "medium", ref: "CIS 17.2.5, 17.2.6, vyhl. 409 – zaznamenávání",
+    title: t("Audit správy účtů a skupin", "Account and group management auditing"),
+    expect: t("User Account Management a Security Group Management úspěch", "User Account Management and Security Group Management success"),
+    why: t("Bez záznamů nejde zjistit, kdo vytvořil účet nebo přidal člena do Administrators.", "Without records nobody can tell who created an account or added a member to Administrators."),
+    fix: t("auditpol /set /subcategory:\"User Account Management\" /success:enable /failure:enable a /subcategory:\"Security Group Management\" /success:enable.", "auditpol /set /subcategory:\"User Account Management\" /success:enable /failure:enable and /subcategory:\"Security Group Management\" /success:enable."),
+    run: (c) => auditAll(c, [["user_account_management", ["success", "failure"]], ["security_group_management", ["success"]]]),
+  },
+  {
+    id: "win.audit_policy_change", os: W, cat: "logging", sev: "low", ref: "CIS 17.7.1, 17.7.2",
+    title: t("Audit změn zásad", "Policy change auditing"),
+    expect: t("Audit Policy Change a Authentication Policy Change úspěch", "Audit Policy Change and Authentication Policy Change success"),
+    why: t("Útočník často nejdřív vypne audit – změna zásad musí zůstat zaznamenaná.", "Attackers often disable auditing first – the policy change must stay on record."),
+    fix: t("auditpol /set /subcategory:\"Audit Policy Change\" /success:enable a /subcategory:\"Authentication Policy Change\" /success:enable.", "auditpol /set /subcategory:\"Audit Policy Change\" /success:enable and /subcategory:\"Authentication Policy Change\" /success:enable."),
+    run: (c) => auditAll(c, [["audit_policy_change", ["success"]], ["authentication_policy_change", ["success"]]]),
+  },
+  {
+    id: "win.audit_privilege", os: W, cat: "logging", sev: "low", ref: "CIS 17.8.1, 17.5.6",
+    title: t("Audit použití citlivých oprávnění a zvláštních přihlášení", "Sensitive privilege use and special logon auditing"),
+    expect: t("Sensitive Privilege Use úspěch i neúspěch, Special Logon úspěch", "Sensitive Privilege Use success and failure, Special Logon success"),
+    why: t("Ukáže zneužití oprávnění správce a přihlášení s privilegii.", "Shows abuse of admin privileges and privileged logons."),
+    fix: t("auditpol /set /subcategory:\"Sensitive Privilege Use\" /success:enable /failure:enable a /subcategory:\"Special Logon\" /success:enable.", "auditpol /set /subcategory:\"Sensitive Privilege Use\" /success:enable /failure:enable and /subcategory:\"Special Logon\" /success:enable."),
+    run: (c) => auditAll(c, [["sensitive_privilege_use", ["success", "failure"]], ["special_logon", ["success"]]]),
+  },
+  {
+    id: "win.audit_process", os: W, cat: "logging", sev: "low", ref: "CIS 17.3.2",
+    title: t("Audit spouštění procesů", "Process creation auditing"),
+    expect: t("Process Creation úspěch", "Process Creation success"),
+    why: t("Záznam spuštěných programů je základ vyšetřování incidentu.", "A record of launched programs is the basis of incident investigation."),
+    fix: t("auditpol /set /subcategory:\"Process Creation\" /success:enable.", "auditpol /set /subcategory:\"Process Creation\" /success:enable."),
+    run: (c) => auditHas(c, "process_creation", ["success"]),
+  },
+  {
+    id: "win.audit_system", os: W, cat: "logging", sev: "low", ref: "CIS 17.9.x",
+    title: t("Audit systémových událostí", "System event auditing"),
+    expect: t("Security State Change, Security System Extension a System Integrity zapnuté", "Security State Change, Security System Extension and System Integrity enabled"),
+    why: t("Zachytí instalaci ovladačů a služeb, změny stavu zabezpečení a pokusy o změnu záznamů.", "Captures driver and service installation, security state changes and tampering with records."),
+    fix: t("auditpol /set /category:\"System\" /success:enable /failure:enable.", "auditpol /set /category:\"System\" /success:enable /failure:enable."),
+    run: (c) => auditAll(c, [["security_state_change", ["success"]], ["security_system_extension", ["success"]], ["system_integrity", ["success", "failure"]]]),
+  },
+  {
+    id: "win.security_log_size", os: W, cat: "logging", sev: "low", ref: "CIS 18.10.26.2.2, vyhl. 409 – zaznamenávání",
+    title: t("Dostatečná velikost bezpečnostního logu", "Sufficient Security log size"),
+    expect: t("alespoň 196 608 KB", "at least 196,608 KB"),
+    why: t("Malý log se rychle přepíše a záznamy z doby útoku chybí.", "A small log is overwritten quickly and records from the time of an attack are missing."),
+    fix: t("Zásada Protokol událostí → Zabezpečení: Určit maximální velikost souboru protokolu = 196608 KB (nebo předávejte logy do SIEM).", "Policy Event Log → Security: Specify the maximum log file size = 196608 KB (or forward logs to a SIEM)."),
+    run: (c) => {
+      const pol = wf(c, "eventlog.security.max_kb.policy");
+      const kb = pol && pol !== "-" ? num(pol) : num(wf(c, "eventlog.security.max_bytes")) != null ? Math.floor(num(wf(c, "eventlog.security.max_bytes"))! / 1024) : null;
+      return kb == null ? NA : ok(kb >= 196608, `${kb} KB`);
+    },
+  },
+  {
+    id: "win.ps_logging", os: W, cat: "logging", sev: "low", ref: "CIS 18.10.87.1",
+    title: t("Záznam bloků skriptů PowerShell", "PowerShell script block logging"),
+    expect: t("EnableScriptBlockLogging = 1", "EnableScriptBlockLogging = 1"),
+    why: t("Útoky běžně používají PowerShell; bez záznamu skriptů nejde zjistit, co se spustilo.", "Attacks commonly use PowerShell; without script logging nobody can tell what ran."),
+    fix: t("Zásada Windows PowerShell: Zapnout protokolování bloků skriptů PowerShell = Povoleno.", "Policy Windows PowerShell: Turn on PowerShell Script Block Logging = Enabled."),
+    run: (c) => {
+      const v = wf(c, "ps.scriptblock_logging");
+      return v == null ? NA : ok(v === "1", v === "-" ? "vypnuto" : v);
+    },
+  },
+
+  /* ===== aktualizace ===== */
+  {
+    id: "win.upd_auto", os: W, cat: "updates", sev: "low", ref: "CIS 18.10.92.2.1", dup: true,
+    title: t("Automatické aktualizace Windows", "Automatic Windows updates"),
+    expect: t("automatické stahování a instalace (ne jen oznámení)", "automatic download and install (not notify only)"),
+    why: t("Bez automatických aktualizací závisí oprava na ručním zásahu.", "Without automatic updates fixing depends on manual action."),
+    fix: t("Zásada Windows Update: Konfigurovat automatické aktualizace = Povoleno (3 nebo 4), nebo spravujte aktualizace přes WSUS / Intune.", "Policy Windows Update: Configure Automatic Updates = Enabled (3 or 4), or manage updates through WSUS / Intune."),
+    run: (c) => {
+      const v = c.inv.system?.autoUpdates;
+      return v == null ? NA : ok(v, v ? "ano" : "ne");
+    },
+  },
+  {
+    id: "win.upd_reboot", os: W, cat: "updates", sev: "low", ref: "vyhl. 409 – řízení zranitelností", dup: true,
+    title: t("Počítač nečeká na restart po aktualizaci", "No reboot pending after updates"),
+    expect: t("žádný čekající restart", "no pending reboot"),
+    why: t("Nainstalované opravy se projeví až po restartu.", "Installed fixes only take effect after a reboot."),
+    fix: t("Restartujte počítač v okně údržby.", "Reboot the computer in a maintenance window."),
+    run: (c) => {
+      const v = c.inv.system?.rebootRequired;
+      return v == null ? NA : ok(!v, v ? "čeká na restart" : "ne");
+    },
+  },
+
+  /* ===== zavaděč ===== */
+  {
+    id: "win.secure_boot", os: W, cat: "boot", sev: "low", ref: "Microsoft security baseline – Secure Boot",
+    title: t("Secure Boot je zapnutý", "Secure Boot is enabled"),
+    expect: t("UEFISecureBootEnabled = 1", "UEFISecureBootEnabled = 1"),
+    why: t("Secure Boot brání spuštění upraveného zavaděče a bootkitů.", "Secure Boot prevents tampered boot loaders and bootkits from starting."),
+    fix: t("Zapněte Secure Boot v UEFI (u virtuálních počítačů generace 2 v nastavení hypervisoru).", "Enable Secure Boot in UEFI (for generation 2 virtual machines in the hypervisor settings)."),
+    run: (c) => {
+      const v = wf(c, "secureboot.enabled");
+      return v == null ? NA : ok(v === "1", v === "1" ? "zapnuto" : v === "-" ? "BIOS / nezjištěno" : "vypnuto");
+    },
+  },
+];
+HARDENING_CHECKS.push(...WINDOWS_CHECKS);
+
 /** Moduly jádra: zablokované = vyhovuje, načtené / povolené = ne. */
 function modules(c: Ctx, names: string[]): Outcome {
   const vals = names.map((n) => [n, c.f(`module.${n}`)] as const).filter(([, v]) => v != null);
@@ -977,6 +1477,49 @@ export const HARDENING_REQS: Record<string, string[]> = {
   "ctr.readonly": ["cz409:26/4", "iso27001:A.8.9", "cis8:4.1"],
   "ctr.limits": ["cz409:26/1/b", "iso27001:A.8.6", "cis8:4.1"],
 };
+// Windows (v1.190): stejné požadavky jako odpovídající kontroly pro Linux
+const winReq = (from: string) => HARDENING_REQS[from]!;
+Object.assign(HARDENING_REQS, {
+  "win.pw_min_len": winReq("acc.password_policy"),
+  "win.pw_history": winReq("acc.password_policy"),
+  "win.pw_max_age": winReq("acc.password_age"),
+  "win.lockout": winReq("acc.lockout"),
+  "win.lockout_duration": winReq("acc.lockout"),
+  "win.guest": winReq("acc.uid0"),
+  "win.admin_account": winReq("acc.uid0"),
+  "win.no_password_required": winReq("acc.empty_password"),
+  "win.uac": winReq("acc.sudo_nopasswd"),
+  "win.uac_prompt": winReq("acc.sudo_nopasswd"),
+  "win.lsa_ppl": winReq("acc.hash"),
+  "win.wdigest": winReq("acc.hash"),
+  "win.lm_hash": winReq("acc.hash"),
+  "win.ntlm": winReq("ssh.weak_ciphers"),
+  "win.anonymous": winReq("ssh.access_list"),
+  "win.firewall": winReq("net.firewall"),
+  "win.firewall_inbound": winReq("net.firewall"),
+  "win.smb1": winReq("svc.risky"),
+  "win.smb_signing": winReq("ssh.weak_ciphers"),
+  "win.rdp_nla": winReq("ssh.password_auth"),
+  "win.rdp_encryption": winReq("ssh.weak_ciphers"),
+  "win.llmnr": winReq("net.redirects"),
+  "win.defender": winReq("svc.security_agent"),
+  "win.defender_signatures": winReq("svc.security_agent"),
+  "win.defender_exclusions": winReq("svc.security_agent"),
+  "win.security_agent": winReq("svc.security_agent"),
+  "win.risky_services": winReq("svc.risky"),
+  "win.audit_logon": winReq("log.auditd"),
+  "win.audit_credential": winReq("log.auditd"),
+  "win.audit_accounts": winReq("log.auditd"),
+  "win.audit_policy_change": winReq("log.auditd"),
+  "win.audit_privilege": winReq("log.auditd"),
+  "win.audit_process": winReq("log.auditd"),
+  "win.audit_system": winReq("log.auditd"),
+  "win.security_log_size": winReq("log.journald"),
+  "win.ps_logging": winReq("log.auditd"),
+  "win.upd_auto": winReq("upd.auto"),
+  "win.upd_reboot": winReq("upd.reboot"),
+  "win.secure_boot": winReq("boot.password"),
+});
 for (const ch of HARDENING_CHECKS) ch.reqs = HARDENING_REQS[ch.id] ?? [];
 
 /** Hardening k opatření (GET /api/monitors/control-hardening/:id) – kontroly podle požadavků × aktuální servery. */
@@ -1020,7 +1563,8 @@ export function evaluateHardening(inv: HostInventory): HardeningSummary {
   const facts = inv.hardening;
   if (!facts) return { score: null, pass: 0, fail: 0, na: 0, results: [] };
   const ctx: Ctx = { f: (k) => facts[k], inv };
-  const results: HardeningResult[] = HARDENING_CHECKS.map((ch) => {
+  const family = hostFamily(inv);
+  const results: HardeningResult[] = HARDENING_CHECKS.filter((ch) => (ch.os ?? "linux") === family).map((ch) => {
     let o: Outcome;
     try {
       o = ch.run(ctx);

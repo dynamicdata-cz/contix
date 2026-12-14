@@ -225,7 +225,7 @@ export function agentStateToInventory(st: AgentHostState, agent: { hostId: strin
       .map((p) => ({ proto: str(p.proto, 10), address: str(p.address, 100), port: num(p.port) ?? -1, process: str(p.process, 200) || null }))
       .filter((p) => p.port >= 0 && p.port <= 65535),
     firewall: {
-      tool: fwTool === "nftables" || fwTool === "iptables" ? fwTool : "none",
+      tool: fwTool === "nftables" || fwTool === "iptables" || fwTool === "windows" ? fwTool : "none",
       rulesHash,
       // agent zatím neposílá otisk uložené konfigurace – bez něj nehlásit „neuložená pravidla“
       savedHash: rulesHash,

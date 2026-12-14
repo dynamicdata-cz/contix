@@ -118,7 +118,7 @@ export const HostInventoryInput = z.object({
   listening: list(z.object({ proto: s(10), address: s(100), port: z.number().int().min(0).max(65535), process: s(200).nullable().default(null) }), 5000),
   firewall: z
     .object({
-      tool: z.enum(["nftables", "iptables", "none"]),
+      tool: z.enum(["nftables", "iptables", "windows", "none"]),
       /** SHA-256 běžících pravidel. */
       rulesHash: s(64).nullable().default(null),
       /** SHA-256 uložené konfigurace (/etc/nftables.conf, /etc/iptables/rules.v4 …); null = nic uloženo. */

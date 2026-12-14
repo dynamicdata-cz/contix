@@ -323,7 +323,7 @@ function MonitorModal({ monitor, onClose }: { monitor: ControlMonitorDto | null;
                         key={c.id}
                         checked={(params.checkIds ?? []).includes(c.id)}
                         onChange={(v) => setParams({ ...params, checkIds: v ? [...(params.checkIds ?? []), c.id] : (params.checkIds ?? []).filter((x) => x !== c.id) })}
-                        label={`${t.lbl(c.title.cs)}${mappedChecks.some((m) => m.id === c.id) ? " ★" : ""}`}
+                        label={`${c.os === "windows" ? "Windows: " : ""}${t.lbl(c.title.cs)}${mappedChecks.some((m) => m.id === c.id) ? " ★" : ""}`}
                       />
                     ))}
                   </div>

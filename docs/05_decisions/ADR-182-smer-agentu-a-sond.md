@@ -1,6 +1,6 @@
 # ADR-182: Směr agentů, sond a koncentrátoru – důkazy pro shodu, ne detekce
 
-Stav: **přijato** – fáze A zavedena ve verzi 1.87.0, fáze B–D a povinnosti výrobce zůstávají plánem – navazuje na [ADR-096](ADR-096-continuous-control-monitoring.md),
+Stav: **přijato** – fáze A zavedena ve verzi 1.87.0, povinnosti výrobce (CRA) splnil agent 0.4.0 (podepsaná vydání, SBOM, SECURITY.md, doba podpory 5 let od vydání verze), fáze B – agent pro Windows – ve verzi 1.190.0 a agentu 0.5.0 ([ADR-277](ADR-277-agent-pro-windows.md)), fáze C–D zůstávají plánem – navazuje na [ADR-096](ADR-096-continuous-control-monitoring.md),
 [ADR-177](ADR-177-agenti-a-koncentratory.md), [ADR-180](ADR-180-hardening-a-kontejnery-z-agenta.md) a [ADR-127](ADR-127-cra-manufacturer-documents.md).
 
 ## Kontext

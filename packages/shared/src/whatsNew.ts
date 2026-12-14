@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.190.0",
+    items: [{ text: "Kontroly hardeningu pro servery s Windows podle CIS (hesla, UAC, LSA, SMB, RDP, Defender, audit) – data posílá agent pro Windows.", link: "/admin/connectors" }],
+  },
+  {
     version: "1.189.0",
     items: [{ text: "Pravidla výjimek u zranitelností: výjimka nebo „falešně pozitivní“ pro CVE, produkt a verzi na všech aktivech najednou – automaticky i pro nové nálezy.", link: "/vulnerabilities" }],
   },

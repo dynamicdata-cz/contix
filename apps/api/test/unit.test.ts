@@ -3885,6 +3885,34 @@ describe("agent → stav hostitele a inventář (ADR-177, fáze 2)", () => {
     expect(inv.scheduled[0]!.schedule.length).toBe(200);
     expect(agentStateToInventory({ host: {}, modules: {}, at: "2026-11-17T10:00:00Z" }, { hostId: "h", version: null })).toBeNull(); // bez jména serveru
   });
+
+  // agent pro Windows (v1.190, ADR-277)
+  test("převod na inventář: Windows – firewall, služby, účty a fakta; verze agenta bez „v“", async () => {
+    const { agentStateToInventory } = await import("../src/modules/agents/process");
+    const { normAgentVersion } = await import("../src/modules/agents/service");
+    const { evaluateHost, evaluateHardening } = await import("@contix/shared");
+    const inv = agentStateToInventory(
+      {
+        host: { hostname: "WIN-SRV01", hostId: "6f1b2c3d-0000-4000-8000-abcdef012345", os: "Windows Server 2022 Standard 21H2", kernel: "10.0.20348.2700" },
+        modules: {
+          firewall: { firewall: { tool: "windows", ruleCount: 40, inputPolicy: "drop", rulesHash: "a".repeat(64) } },
+          services: { WinDefend: { name: "WinDefend", active: "active", sub: "running", enabled: "enabled" }, Spooler: { name: "Spooler", active: "inactive", sub: "stopped", enabled: "disabled" } },
+          accounts: { a: { name: "spravce", uid: 1001, login: true, admin: true, locked: false }, g: { name: "Guest", uid: 501, login: false, admin: false, locked: true } },
+          system: { system: { rebootRequired: false, autoUpdates: true, packageManager: "windows-update", updatesPending: null, securityUpdates: null } },
+          hardening: { "os.family": { v: "windows" }, "pw.min_len": { v: "14" } },
+        },
+        at: "2026-12-14T10:00:00Z",
+      },
+      { hostId: "6f1b2c3d", version: "0.5.0" },
+    )!;
+    expect(inv.firewall).toMatchObject({ tool: "windows", defaultInput: "drop", ruleCount: 40 });
+    expect(inv.services).toEqual([{ name: "WinDefend", state: "running", enabled: true }, { name: "Spooler", state: "stopped", enabled: false }]);
+    expect(inv.users.map((u) => [u.name, u.sudo])).toEqual([["spravce", true]]);
+    expect(inv.system).toMatchObject({ securityUpdates: null, autoUpdates: true });
+    expect(evaluateHost(inv).map((f) => f.code)).not.toContain("fw_none");
+    expect(evaluateHardening(inv).results.find((r) => r.id === "win.pw_min_len")!.status).toBe("pass");
+    expect([normAgentVersion("v0.4.0"), normAgentVersion("0.3.0"), normAgentVersion("vX"), normAgentVersion(null)]).toEqual(["0.4.0", "0.3.0", "vX", ""]);
+  });
 });
 
 describe("kontejnery a hardening serveru (v1.85, ADR-180)", () => {
@@ -3936,7 +3964,78 @@ describe("kontejnery a hardening serveru (v1.85, ADR-180)", () => {
     const s = evaluateHardening(inv);
     expect(s.score).toBeGreaterThan(0);
     expect(s.score).toBeLessThan(100);
-    expect(s.pass + s.fail + s.na).toBe(HARDENING_CHECKS.length);
+    expect(s.pass + s.fail + s.na).toBe(HARDENING_CHECKS.filter((c) => (c.os ?? "linux") === "linux").length);
+  });
+
+  // agent pro Windows (v1.190, ADR-277): jen kontroly pro Windows, výchozí hodnoty Windows pro „-“
+  test("Windows: vyhodnocují se jen kontroly pro Windows podle os.family", () => {
+    const inv = base({
+      host: { hostname: "WIN-SRV01", os: "Windows Server 2022 Standard 21H2" },
+      collectedAt: "2026-12-14T10:00:00Z",
+      firewall: { tool: "windows", rulesHash: "x", savedHash: "x", defaultInput: "accept", ruleCount: 12 },
+      system: { rebootRequired: true, autoUpdates: true, packageManager: "windows-update", updatesPending: null, securityUpdates: null, updates: [] },
+      hardening: {
+        "os.family": "windows",
+        "pw.min_len": "8", "pw.history": "24", "pw.max_age_days": "never", "lockout.threshold": "0", "lockout.duration_min": "30",
+        "account.guest.enabled": "no", "account.admin.enabled": "yes", "account.admin.name": "Administrator", "account.admins_enabled": "2", "account.no_password_required": "svc_old",
+        "uac.enable_lua": "-", "uac.consent_admin": "-", "lsa.run_as_ppl": "-", "wdigest.logon_credential": "-", "lsa.no_lm_hash": "-", "lsa.lm_compat": "5",
+        "lsa.restrict_anonymous_sam": "-", "lsa.restrict_anonymous": "-", "lsa.everyone_anonymous": "-",
+        "fw.domain.enabled": "1", "fw.private.enabled": "1", "fw.public.enabled": "0", "fw.domain.inbound": "block", "fw.private.inbound": "block", "fw.public.inbound": "allow",
+        "smb.server.smb1": "0", "smb.client.smb1.start": "-", "smb.server.signing": "1", "smb.client.signing": "-",
+        "rdp.deny": "0", "rdp.deny.policy": "-", "rdp.nla": "0", "rdp.nla.policy": "1", "rdp.security_layer": "-", "rdp.min_encryption": "-",
+        "llmnr.multicast": "-", "svc.windefend": "running", "svc.spooler": "running", "svc.wazuhsvc": "running",
+        "defender.disable.policy": "-", "defender.realtime_off.policy": "-", "defender.realtime_off": "0", "defender.signature_updated": "2026-11-30T10:00:00Z", "defender.exclusions": "3",
+        "audit.logon": "success,failure", "audit.account_lockout": "none", "audit.credential_validation": "success,failure", "audit.process_creation": "success",
+        "eventlog.security.max_kb.policy": "-", "eventlog.security.max_bytes": "20971520", "ps.scriptblock_logging": "-", "secureboot.enabled": "1",
+      },
+    });
+    const sum = evaluateHardening(inv);
+    const r = new Map(sum.results.map((x) => [x.id, x]));
+    expect(sum.results.every((x) => x.id.startsWith("win."))).toBe(true); // žádné linuxové kontroly
+    expect(sum.results.length).toBe(HARDENING_CHECKS.filter((c) => c.os === "windows").length);
+    expect(r.get("win.pw_min_len")).toMatchObject({ status: "fail", actual: "8" });
+    expect(r.get("win.pw_history")!.status).toBe("pass");
+    expect(r.get("win.pw_max_age")).toMatchObject({ status: "fail", actual: "bez omezení" });
+    expect(r.get("win.lockout")).toMatchObject({ status: "fail", actual: "bez uzamčení" });
+    expect(r.get("win.lockout_duration")!.status).toBe("na"); // bez uzamčení nemá doba smysl
+    expect(r.get("win.no_password_required")).toMatchObject({ status: "fail", actual: "svc_old" });
+    expect(r.get("win.admin_account")!.status).toBe("fail");
+    expect(r.get("win.uac")!.status).toBe("pass"); // výchozí EnableLUA = 1
+    expect(r.get("win.uac_prompt")!.status).toBe("fail"); // výchozí 5
+    expect(r.get("win.wdigest")!.status).toBe("pass");
+    expect(r.get("win.lm_hash")!.status).toBe("pass");
+    expect(r.get("win.ntlm")!.status).toBe("pass");
+    expect(r.get("win.anonymous")!.status).toBe("fail"); // RestrictAnonymous výchozí 0
+    expect(r.get("win.firewall")).toMatchObject({ status: "fail", actual: "vypnuto: public" });
+    expect(r.get("win.firewall_inbound")!.status).toBe("fail");
+    expect(r.get("win.smb1")!.status).toBe("pass");
+    expect(r.get("win.smb_signing")!.status).toBe("fail");
+    expect(r.get("win.rdp_nla")).toMatchObject({ status: "pass", actual: "NLA" }); // zásada má přednost
+    expect(r.get("win.rdp_encryption")!.status).toBe("fail");
+    expect(r.get("win.llmnr")!.status).toBe("fail");
+    expect(r.get("win.defender")!.status).toBe("pass");
+    expect(r.get("win.defender_signatures")).toMatchObject({ status: "fail", actual: "14 dní" });
+    expect(r.get("win.security_agent")).toMatchObject({ status: "pass", actual: "wazuhsvc" });
+    expect(r.get("win.risky_services")).toMatchObject({ status: "fail", actual: "spooler" }); // server s tiskovou frontou
+    expect(r.get("win.audit_logon")!.status).toBe("fail"); // chybí audit uzamčení
+    expect(r.get("win.audit_credential")!.status).toBe("pass");
+    expect(r.get("win.audit_accounts")!.status).toBe("na"); // auditní politika nepřečtena
+    expect(r.get("win.security_log_size")).toMatchObject({ status: "fail", actual: "20480 KB" });
+    expect(r.get("win.upd_reboot")!.status).toBe("fail");
+    expect(r.get("win.secure_boot")!.status).toBe("pass");
+    // Windows kontroly mají vazbu na požadavky rámců a na Linuxu se nevyhodnocují
+    for (const c of HARDENING_CHECKS.filter((x) => x.os === "windows")) expect(c.reqs!.length).toBeGreaterThan(0);
+    const linux = evaluateHardening(base({ hardening: { "sshd.permitrootlogin": "no" } }));
+    expect(linux.results.some((x) => x.id.startsWith("win."))).toBe(false);
+  });
+
+  test("Windows: RDP vypnuté zásadou splní kontroly RDP, Defender vypnutý zásadou ne", () => {
+    const inv = base({ firewall: { tool: "windows", rulesHash: null, savedHash: null, defaultInput: "drop", ruleCount: 0 }, hardening: { "os.family": "windows", "rdp.deny": "0", "rdp.deny.policy": "1", "rdp.nla": "0", "svc.windefend": "running", "defender.disable.policy": "1" } });
+    const r = new Map(evaluateHardening(inv).results.map((x) => [x.id, x]));
+    expect(r.get("win.rdp_nla")).toMatchObject({ status: "pass", actual: "RDP vypnuté" });
+    expect(r.get("win.rdp_encryption")!.status).toBe("pass");
+    expect(r.get("win.defender")).toMatchObject({ status: "fail", actual: "ochrana v reálném čase vypnutá" });
+    expect(r.get("win.pw_min_len")!.status).toBe("na");
   });
 
   test("nálezy kontejnerů a enginu", () => {
@@ -4011,9 +4110,9 @@ describe("mapa propojení: zóny, stavy a vazby (v1.86, ADR-181)", () => {
   const now = new Date("2026-11-18T10:00:00Z");
   const ago = (min: number) => new Date(now.getTime() - min * 60_000).toISOString();
   const konc = (id: string, name: string, zone: string, extra: Record<string, unknown> = {}) =>
-    ({ id, kind: "concentrator", name, enabled: true, companyId: null, zone, autoApprove: false, registered: true, keyFingerprint: "SHA256:k", hostname: `${id}.example`, version: "0.3.0", codeExpiresAt: null, lastSeenAt: ago(5), agents: { pending: 0, approved: 1, blocked: 0 }, status: { version: "0.3.0", hostname: "", uptimeSeconds: 1, agents: 1, queueFiles: 0, queueBytes: 0, receivedAt: ago(5) }, ...extra }) as unknown as In["concentrators"][number];
+    ({ id, kind: "concentrator", name, enabled: true, companyId: null, zone, autoApprove: false, registered: true, keyFingerprint: "SHA256:k", hostname: `${id}.example`, version: "0.4.0", codeExpiresAt: null, lastSeenAt: ago(5), agents: { pending: 0, approved: 1, blocked: 0 }, status: { version: "0.4.0", hostname: "", uptimeSeconds: 1, agents: 1, queueFiles: 0, queueBytes: 0, receivedAt: ago(5) }, ...extra }) as unknown as In["concentrators"][number];
   const agent = (id: string, concentratorId: string, extra: Record<string, unknown> = {}) =>
-    ({ id, concentratorId, concentratorName: "x", zone: "x", companyId: "c", hostname: id, hostId: id, os: "Ubuntu", version: "0.3.0", keyFingerprint: "SHA256:a", status: "approved", ackSeq: 1, lastSeenAt: ago(5), events: 1, quarantined: 0, approvedAt: ago(100), inventoryId: `inv-${id}`, assetId: `asset-${id}`, ...extra }) as unknown as In["agents"][number];
+    ({ id, concentratorId, concentratorName: "x", zone: "x", companyId: "c", hostname: id, hostId: id, os: "Ubuntu", version: "0.4.0", keyFingerprint: "SHA256:a", status: "approved", ackSeq: 1, lastSeenAt: ago(5), events: 1, quarantined: 0, approvedAt: ago(100), inventoryId: `inv-${id}`, assetId: `asset-${id}`, ...extra }) as unknown as In["agents"][number];
   const host = (id: string, connectionId: string, extra: Record<string, unknown> = {}) =>
     ({ id, connectionId, assetId: `asset-${id}`, hardening: 80, hostname: id, os: "Debian", collectorVersion: "1.2", securityUpdates: 0, connectionName: "stejné jméno", collectedAt: ago(60), users: 1, sshKeys: 0, containers: 0, high: 0, medium: 0, low: 0, ...extra }) as unknown as In["hosts"][number];
   const col = (id: string) => ({ id, kind: "collector", name: "stejné jméno", enabled: true, companyId: null, tokenPrefix: "ctxc_", hosts: 1, lastReportAt: ago(60), installerReady: true, hostsIp: "", caPem: "" }) as unknown as In["collectors"][number];
@@ -4066,7 +4165,7 @@ describe("mapa propojení: zóny, stavy a vazby (v1.86, ADR-181)", () => {
     expect(st("konc-k1").status).toBe("warn");
     expect(st("konc-k1").reasons.map((r) => r.code).sort()).toEqual(["outdated", "pending_agents", "queue", "stale"]);
     expect(st("agent-silent")).toMatchObject({ status: "error", reasons: [{ code: "silent" }] });
-    expect(st("agent-old").reasons[0]).toMatchObject({ code: "outdated", params: { v: "0.2.0-dev+1", latest: "0.3.0" } });
+    expect(st("agent-old").reasons[0]).toMatchObject({ code: "outdated", params: { v: "0.2.0-dev+1", latest: "0.4.0" } });
     expect(st("agent-pend").reasons[0]!.code).toBe("pending");
     expect(st("agent-unp").reasons[0]!.code).toBe("unpaired");
     expect(st("agent-noinv").reasons[0]!.code).toBe("not_processed");

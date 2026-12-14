@@ -2,6 +2,16 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.190.0
+
+Servery s Windows: kontroly hardeningu a příprava na agenta pro Windows.
+
+- **Kontroly hardeningu pro Windows**: 39 kontrol podle CIS Microsoft Windows Server Benchmark (Level 1) a doporučení Microsoftu – politika hesel a uzamčení účtů, Guest a vestavěný Administrator, UAC, ochrana LSA, WDigest, LM hash a NTLMv2, anonymní výčet, firewall ve všech profilech, SMBv1 a podepisování SMB, vzdálená plocha (NLA, TLS), LLMNR, Defender (ochrana v reálném čase, stáří signatur, počet výjimek), agent detekce, rizikové služby, auditní politika, velikost bezpečnostního logu, záznam skriptů PowerShell, automatické aktualizace, čekající restart a Secure Boot. Každá kontrola má vazbu na požadavky vyhlášek 409/410, ISO 27001 a CIS Controls, takže slouží jako důkaz k opatřením a v monitorech hardeningu (u kontroly je označení „Windows:“).
+- Server s Windows se vyhodnocuje jen kontrolami pro Windows, linuxový jen linuxovými – skóre se nemíchá.
+- Inventář serveru zná firewall Windows (profily, počet pravidel) – server s Windows už nehlásí „firewall chybí“.
+- Data posílá agent pro Windows (contix-agent 0.5.0), který vyjde po ověření v laboratoři.
+- Verze agentů se zobrazuje jednotně bez „v“ (0.4.0), za aktuální verzi agenta se považuje 0.4.0 – starší agenti jsou na mapě propojení označení jako zastaralí.
+
 ## 1.189.1
 
 Oprava: aktualizace serveru instalovaného rootem.
