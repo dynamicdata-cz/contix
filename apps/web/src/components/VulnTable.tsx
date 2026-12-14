@@ -6,6 +6,7 @@ import { useCan } from "@/lib/auth";
 import { cn, fmtDate, fmtDay, useDebounced } from "@/lib/utils";
 import { isCveId, SEVERITIES, VULN_INTEL_LABELS, VULN_LABELS, VULN_PRIORITIES, VULN_SCAN_LABELS, VULN_SCANNERS, VULN_STATUSES, type Severity, type VulnerabilityDto, type VulnPriority, type VulnStatus, type VulnTriageAction } from "@contix/shared";
 import { epssText, KevBadge, PriorityBadge } from "@/components/vulnPriority";
+import { ExceptionRuleModal, type ExceptionRulePrefill } from "@/components/vulnExceptionRules";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CheckCircle2, ExternalLink, Search } from "lucide-react";
@@ -47,6 +48,7 @@ export function VulnTable({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [triage, setTriage] = useState<{ action: VulnTriageAction; rows: VulnerabilityDto[] } | null>(null);
   const [accepting, setAccepting] = useState<VulnerabilityDto | null>(null);
+  const [ruleFor, setRuleFor] = useState<ExceptionRulePrefill | null>(null);
   const qc = useQueryClient();
 
   const query = { assetId, severity: severity || undefined, status: status || undefined, q: dq || undefined, priority: priority || undefined, kev: kev ? ("1" as const) : undefined, packageName: pkg || undefined, overdue: overdue ? ("1" as const) : undefined, scanId, scanner: scanner || undefined, limit: PAGE, offset };
@@ -293,6 +295,7 @@ export function VulnTable({
                     <div>
                       <Badge tone="slate">{t.lbl(VULN_LABELS.status[v.status])}</Badge>
                       {v.triageReason && <div className="mt-1 max-w-56 text-xs text-slate-500">{v.triageReason}</div>}
+                      {v.exceptionRuleId && <div className="text-xs text-slate-500">{t("vex.byRule")}</div>}
                       {v.status === "suppressed" && v.suppressedUntil && <div className="text-xs text-slate-500">{t("vs.suppressedUntil", { d: fmtDay(v.suppressedUntil) })}</div>}
                     </div>
                   ) : (
@@ -303,6 +306,17 @@ export function VulnTable({
                   {canEdit && v.status === "open" && (
                     <Button variant="ghost" className="px-2 py-1 text-xs" onClick={() => setAccepting(v)}>
                       {t("ast.vyjimka2")}
+                    </Button>
+                  )}
+                  {canEdit && v.status === "open" && (
+                    <Button
+                      variant="ghost"
+                      className="px-2 py-1 text-xs"
+                      title={t("vex.rowHint")}
+                      onClick={() => setRuleFor({ cveId: v.cveId, product: v.packageName ?? "", version: v.packageVersion ?? "" })}
+                      data-testid="vex-row"
+                    >
+                      {t("vex.rowAction")}
                     </Button>
                   )}
                   {canEdit && v.status === "accepted" && (
@@ -340,6 +354,7 @@ export function VulnTable({
         </div>
       )}
       {accepting && <AcceptModal vuln={accepting} onClose={() => setAccepting(null)} />}
+      {ruleFor && <ExceptionRuleModal prefill={ruleFor} onClose={() => setRuleFor(null)} />}
       {triage && (
         <TriageModal
           action={triage.action}

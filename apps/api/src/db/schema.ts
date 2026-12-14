@@ -1002,6 +1002,32 @@ export const vulnIntel = pgTable("vuln_intel", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Pravidla výjimek (v1.189, ADR-276): výjimka nebo falešně pozitivní pro CVE / produkt / verzi v celé organizaci,
+ * použije se na existující nálezy a s `autoApply` i na nové při každé synchronizaci.
+ */
+export const vulnExceptionRules = pgTable(
+  "vuln_exception_rules",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyRef(),
+    cveId: varchar("cve_id", { length: 40 }),
+    product: varchar("product", { length: 500 }),
+    version: varchar("version", { length: 255 }),
+    versionMode: varchar("version_mode", { length: 10 }).$type<"exact" | "atLeast" | "any">().notNull().default("exact"),
+    scope: varchar("scope", { length: 10 }).$type<"company" | "group">().notNull().default("company"),
+    status: varchar("status", { length: 20 }).$type<"accepted" | "false_positive">().notNull().default("false_positive"),
+    reason: text("reason").notNull(),
+    until: date("until"),
+    autoApply: boolean("auto_apply").notNull().default(true),
+    active: boolean("active").notNull().default(true),
+    lastAppliedAt: timestamp("last_applied_at", { withTimezone: true }),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [index("vuln_exception_rules_company_idx").on(t.companyId), index("vuln_exception_rules_cve_idx").on(t.cveId)],
+);
+
 /** Pravidla utlumení historických zranitelností (v1.106, ADR-200) – použijí se po každé synchronizaci. */
 export const vulnSuppressionRules = pgTable(
   "vuln_suppression_rules",
@@ -1066,12 +1092,15 @@ export const assetVulnerabilities = pgTable(
     /* utlumení historických nálezů (v1.106, ADR-200) */
     suppressedUntil: date("suppressed_until"),
     suppressRuleId: uuid("suppress_rule_id").references((): AnyPgColumn => vulnSuppressionRules.id, { onDelete: "set null" }),
+    /** Pravidlo výjimky, které nálezu nastavilo stav (v1.189) – při vypnutí / smazání / vypršení se nález znovu otevře. */
+    exceptionRuleId: uuid("exception_rule_id").references((): AnyPgColumn => vulnExceptionRules.id, { onDelete: "set null" }),
   },
   (t) => [
     uniqueIndex("asset_vuln_uq").on(t.assetId, t.cveId, t.packageName, t.packageVersion, t.findingKey),
     index("asset_vuln_scanner_idx").on(t.scanner, t.assetId),
     index("asset_vuln_status_idx").on(t.status, t.severity),
     index("asset_vuln_cve_idx").on(t.cveId),
+    index("asset_vuln_exception_rule_idx").on(t.exceptionRuleId),
   ],
 );
 

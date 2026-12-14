@@ -9,6 +9,7 @@ import type { FetchLike } from "../discovery/connectors/wazuh";
 import { startRun } from "../discovery/runner";
 import type { Connector, DiscoveredAsset } from "../discovery/types";
 import { applySuppressionRules } from "../vulnerabilities/suppression";
+import { applyExceptionRules } from "../vulnerabilities/exceptionRules";
 import { recomputeHealth, syncVulnerabilities } from "../vulnerabilities/service";
 import { normSeverity, type VulnRecord } from "../vulnerabilities/sources";
 
@@ -346,6 +347,9 @@ export async function startAction1Sync(db: Db, c: Action1Conn, companyId: string
           ctx.log(`CHYBA zranitelností: ${(e as Error).message}`);
           stats = { vulnError: 1 };
         }
+        // pravidla výjimek (v1.189): výjimka pro CVE / produkt / verzi i na nové nálezy
+        const ex = await applyExceptionRules(db);
+        if (ex.applied || ex.released) ctx.log(`pravidla výjimek: ${ex.applied} nově s výjimkou, ${ex.released} znovu otevřených`);
         const sp = await applySuppressionRules(db);
         if (sp.suppressed || sp.released || sp.expired) ctx.log(`utlumení: ${sp.suppressed} nově utlumených, ${sp.released + sp.expired} znovu otevřených`);
       }

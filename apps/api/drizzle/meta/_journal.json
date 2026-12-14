@@ -1163,6 +1163,13 @@
       "when": 1797000547917,
       "tag": "0165_kev_details",
       "breakpoints": true
+    },
+    {
+      "idx": 166,
+      "version": "7",
+      "when": 1797259904386,
+      "tag": "0166_vuln_exception_rules",
+      "breakpoints": true
     }
   ]
 }

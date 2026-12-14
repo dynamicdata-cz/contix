@@ -13171,6 +13171,86 @@ describe.skipIf(!url)("API (integrace)", () => {
     await db.delete(schema.vulnIntel).where(eq(schema.vulnIntel.cveId, "CVE-2098-770002"));
   });
 
+  test("pravidla výjimek (v1.189): CVE + produkt + verze, náhled, nové nálezy při synchronizaci, skupina, ruční otevření, vypršení, smazání", async () => {
+    const CO = (await admin.json("/api/companies", { method: "POST", json: { name: "VX Matka s.r.o." } })).body.id as string;
+    const SUB = (await admin.json("/api/companies", { method: "POST", json: { name: "VX Dcera s.r.o.", parentId: CO } })).body.id as string;
+    const H = { "x-contix-company": CO };
+    const [a1, a2, a3, a4] = await db
+      .insert(schema.assets)
+      .values([
+        { companyId: CO, name: "VX-NB-1", assetType: "workstation" },
+        { companyId: CO, name: "VX-NB-2", assetType: "workstation" },
+        { companyId: CO, name: "VX-NB-OLD", assetType: "workstation" },
+        { companyId: SUB, name: "VX-NB-SUB", assetType: "workstation" },
+      ])
+      .returning();
+    const CVE = "CVE-2097-880001";
+    const mk = (assetId: string, version: string, cveId = CVE) => ({ assetId, cveId, severity: "high" as const, packageName: "FortiClient VPN", packageVersion: version, sourceType: "wazuh" as const });
+    await db.insert(schema.assetVulnerabilities).values([mk(a1!.id, "7.4.3.6002"), mk(a2!.id, "7.4.3.6002"), mk(a3!.id, "7.4.2.1000"), mk(a4!.id, "7.4.3.6002"), mk(a1!.id, "7.4.3.6002", "CVE-2097-880002")]);
+    const st = async () =>
+      Object.fromEntries(
+        (await db.select({ n: schema.assets.name, c: schema.assetVulnerabilities.cveId, s: schema.assetVulnerabilities.status, r: schema.assetVulnerabilities.exceptionRuleId }).from(schema.assetVulnerabilities).innerJoin(schema.assets, eq(schema.assets.id, schema.assetVulnerabilities.assetId)).where(like(schema.assetVulnerabilities.cveId, "CVE-2097-88%"))).map((x) => [
+          `${x.n}/${x.c.slice(-1)}`,
+          x.r ? `${x.s}:rule` : x.s,
+        ]),
+      );
+    const input = { cveId: CVE.toLowerCase(), product: "forticlient vpn", version: "7.4.3.6002", versionMode: "exact", scope: "company", status: "false_positive", reason: "Wazuh chybně vyhodnocuje verzi", autoApply: true };
+    // validace a náhled: starší verze a dceřiná společnost se nezasáhnou
+    expect((await admin.json("/api/vulnerabilities/exception-rules", { method: "POST", headers: H, json: { ...input, version: null } })).status).toBe(400);
+    const pv = (await admin.json("/api/vulnerabilities/exception-rules/preview", { method: "POST", headers: H, json: input })).body;
+    expect([pv.findings, pv.assets, pv.excludedVersions]).toEqual([2, 2, [{ version: "7.4.2.1000", count: 1 }]]);
+    const rule = await admin.json("/api/vulnerabilities/exception-rules", { method: "POST", headers: H, json: input });
+    expect([rule.status, rule.body.applied]).toEqual([201, 2]);
+    expect(await st()).toEqual({ "VX-NB-1/1": "false_positive:rule", "VX-NB-2/1": "false_positive:rule", "VX-NB-OLD/1": "open", "VX-NB-SUB/1": "open", "VX-NB-1/2": "open" });
+    const list = (await admin.json("/api/vulnerabilities/exception-rules", { headers: H })).body as any[];
+    expect(list.find((x) => x.id === rule.body.id)).toMatchObject({ cveId: CVE, applied: 2, assets: 2, expired: false });
+    const item = (await admin.json(`/api/vulnerabilities?q=${CVE}&status=false_positive`, { headers: H })).body.items[0];
+    expect(item.exceptionRuleId).toBe(rule.body.id);
+    // nový nález z příští synchronizace se označí automaticky
+    const [a5] = await db.insert(schema.assets).values({ companyId: CO, name: "VX-NB-NEW", assetType: "workstation" }).returning();
+    await db.insert(schema.assetVulnerabilities).values(mk(a5!.id, "7.4.3.6002"));
+    const { applyExceptionRules } = await import("../src/modules/vulnerabilities/exceptionRules");
+    expect((await applyExceptionRules(db, { companyIds: [CO] })).applied).toBe(1);
+    expect((await st())["VX-NB-NEW/1"]).toBe("false_positive:rule");
+    // ručně znovu otevřený nález pravidlo znovu neoznačí
+    const id2 = (await admin.json(`/api/vulnerabilities?q=${CVE}&assetId=${a2!.id}&status=false_positive`, { headers: H })).body.items[0].id;
+    expect((await admin.json("/api/vulnerabilities/triage", { method: "POST", headers: H, json: { ids: [id2], action: "reopen" } })).body.changed).toBe(1);
+    await applyExceptionRules(db, { companyIds: [CO] });
+    expect((await st())["VX-NB-2/1"]).toBe("open:rule");
+    // rozsah skupina + výjimka s platností: dceřiná společnost, stav se změní u všech nálezů pravidla
+    const grp = await admin.json(`/api/vulnerabilities/exception-rules/${rule.body.id}`, { method: "PUT", headers: H, json: { ...input, scope: "group", status: "accepted", until: "2099-12-31" } });
+    expect(grp.body.applied).toBe(1);
+    expect(await st()).toMatchObject({ "VX-NB-1/1": "accepted:rule", "VX-NB-SUB/1": "accepted:rule", "VX-NB-NEW/1": "accepted:rule", "VX-NB-2/1": "open:rule", "VX-NB-OLD/1": "open" });
+    // vyřešený a znovu objevený nález pravidlo označí znovu
+    await db.update(schema.assetVulnerabilities).set({ status: "resolved" }).where(and(eq(schema.assetVulnerabilities.assetId, a5!.id), eq(schema.assetVulnerabilities.cveId, CVE)));
+    await applyExceptionRules(db, { companyIds: [CO] });
+    await db.update(schema.assetVulnerabilities).set({ status: "open" }).where(and(eq(schema.assetVulnerabilities.assetId, a5!.id), eq(schema.assetVulnerabilities.cveId, CVE)));
+    await applyExceptionRules(db, { companyIds: [CO] });
+    expect((await st())["VX-NB-NEW/1"]).toBe("accepted:rule");
+    // „tato a novější“ zasáhne i novější verzi, ne starší
+    await db.update(schema.assetVulnerabilities).set({ packageVersion: "7.4.10" }).where(and(eq(schema.assetVulnerabilities.assetId, a5!.id), eq(schema.assetVulnerabilities.cveId, CVE)));
+    await applyExceptionRules(db, { companyIds: [CO] });
+    expect((await st())["VX-NB-NEW/1"]).toBe("open");
+    await admin.json(`/api/vulnerabilities/exception-rules/${rule.body.id}`, { method: "PUT", headers: H, json: { ...input, scope: "group", versionMode: "atLeast" } });
+    expect(await st()).toMatchObject({ "VX-NB-NEW/1": "false_positive:rule", "VX-NB-OLD/1": "open" });
+    // prošlé pravidlo vrátí nálezy mezi otevřené
+    await db.update(schema.vulnExceptionRules).set({ until: "2020-01-01" }).where(eq(schema.vulnExceptionRules.id, rule.body.id));
+    expect((await applyExceptionRules(db, { companyIds: [CO] })).released).toBe(3);
+    expect(Object.values(await st()).every((x) => x === "open")).toBe(true);
+    expect((await admin.json("/api/vulnerabilities/exception-rules", { headers: H })).body.find((x: any) => x.id === rule.body.id).expired).toBe(true);
+    await db.update(schema.vulnExceptionRules).set({ until: null }).where(eq(schema.vulnExceptionRules.id, rule.body.id));
+    expect((await applyExceptionRules(db, { companyIds: [CO] })).applied).toBe(4);
+    // ruční výjimka u nálezu pravidla ho od pravidla odpojí; smazání pravidla uvolní jen jeho nálezy
+    const id1 = (await admin.json(`/api/vulnerabilities?q=${CVE}&assetId=${a1!.id}&status=false_positive`, { headers: H })).body.items[0].id;
+    expect((await admin.json("/api/vulnerabilities/triage", { method: "POST", headers: H, json: { ids: [id1], action: "reopen" } })).body.changed).toBe(1);
+    expect((await admin.json(`/api/vulnerabilities/${id1}/accept`, { method: "POST", headers: H, json: { reason: "Ručně posouzeno" } })).status).toBe(200);
+    expect((await st())["VX-NB-1/1"]).toBe("accepted");
+    const del = await admin.json(`/api/vulnerabilities/exception-rules/${rule.body.id}`, { method: "DELETE", headers: H });
+    expect(del.body.released).toBe(3);
+    expect(await st()).toEqual({ "VX-NB-1/1": "accepted", "VX-NB-2/1": "open", "VX-NB-OLD/1": "open", "VX-NB-SUB/1": "open", "VX-NB-NEW/1": "open", "VX-NB-1/2": "open" });
+    await db.delete(schema.assets).where(inArray(schema.assets.id, [a1!.id, a2!.id, a3!.id, a4!.id, a5!.id]));
+  });
+
   test("CRA – opravy a Harbor (v1.107): sken obrazu, opravená verze, příkaz, odkazy, zmizelé nálezy, návrhy VEX", async () => {
     const H = { "x-contix-company": "00000000-0000-4000-8000-000000000001" };
     const p = (await admin.json("/api/cra", { method: "POST", headers: H, json: { name: "HB Aplikace", version: "1.0", harborRef: "shop/web:1.0" } })).body;

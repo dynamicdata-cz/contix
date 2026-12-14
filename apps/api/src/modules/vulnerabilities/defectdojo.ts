@@ -12,6 +12,7 @@ import type { Db } from "../../db/client";
 import { appSettings } from "../../db/schema";
 import type { FetchLike } from "../discovery/connectors/wazuh";
 import { recomputeHealth } from "./service";
+import { applyExceptionRules } from "./exceptionRules";
 import { commitScan, planScan } from "./scans";
 
 /* ============================================================
@@ -152,6 +153,7 @@ export async function syncDefectDojo(db: Db, config: Config, fetchImpl: FetchLik
     const all = findings.flatMap(({ f, product }) => ddToFindings(f, endpoints, s.productAsAsset ? product : null));
     const plan = await planScan(db, companyId, "defectdojo", all, { includeInfo: false });
     const r = await commitScan(db, { companyId, userId, scanner: "defectdojo", name: `DefectDojo ${new Date().toISOString().slice(0, 10)}`, fileName: s.url.slice(0, 255), sha256: "", assetId: null, closeMissing: true, external: false, plan, closeAllOfScanner: true });
+    await applyExceptionRules(db); // pravidla výjimek i na nové nálezy (v1.189)
     await recomputeHealth(db);
     await store(db, { lastSyncAt: new Date().toISOString(), lastError: null, lastStats: r.stats, lastScanId: r.scanId });
     return r;

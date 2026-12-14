@@ -122,8 +122,8 @@ export async function applyVulnScanTriage(db: Db, scanId: string, chosen: AiItem
       it.action === "verify"
         ? { verified: true, triagedBy: userId, triagedAt: new Date() }
         : it.action === "duplicate"
-          ? { status: "duplicate" as const, duplicateOfId: it.duplicateOfId, triageReason: reason, triagedBy: userId, triagedAt: new Date() }
-          : { status: "false_positive" as const, triageReason: reason, triagedBy: userId, triagedAt: new Date() };
+          ? { status: "duplicate" as const, duplicateOfId: it.duplicateOfId, triageReason: reason, exceptionRuleId: null, triagedBy: userId, triagedAt: new Date() }
+          : { status: "false_positive" as const, triageReason: reason, exceptionRuleId: null, triagedBy: userId, triagedAt: new Date() };
     const r = await db
       .update(assetVulnerabilities)
       .set(set)

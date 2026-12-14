@@ -5197,3 +5197,37 @@ describe("stav aktiva (v1.188, ADR-275)", () => {
     expect(entries[1]).toMatchObject({ vendor: null, product: null, description: null, action: null, cwes: [], ransomware: false });
   });
 });
+
+import { VulnExceptionRuleInput, vulnExceptionMatches } from "@contix/shared";
+
+describe("pravidla výjimek zranitelností (v1.189)", () => {
+  const f = (cveId: string, packageName: string | null, packageVersion: string | null) => ({ cveId, packageName, packageVersion });
+  const rule = { cveId: "CVE-2026-70465", product: "FortiClient VPN", version: "7.4.3.6002", versionMode: "exact" as const };
+  test("CVE + produkt + přesná verze – starší ani novější verze nezasáhne", () => {
+    expect(vulnExceptionMatches(rule, f("cve-2026-70465", "forticlient vpn", "7.4.3.6002"))).toBe(true);
+    expect(vulnExceptionMatches(rule, f("CVE-2026-70465", "FortiClient VPN", "7.4.3.6001"))).toBe(false);
+    expect(vulnExceptionMatches(rule, f("CVE-2026-70465", "FortiClient VPN", "7.4.4"))).toBe(false);
+    expect(vulnExceptionMatches(rule, f("CVE-2026-70465", "FortiClient VPN", null))).toBe(false);
+    expect(vulnExceptionMatches(rule, f("CVE-2026-70466", "FortiClient VPN", "7.4.3.6002"))).toBe(false);
+    expect(vulnExceptionMatches(rule, f("CVE-2026-70465", "WhatsApp", "7.4.3.6002"))).toBe(false);
+  });
+  test("tato a novější, všechny verze, bez CVE", () => {
+    const atLeast = { ...rule, versionMode: "atLeast" as const };
+    expect(vulnExceptionMatches(atLeast, f("CVE-2026-70465", "FortiClient VPN", "7.4.10"))).toBe(true);
+    expect(vulnExceptionMatches(atLeast, f("CVE-2026-70465", "FortiClient VPN", "7.4.3.6002"))).toBe(true);
+    expect(vulnExceptionMatches(atLeast, f("CVE-2026-70465", "FortiClient VPN", "7.4.2.9999"))).toBe(false);
+    const any = { ...rule, version: null, versionMode: "any" as const };
+    expect(vulnExceptionMatches(any, f("CVE-2026-70465", "FortiClient VPN", "1.0"))).toBe(true);
+    const anyCve = { ...rule, cveId: null };
+    expect(vulnExceptionMatches(anyCve, f("CVE-2026-1", "FortiClient VPN", "7.4.3.6002"))).toBe(true);
+  });
+  test("validace vstupu", () => {
+    const ok = VulnExceptionRuleInput.safeParse({ cveId: "cve-2026-70465", product: "FortiClient VPN", version: "7.4.3.6002", reason: "Wazuh chybně vyhodnocuje verzi" });
+    expect(ok.success && [ok.data.cveId, ok.data.versionMode, ok.data.scope, ok.data.status, ok.data.autoApply]).toEqual(["CVE-2026-70465", "exact", "company", "false_positive", true]);
+    expect(VulnExceptionRuleInput.safeParse({ reason: "bez rozsahu pravidla" }).success).toBe(false);
+    expect(VulnExceptionRuleInput.safeParse({ cveId: "CVE-2026-0001", product: "X", reason: "verze chybí" }).success).toBe(false);
+    expect(VulnExceptionRuleInput.safeParse({ cveId: "CVE-2026-70465", version: "1.0", reason: "verze bez produktu" }).success).toBe(false);
+    expect(VulnExceptionRuleInput.safeParse({ cveId: "CVE-2026-70465", versionMode: "any", reason: "jen CVE všude" }).success).toBe(true);
+    expect(VulnExceptionRuleInput.safeParse({ cveId: "neni-cve", versionMode: "any", reason: "špatné CVE" }).success).toBe(false);
+  });
+});

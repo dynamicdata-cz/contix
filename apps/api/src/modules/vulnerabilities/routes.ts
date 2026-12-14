@@ -1,4 +1,4 @@
-import { AcceptVulnInput, VulnBulkSuppressInput, VulnSuppressRuleInput, type VulnStatus, type VulnSuppressRuleDto, VULN_PRIORITIES, VULN_SCANNERS, VulnScanImportOptions, VulnTriageInput, VulnMetricsQuery, type VulnScanDto, type VulnScanStats, type VulnScanner, VulnIntelSettingsInput, VulnListQuery, vulnPriority, type VulnFixPlanItem, type VulnPriority, type VulnSummaryDto } from "@contix/shared";
+import { AcceptVulnInput, VulnExceptionRuleInput, type VulnExceptionRuleDto, VulnBulkSuppressInput, VulnSuppressRuleInput, type VulnStatus, type VulnSuppressRuleDto, VULN_PRIORITIES, VULN_SCANNERS, VulnScanImportOptions, VulnTriageInput, VulnMetricsQuery, type VulnScanDto, type VulnScanStats, type VulnScanner, VulnIntelSettingsInput, VulnListQuery, vulnPriority, type VulnFixPlanItem, type VulnPriority, type VulnSummaryDto } from "@contix/shared";
 import { cweName } from "./cweNames";
 import { zValidator } from "@hono/zod-validator";
 import { and, asc, count, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
@@ -8,8 +8,9 @@ import { currentUser, hasPerm, requireModule, requirePerm } from "../../auth/mid
 import { audit, type AppEnv } from "../../auth/service";
 import { assertScope, hasPermIn, inScope, targetCompany } from "../../auth/scope";
 import type { Db } from "../../db/client";
-import { assets, assetVulnerabilities, users, vulnIntel, vulnScans, vulnSuppressionRules } from "../../db/schema";
+import { assets, assetVulnerabilities, users, vulnIntel, vulnExceptionRules, vulnScans, vulnSuppressionRules } from "../../db/schema";
 import { applySuppressionRules, staleConditions, suppressMatching, suppressedByRule } from "./suppression";
+import { applyExceptionRules, exceptionRuleCounts, previewExceptionRule, releaseOwned } from "./exceptionRules";
 import { z } from "zod";
 import { createHash } from "node:crypto";
 import { detectScanner, parseScan } from "./parsers";
@@ -275,6 +276,7 @@ export function vulnerabilityRoutes(db: Db, intelFetch?: FetchLike) {
               triageReason: assetVulnerabilities.triageReason,
               suppressedUntil: assetVulnerabilities.suppressedUntil,
               suppressRuleId: assetVulnerabilities.suppressRuleId,
+              exceptionRuleId: assetVulnerabilities.exceptionRuleId,
             })
             .from(assetVulnerabilities)
             .innerJoin(assets, eq(assets.id, assetVulnerabilities.assetId))
@@ -425,6 +427,7 @@ export function vulnerabilityRoutes(db: Db, intelFetch?: FetchLike) {
         const up = await uploadScan(db, body, (requested) => targetCompany(c, requested, "assets:write"), me.id);
         if (up.kind === "preview") return c.json(up.preview);
         const { r, scanner, file } = up;
+        await applyExceptionRules(db); // pravidla výjimek i na nálezy z importu (v1.189)
         await recomputeHealth(db);
         await audit(db, { c, user: me, action: "vuln_scan.imported", entityType: "vuln_scan", entityId: r.scanId, details: { scanner, file: file.name, ...r.stats } });
         const [dto] = await scanList(c, r.scanId);
@@ -462,12 +465,13 @@ export function vulnerabilityRoutes(db: Db, intelFetch?: FetchLike) {
             : input.action === "unverify"
               ? [{ verified: false, ...by }, active]
               : input.action === "reopen"
-                ? [{ status: "open", duplicateOfId: null, triageReason: null, suppressedUntil: null, suppressRuleId: null, ...by }, ["false_positive", "out_of_scope", "duplicate", "suppressed"]]
+                ? // vazba na pravidlo výjimek zůstává – ručně otevřený nález pravidlo znovu neoznačí (v1.189)
+                  [{ status: "open", duplicateOfId: null, triageReason: null, suppressedUntil: null, suppressRuleId: null, ...by }, ["false_positive", "out_of_scope", "duplicate", "suppressed"]]
                 : input.action === "suppress"
-                  ? [{ status: "suppressed", triageReason: input.reason!, suppressedUntil: input.until ?? null, suppressRuleId: null, ...by }, ["open"]]
+                  ? [{ status: "suppressed", triageReason: input.reason!, suppressedUntil: input.until ?? null, suppressRuleId: null, exceptionRuleId: null, ...by }, ["open"]]
                   : input.action === "duplicate"
-                    ? [{ status: "duplicate", duplicateOfId: input.duplicateOfId!, triageReason: input.reason || null, ...by }, active]
-                    : [{ status: input.action, triageReason: input.reason!, ...by }, active];
+                    ? [{ status: "duplicate", duplicateOfId: input.duplicateOfId!, triageReason: input.reason || null, exceptionRuleId: null, ...by }, active]
+                    : [{ status: input.action, triageReason: input.reason!, exceptionRuleId: null, ...by }, active];
         const changed = await db
           .update(assetVulnerabilities)
           .set(set)
@@ -545,6 +549,82 @@ export function vulnerabilityRoutes(db: Db, intelFetch?: FetchLike) {
         return c.json({ released: r.length });
       })
 
+      /* ---------- pravidla výjimek (v1.189, ADR-276) ---------- */
+      .get("/exception-rules", requirePerm("assets:read"), async (c) => {
+        const rows = await db
+          .select({ r: vulnExceptionRules, by: users.displayName })
+          .from(vulnExceptionRules)
+          .leftJoin(users, eq(users.id, vulnExceptionRules.createdById))
+          .where(inScope(c, vulnExceptionRules.companyId))
+          .orderBy(desc(vulnExceptionRules.createdAt));
+        const cnt = await exceptionRuleCounts(db, rows.map((x) => x.r.id));
+        const today = new Date().toISOString().slice(0, 10);
+        return c.json(
+          rows.map(({ r, by }) => ({
+            id: r.id,
+            companyId: r.companyId,
+            cveId: r.cveId,
+            product: r.product,
+            version: r.version,
+            versionMode: r.versionMode,
+            scope: r.scope,
+            status: r.status,
+            reason: r.reason,
+            until: r.until,
+            autoApply: r.autoApply,
+            active: r.active,
+            expired: !!r.until && r.until < today,
+            applied: cnt.get(r.id)?.applied ?? 0,
+            assets: cnt.get(r.id)?.assets ?? 0,
+            lastAppliedAt: r.lastAppliedAt?.toISOString() ?? null,
+            createdByName: by,
+            createdAt: r.createdAt.toISOString(),
+          }) satisfies VulnExceptionRuleDto),
+        );
+      })
+      /** Náhled neuloženého pravidla: kolik nálezů a aktiv zasáhne a které verze záměrně vynechá. */
+      .post("/exception-rules/preview", requirePerm("assets:write"), zValidator("json", VulnExceptionRuleInput), async (c) => {
+        const companyId = targetCompany(c, null, "assets:write");
+        return c.json(await previewExceptionRule(db, c.req.valid("json"), companyId));
+      })
+      .post("/exception-rules", requirePerm("assets:write"), zValidator("json", VulnExceptionRuleInput), async (c) => {
+        const v = c.req.valid("json");
+        const companyId = targetCompany(c, null, "assets:write");
+        const [r] = await db
+          .insert(vulnExceptionRules)
+          .values({ ...v, cveId: v.cveId ?? null, product: v.product ?? null, version: v.version ?? null, until: v.until ?? null, companyId, createdById: currentUser(c).id })
+          .returning();
+        const res = await applyExceptionRules(db, { ruleIds: [r!.id], initial: true });
+        await recomputeHealth(db);
+        await audit(db, { c, user: currentUser(c), action: "vulnerability.exception_rule_created", entityType: "company", entityId: companyId, details: { cve: v.cveId, product: v.product, version: v.version, versionMode: v.versionMode, status: v.status, until: v.until, applied: res.applied } });
+        return c.json({ id: r!.id, ...res }, 201);
+      })
+      .put("/exception-rules/:id", requirePerm("assets:write"), zValidator("param", z.object({ id: z.string().uuid() })), zValidator("json", VulnExceptionRuleInput), async (c) => {
+        const [cur] = await db.select().from(vulnExceptionRules).where(eq(vulnExceptionRules.id, c.req.param("id")));
+        assertScope(c, cur?.companyId, "Pravidlo nenalezeno");
+        if (!hasPermIn(c, "assets:write", cur!.companyId)) throw new HTTPException(403, { message: "Nedostatečná oprávnění" });
+        const v = c.req.valid("json");
+        await db
+          .update(vulnExceptionRules)
+          .set({ ...v, cveId: v.cveId ?? null, product: v.product ?? null, version: v.version ?? null, until: v.until ?? null, updatedAt: new Date() })
+          .where(eq(vulnExceptionRules.id, cur!.id));
+        const res = await applyExceptionRules(db, { ruleIds: [cur!.id], initial: true });
+        await recomputeHealth(db);
+        await audit(db, { c, user: currentUser(c), action: "vulnerability.exception_rule_updated", entityType: "company", entityId: cur!.companyId, details: { cve: v.cveId, product: v.product, version: v.version, active: v.active, ...res } });
+        return c.json(res);
+      })
+      .delete("/exception-rules/:id", requirePerm("assets:write"), zValidator("param", z.object({ id: z.string().uuid() })), async (c) => {
+        const [cur] = await db.select().from(vulnExceptionRules).where(eq(vulnExceptionRules.id, c.req.param("id")));
+        assertScope(c, cur?.companyId, "Pravidlo nenalezeno");
+        if (!hasPermIn(c, "assets:write", cur!.companyId)) throw new HTTPException(403, { message: "Nedostatečná oprávnění" });
+        // smazané pravidlo vrátí své nálezy mezi otevřené
+        const released = await releaseOwned(db, cur!.id);
+        await db.delete(vulnExceptionRules).where(eq(vulnExceptionRules.id, cur!.id));
+        await recomputeHealth(db);
+        await audit(db, { c, user: currentUser(c), action: "vulnerability.exception_rule_deleted", entityType: "company", entityId: cur!.companyId, details: { cve: cur!.cveId, product: cur!.product, version: cur!.version, released } });
+        return c.json({ released });
+      })
+
       /** Výjimka – akceptace rizika (např. kompenzační opatření, nelze aktualizovat). */
       .post("/:id/accept", zValidator("json", AcceptVulnInput), async (c) => {
         const row = await assertCanEdit(c, c.req.param("id"));
@@ -552,7 +632,7 @@ export function vulnerabilityRoutes(db: Db, intelFetch?: FetchLike) {
         const me = currentUser(c);
         await db
           .update(assetVulnerabilities)
-          .set({ status: "accepted", acceptedBy: me.id, acceptedReason: input.reason, acceptedUntil: input.until ?? null })
+          .set({ status: "accepted", acceptedBy: me.id, acceptedReason: input.reason, acceptedUntil: input.until ?? null, exceptionRuleId: null })
           .where(eq(assetVulnerabilities.id, row.id));
         await recomputeHealth(db);
         await audit(db, {

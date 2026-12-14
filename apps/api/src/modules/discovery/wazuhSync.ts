@@ -1,5 +1,6 @@
 import { companyForAgent, ROOT_COMPANY_ID } from "@contix/shared";
 import { applySuppressionRules } from "../vulnerabilities/suppression";
+import { applyExceptionRules } from "../vulnerabilities/exceptionRules";
 import { and, desc, eq } from "drizzle-orm";
 import { audit } from "../../auth/service";
 import type { Config } from "../../config";
@@ -70,6 +71,9 @@ export async function startWazuhSync(db: Db, w: WazuhConn, companyId: string, tr
       }
       // pravidla utlumení historických zranitelností (v1.106)
       if (w.vulnEnabled) {
+        // pravidla výjimek (v1.189): výjimka pro CVE / produkt / verzi i na nové nálezy
+        const ex = await applyExceptionRules(db);
+        if (ex.applied || ex.released) ctx.log(`pravidla výjimek: ${ex.applied} nově s výjimkou, ${ex.released} znovu otevřených`);
         const sp = await applySuppressionRules(db);
         if (sp.suppressed || sp.released || sp.expired) ctx.log(`utlumení: ${sp.suppressed} nově utlumených, ${sp.released + sp.expired} znovu otevřených`);
       }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { VULN_PRIORITIES, type VulnIntelStatusDto, type VulnFixPlanSummary, type VulnPriority, type VulnPriorityReason } from "./vulnIntel";
+import { compareVersions } from "./craVuln";
 
 /* ============================================================
  * Zranitelnosti (CVE) a zdravotní stav aktiv – "semafor"
@@ -118,6 +119,8 @@ export interface VulnerabilityDto {
   /** Utlumení (v1.106): do kdy / pravidlem. */
   suppressedUntil?: string | null;
   suppressRuleId?: string | null;
+  /** Výjimku / falešně pozitivní nastavilo pravidlo výjimek (v1.189). */
+  exceptionRuleId?: string | null;
 }
 
 export const VulnListQuery = z.object({
@@ -368,4 +371,80 @@ export interface VulnSuppressRuleDto {
   suppressed: number;
   lastAppliedAt: string | null;
   createdByName: string | null;
+}
+
+/* ============================================================
+ * Pravidla výjimek (v1.189, ADR-276): jedna výjimka pro CVE / produkt / verzi v celé organizaci, CONTIX ji
+ * použije na všechny odpovídající nálezy a při každé synchronizaci i na nové. Kombinace CVE + produkt + verze
+ * brání tomu, aby se omylem utlumily i starší, skutečně zranitelné verze.
+ * ============================================================ */
+export const VULN_EXCEPTION_STATUSES = ["accepted", "false_positive"] as const;
+export type VulnExceptionStatus = (typeof VULN_EXCEPTION_STATUSES)[number];
+/** exact = jen tato verze, atLeast = tato a novější, any = všechny verze produktu. */
+export const VULN_EXCEPTION_VERSION_MODES = ["exact", "atLeast", "any"] as const;
+export type VulnExceptionVersionMode = (typeof VULN_EXCEPTION_VERSION_MODES)[number];
+/** company = vybraná společnost, group = i všechny její dceřiné společnosti. */
+export const VULN_EXCEPTION_SCOPES = ["company", "group"] as const;
+
+export const VulnExceptionRuleInput = z
+  .object({
+    cveId: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^CVE-\d{4}-\d{4,}$/, "Neplatné CVE (např. CVE-2026-70465)")
+      .optional()
+      .nullable()
+      .or(z.literal("").transform(() => null)),
+    product: z.string().trim().max(500).optional().nullable().or(z.literal("").transform(() => null)),
+    version: z.string().trim().max(255).optional().nullable().or(z.literal("").transform(() => null)),
+    versionMode: z.enum(VULN_EXCEPTION_VERSION_MODES).default("exact"),
+    scope: z.enum(VULN_EXCEPTION_SCOPES).default("company"),
+    status: z.enum(VULN_EXCEPTION_STATUSES).default("false_positive"),
+    reason: z.string().trim().min(5, "Uveďte zdůvodnění (min. 5 znaků)").max(2000),
+    until: z.string().date().optional().nullable().or(z.literal("").transform(() => null)),
+    autoApply: z.boolean().default(true),
+    active: z.boolean().default(true),
+  })
+  .superRefine((v, ctx) => {
+    if (!v.cveId && !v.product) ctx.addIssue({ code: "custom", path: ["cveId"], message: "Zadejte CVE, produkt, nebo obojí" });
+    if (v.versionMode !== "any" && !v.version) ctx.addIssue({ code: "custom", path: ["version"], message: "Zadejte verzi, nebo zvolte „všechny verze“" });
+    if (v.version && !v.product) ctx.addIssue({ code: "custom", path: ["product"], message: "Verze se vztahuje k produktu – zadejte i produkt" });
+  });
+export type VulnExceptionRuleInput = z.input<typeof VulnExceptionRuleInput>;
+
+export interface VulnExceptionRuleDto {
+  id: string;
+  companyId: string;
+  cveId: string | null;
+  product: string | null;
+  version: string | null;
+  versionMode: VulnExceptionVersionMode;
+  scope: (typeof VULN_EXCEPTION_SCOPES)[number];
+  status: VulnExceptionStatus;
+  reason: string;
+  until: string | null;
+  autoApply: boolean;
+  active: boolean;
+  /** Platnost vypršela – pravidlo se už nepoužívá a jeho nálezy se znovu otevřely. */
+  expired: boolean;
+  /** Nálezy, na které pravidlo právě uplatňuje výjimku. */
+  applied: number;
+  assets: number;
+  lastAppliedAt: string | null;
+  createdByName: string | null;
+  createdAt: string;
+}
+
+/** Odpovídá nález pravidlu výjimky? (CVE a produkt bez ohledu na velikost písmen, verze podle režimu.) */
+export function vulnExceptionMatches(
+  rule: { cveId: string | null; product: string | null; version: string | null; versionMode: VulnExceptionVersionMode },
+  f: { cveId: string; packageName: string | null; packageVersion: string | null },
+): boolean {
+  if (rule.cveId && rule.cveId.toUpperCase() !== f.cveId.toUpperCase()) return false;
+  if (rule.product && rule.product.trim().toLowerCase() !== (f.packageName ?? "").trim().toLowerCase()) return false;
+  if (rule.versionMode === "any" || !rule.version) return true;
+  if (!f.packageVersion) return false;
+  const c = Math.sign(compareVersions(f.packageVersion, rule.version));
+  return rule.versionMode === "exact" ? c === 0 : c >= 0;
 }

@@ -2,6 +2,15 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.189.0
+
+Pravidla výjimek u zranitelností.
+
+- **Pravidla výjimek** (*Zranitelnosti → Přehled oprav → Pravidla výjimek*): výjimka nebo „falešně pozitivní“ pro kombinaci CVE, produktu a verze na všech aktivech organizace (volitelně i dceřiných společností) najednou. Hodí se, když skener chybně hlásí stejnou zranitelnost na mnoha počítačích – např. Wazuh špatně vyhodnotí verzi programu.
+- Verze může být **jen tato**, **tato a novější**, nebo **všechny**. Starší, skutečně zranitelné verze tak zůstanou otevřené; náhled před uložením ukáže, kolik nálezů na kolika aktivech pravidlo zasáhne a které jiné verze vynechá.
+- S volbou **automaticky použít na nové nálezy** se pravidlo použije po každé synchronizaci Wazuhu a Action1, po importu skenu, z CI/CD i DefectDojo. Platnost „do“ – po ní se nálezy znovu otevřou. Vypnutí nebo smazání pravidla vrátí jím označené nálezy mezi otevřené.
+- U otevřeného nálezu je nové tlačítko **Pravidlo…**, které pravidlo předvyplní z CVE, produktu a verze nálezu. Nález, který u pravidla ručně znovu otevřete, pravidlo už neoznačí.
+
 ## 1.188.3
 
 Oprava: seznam aktiv v Safari po návratu z jiné stránky.

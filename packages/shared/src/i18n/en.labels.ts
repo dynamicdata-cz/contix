@@ -3234,4 +3234,5 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Doporučené ukazatele (KRI) u rizik ze scénářů – s prahy a dnešní hodnotou, přidání jedním kliknutím.": "Recommended indicators (KRI) for risks from scenarios – with thresholds and today's value, added in one click.",
   "lbl:Nápověda k pojmům po najetí myší a slovníček pojmů řízení rizik v Postupu.": "Term hints on hover and a risk management glossary in Steps.",
   "lbl:Karta aktiva: panel Stav aktiva – agent, hardening, zranitelnosti s detailem útoků z katalogu KEV a alertů SOC, incidenty, rizikovost a úplnost záznamu na jednom místě.": "Asset card: the Asset status panel – agent, hardening, vulnerabilities with attack details from the KEV catalog and SOC alerts, incidents, risk and record completeness in one place.",
+  "lbl:Pravidla výjimek u zranitelností: výjimka nebo „falešně pozitivní“ pro CVE, produkt a verzi na všech aktivech najednou – automaticky i pro nové nálezy.": "Vulnerability exception rules: an exception or “false positive” for a CVE, product and version on all assets at once – automatically for new findings too.",
 };

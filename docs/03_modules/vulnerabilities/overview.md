@@ -61,6 +61,16 @@ Semafor se přepočítá po synchronizaci, po změně aktiva/vazeb, po udělení
 - Povinné zdůvodnění, doporučená platnost „do“ – po datu platnosti se výjimka automaticky zruší.
 - Každá výjimka i její zrušení jsou v auditním logu (`vulnerability.accepted` / `vulnerability.reopened`).
 
+### Pravidla výjimek (v1.189, ADR-276)
+
+- Výjimka nebo „falešně pozitivní“ pro kombinaci CVE + produkt (balíček) + verze, v rozsahu společnosti nebo
+  i jejích dceřiných společností. Verze: jen tato / tato a novější / všechny.
+- Pravidlo s `autoApply` se použije po každé synchronizaci Wazuhu a Action1, po importu skenu, z CI/CD i DefectDojo;
+  nález označený pravidlem má `exception_rule_id`.
+- Vypnuté, prošlé nebo smazané pravidlo vrátí své nálezy mezi otevřené. Ručně znovu otevřený nález pravidlo znovu
+  neoznačí; ruční výjimka nebo triáž nález od pravidla odpojí.
+- Audit: `vulnerability.exception_rule_created` / `_updated` / `_deleted`.
+
 ## Data
 
 `asset_vulnerabilities` (asset, CVE, závažnost, CVSS, balíček + verze, stav, výjimka, first/last seen, resolved_at),
@@ -75,6 +85,9 @@ na `assets` denormalizované: `health_status`, `health_reasons`, `vuln_critical/
 | GET | `/api/vulnerabilities?assetId=&severity=&status=&q=` | seznam |
 | POST | `/api/vulnerabilities/:id/accept` | `{ reason, until? }` |
 | POST | `/api/vulnerabilities/:id/reopen` | zrušení výjimky |
+| GET | `/api/vulnerabilities/exception-rules` | pravidla výjimek s počty označených nálezů a aktiv |
+| POST | `/api/vulnerabilities/exception-rules/preview` | náhled: kolik nálezů a aktiv pravidlo zasáhne, které verze vynechá |
+| POST / PUT / DELETE | `/api/vulnerabilities/exception-rules[/:id]` | založení (a použití), úprava, smazání (uvolní nálezy) |
 | POST | `/api/vulnerabilities/recompute` | přepočet semaforu |
 | GET | `/api/assets?health=red&sort=risk` | seznam aktiv podle semaforu / rizika |
 

@@ -1017,6 +1017,12 @@ export const api = {
     createSuppressionRule: (d: VulnSuppressRuleInput) => post<{ id: string; suppressed: number; released: number }>("/vulnerabilities/suppression-rules", d),
     updateSuppressionRule: (id: string, d: VulnSuppressRuleInput) => put<{ suppressed: number; released: number }>(`/vulnerabilities/suppression-rules/${id}`, d),
     deleteSuppressionRule: (id: string) => del<{ released: number }>(`/vulnerabilities/suppression-rules/${id}`),
+    exceptionRules: () => request<import("@contix/shared").VulnExceptionRuleDto[]>("/vulnerabilities/exception-rules"),
+    previewExceptionRule: (d: import("@contix/shared").VulnExceptionRuleInput) =>
+      post<{ findings: number; assets: number; sampleAssets: string[]; excludedVersions: { version: string; count: number }[] }>("/vulnerabilities/exception-rules/preview", d),
+    createExceptionRule: (d: import("@contix/shared").VulnExceptionRuleInput) => post<{ id: string; applied: number; released: number }>("/vulnerabilities/exception-rules", d),
+    updateExceptionRule: (id: string, d: import("@contix/shared").VulnExceptionRuleInput) => put<{ applied: number; released: number }>(`/vulnerabilities/exception-rules/${id}`, d),
+    deleteExceptionRule: (id: string) => del<{ released: number }>(`/vulnerabilities/exception-rules/${id}`),
     metrics: (months = 12) => request<VulnMetricsDto>(`/vulnerabilities/metrics?months=${months}`),
     defectDojo: () => request<DefectDojoStatusDto>("/vulnerabilities/defectdojo"),
     saveDefectDojo: (data: DefectDojoSettingsInput) => put<DefectDojoStatusDto>("/vulnerabilities/defectdojo", data),

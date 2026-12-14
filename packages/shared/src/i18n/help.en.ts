@@ -535,6 +535,16 @@ In the vulnerability list you can tick findings and in bulk **verify** them, mar
 - **From a pipeline (CI/CD)** – the runner uploads the scanner output to /api/public/vulnerabilities/scans with a personal **API token** of a user who may manage assets (Profile → API tokens, ideally restricted to a company). Processing is the same as a manual import. The **failOn** parameter (critical, high, medium, none) evaluates the **gate**: the response contains new open findings by severity and a failed flag the pipeline uses to stop the build. Instructions with the command are below the import list.
 - **Metrics** – on the Vulnerabilities page: mean **time to fix** by severity, share **fixed on time**, open past deadline, **age** of open vulnerabilities, **monthly trend** (new, resolved, open at month end) and sources; a switch shows everything as a table too.
 - **DefectDojo connector** (administrator) – if the team already uses DefectDojo, CONTIX **only reads active findings** from it via API v2 (key of a read-only user, stored encrypted). A finding is matched to an asset by the endpoint host; findings without an endpoint (SAST, SCA) optionally by product name. Whatever stops being active in DefectDojo is resolved in CONTIX. Nothing is written to DefectDojo.
+
+## Exception rules
+When a scanner reports the same vulnerability wrongly on many computers (e.g. Wazuh misreads a program version), you do not have to mark it on every asset. In **Vulnerabilities → Remediation overview → Exception rules** (or from a finding with the **Rule…** button, which prefills the CVE, product and version) create a rule:
+- **CVE**, **product** and **version** – the rule covers only findings matching everything filled in. The version can be **this only**, **this and newer**, or **all**. Older, genuinely vulnerable versions therefore stay open; the preview shows how many findings on how many assets the rule covers and which other versions it leaves out.
+- **Scope** – the whole organization, or its subsidiaries too.
+- **Status** – **false positive**, or **exception** (accepted risk); always with a justification.
+- **Valid until** – after this day the findings reopen.
+- **Apply automatically to new findings** – the rule is applied after every Wazuh and Action1 sync, after a scan import, from CI/CD and from DefectDojo.
+
+Turning a rule off or deleting it returns the findings it marked to open. A finding you reopen by hand is not marked by the rule again. Manual exceptions on individual findings are not changed by rules.
 `,
   },
   risks: {

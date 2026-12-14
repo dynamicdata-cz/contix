@@ -8,6 +8,7 @@ import { audit, clientIp, getSettings } from "../../auth/service";
 import type { Db } from "../../db/client";
 import { apiTokens, assetVulnerabilities, users, vulnScans } from "../../db/schema";
 import { recomputeHealth } from "./service";
+import { applyExceptionRules } from "./exceptionRules";
 import { uploadScan } from "./scans";
 
 /* ============================================================
@@ -54,6 +55,7 @@ export function publicVulnScanRoutes(db: Db) {
     const up = await uploadScan(db, body, companyOf, a.user.id);
     if (up.kind === "preview") return c.json(up.preview);
     const { r, scanner, file } = up;
+    await applyExceptionRules(db); // pravidla výjimek i na nové nálezy (v1.189)
     await recomputeHealth(db);
     const [scan] = await db.select({ importedAt: vulnScans.importedAt }).from(vulnScans).where(eq(vulnScans.id, r.scanId));
     const rows = await db

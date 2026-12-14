@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.189.0",
+    items: [{ text: "Pravidla výjimek u zranitelností: výjimka nebo „falešně pozitivní“ pro CVE, produkt a verzi na všech aktivech najednou – automaticky i pro nové nálezy.", link: "/vulnerabilities" }],
+  },
+  {
     version: "1.188.0",
     items: [{ text: "Karta aktiva: panel Stav aktiva – agent, hardening, zranitelnosti s detailem útoků z katalogu KEV a alertů SOC, incidenty, rizikovost a úplnost záznamu na jednom místě.", link: "/assets" }],
   },

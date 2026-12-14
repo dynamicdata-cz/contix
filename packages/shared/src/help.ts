@@ -534,6 +534,16 @@ V seznamu zranitelností lze nálezy zaškrtnout a hromadně **ověřit**, ozna�
 - **Z pipeline (CI/CD)** – runner nahraje výstup skeneru na adresu /api/public/vulnerabilities/scans s osobním **API tokenem** uživatele, který smí spravovat aktiva (Profil → API tokeny, nejlépe omezený na společnost). Zpracování je stejné jako ruční import. Parametr **failOn** (critical, high, medium, none) vyhodnotí **bránu**: odpověď obsahuje nové otevřené nálezy podle závažnosti a příznak failed, podle kterého pipeline zastaví build. Návod s příkazem je pod seznamem importů.
 - **Metriky** – na stránce Zranitelnosti: průměrná **doba opravy** podle závažnosti, podíl **opravených v termínu**, otevřené po termínu, **stáří** otevřených zranitelností, **vývoj po měsících** (nově zjištěné, vyřešené, otevřené na konci měsíce) a zdroje; přepínač zobrazí vše i jako tabulku.
 - **Konektor DefectDojo** (správce) – pokud tým DefectDojo už používá, CONTIX z něj přes API v2 **jen čte aktivní nálezy** (klíč uživatele jen pro čtení, uložený šifrovaně). Nález se přiřadí k aktivu podle hostitele endpointu, nálezy bez endpointu (SAST, SCA) volitelně podle názvu produktu. Co v DefectDojo přestane být aktivní, je v CONTIXu vyřešené. Do DefectDojo se nic nezapisuje.
+
+## Pravidla výjimek
+Když skener hlásí stejnou zranitelnost chybně na mnoha počítačích (např. Wazuh špatně vyhodnotí verzi programu), nemusíte ji označovat u každého aktiva zvlášť. V **Zranitelnosti → Přehled oprav → Pravidla výjimek** (nebo u nálezu tlačítkem **Pravidlo…**, které předvyplní CVE, produkt a verzi) založte pravidlo:
+- **CVE**, **produkt** a **verze** – pravidlo zasáhne jen nálezy, které odpovídají všem vyplněným údajům. Verze může být **jen tato**, **tato a novější**, nebo **všechny**. Starší, skutečně zranitelné verze tak zůstanou otevřené; náhled ukáže, kolik nálezů na kolika aktivech pravidlo zasáhne a které jiné verze vynechá.
+- **Rozsah** – celá organizace, nebo i její dceřiné společnosti.
+- **Stav** – **falešně pozitivní**, nebo **výjimka** (akceptované riziko); vždy se zdůvodněním.
+- **Platnost do** – po tomto dni se nálezy znovu otevřou.
+- **Automaticky použít na nové nálezy** – pravidlo se použije po každé synchronizaci Wazuhu a Action1, po importu skenu, z CI/CD i DefectDojo.
+
+Vypnutí nebo smazání pravidla vrátí jím označené nálezy mezi otevřené. Nález, který u pravidla ručně znovu otevřete, pravidlo už neoznačí. Ruční výjimky u jednotlivých nálezů pravidla nemění.
 `,
   },
   {

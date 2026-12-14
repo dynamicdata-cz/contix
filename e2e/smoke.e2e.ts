@@ -3811,6 +3811,30 @@ test("řádek záložek v úzkém okně: bez posuvníku, aktivní záložka vidi
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("pravidla výjimek zranitelností: náhled, uložení, smazání (v1.189)", async () => {
+  await page.goto("/vulnerabilities");
+  await expandBar("vuln-summary-bar");
+  const card = page.getByTestId("vex-card");
+  await expect(card).toContainText("Pravidla výjimek");
+  await card.getByTestId("vex-new").click();
+  await expect(page.getByTestId("vex-preview")).toContainText("Vyplňte CVE nebo produkt");
+  await page.getByTestId("vex-cve").fill("CVE-2096-990001");
+  await page.getByTestId("vex-product").fill("E2E Klient");
+  await page.getByTestId("vex-mode").selectOption("atLeast");
+  await page.getByTestId("vex-version").fill("7.4.3");
+  await expect(page.getByTestId("vex-preview")).toContainText("zasáhne 0 otevřených nálezů");
+  await expect(page.getByTestId("vex-save")).toBeDisabled();
+  await page.getByTestId("vex-reason").fill("Skener chybně vyhodnocuje verzi");
+  await page.getByTestId("vex-save").click();
+  await expect(card).toContainText("Pravidlo uloženo, označeno 0 nálezů.");
+  const row = card.getByTestId("vex-rules").locator("li", { hasText: "CVE-2096-990001" });
+  await expect(row).toContainText("E2E Klient 7.4.3 a novější");
+  await expect(row).toContainText("Falešně pozitivní");
+  await row.getByRole("button", { name: "Smazat pravidlo" }).click();
+  await expect(card).toContainText("Pravidlo smazáno");
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("náhledy vzhledu (světlý a tmavý režim)", async () => {
   test.skip(!process.env.E2E_SHOTS, "jen s E2E_SHOTS");
   const dir = process.env.E2E_SHOTS!;
