@@ -7,7 +7,7 @@ import type { ZoneKind } from "./zones";
  *  – ke kontrole techniky MITRE ATT&CK (jak se nesplnění zneužívá) a případně CVE, u kterých CONTIX z katalogu
  *    CISA KEV ukáže, zda jsou zneužívané ve světě a ransomwarem;
  *  – kontextová váha nesplněné kontroly podle zóny, dostupnosti z internetu, kritičnosti aktiva, role serveru
- *    a KEV → kontextové skóre a pořadí oprav. Skóre podle CIS (evaluateHardening) se nemění.
+ *    a KEV → kontextové skóre a pořadí oprav. Základní skóre (evaluateHardening) se nemění.
  * ATT&CK® © The MITRE Corporation (ATT&CK Terms of Use). Mapování kontrol na techniky je návrh CONTIXu.
  * ============================================================ */
 

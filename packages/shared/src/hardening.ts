@@ -3,7 +3,7 @@ import type { HostInventory } from "./hostInventory";
 /* ============================================================
  * Hardening serveru (v1.85, ADR-180): agent posílá jen zjištěné hodnoty (`inv.hardening`, `sshd.*`, služby, firewall,
  * aktualizace, kontejnerový engine), vyhodnocení je zde – čistá funkce, stejná v API, webu i testech.
- * Kontroly vycházejí z CIS Benchmark (Ubuntu / RHEL, Level 1 Server, Docker) a požadavků vyhlášky 409/2025
+ * Vlastní katalog kontrol CONTIX (v1.192, ADR-279) podle veřejné dokumentace nastavení (OpenSSH, sysctl, PAM, Docker) a požadavků vyhlášky 409/2025
  * (bezpečnost technických aktiv, řízení přístupu, zaznamenávání, zranitelnosti). Texty česky a anglicky.
  * ============================================================ */
 
@@ -51,7 +51,7 @@ export interface HardeningCheck {
   expect: Text;
   why: Text;
   fix: Text;
-  /** Odkaz na doporučení (CIS kapitola, vyhláška). */
+  /** Oblast nastavení a předpis (vyhláška, NÚKIB) – bez čísel kapitol cizích benchmarků (ADR-279). */
   ref: string;
   /** Nález už hlásí jiná kontrola serveru (evaluateHost) – v nálezech se neopakuje. */
   dup?: boolean;
@@ -140,7 +140,7 @@ const t = (cs: string, en: string): Text => ({ cs, en });
 export const HARDENING_CHECKS: HardeningCheck[] = [
   /* ===== SSH ===== */
   {
-    id: "ssh.root_login", cat: "ssh", sev: "medium", ref: "CIS 5.2.7", dup: false,
+    id: "ssh.root_login", cat: "ssh", sev: "medium", ref: "OpenSSH – sshd_config", dup: false,
     title: t("Přihlášení roota přes SSH je zakázané", "Root login over SSH is disabled"),
     expect: t("PermitRootLogin no", "PermitRootLogin no"),
     why: t("Přímé přihlášení roota nejde přiřadit konkrétní osobě a root je hlavním cílem útoků hrubou silou.", "A direct root login cannot be attributed to a person and root is the main target of brute-force attacks."),
@@ -148,7 +148,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     run: (c) => sshEq(c, "permitrootlogin", ["no"]),
   },
   {
-    id: "ssh.password_auth", cat: "ssh", sev: "medium", ref: "CIS 5.2.x, vyhl. 409 – řízení přístupu", dup: true,
+    id: "ssh.password_auth", cat: "ssh", sev: "medium", ref: "OpenSSH – sshd_config · vyhl. 409 – řízení přístupu", dup: true,
     title: t("Přihlášení heslem přes SSH je vypnuté", "SSH password authentication is disabled"),
     expect: t("PasswordAuthentication no", "PasswordAuthentication no"),
     why: t("Hesla jdou uhodnout nebo odchytit, klíče jsou výrazně odolnější.", "Passwords can be guessed or intercepted; keys are far more resistant."),
@@ -156,7 +156,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     run: (c) => sshEq(c, "passwordauthentication", ["no"]),
   },
   {
-    id: "ssh.empty_passwords", cat: "ssh", sev: "high", ref: "CIS 5.2.9", dup: true,
+    id: "ssh.empty_passwords", cat: "ssh", sev: "high", ref: "OpenSSH – sshd_config", dup: true,
     title: t("SSH nepovoluje prázdná hesla", "SSH does not allow empty passwords"),
     expect: t("PermitEmptyPasswords no", "PermitEmptyPasswords no"),
     why: t("Účet bez hesla by se přihlásil bez ověření.", "An account without a password would log in without authentication."),
@@ -164,7 +164,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     run: (c) => sshEq(c, "permitemptypasswords", ["no"]),
   },
   {
-    id: "ssh.max_auth_tries", cat: "ssh", sev: "low", ref: "CIS 5.2.18",
+    id: "ssh.max_auth_tries", cat: "ssh", sev: "low", ref: "OpenSSH – sshd_config",
     title: t("Omezený počet pokusů o přihlášení", "Limited login attempts"),
     expect: t("MaxAuthTries 4 nebo méně", "MaxAuthTries 4 or less"),
     why: t("Méně pokusů na spojení zpomalí hádání hesel a klíčů.", "Fewer attempts per connection slow down guessing of passwords and keys."),
@@ -175,7 +175,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "ssh.weak_ciphers", cat: "ssh", sev: "medium", ref: "CIS 5.2.13, NÚKIB – kryptografické prostředky",
+    id: "ssh.weak_ciphers", cat: "ssh", sev: "medium", ref: "OpenSSH – sshd_config · NÚKIB – kryptografické prostředky",
     title: t("SSH nepoužívá slabé šifry", "SSH uses no weak ciphers"),
     expect: t("bez CBC, 3DES, RC4 (arcfour), Blowfish", "no CBC, 3DES, RC4 (arcfour), Blowfish"),
     why: t("Šifry v režimu CBC a zastaralé algoritmy nesplňují minimální požadavky NÚKIB na kryptografii.", "CBC-mode and legacy ciphers do not meet NÚKIB minimum cryptographic requirements."),
@@ -188,7 +188,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "ssh.weak_macs", cat: "ssh", sev: "medium", ref: "CIS 5.2.14",
+    id: "ssh.weak_macs", cat: "ssh", sev: "medium", ref: "OpenSSH – sshd_config",
     title: t("SSH nepoužívá slabé MAC", "SSH uses no weak MACs"),
     expect: t("bez MD5, SHA-1, UMAC-64", "no MD5, SHA-1, UMAC-64"),
     why: t("Kontrolní součty MD5 a SHA-1 jsou zastaralé.", "MD5 and SHA-1 message authentication codes are deprecated."),
@@ -201,7 +201,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "ssh.weak_kex", cat: "ssh", sev: "medium", ref: "CIS 5.2.15",
+    id: "ssh.weak_kex", cat: "ssh", sev: "medium", ref: "OpenSSH – sshd_config",
     title: t("SSH nepoužívá slabou výměnu klíčů", "SSH uses no weak key exchange"),
     expect: t("bez diffie-hellman-group1 / group14-sha1 / group-exchange-sha1", "no diffie-hellman-group1 / group14-sha1 / group-exchange-sha1"),
     why: t("Výměna klíčů s SHA-1 nebo 1024bitovou skupinou je prolomitelná.", "Key exchange with SHA-1 or a 1024-bit group is breakable."),
@@ -214,7 +214,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "ssh.idle_timeout", cat: "ssh", sev: "low", ref: "CIS 5.2.21",
+    id: "ssh.idle_timeout", cat: "ssh", sev: "low", ref: "OpenSSH – sshd_config",
     title: t("Nečinné SSH relace se ukončují", "Idle SSH sessions are terminated"),
     expect: t("ClientAliveInterval 1–900 s, ClientAliveCountMax ≤ 3", "ClientAliveInterval 1–900 s, ClientAliveCountMax ≤ 3"),
     why: t("Opuštěná otevřená relace je přístupná komukoli u počítače správce.", "An abandoned open session is available to anyone at the administrator's computer."),
@@ -227,7 +227,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "ssh.login_grace", cat: "ssh", sev: "low", ref: "CIS 5.2.20",
+    id: "ssh.login_grace", cat: "ssh", sev: "low", ref: "OpenSSH – sshd_config",
     title: t("Krátký čas na přihlášení", "Short login grace time"),
     expect: t("LoginGraceTime 60 s nebo méně", "LoginGraceTime 60 s or less"),
     why: t("Dlouhý čas na přihlášení usnadňuje vyčerpání spojení.", "A long grace time makes connection exhaustion easier."),
@@ -238,7 +238,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "ssh.forwarding", cat: "ssh", sev: "low", ref: "CIS 5.2.17, 5.2.6",
+    id: "ssh.forwarding", cat: "ssh", sev: "low", ref: "OpenSSH – sshd_config",
     title: t("Přesměrování X11 a TCP přes SSH je vypnuté", "X11 and TCP forwarding over SSH is disabled"),
     expect: t("X11Forwarding no, AllowTcpForwarding no", "X11Forwarding no, AllowTcpForwarding no"),
     why: t("Přesměrování umožní obejít firewall a tunelovat provoz do vnitřní sítě.", "Forwarding allows bypassing the firewall and tunnelling traffic into the internal network."),
@@ -252,7 +252,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "ssh.hostbased", cat: "ssh", sev: "low", ref: "CIS 5.2.8, 5.2.10",
+    id: "ssh.hostbased", cat: "ssh", sev: "low", ref: "OpenSSH – sshd_config",
     title: t("Bez ověření podle hostitele a uživatelského prostředí", "No host-based authentication or user environment"),
     expect: t("HostbasedAuthentication no, IgnoreRhosts yes, PermitUserEnvironment no", "HostbasedAuthentication no, IgnoreRhosts yes, PermitUserEnvironment no"),
     why: t("Ověření podle hostitele a .rhosts je zastaralé; vlastní prostředí uživatele obchází omezení.", "Host-based and .rhosts authentication is obsolete; user environments bypass restrictions."),
@@ -266,7 +266,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "ssh.access_list", cat: "ssh", sev: "low", ref: "CIS 5.2.4",
+    id: "ssh.access_list", cat: "ssh", sev: "low", ref: "OpenSSH – sshd_config",
     title: t("Přístup přes SSH je omezen na vybrané účty", "SSH access is limited to selected accounts"),
     expect: t("AllowUsers nebo AllowGroups", "AllowUsers or AllowGroups"),
     why: t("Bez seznamu se přes SSH může přihlásit i servisní nebo zapomenutý účet.", "Without a list, service or forgotten accounts can also log in over SSH."),
@@ -278,7 +278,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "ssh.log_level", cat: "ssh", sev: "low", ref: "CIS 5.2.5",
+    id: "ssh.log_level", cat: "ssh", sev: "low", ref: "OpenSSH – sshd_config",
     title: t("SSH zaznamenává přihlášení", "SSH logs logins"),
     expect: t("LogLevel INFO nebo VERBOSE", "LogLevel INFO or VERBOSE"),
     why: t("Bez záznamů nejde dohledat, kdo se přihlásil (vyhláška 409 – zaznamenávání událostí).", "Without logs it is impossible to trace who logged in."),
@@ -288,7 +288,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
 
   /* ===== účty ===== */
   {
-    id: "acc.empty_password", cat: "accounts", sev: "high", ref: "CIS 6.2.1",
+    id: "acc.empty_password", cat: "accounts", sev: "high", ref: "Linux – /etc/shadow",
     title: t("Žádný účet nemá prázdné heslo", "No account has an empty password"),
     expect: t("všechny účty mají heslo nebo jsou zamčené", "all accounts have a password or are locked"),
     why: t("Účet s prázdným heslem se přihlásí bez ověření (konzole, su, služby bez SSH).", "An account with an empty password logs in without authentication."),
@@ -299,7 +299,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "acc.uid0", cat: "accounts", sev: "high", ref: "CIS 6.2.10", dup: true,
+    id: "acc.uid0", cat: "accounts", sev: "high", ref: "Linux – /etc/passwd", dup: true,
     title: t("UID 0 má jen root", "Only root has UID 0"),
     expect: t("jediný účet s UID 0 je root", "root is the only UID 0 account"),
     why: t("Další účet s UID 0 má práva roota pod jiným jménem.", "Another UID 0 account has root privileges under another name."),
@@ -311,7 +311,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "acc.sudo_nopasswd", cat: "accounts", sev: "medium", ref: "CIS 5.3.4",
+    id: "acc.sudo_nopasswd", cat: "accounts", sev: "medium", ref: "sudoers",
     title: t("Sudo vyžaduje heslo", "Sudo requires a password"),
     expect: t("žádné pravidlo NOPASSWD", "no NOPASSWD rules"),
     why: t("Sudo bez hesla znamená, že kdo získá relaci nebo klíč uživatele, je hned root.", "Passwordless sudo means whoever obtains a user's session or key is immediately root."),
@@ -322,7 +322,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "acc.password_policy", cat: "accounts", sev: "medium", ref: "CIS 5.4.1, vyhl. 409 – autentizace",
+    id: "acc.password_policy", cat: "accounts", sev: "medium", ref: "Linux – PAM, login.defs · vyhl. 409 – autentizace",
     title: t("Politika kvality hesel", "Password quality policy"),
     expect: t("pam_pwquality s minlen ≥ 14", "pam_pwquality with minlen ≥ 14"),
     why: t("Bez kontroly kvality si uživatelé volí krátká a slovníková hesla.", "Without quality checks users choose short dictionary passwords."),
@@ -335,7 +335,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "acc.lockout", cat: "accounts", sev: "medium", ref: "CIS 5.4.2",
+    id: "acc.lockout", cat: "accounts", sev: "medium", ref: "Linux – PAM, login.defs",
     title: t("Zamčení účtu po neúspěšných pokusech", "Account lockout after failed attempts"),
     expect: t("pam_faillock", "pam_faillock"),
     why: t("Bez zamčení lze heslo zkoušet neomezeně.", "Without lockout passwords can be tried indefinitely."),
@@ -346,7 +346,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "acc.password_age", cat: "accounts", sev: "low", ref: "CIS 5.5.1",
+    id: "acc.password_age", cat: "accounts", sev: "low", ref: "Linux – PAM, login.defs",
     title: t("Nastavená platnost hesel", "Password ageing configured"),
     expect: t("PASS_MAX_DAYS ≤ 365, PASS_MIN_DAYS ≥ 1, PASS_WARN_AGE ≥ 7", "PASS_MAX_DAYS ≤ 365, PASS_MIN_DAYS ≥ 1, PASS_WARN_AGE ≥ 7"),
     why: t("Heslo bez omezení platnosti zůstane platné i po úniku.", "A password without an expiry stays valid even after a leak."),
@@ -360,7 +360,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "acc.hash", cat: "accounts", sev: "medium", ref: "CIS 5.4.4",
+    id: "acc.hash", cat: "accounts", sev: "medium", ref: "Linux – PAM, login.defs",
     title: t("Silný hash hesel", "Strong password hashing"),
     expect: t("ENCRYPT_METHOD SHA512 nebo YESCRYPT", "ENCRYPT_METHOD SHA512 or YESCRYPT"),
     why: t("Slabý hash (MD5, DES) se po úniku /etc/shadow rychle prolomí.", "Weak hashes (MD5, DES) are cracked quickly after /etc/shadow leaks."),
@@ -371,7 +371,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "acc.umask", cat: "accounts", sev: "low", ref: "CIS 5.5.4",
+    id: "acc.umask", cat: "accounts", sev: "low", ref: "Linux – PAM, login.defs",
     title: t("Výchozí práva nových souborů", "Default permissions of new files"),
     expect: t("UMASK 027 nebo přísnější", "UMASK 027 or stricter"),
     why: t("UMASK 022 dělá nové soubory čitelné všemi uživateli serveru.", "UMASK 022 makes new files readable by all users of the server."),
@@ -386,7 +386,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
 
   /* ===== síť a firewall ===== */
   {
-    id: "net.firewall", cat: "network", sev: "high", ref: "CIS 3.5, vyhl. 409 – bezpečnost komunikační sítě", dup: true,
+    id: "net.firewall", cat: "network", sev: "high", ref: "nftables / iptables / firewalld · vyhl. 409 – bezpečnost komunikační sítě", dup: true,
     title: t("Firewall je zapnutý s výchozím zákazem", "Firewall is on with default deny"),
     expect: t("nftables / iptables, výchozí politika DROP", "nftables / iptables, default policy DROP"),
     why: t("Bez firewallu jsou dostupné všechny naslouchající služby.", "Without a firewall every listening service is reachable."),
@@ -398,7 +398,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "net.ip_forward", cat: "network", sev: "medium", ref: "CIS 3.2.1",
+    id: "net.ip_forward", cat: "network", sev: "medium", ref: "Linux – sysctl net.*",
     title: t("Server nesměruje pakety", "Server does not route packets"),
     expect: t("net.ipv4.ip_forward = 0 (kromě směrovačů a hostitelů kontejnerů)", "net.ipv4.ip_forward = 0 (except routers and container hosts)"),
     why: t("Zapnuté směrování z napadeného serveru udělá most mezi sítěmi.", "Routing turns a compromised server into a bridge between networks."),
@@ -406,7 +406,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     run: (c) => (engineOf(c) || c.inv.containers.length ? NA : sysctls(c, ["net.ipv4.ip_forward", "net.ipv6.conf.all.forwarding"], (n) => n === 0)),
   },
   {
-    id: "net.redirects", cat: "network", sev: "medium", ref: "CIS 3.3.2, 3.2.2",
+    id: "net.redirects", cat: "network", sev: "medium", ref: "Linux – sysctl net.*",
     title: t("ICMP přesměrování se nepřijímají ani neposílají", "ICMP redirects are neither accepted nor sent"),
     expect: t("accept_redirects = 0, secure_redirects = 0, send_redirects = 0", "accept_redirects = 0, secure_redirects = 0, send_redirects = 0"),
     why: t("Podvržené přesměrování umožní útok man-in-the-middle.", "Forged redirects enable man-in-the-middle attacks."),
@@ -419,7 +419,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
       ),
   },
   {
-    id: "net.source_route", cat: "network", sev: "medium", ref: "CIS 3.3.1",
+    id: "net.source_route", cat: "network", sev: "medium", ref: "Linux – sysctl net.*",
     title: t("Pakety se směrováním od zdroje se odmítají", "Source-routed packets are rejected"),
     expect: t("accept_source_route = 0", "accept_source_route = 0"),
     why: t("Zdrojové směrování umožní obejít síťová pravidla.", "Source routing allows bypassing network rules."),
@@ -427,7 +427,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     run: (c) => sysctls(c, ["net.ipv4.conf.all.accept_source_route", "net.ipv4.conf.default.accept_source_route", "net.ipv6.conf.all.accept_source_route"], (n) => n === 0),
   },
   {
-    id: "net.rp_filter", cat: "network", sev: "low", ref: "CIS 3.3.7",
+    id: "net.rp_filter", cat: "network", sev: "low", ref: "Linux – sysctl net.*",
     title: t("Kontrola zdrojové adresy (reverse path)", "Reverse path filtering"),
     expect: t("rp_filter = 1", "rp_filter = 1"),
     why: t("Bez kontroly přijme server pakety s podvrženou zdrojovou adresou.", "Without it the server accepts packets with spoofed source addresses."),
@@ -435,7 +435,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     run: (c) => sysctls(c, ["net.ipv4.conf.all.rp_filter", "net.ipv4.conf.default.rp_filter"], (n) => n === 1 || n === 2),
   },
   {
-    id: "net.log_martians", cat: "network", sev: "low", ref: "CIS 3.3.4",
+    id: "net.log_martians", cat: "network", sev: "low", ref: "Linux – sysctl net.*",
     title: t("Podezřelé pakety se zaznamenávají", "Suspicious packets are logged"),
     expect: t("log_martians = 1", "log_martians = 1"),
     why: t("Záznam nesmyslných adres pomůže odhalit podvržený provoz.", "Logging impossible addresses helps detect spoofed traffic."),
@@ -443,7 +443,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     run: (c) => sysctls(c, ["net.ipv4.conf.all.log_martians", "net.ipv4.conf.default.log_martians"], (n) => n === 1),
   },
   {
-    id: "net.syncookies", cat: "network", sev: "medium", ref: "CIS 3.3.8",
+    id: "net.syncookies", cat: "network", sev: "medium", ref: "Linux – sysctl net.*",
     title: t("Ochrana proti zahlcení SYN", "SYN flood protection"),
     expect: t("tcp_syncookies = 1", "tcp_syncookies = 1"),
     why: t("Bez SYN cookies server snadno vyřadí útok zahlcením spojení.", "Without SYN cookies a connection flood easily takes the server down."),
@@ -451,7 +451,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     run: (c) => sysctl(c, "net.ipv4.tcp_syncookies", (n) => n === 1),
   },
   {
-    id: "net.icmp", cat: "network", sev: "low", ref: "CIS 3.3.5, 3.3.6",
+    id: "net.icmp", cat: "network", sev: "low", ref: "Linux – sysctl net.*",
     title: t("Ignorování broadcast a chybných ICMP", "Broadcast and bogus ICMP ignored"),
     expect: t("icmp_echo_ignore_broadcasts = 1, icmp_ignore_bogus_error_responses = 1", "icmp_echo_ignore_broadcasts = 1, icmp_ignore_bogus_error_responses = 1"),
     why: t("Server se nesmí zapojit do útoku typu smurf ani plnit záznamy nesmysly.", "The server must not take part in smurf attacks or fill logs with junk."),
@@ -459,7 +459,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     run: (c) => sysctls(c, ["net.ipv4.icmp_echo_ignore_broadcasts", "net.ipv4.icmp_ignore_bogus_error_responses"], (n) => n === 1),
   },
   {
-    id: "net.ipv6_ra", cat: "network", sev: "low", ref: "CIS 3.3.9",
+    id: "net.ipv6_ra", cat: "network", sev: "low", ref: "Linux – sysctl net.*",
     title: t("Server nepřijímá ohlášení směrovačů IPv6", "Server does not accept IPv6 router advertisements"),
     expect: t("net.ipv6.conf.all.accept_ra = 0", "net.ipv6.conf.all.accept_ra = 0"),
     why: t("Podvržené ohlášení změní výchozí bránu serveru.", "A forged advertisement changes the server's default gateway."),
@@ -467,7 +467,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     run: (c) => sysctl(c, "net.ipv6.conf.all.accept_ra", (n) => n === 0),
   },
   {
-    id: "net.risky_modules", cat: "network", sev: "low", ref: "CIS 3.1",
+    id: "net.risky_modules", cat: "network", sev: "low", ref: "Linux – modprobe",
     title: t("Nepoužívané síťové protokoly jsou zakázané", "Unused network protocols are disabled"),
     expect: t("moduly dccp, sctp, rds, tipc zablokované", "dccp, sctp, rds, tipc modules blocked"),
     why: t("Málo používané protokoly mívají neopravené zranitelnosti v jádře.", "Rarely used protocols often have unpatched kernel vulnerabilities."),
@@ -477,7 +477,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
 
   /* ===== jádro ===== */
   {
-    id: "kernel.aslr", cat: "kernel", sev: "medium", ref: "CIS 1.5.3",
+    id: "kernel.aslr", cat: "kernel", sev: "medium", ref: "Linux – sysctl kernel.*",
     title: t("Náhodné rozložení paměti (ASLR)", "Address space layout randomisation (ASLR)"),
     expect: t("kernel.randomize_va_space = 2", "kernel.randomize_va_space = 2"),
     why: t("ASLR výrazně ztěžuje zneužití chyb přetečení paměti.", "ASLR makes memory corruption exploits much harder."),
@@ -485,7 +485,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     run: (c) => sysctl(c, "kernel.randomize_va_space", (n) => n === 2),
   },
   {
-    id: "kernel.ptrace", cat: "kernel", sev: "low", ref: "CIS 1.5.2",
+    id: "kernel.ptrace", cat: "kernel", sev: "low", ref: "Linux – sysctl kernel.*",
     title: t("Omezené ladění cizích procesů (ptrace)", "Restricted ptrace"),
     expect: t("kernel.yama.ptrace_scope ≥ 1", "kernel.yama.ptrace_scope ≥ 1"),
     why: t("Bez omezení může proces uživatele číst paměť jiných jeho procesů (hesla, klíče).", "Without it a user's process can read the memory of their other processes (passwords, keys)."),
@@ -509,7 +509,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     run: (c) => sysctl(c, "kernel.unprivileged_bpf_disabled", (n) => n >= 1),
   },
   {
-    id: "kernel.links", cat: "kernel", sev: "low", ref: "CIS 1.5",
+    id: "kernel.links", cat: "kernel", sev: "low", ref: "Linux – sysctl fs.protected_*",
     title: t("Ochrana odkazů ve sdílených adresářích", "Link protection in shared directories"),
     expect: t("fs.protected_hardlinks = 1, fs.protected_symlinks = 1", "fs.protected_hardlinks = 1, fs.protected_symlinks = 1"),
     why: t("Bez ochrany lze přes odkazy v /tmp přimět privilegovaný proces přepsat cizí soubor.", "Without it links in /tmp can trick a privileged process into overwriting files."),
@@ -517,7 +517,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     run: (c) => sysctls(c, ["fs.protected_hardlinks", "fs.protected_symlinks"], (n) => n >= 1),
   },
   {
-    id: "kernel.core_dumps", cat: "kernel", sev: "low", ref: "CIS 1.5.1",
+    id: "kernel.core_dumps", cat: "kernel", sev: "low", ref: "Linux – limits.conf, sysctl fs.suid_dumpable",
     title: t("Výpisy paměti (core dump) jsou omezené", "Core dumps are restricted"),
     expect: t("fs.suid_dumpable = 0 a hard core 0 nebo Storage=none", "fs.suid_dumpable = 0 and hard core 0 or Storage=none"),
     why: t("Výpis paměti programu může obsahovat hesla a klíče.", "A program's memory dump may contain passwords and keys."),
@@ -533,7 +533,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
 
   /* ===== souborový systém ===== */
   {
-    id: "fs.tmp", cat: "filesystem", sev: "medium", ref: "CIS 1.1.2",
+    id: "fs.tmp", cat: "filesystem", sev: "medium", ref: "Linux – fstab, oprávnění souborů",
     title: t("/tmp je samostatný oddíl s noexec, nosuid, nodev", "/tmp is a separate mount with noexec, nosuid, nodev"),
     expect: t("samostatné připojení, noexec, nosuid, nodev", "separate mount, noexec, nosuid, nodev"),
     why: t("Do /tmp může zapisovat kdokoli – útočník tam obvykle spouští stažené nástroje.", "Anyone can write to /tmp – attackers usually run downloaded tools from there."),
@@ -541,7 +541,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     run: (c) => mountHas(c, "/tmp", ["noexec", "nosuid", "nodev"], true),
   },
   {
-    id: "fs.dev_shm", cat: "filesystem", sev: "medium", ref: "CIS 1.1.8",
+    id: "fs.dev_shm", cat: "filesystem", sev: "medium", ref: "Linux – fstab, oprávnění souborů",
     title: t("/dev/shm s noexec, nosuid, nodev", "/dev/shm with noexec, nosuid, nodev"),
     expect: t("noexec, nosuid, nodev", "noexec, nosuid, nodev"),
     why: t("Sdílená paměť je zapisovatelná všemi a slouží ke spouštění škodlivého kódu bez stop na disku.", "Shared memory is world-writable and used to run malicious code without traces on disk."),
@@ -549,7 +549,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     run: (c) => mountHas(c, "/dev/shm", ["noexec", "nosuid", "nodev"], false),
   },
   {
-    id: "fs.var_tmp", cat: "filesystem", sev: "low", ref: "CIS 1.1.4",
+    id: "fs.var_tmp", cat: "filesystem", sev: "low", ref: "Linux – fstab, oprávnění souborů",
     title: t("/var/tmp s noexec, nosuid, nodev", "/var/tmp with noexec, nosuid, nodev"),
     expect: t("samostatné připojení s noexec, nosuid, nodev", "separate mount with noexec, nosuid, nodev"),
     why: t("/var/tmp je zapisovatelný všemi a přežívá restart.", "/var/tmp is world-writable and survives reboots."),
@@ -557,7 +557,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     run: (c) => mountHas(c, "/var/tmp", ["noexec", "nosuid", "nodev"], true),
   },
   {
-    id: "fs.var_log", cat: "filesystem", sev: "low", ref: "CIS 1.1.5, 1.1.6",
+    id: "fs.var_log", cat: "filesystem", sev: "low", ref: "Linux – fstab, oprávnění souborů",
     title: t("Záznamy na samostatném oddílu", "Logs on a separate partition"),
     expect: t("/var/log (a /var/log/audit) samostatně", "/var/log (and /var/log/audit) separate"),
     why: t("Zaplnění disku záznamy nesmí zastavit systém a naopak výpadek místa nesmí zastavit zaznamenávání.", "Logs filling the disk must not stop the system and vice versa."),
@@ -568,7 +568,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "fs.perm_accounts", cat: "filesystem", sev: "high", ref: "CIS 6.1.2–6.1.9",
+    id: "fs.perm_accounts", cat: "filesystem", sev: "high", ref: "Linux – fstab, oprávnění souborů",
     title: t("Práva souborů s účty a hesly", "Permissions of account and password files"),
     expect: t("passwd, group ≤ 644; shadow, gshadow ≤ 640; vlastník root", "passwd, group ≤ 644; shadow, gshadow ≤ 640; owner root"),
     why: t("Čitelné /etc/shadow umožní lámat hesla offline.", "A readable /etc/shadow allows offline password cracking."),
@@ -576,7 +576,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     run: (c) => perms(c, [["/etc/passwd", 0o644], ["/etc/group", 0o644], ["/etc/shadow", 0o640], ["/etc/gshadow", 0o640], ["/etc/passwd-", 0o644], ["/etc/shadow-", 0o640]]),
   },
   {
-    id: "fs.perm_config", cat: "filesystem", sev: "low", ref: "CIS 5.1.2–5.1.7, 5.2.1, 1.4.1",
+    id: "fs.perm_config", cat: "filesystem", sev: "low", ref: "Linux – fstab, oprávnění souborů",
     title: t("Práva konfigurace SSH, cronu, sudo a zavaděče", "Permissions of SSH, cron, sudo and boot loader configuration"),
     expect: t("sshd_config, crontab, grub.cfg ≤ 600; cron.d, cron.daily ≤ 700; sudoers ≤ 440", "sshd_config, crontab, grub.cfg ≤ 600; cron.d, cron.daily ≤ 700; sudoers ≤ 440"),
     why: t("Čitelná konfigurace prozradí nastavení a zapisovatelná umožní získat práva roota.", "Readable configuration reveals settings and writable configuration leads to root."),
@@ -595,7 +595,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
 
   /* ===== služby ===== */
   {
-    id: "svc.risky", cat: "services", sev: "medium", ref: "CIS 2.2",
+    id: "svc.risky", cat: "services", sev: "medium", ref: "systemd – služby",
     title: t("Neběží zbytečné a nezabezpečené služby", "No unnecessary or insecure services"),
     expect: t("bez telnet, rsh, FTP, TFTP, NIS, avahi, CUPS, rpcbind, NFS, SNMP", "no telnet, rsh, FTP, TFTP, NIS, avahi, CUPS, rpcbind, NFS, SNMP"),
     why: t("Každá služba navíc rozšiřuje plochu útoku; telnet, FTP a rsh přenáší hesla nešifrovaně.", "Every extra service widens the attack surface; telnet, FTP and rsh send passwords unencrypted."),
@@ -607,7 +607,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "svc.timesync", cat: "services", sev: "medium", ref: "CIS 2.1, vyhl. 409 – synchronizace času",
+    id: "svc.timesync", cat: "services", sev: "medium", ref: "chrony / systemd-timesyncd · vyhl. 409 – synchronizace času",
     title: t("Čas je synchronizovaný", "Time is synchronised"),
     expect: t("chrony / systemd-timesyncd běží a čas je synchronizovaný", "chrony / systemd-timesyncd running and time synchronised"),
     why: t("Bez přesného času nejdou záznamy z více systémů spojit při řešení incidentu.", "Without accurate time, logs from several systems cannot be correlated during an incident."),
@@ -634,11 +634,11 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
 
   /* ===== záznamy a audit ===== */
   {
-    id: "log.auditd", cat: "logging", sev: "medium", ref: "CIS 4.1, vyhl. 409 – zaznamenávání událostí",
+    id: "log.auditd", cat: "logging", sev: "medium", ref: "auditd · vyhl. 409 – zaznamenávání událostí",
     title: t("Audit jádra (auditd) běží a má pravidla", "Kernel audit (auditd) runs with rules"),
     expect: t("auditd aktivní, alespoň základní pravidla", "auditd active, at least basic rules"),
     why: t("Auditd zaznamená změny účtů, práv a spuštěné privilegované příkazy – podklad pro vyšetření incidentu.", "Auditd records account and permission changes and privileged commands – evidence for incident investigation."),
-    fix: t("apt install auditd audispd-plugins, systemctl enable --now auditd a doplňte pravidla CIS do /etc/audit/rules.d/.", "apt install auditd audispd-plugins, systemctl enable --now auditd and add CIS rules to /etc/audit/rules.d/."),
+    fix: t("apt install auditd audispd-plugins, systemctl enable --now auditd a doplňte auditní pravidla (přihlášení, změny účtů a oprávnění, sudo, změny konfigurace) do /etc/audit/rules.d/.", "apt install auditd audispd-plugins, systemctl enable --now auditd and add audit rules (logins, account and permission changes, sudo, configuration changes) to /etc/audit/rules.d/."),
     run: (c) => {
       if (!hasServices(c.inv)) return NA;
       const on = svcActive(c.inv, ["auditd"]).length > 0;
@@ -647,7 +647,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "log.journald", cat: "logging", sev: "low", ref: "CIS 4.2.1",
+    id: "log.journald", cat: "logging", sev: "low", ref: "systemd-journald",
     title: t("Systémový žurnál se ukládá na disk", "System journal is stored on disk"),
     expect: t("Storage=persistent", "Storage=persistent"),
     why: t("Žurnál jen v paměti se restartem ztratí.", "A memory-only journal is lost on reboot."),
@@ -658,7 +658,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "log.central", cat: "logging", sev: "low", ref: "CIS 4.2.2, vyhl. 409 – centrální zaznamenávání",
+    id: "log.central", cat: "logging", sev: "low", ref: "rsyslog / journald – přeposílání · vyhl. 409 – centrální zaznamenávání",
     title: t("Záznamy se posílají mimo server", "Logs are sent off the server"),
     expect: t("vzdálený syslog nebo agent SIEM", "remote syslog or SIEM agent"),
     why: t("Útočník po průniku záznamy na serveru smaže; kopie jinde zůstane.", "After a breach attackers wipe local logs; a copy elsewhere survives."),
@@ -684,7 +684,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "upd.auto", cat: "updates", sev: "low", ref: "CIS 1.9", dup: true,
+    id: "upd.auto", cat: "updates", sev: "low", ref: "Správce balíčků – automatické aktualizace", dup: true,
     title: t("Automatické bezpečnostní aktualizace", "Automatic security updates"),
     expect: t("unattended-upgrades / dnf-automatic", "unattended-upgrades / dnf-automatic"),
     why: t("Bez automatických aktualizací závisí oprava na ručním zásahu.", "Without automatic updates fixing depends on manual action."),
@@ -708,7 +708,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
 
   /* ===== AppArmor / SELinux ===== */
   {
-    id: "mac.enabled", cat: "mac", sev: "medium", ref: "CIS 1.6",
+    id: "mac.enabled", cat: "mac", sev: "medium", ref: "AppArmor / SELinux",
     title: t("Povinné řízení přístupu je zapnuté", "Mandatory access control is enabled"),
     expect: t("AppArmor s profily v režimu enforce, nebo SELinux enforcing", "AppArmor with enforcing profiles, or SELinux enforcing"),
     why: t("AppArmor / SELinux omezí, co může napadená služba udělat, i když běží jako root.", "AppArmor / SELinux limit what a compromised service can do, even as root."),
@@ -722,7 +722,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "mac.complain", cat: "mac", sev: "low", ref: "CIS 1.6.1.4",
+    id: "mac.complain", cat: "mac", sev: "low", ref: "AppArmor / SELinux",
     title: t("Žádné profily AppArmor jen v režimu complain", "No AppArmor profiles only in complain mode"),
     expect: t("complain = 0", "complain = 0"),
     why: t("Profil v režimu complain jen zaznamenává, nic neblokuje.", "A complain-mode profile only logs and blocks nothing."),
@@ -736,7 +736,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
 
   /* ===== zavaděč a moduly ===== */
   {
-    id: "boot.password", cat: "boot", sev: "low", ref: "CIS 1.4.1",
+    id: "boot.password", cat: "boot", sev: "low", ref: "GRUB",
     title: t("Zavaděč je chráněný heslem", "Boot loader is password protected"),
     expect: t("GRUB superusers + password_pbkdf2", "GRUB superusers + password_pbkdf2"),
     why: t("Kdo má přístup ke konzoli, může bez hesla zavaděče spustit systém v režimu jednoho uživatele jako root.", "Anyone at the console can boot into single-user mode as root without a boot loader password."),
@@ -747,7 +747,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "boot.usb_storage", cat: "boot", sev: "low", ref: "CIS 1.1.10, vyhl. 409 – výměnná média",
+    id: "boot.usb_storage", cat: "boot", sev: "low", ref: "Linux – modprobe · vyhl. 409 – výměnná média",
     title: t("USB úložiště jsou zakázaná", "USB storage is disabled"),
     expect: t("modul usb-storage zablokovaný", "usb-storage module blocked"),
     why: t("USB disk umožní vynést data nebo nahrát škodlivý kód (vyhláška 409 – výměnná zařízení).", "A USB disk can exfiltrate data or bring in malware."),
@@ -755,7 +755,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     run: (c) => modules(c, ["usb_storage"]),
   },
   {
-    id: "boot.fs_modules", cat: "boot", sev: "low", ref: "CIS 1.1.1",
+    id: "boot.fs_modules", cat: "boot", sev: "low", ref: "Linux – modprobe",
     title: t("Nepotřebné souborové systémy jsou zakázané", "Unneeded file systems are disabled"),
     expect: t("cramfs, freevxfs, hfs, hfsplus, jffs2, udf zablokované", "cramfs, freevxfs, hfs, hfsplus, jffs2, udf blocked"),
     why: t("Ovladače málo používaných souborových systémů bývají zdrojem zranitelností jádra.", "Drivers for rarely used file systems are a source of kernel vulnerabilities."),
@@ -763,7 +763,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     run: (c) => modules(c, ["cramfs", "freevxfs", "hfs", "hfsplus", "jffs2", "udf"]),
   },
   {
-    id: "boot.banner", cat: "boot", sev: "low", ref: "CIS 1.7",
+    id: "boot.banner", cat: "boot", sev: "low", ref: "/etc/issue, /etc/issue.net",
     title: t("Přihlašovací banner neprozrazuje systém", "Login banner does not reveal the system"),
     expect: t("/etc/issue.net bez verze systému", "/etc/issue.net without OS version"),
     why: t("Verze systému v banneru usnadní výběr útoku.", "The OS version in the banner helps an attacker choose an exploit."),
@@ -776,7 +776,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
 
   /* ===== kontejnery ===== */
   {
-    id: "ctr.tcp_socket", cat: "containers", sev: "high", ref: "CIS Docker 2.6",
+    id: "ctr.tcp_socket", cat: "containers", sev: "high", ref: "Docker – zabezpečení démona a kontejnerů",
     title: t("API Dockeru není dostupné po síti bez TLS", "Docker API not exposed over the network without TLS"),
     expect: t("bez -H tcp://, nebo s --tlsverify", "no -H tcp://, or with --tlsverify"),
     why: t("Nechráněné API Dockeru na síti = root na serveru pro kohokoli v síti.", "An unprotected Docker API on the network = root on the server for anyone on the network."),
@@ -788,7 +788,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "ctr.socket", cat: "containers", sev: "medium", ref: "CIS Docker 3.15",
+    id: "ctr.socket", cat: "containers", sev: "medium", ref: "Docker – zabezpečení démona a kontejnerů",
     title: t("Soket Dockeru má omezená práva", "Docker socket has restricted permissions"),
     expect: t("660, root:docker", "660, root:docker"),
     why: t("Kdo může zapisovat do soketu Dockeru, je root na serveru.", "Whoever can write to the Docker socket is root on the server."),
@@ -800,7 +800,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "ctr.group", cat: "containers", sev: "medium", ref: "CIS Docker 1.1.2",
+    id: "ctr.group", cat: "containers", sev: "medium", ref: "Docker – zabezpečení démona a kontejnerů",
     title: t("Skupina docker jen pro správce", "Docker group for administrators only"),
     expect: t("ve skupině docker jen osoby se správou serveru", "only server administrators in the docker group"),
     why: t("Člen skupiny docker získá přes kontejner práva roota – je to privilegovaný účet.", "A docker group member can become root through a container – it is a privileged account."),
@@ -812,7 +812,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "ctr.userns", cat: "containers", sev: "low", ref: "CIS Docker 2.10",
+    id: "ctr.userns", cat: "containers", sev: "low", ref: "Docker – zabezpečení démona a kontejnerů",
     title: t("Kontejnery mají oddělené uživatele (userns / rootless)", "Containers use separate users (userns / rootless)"),
     expect: t("userns-remap nebo rootless režim", "userns-remap or rootless mode"),
     why: t("Bez mapování je root v kontejneru i root na hostiteli.", "Without remapping root in a container is root on the host."),
@@ -824,7 +824,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "ctr.daemon", cat: "containers", sev: "low", ref: "CIS Docker 2.1, 2.14, 2.18",
+    id: "ctr.daemon", cat: "containers", sev: "low", ref: "Docker – zabezpečení démona a kontejnerů",
     title: t("Bezpečné výchozí nastavení Dockeru", "Secure Docker daemon defaults"),
     expect: t("icc false, no-new-privileges true, live-restore true", "icc false, no-new-privileges true, live-restore true"),
     why: t("Výchozí nastavení dovolí kontejnerům volně komunikovat a získávat další práva.", "The defaults let containers talk freely and gain privileges."),
@@ -837,7 +837,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "ctr.privileged", cat: "containers", sev: "high", ref: "CIS Docker 5.5", dup: true,
+    id: "ctr.privileged", cat: "containers", sev: "high", ref: "Docker – zabezpečení démona a kontejnerů", dup: true,
     title: t("Žádný privilegovaný kontejner", "No privileged containers"),
     expect: t("bez --privileged", "no --privileged"),
     why: t("Privilegovaný kontejner má plný přístup k hostiteli.", "A privileged container has full access to the host."),
@@ -849,7 +849,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "ctr.engine_socket", cat: "containers", sev: "high", ref: "CIS Docker 5.32", dup: true,
+    id: "ctr.engine_socket", cat: "containers", sev: "high", ref: "Docker – zabezpečení démona a kontejnerů", dup: true,
     title: t("Žádný kontejner nemá soket Dockeru", "No container mounts the Docker socket"),
     expect: t("bez připojeného docker.sock", "no mounted docker.sock"),
     why: t("Kontejner se soketem Dockeru ovládá celý server.", "A container with the Docker socket controls the whole server."),
@@ -861,7 +861,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "ctr.non_root", cat: "containers", sev: "low", ref: "CIS Docker 4.1",
+    id: "ctr.non_root", cat: "containers", sev: "low", ref: "Docker – zabezpečení démona a kontejnerů",
     title: t("Kontejnery neběží jako root", "Containers do not run as root"),
     expect: t("nastavený neprivilegovaný uživatel", "non-root user set"),
     why: t("Zranitelnost aplikace běžící jako root dává útočníkovi víc možností úniku z kontejneru.", "A vulnerable application running as root gives more ways to escape the container."),
@@ -874,7 +874,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "ctr.readonly", cat: "containers", sev: "low", ref: "CIS Docker 5.13",
+    id: "ctr.readonly", cat: "containers", sev: "low", ref: "Docker – zabezpečení démona a kontejnerů",
     title: t("Kontejnery mají kořen jen pro čtení", "Containers have a read-only root file system"),
     expect: t("read_only: true", "read_only: true"),
     why: t("Zapisovatelný kořen dovolí útočníkovi upravit aplikaci uvnitř kontejneru.", "A writable root lets an attacker modify the application inside the container."),
@@ -887,7 +887,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "ctr.limits", cat: "containers", sev: "low", ref: "CIS Docker 5.11, 5.12, 5.29",
+    id: "ctr.limits", cat: "containers", sev: "low", ref: "Docker – zabezpečení démona a kontejnerů",
     title: t("Kontejnery mají limity paměti a procesů", "Containers have memory and process limits"),
     expect: t("mem_limit a pids_limit", "mem_limit and pids_limit"),
     why: t("Bez limitů jeden kontejner vyčerpá paměť celého serveru (DoS).", "Without limits one container can exhaust the server's memory (DoS)."),
@@ -905,7 +905,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
 /* ============================================================
  * Windows (v1.190, ADR-277): fakta posílá agent pro Windows (registr, NetUserModalsGet, auditní politika).
  * Hodnota „-“ = nastavení chybí → platí výchozí hodnota Windows; chybějící fakt = nelze ověřit.
- * Kontroly podle CIS Microsoft Windows Server Benchmark (Level 1) a bezpečnostních doporučení Microsoftu.
+ * Kontroly podle nastavení Windows (zásady účtů, místní zásady zabezpečení, audit) a bezpečnostních doporučení Microsoftu.
  * ============================================================ */
 
 const wf = (c: Ctx, k: string) => c.f(k);
@@ -938,7 +938,7 @@ const W = "windows" as const;
 const WINDOWS_CHECKS: HardeningCheck[] = [
   /* ===== účty a hesla ===== */
   {
-    id: "win.pw_min_len", os: W, cat: "accounts", sev: "medium", ref: "CIS 1.1.4, vyhl. 409 – autentizace",
+    id: "win.pw_min_len", os: W, cat: "accounts", sev: "medium", ref: "Windows – zásady účtů a místní zásady zabezpečení · vyhl. 409 – autentizace",
     title: t("Minimální délka hesla", "Minimum password length"),
     expect: t("alespoň 14 znaků", "at least 14 characters"),
     why: t("Krátká hesla jde prolomit hrubou silou nebo slovníkem.", "Short passwords can be cracked by brute force or dictionary attacks."),
@@ -949,7 +949,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "win.pw_history", os: W, cat: "accounts", sev: "low", ref: "CIS 1.1.1",
+    id: "win.pw_history", os: W, cat: "accounts", sev: "low", ref: "Windows – zásady účtů a místní zásady zabezpečení",
     title: t("Historie hesel", "Password history"),
     expect: t("pamatuje alespoň 24 hesel", "remembers at least 24 passwords"),
     why: t("Bez historie si uživatel po vynucené změně nastaví zpět staré heslo.", "Without history a user sets the old password again after a forced change."),
@@ -960,7 +960,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "win.pw_max_age", os: W, cat: "accounts", sev: "low", ref: "CIS 1.1.2",
+    id: "win.pw_max_age", os: W, cat: "accounts", sev: "low", ref: "Windows – zásady účtů a místní zásady zabezpečení",
     title: t("Maximální stáří hesla", "Maximum password age"),
     expect: t("1–365 dní", "1–365 days"),
     why: t("Heslo bez omezení platnosti zůstane platné i po úniku.", "A password that never expires stays valid even after a leak."),
@@ -973,7 +973,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "win.lockout", os: W, cat: "accounts", sev: "medium", ref: "CIS 1.2.2, vyhl. 409 – autentizace",
+    id: "win.lockout", os: W, cat: "accounts", sev: "medium", ref: "Windows – zásady účtů a místní zásady zabezpečení · vyhl. 409 – autentizace",
     title: t("Uzamčení účtu po neúspěšných pokusech", "Account lockout after failed attempts"),
     expect: t("nejvýš 5 pokusů (ne 0)", "at most 5 attempts (not 0)"),
     why: t("Bez uzamčení lze hesla místních účtů hádat bez omezení.", "Without lockout, local account passwords can be guessed without limit."),
@@ -984,7 +984,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "win.lockout_duration", os: W, cat: "accounts", sev: "low", ref: "CIS 1.2.1",
+    id: "win.lockout_duration", os: W, cat: "accounts", sev: "low", ref: "Windows – zásady účtů a místní zásady zabezpečení",
     title: t("Doba uzamčení účtu", "Account lockout duration"),
     expect: t("alespoň 15 minut", "at least 15 minutes"),
     why: t("Krátké uzamčení hádání hesel jen mírně zpomalí.", "A short lockout barely slows down password guessing."),
@@ -996,7 +996,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "win.guest", os: W, cat: "accounts", sev: "medium", ref: "CIS 2.3.1.2",
+    id: "win.guest", os: W, cat: "accounts", sev: "medium", ref: "Windows – zásady účtů a místní zásady zabezpečení",
     title: t("Účet Guest je zakázaný", "The Guest account is disabled"),
     expect: t("Guest zakázán", "Guest disabled"),
     why: t("Účet Guest umožňuje přístup bez osobního účtu – nejde přiřadit konkrétní osobě.", "The Guest account allows access without a personal account – it cannot be attributed to a person."),
@@ -1007,7 +1007,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "win.admin_account", os: W, cat: "accounts", sev: "low", ref: "CIS 2.3.1.1, 2.3.1.5",
+    id: "win.admin_account", os: W, cat: "accounts", sev: "low", ref: "Windows – zásady účtů a místní zásady zabezpečení",
     title: t("Vestavěný účet Administrator je zakázaný nebo přejmenovaný", "The built-in Administrator is disabled or renamed"),
     expect: t("zakázán nebo jiný název", "disabled or another name"),
     why: t("Účet Administrator má známý název i SID a je prvním cílem hádání hesel.", "The Administrator account has a well-known name and SID and is the first target of password guessing."),
@@ -1020,7 +1020,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "win.no_password_required", os: W, cat: "accounts", sev: "high", ref: "CIS 1.1.x, vyhl. 409 – autentizace",
+    id: "win.no_password_required", os: W, cat: "accounts", sev: "high", ref: "Windows – zásady účtů a místní zásady zabezpečení · vyhl. 409 – autentizace",
     title: t("Žádný aktivní účet bez povinného hesla", "No active account without a required password"),
     expect: t("žádný účet s PASSWD_NOTREQD", "no account with PASSWD_NOTREQD"),
     why: t("Účet s příznakem „heslo není vyžadováno“ může mít prázdné heslo.", "An account flagged “password not required” may have an empty password."),
@@ -1032,7 +1032,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "win.uac", os: W, cat: "accounts", sev: "medium", ref: "CIS 2.3.17.6",
+    id: "win.uac", os: W, cat: "accounts", sev: "medium", ref: "Windows – zásady účtů a místní zásady zabezpečení",
     title: t("Řízení uživatelských účtů (UAC) je zapnuté", "User Account Control (UAC) is enabled"),
     expect: t("EnableLUA = 1", "EnableLUA = 1"),
     why: t("Bez UAC běží každý program správce s plnými právy – škodlivý kód je dostane bez potvrzení.", "Without UAC every program of an administrator runs with full rights – malicious code gets them without confirmation."),
@@ -1043,7 +1043,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "win.uac_prompt", os: W, cat: "accounts", sev: "low", ref: "CIS 2.3.17.2",
+    id: "win.uac_prompt", os: W, cat: "accounts", sev: "low", ref: "Windows – zásady účtů a místní zásady zabezpečení",
     title: t("UAC žádá správce o souhlas na zabezpečené ploše", "UAC prompts administrators on the secure desktop"),
     expect: t("ConsentPromptBehaviorAdmin = 1 nebo 2", "ConsentPromptBehaviorAdmin = 1 or 2"),
     why: t("Tiché zvýšení oprávnění (0) nebo dotaz jen pro programy mimo Windows (5) usnadní zneužití práv správce.", "Silent elevation (0) or prompting only for non-Windows binaries (5) makes abuse of admin rights easier."),
@@ -1065,7 +1065,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "win.wdigest", os: W, cat: "accounts", sev: "high", ref: "CIS 18.4.8",
+    id: "win.wdigest", os: W, cat: "accounts", sev: "high", ref: "Windows – zásady účtů a místní zásady zabezpečení",
     title: t("WDigest neukládá hesla v čitelné podobě", "WDigest does not store cleartext passwords"),
     expect: t("UseLogonCredential ≠ 1", "UseLogonCredential ≠ 1"),
     why: t("Se zapnutým WDigest jsou hesla přihlášených uživatelů v paměti v čitelné podobě.", "With WDigest enabled, passwords of logged-on users are kept in memory in cleartext."),
@@ -1076,7 +1076,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "win.lm_hash", os: W, cat: "accounts", sev: "high", ref: "CIS 2.3.11.5",
+    id: "win.lm_hash", os: W, cat: "accounts", sev: "high", ref: "Windows – zásady účtů a místní zásady zabezpečení",
     title: t("Neukládají se LM hashe hesel", "LM password hashes are not stored"),
     expect: t("NoLMHash = 1", "NoLMHash = 1"),
     why: t("LM hash jde prolomit během minut.", "An LM hash can be cracked within minutes."),
@@ -1087,7 +1087,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "win.ntlm", os: W, cat: "accounts", sev: "medium", ref: "CIS 2.3.11.7, NÚKIB – kryptografické prostředky",
+    id: "win.ntlm", os: W, cat: "accounts", sev: "medium", ref: "Windows – zásady účtů a místní zásady zabezpečení · NÚKIB – kryptografické prostředky",
     title: t("Jen NTLMv2, LM a NTLMv1 odmítnuty", "NTLMv2 only, LM and NTLMv1 refused"),
     expect: t("LmCompatibilityLevel = 5", "LmCompatibilityLevel = 5"),
     why: t("NTLMv1 a LM jsou kryptograficky slabé – odchycenou výměnu jde prolomit nebo přeposlat.", "NTLMv1 and LM are cryptographically weak – a captured exchange can be cracked or relayed."),
@@ -1098,7 +1098,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "win.anonymous", os: W, cat: "accounts", sev: "medium", ref: "CIS 2.3.10.2, 2.3.10.3, 2.3.10.5",
+    id: "win.anonymous", os: W, cat: "accounts", sev: "medium", ref: "Windows – zásady účtů a místní zásady zabezpečení",
     title: t("Anonymní výčet účtů a sdílení je omezený", "Anonymous enumeration of accounts and shares is restricted"),
     expect: t("RestrictAnonymousSAM = 1, RestrictAnonymous = 1, EveryoneIncludesAnonymous = 0", "RestrictAnonymousSAM = 1, RestrictAnonymous = 1, EveryoneIncludesAnonymous = 0"),
     why: t("Anonymní výčet prozradí útočníkovi účty a sdílení bez přihlášení.", "Anonymous enumeration reveals accounts and shares to an attacker without logging in."),
@@ -1114,7 +1114,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
 
   /* ===== síť a firewall ===== */
   {
-    id: "win.firewall", os: W, cat: "network", sev: "high", ref: "CIS 9.1.1, 9.2.1, 9.3.1, vyhl. 409 – bezpečnost sítě",
+    id: "win.firewall", os: W, cat: "network", sev: "high", ref: "Windows – firewall a síťové protokoly · vyhl. 409 – bezpečnost sítě",
     title: t("Firewall je zapnutý ve všech profilech", "The firewall is enabled in all profiles"),
     expect: t("doménový, soukromý i veřejný profil zapnutý", "domain, private and public profile on"),
     why: t("Vypnutý profil otevře všechny naslouchající služby v síti daného typu.", "A disabled profile exposes all listening services on that network type."),
@@ -1127,7 +1127,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "win.firewall_inbound", os: W, cat: "network", sev: "medium", ref: "CIS 9.1.2, 9.2.2, 9.3.2", dup: true,
+    id: "win.firewall_inbound", os: W, cat: "network", sev: "medium", ref: "Windows – firewall a síťové protokoly", dup: true,
     title: t("Firewall výchozí blokuje příchozí spojení", "The firewall blocks inbound connections by default"),
     expect: t("výchozí příchozí akce = blokovat", "default inbound action = block"),
     why: t("Výchozí povolení propustí každou novou službu bez pravidla.", "Allowing by default exposes every new service without a rule."),
@@ -1140,7 +1140,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "win.smb1", os: W, cat: "network", sev: "high", ref: "CIS 18.4.2, 18.4.3",
+    id: "win.smb1", os: W, cat: "network", sev: "high", ref: "Windows – firewall a síťové protokoly",
     title: t("SMBv1 je vypnutý", "SMBv1 is disabled"),
     expect: t("server SMB1 = 0, klient mrxsmb10 zakázán", "server SMB1 = 0, client mrxsmb10 disabled"),
     why: t("SMBv1 zneužily WannaCry a NotPetya; protokol nemá ochranu proti mnoha útokům.", "SMBv1 was exploited by WannaCry and NotPetya; the protocol lacks protection against many attacks."),
@@ -1158,7 +1158,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "win.smb_signing", os: W, cat: "network", sev: "medium", ref: "CIS 2.3.8.1, 2.3.9.2",
+    id: "win.smb_signing", os: W, cat: "network", sev: "medium", ref: "Windows – firewall a síťové protokoly",
     title: t("Podepisování SMB je vyžadované", "SMB signing is required"),
     expect: t("RequireSecuritySignature = 1 (server i klient)", "RequireSecuritySignature = 1 (server and client)"),
     why: t("Bez podpisu jde komunikaci SMB přeposlat (NTLM relay) nebo změnit.", "Without signing SMB traffic can be relayed (NTLM relay) or tampered with."),
@@ -1171,7 +1171,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "win.rdp_nla", os: W, cat: "network", sev: "high", ref: "CIS 18.10.57.3.9.4, vyhl. 409 – autentizace",
+    id: "win.rdp_nla", os: W, cat: "network", sev: "high", ref: "Windows – firewall a síťové protokoly · vyhl. 409 – autentizace",
     title: t("Vzdálená plocha vyžaduje ověření na úrovni sítě (NLA)", "Remote Desktop requires Network Level Authentication (NLA)"),
     expect: t("RDP vypnuté, nebo UserAuthentication = 1", "RDP off, or UserAuthentication = 1"),
     why: t("Bez NLA je přihlašovací obrazovka dostupná bez ověření – útoky hrubou silou a zranitelnosti typu BlueKeep.", "Without NLA the logon screen is reachable unauthenticated – brute force and BlueKeep-type vulnerabilities."),
@@ -1185,7 +1185,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "win.rdp_encryption", os: W, cat: "network", sev: "low", ref: "CIS 18.10.57.3.9.2, 18.10.57.3.9.5",
+    id: "win.rdp_encryption", os: W, cat: "network", sev: "low", ref: "Windows – firewall a síťové protokoly",
     title: t("Vzdálená plocha používá TLS a vysoké šifrování", "Remote Desktop uses TLS and high encryption"),
     expect: t("SecurityLayer = 2, MinEncryptionLevel ≥ 3", "SecurityLayer = 2, MinEncryptionLevel ≥ 3"),
     why: t("Nativní šifrování RDP bez TLS neověří server a je náchylné na odposlech.", "Native RDP encryption without TLS does not authenticate the server and is prone to interception."),
@@ -1199,7 +1199,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "win.llmnr", os: W, cat: "network", sev: "low", ref: "CIS 18.6.4.4",
+    id: "win.llmnr", os: W, cat: "network", sev: "low", ref: "Windows – firewall a síťové protokoly",
     title: t("LLMNR je vypnuté", "LLMNR is disabled"),
     expect: t("EnableMulticast = 0", "EnableMulticast = 0"),
     why: t("Odpovědi na LLMNR jde podvrhnout a odchytit tak hashe hesel (Responder).", "LLMNR responses can be spoofed to capture password hashes (Responder)."),
@@ -1212,7 +1212,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
 
   /* ===== služby, ochrana proti malwaru ===== */
   {
-    id: "win.defender", os: W, cat: "services", sev: "high", ref: "CIS 18.10.43, vyhl. 409 – ochrana před škodlivým kódem",
+    id: "win.defender", os: W, cat: "services", sev: "high", ref: "Microsoft Defender Antivirus · vyhl. 409 – ochrana před škodlivým kódem",
     title: t("Ochrana proti malwaru běží", "Malware protection is running"),
     expect: t("Defender s ochranou v reálném čase, nebo jiné EDR", "Defender with real-time protection, or another EDR"),
     why: t("Bez ochrany v reálném čase se škodlivý kód spustí bez zábrany.", "Without real-time protection malicious code runs unhindered."),
@@ -1265,7 +1265,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "win.risky_services", os: W, cat: "services", sev: "medium", ref: "CIS 5.x",
+    id: "win.risky_services", os: W, cat: "services", sev: "medium", ref: "Windows – služby",
     title: t("Neběží rizikové služby", "No risky services are running"),
     expect: t("bez vzdáleného registru, Telnetu, FTP, SNMP, UPnP; na serveru bez tiskové fronty", "no Remote Registry, Telnet, FTP, SNMP, UPnP; no Print Spooler on servers"),
     why: t("Nepotřebné služby rozšiřují plochu útoku (Print Spooler – PrintNightmare).", "Unneeded services widen the attack surface (Print Spooler – PrintNightmare)."),
@@ -1280,7 +1280,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
 
   /* ===== záznamy a audit ===== */
   {
-    id: "win.audit_logon", os: W, cat: "logging", sev: "medium", ref: "CIS 17.5.1, 17.5.4, vyhl. 409 – zaznamenávání",
+    id: "win.audit_logon", os: W, cat: "logging", sev: "medium", ref: "Windows – rozšířené zásady auditu a protokoly událostí · vyhl. 409 – zaznamenávání",
     title: t("Audit přihlášení a uzamčení účtů", "Logon and account lockout auditing"),
     expect: t("Logon úspěch i neúspěch, Account Lockout neúspěch", "Logon success and failure, Account Lockout failure"),
     why: t("Bez záznamů přihlášení nejde odhalit hádání hesel ani zneužití účtu.", "Without logon records password guessing and account misuse cannot be detected."),
@@ -1288,7 +1288,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     run: (c) => auditAll(c, [["logon", ["success", "failure"]], ["account_lockout", ["failure"]]]),
   },
   {
-    id: "win.audit_credential", os: W, cat: "logging", sev: "medium", ref: "CIS 17.1.1",
+    id: "win.audit_credential", os: W, cat: "logging", sev: "medium", ref: "Windows – rozšířené zásady auditu a protokoly událostí",
     title: t("Audit ověřování přihlašovacích údajů", "Credential validation auditing"),
     expect: t("Credential Validation úspěch i neúspěch", "Credential Validation success and failure"),
     why: t("Záznamy ověření NTLM/Kerberos ukážou útoky na hesla i z jiných počítačů.", "NTLM/Kerberos validation records show password attacks from other computers too."),
@@ -1296,7 +1296,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     run: (c) => auditHas(c, "credential_validation", ["success", "failure"]),
   },
   {
-    id: "win.audit_accounts", os: W, cat: "logging", sev: "medium", ref: "CIS 17.2.5, 17.2.6, vyhl. 409 – zaznamenávání",
+    id: "win.audit_accounts", os: W, cat: "logging", sev: "medium", ref: "Windows – rozšířené zásady auditu a protokoly událostí · vyhl. 409 – zaznamenávání",
     title: t("Audit správy účtů a skupin", "Account and group management auditing"),
     expect: t("User Account Management a Security Group Management úspěch", "User Account Management and Security Group Management success"),
     why: t("Bez záznamů nejde zjistit, kdo vytvořil účet nebo přidal člena do Administrators.", "Without records nobody can tell who created an account or added a member to Administrators."),
@@ -1304,7 +1304,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     run: (c) => auditAll(c, [["user_account_management", ["success", "failure"]], ["security_group_management", ["success"]]]),
   },
   {
-    id: "win.audit_policy_change", os: W, cat: "logging", sev: "low", ref: "CIS 17.7.1, 17.7.2",
+    id: "win.audit_policy_change", os: W, cat: "logging", sev: "low", ref: "Windows – rozšířené zásady auditu a protokoly událostí",
     title: t("Audit změn zásad", "Policy change auditing"),
     expect: t("Audit Policy Change a Authentication Policy Change úspěch", "Audit Policy Change and Authentication Policy Change success"),
     why: t("Útočník často nejdřív vypne audit – změna zásad musí zůstat zaznamenaná.", "Attackers often disable auditing first – the policy change must stay on record."),
@@ -1312,7 +1312,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     run: (c) => auditAll(c, [["audit_policy_change", ["success"]], ["authentication_policy_change", ["success"]]]),
   },
   {
-    id: "win.audit_privilege", os: W, cat: "logging", sev: "low", ref: "CIS 17.8.1, 17.5.6",
+    id: "win.audit_privilege", os: W, cat: "logging", sev: "low", ref: "Windows – rozšířené zásady auditu a protokoly událostí",
     title: t("Audit použití citlivých oprávnění a zvláštních přihlášení", "Sensitive privilege use and special logon auditing"),
     expect: t("Sensitive Privilege Use úspěch i neúspěch, Special Logon úspěch", "Sensitive Privilege Use success and failure, Special Logon success"),
     why: t("Ukáže zneužití oprávnění správce a přihlášení s privilegii.", "Shows abuse of admin privileges and privileged logons."),
@@ -1320,7 +1320,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     run: (c) => auditAll(c, [["sensitive_privilege_use", ["success", "failure"]], ["special_logon", ["success"]]]),
   },
   {
-    id: "win.audit_process", os: W, cat: "logging", sev: "low", ref: "CIS 17.3.2",
+    id: "win.audit_process", os: W, cat: "logging", sev: "low", ref: "Windows – rozšířené zásady auditu a protokoly událostí",
     title: t("Audit spouštění procesů", "Process creation auditing"),
     expect: t("Process Creation úspěch", "Process Creation success"),
     why: t("Záznam spuštěných programů je základ vyšetřování incidentu.", "A record of launched programs is the basis of incident investigation."),
@@ -1328,7 +1328,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     run: (c) => auditHas(c, "process_creation", ["success"]),
   },
   {
-    id: "win.audit_system", os: W, cat: "logging", sev: "low", ref: "CIS 17.9.x",
+    id: "win.audit_system", os: W, cat: "logging", sev: "low", ref: "Windows – rozšířené zásady auditu a protokoly událostí",
     title: t("Audit systémových událostí", "System event auditing"),
     expect: t("Security State Change, Security System Extension a System Integrity zapnuté", "Security State Change, Security System Extension and System Integrity enabled"),
     why: t("Zachytí instalaci ovladačů a služeb, změny stavu zabezpečení a pokusy o změnu záznamů.", "Captures driver and service installation, security state changes and tampering with records."),
@@ -1336,7 +1336,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     run: (c) => auditAll(c, [["security_state_change", ["success"]], ["security_system_extension", ["success"]], ["system_integrity", ["success", "failure"]]]),
   },
   {
-    id: "win.security_log_size", os: W, cat: "logging", sev: "low", ref: "CIS 18.10.26.2.2, vyhl. 409 – zaznamenávání",
+    id: "win.security_log_size", os: W, cat: "logging", sev: "low", ref: "Windows – rozšířené zásady auditu a protokoly událostí · vyhl. 409 – zaznamenávání",
     title: t("Dostatečná velikost bezpečnostního logu", "Sufficient Security log size"),
     expect: t("alespoň 196 608 KB", "at least 196,608 KB"),
     why: t("Malý log se rychle přepíše a záznamy z doby útoku chybí.", "A small log is overwritten quickly and records from the time of an attack are missing."),
@@ -1348,7 +1348,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     },
   },
   {
-    id: "win.ps_logging", os: W, cat: "logging", sev: "low", ref: "CIS 18.10.87.1",
+    id: "win.ps_logging", os: W, cat: "logging", sev: "low", ref: "Windows – rozšířené zásady auditu a protokoly událostí",
     title: t("Záznam bloků skriptů PowerShell", "PowerShell script block logging"),
     expect: t("EnableScriptBlockLogging = 1", "EnableScriptBlockLogging = 1"),
     why: t("Útoky běžně používají PowerShell; bez záznamu skriptů nejde zjistit, co se spustilo.", "Attacks commonly use PowerShell; without script logging nobody can tell what ran."),
@@ -1361,7 +1361,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
 
   /* ===== aktualizace ===== */
   {
-    id: "win.upd_auto", os: W, cat: "updates", sev: "low", ref: "CIS 18.10.92.2.1", dup: true,
+    id: "win.upd_auto", os: W, cat: "updates", sev: "low", ref: "Windows Update", dup: true,
     title: t("Automatické aktualizace Windows", "Automatic Windows updates"),
     expect: t("automatické stahování a instalace (ne jen oznámení)", "automatic download and install (not notify only)"),
     why: t("Bez automatických aktualizací závisí oprava na ručním zásahu.", "Without automatic updates fixing depends on manual action."),

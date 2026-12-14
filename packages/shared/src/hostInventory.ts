@@ -331,7 +331,7 @@ export const HOST_FINDING_GUIDE: Record<HostFindingCode, { why: string; fix: str
   container_sensitive_mount: { why: "Zapisovatelná systémová složka hostitele (/etc, /root, /boot…) v kontejneru umožní změnit konfiguraci serveru.", fix: "Připojte jen konkrétní soubory nebo složky, a pokud možno jen pro čtení (:ro)." },
   engine_tcp_socket: { why: "Nechráněné API Dockeru na síti dává komukoli v síti práva roota na serveru.", fix: "Odeberte tcp:// z \"hosts\" v /etc/docker/daemon.json a z ExecStart služby docker, nebo zapněte tlsverify s klientskými certifikáty." },
   engine_group: { why: "Člen skupiny docker může přes kontejner získat práva roota – jde o privilegovaný účet, který musí být evidovaný a přezkoumávaný.", fix: "Ověřte členy (getent group docker), odeberte nepotřebné (gpasswd -d <uživatel> docker) a zbylé evidujte jako privilegované účty." },
-  hardening: { why: "Nastavení serveru neodpovídá doporučení CIS Benchmark / NÚKIB.", fix: "Postup je u kontroly v záložce Hardening v detailu serveru." },
+  hardening: { why: "Nastavení serveru neodpovídá kontrolám hardeningu CONTIX.", fix: "Postup je u kontroly v záložce Hardening v detailu serveru." },
 };
 
 /* ---------- Změny mezi inventáři (v1.55) ---------- */

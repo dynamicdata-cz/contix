@@ -1,6 +1,6 @@
 # ADR-278: Útoky a kontext u hardeningu serveru
 
-Stav: **přijato** (v1.191.0). Navazuje na [ADR-180](ADR-180-hardening-a-kontejnery-z-agenta.md),
+Stav: **přijato** (v1.191.0; „skóre podle CIS“ se od v1.192.0 jmenuje základní skóre – [ADR-279](ADR-279-vlastni-katalog-hardeningu.md)). Navazuje na [ADR-180](ADR-180-hardening-a-kontejnery-z-agenta.md),
 [ADR-277](ADR-277-agent-pro-windows.md), [ADR-236](ADR-236-attack-protiopatreni.md) a katalog CISA KEV ([ADR-049](ADR-049-vuln-prioritization.md)).
 
 ## Kontext

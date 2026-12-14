@@ -1,6 +1,6 @@
 # ADR-277: Agent pro Windows a kontroly hardeningu Windows
 
-Stav: **přijato** (CONTIX 1.190.0, agent 0.5.0 – zatím v ověření v laboratoři). Navazuje na [ADR-182](ADR-182-smer-agentu-a-sond.md)
+Stav: **přijato** (CONTIX 1.190.0; odkazy u kontrol upravuje [ADR-279](ADR-279-vlastni-katalog-hardeningu.md), agent 0.5.0 – zatím v ověření v laboratoři). Navazuje na [ADR-182](ADR-182-smer-agentu-a-sond.md)
 fáze B, [ADR-180](ADR-180-hardening-a-kontejnery-z-agenta.md) a [ADR-177](ADR-177-agenti-a-koncentratory.md).
 
 ## Kontext

@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.192.0
+
+Hardening: vlastní katalog kontrol CONTIX bez odkazů na CIS Benchmark.
+
+- Kontroly hardeningu (Linux, Windows, kontejnery) už neuvádějí čísla kapitol CIS Benchmark a nepíší se jako „podle CIS“. U každé kontroly je místo toho **oblast nastavení** (např. OpenSSH – sshd_config, sysctl, PAM, rozšířené zásady auditu Windows, zabezpečení Dockeru) a vazba na vyhlášku 409 nebo doporučení NÚKIB, kde ji kontrola má. Popisek v detailu kontroly je „Oblast a předpis“.
+- Kontroly, výpočet skóre, vazby na požadavky rámců (včetně CIS Controls v8.1) i nálezy zůstávají stejné.
+- Výsledky Wazuh SCA (politiky dodávané s Wazuhem) a rámec CIS Controls v8.1 se nemění.
+
 ## 1.191.0
 
 Hardening: typy útoků a priorita oprav podle kontextu serveru.

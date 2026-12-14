@@ -2990,7 +2990,7 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Odeberte tcp:// z \"hosts\" v /etc/docker/daemon.json a z ExecStart služby docker, nebo zapněte tlsverify s klientskými certifikáty.": "Remove tcp:// from \"hosts\" in /etc/docker/daemon.json and the docker service ExecStart, or enable tlsverify with client certificates.",
   "lbl:Člen skupiny docker může přes kontejner získat práva roota – jde o privilegovaný účet, který musí být evidovaný a přezkoumávaný.": "A docker group member can become root through a container – it is a privileged account that must be recorded and reviewed.",
   "lbl:Ověřte členy (getent group docker), odeberte nepotřebné (gpasswd -d <uživatel> docker) a zbylé evidujte jako privilegované účty.": "Review members (getent group docker), remove unneeded ones (gpasswd -d <user> docker) and record the rest as privileged accounts.",
-  "lbl:Nastavení serveru neodpovídá doporučení CIS Benchmark / NÚKIB.": "The server configuration does not match CIS Benchmark / NÚKIB recommendations.",
+  "lbl:Nastavení serveru neodpovídá kontrolám hardeningu CONTIX.": "The server configuration does not match the CONTIX hardening checks.",
   "lbl:Postup je u kontroly v záložce Hardening v detailu serveru.": "See the check in the Hardening tab of the server detail.",
   ...hardeningEnLabels(),
   "lbl:Neexistuje": "Non-existent",
@@ -3235,6 +3235,7 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Nápověda k pojmům po najetí myší a slovníček pojmů řízení rizik v Postupu.": "Term hints on hover and a risk management glossary in Steps.",
   "lbl:Karta aktiva: panel Stav aktiva – agent, hardening, zranitelnosti s detailem útoků z katalogu KEV a alertů SOC, incidenty, rizikovost a úplnost záznamu na jednom místě.": "Asset card: the Asset status panel – agent, hardening, vulnerabilities with attack details from the KEV catalog and SOC alerts, incidents, risk and record completeness in one place.",
   "lbl:Pravidla výjimek u zranitelností: výjimka nebo „falešně pozitivní“ pro CVE, produkt a verzi na všech aktivech najednou – automaticky i pro nové nálezy.": "Vulnerability exception rules: an exception or “false positive” for a CVE, product and version on all assets at once – automatically for new findings too.",
-  "lbl:Kontroly hardeningu pro servery s Windows podle CIS (hesla, UAC, LSA, SMB, RDP, Defender, audit) – data posílá agent pro Windows.": "Hardening checks for Windows servers based on CIS (passwords, UAC, LSA, SMB, RDP, Defender, audit) – data comes from the Windows agent.",
+  "lbl:Kontroly hardeningu pro servery s Windows (hesla, UAC, LSA, SMB, RDP, Defender, audit) – data posílá agent pro Windows.": "Hardening checks for Windows servers (passwords, UAC, LSA, SMB, RDP, Defender, audit) – data comes from the Windows agent.",
   "lbl:Hardening serveru: útok MITRE ATT&CK a zneužívání ve světě (CISA KEV) u každé kontroly, skóre v kontextu a pořadí oprav podle zóny, role serveru a kritičnosti.": "Server hardening: the MITRE ATT&CK attack and exploitation in the wild (CISA KEV) for each check, a score in context and a fix order by zone, server role and criticality.",
+  "lbl:Hardening serveru: u každé kontroly je oblast nastavení a vazba na vyhlášku 409/410 – katalog kontrol je vlastní katalog CONTIX.": "Server hardening: each check shows its configuration area and link to decrees 409/410 – the check catalogue is CONTIX's own.",
 };

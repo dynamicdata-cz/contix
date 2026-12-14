@@ -4039,6 +4039,16 @@ describe("kontejnery a hardening serveru (v1.85, ADR-180)", () => {
   });
 
   // útoky a kontext (v1.191, ADR-278)
+  test("vlastní katalog hardeningu: odkaz je oblast nastavení, bez kapitol CIS Benchmark (ADR-279)", () => {
+    for (const c of HARDENING_CHECKS) {
+      expect(c.ref.length).toBeGreaterThan(2);
+      expect(c.ref).not.toMatch(/\bCIS\b/);
+      for (const txt of [c.title, c.expect, c.why, c.fix]) expect(`${txt.cs} ${txt.en}`).not.toMatch(/\bCIS\b/);
+    }
+    expect(HARDENING_CHECKS.find((c) => c.id === "ssh.root_login")!.ref).toBe("OpenSSH – sshd_config");
+    expect(HARDENING_CHECKS.find((c) => c.id === "win.lockout")!.ref).toContain("vyhl. 409 – autentizace");
+  });
+
   test("útoky ATT&CK u kontrol a kontextové skóre / pořadí oprav podle zóny, role, internetu a KEV", () => {
     const { HARDENING_ATTACK, ATTACK_TECHNIQUE_NAMES, attackTechniqueUrl, hardeningInContext, hardeningContextFactor, hardeningAttackCves, HARDENING_BY_ID } = require("@contix/shared") as typeof import("@contix/shared");
     // každá namapovaná kontrola existuje, každá technika má název, všechny kontroly pro Windows mají útok
@@ -4066,7 +4076,7 @@ describe("kontejnery a hardening serveru (v1.85, ADR-180)", () => {
       { id: "win.secure_boot", cat: "boot" as const, sev: "low" as const, status: "na" as const, actual: null },
     ];
     const plain = hardeningInContext(results, {});
-    expect(plain.score).toBe(Math.round((3 / (3 + 2 + 1 + 3)) * 100)); // jako CIS bez kontextu
+    expect(plain.score).toBe(Math.round((3 / (3 + 2 + 1 + 3)) * 100)); // jako základní skóre bez kontextu
     expect(plain.priorities.map((p) => p.id)).toEqual(["win.rdp_nla", "win.lsa_ppl", "win.llmnr"]);
     const dc = hardeningInContext(results, { role: "domain_controller", zoneName: "Servery", zoneKind: "server", criticality: "high" });
     // na řadiči domény předběhne ochrana LSA (2 × 2 × 1,25 = 5) RDP bez NLA (3 × 1,25 = 3,75); LLMNR 1 × 2 × 1,25

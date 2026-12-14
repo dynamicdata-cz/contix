@@ -1,6 +1,6 @@
 # ADR-180: Hardening serveru a kontejnery z agenta (v1.85)
 
-Stav: **přijato** – navazuje na [ADR-177](ADR-177-agenti-a-koncentratory.md) a [ADR-148](ADR-148-server-collector.md).
+Stav: **přijato** (odkazy u kontrol upravuje [ADR-279](ADR-279-vlastni-katalog-hardeningu.md)) – navazuje na [ADR-177](ADR-177-agenti-a-koncentratory.md) a [ADR-148](ADR-148-server-collector.md).
 
 ## Kontext
 
