@@ -1149,6 +1149,9 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
       const srv = wf(c, "smb.server.smb1");
       const cli = wf(c, "smb.client.smb1.start");
       if (srv == null && cli == null) return NA;
+      // funkce SMB 1.0 instaluje klienta i server společně: bez ovladače klienta (mrxsmb10) není nainstalovaná vůbec
+      // (výchozí stav Windows Server 2019+ a Windows 10 1709+) – v1.190.1
+      if (cli === "-" && (srv == null || srv === "-" || srv === "0")) return ok(true, "SMB 1.0 nenainstalováno");
       const srvOk = srv === "0";
       const cliOk = cli == null || cli === "-" || cli === "4";
       return ok(srvOk && cliOk, `server ${srv === "-" ? "nenastaveno" : srv}, klient ${cli === "-" ? "nenainstalován" : cli === "4" ? "zakázán" : cli}`);

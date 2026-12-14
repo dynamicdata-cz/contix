@@ -2,6 +2,13 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.190.1
+
+Opravy po prvním ověření agenta pro Windows na řadiči domény v laboratoři.
+
+- Inventář serveru se zahodil, když agent poslal víc než 5 000 položek jednoho druhu. Řadič domény hlásil přes 5 000 soketů UDP serveru DNS a server pak v CONTIXu zůstal bez dat. Příliš dlouhé seznamy (porty, služby, účty, balíčky, plánované úlohy) se teď zkrátí na nejvyšší povolený počet a inventář se uloží.
+- Kontrola „SMBv1 je vypnutý“ hlásila nesplnění na Windows Server 2019 a novějším, kde SMB 1.0 vůbec není nainstalované. Bez klienta SMB 1.0 a bez nastavení serveru se kontrola teď bere jako splněná („SMB 1.0 nenainstalováno“).
+
 ## 1.190.0
 
 Servery s Windows: kontroly hardeningu a příprava na agenta pro Windows.

@@ -40,3 +40,6 @@ od vydání verze, ověření podpisu v instalačních skriptech).
 - Pokyny k opravě nálezů serveru (`fw_none`, `fw_default_accept`) jsou psané pro Linux; u Windows platí kontroly
   hardeningu s vlastními pokyny.
 - Koncentrátor zůstává jen pro Linux.
+- Řadič domény (ověřeno v laboratoři, CONTIX 1.190.1): politika hesel a uzamčení je politika domény; agent posílá
+  `os.role = domain_controller` a z účtů jen vestavěné a správcovské (doménové účty patří konektoru AD); sokety UDP
+  v dynamickém rozsahu (soketový fond serveru DNS) agent neposílá a CONTIX příliš dlouhé seznamy zkracuje.

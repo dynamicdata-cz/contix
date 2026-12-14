@@ -182,6 +182,10 @@ export function applyAgentMessage(state: AgentHostState | null, kind: string, pa
   return null;
 }
 
+/** Nejvyšší počty položek inventáře (`HostInventoryInput`) – delší seznam se zkrátí, inventář se kvůli němu
+ * nezahodí (v1.190.1: řadič domény hlásil přes 5 000 soketů UDP serveru DNS). */
+const LIMIT = { users: 2000, services: 5000, listening: 5000, packages: 50000, scheduled: 2000 };
+
 /** Stav agenta → inventář serveru ve formátu sběrače (`HostInventoryInput`). */
 export function agentStateToInventory(st: AgentHostState, agent: { hostId: string; version: string | null }): HostInventory | null {
   const h = st.host;
@@ -204,7 +208,8 @@ export function agentStateToInventory(st: AgentHostState, agent: { hostId: strin
     // jako sběrač: jen účty s přihlášením, správci a UID 0 – systémové účty bez shellu inventář jen zahlcují
     users: items(st, "accounts")
       .filter((a) => str(a.name, 64) && (a.login === true || a.admin === true || num(a.uid) === 0))
-      .map((a) => ({ name: str(a.name, 64), uid: Math.max(0, num(a.uid) ?? 0), shell: str(a.shell, 200), home: str(a.home, 300), sudo: a.admin === true, locked: a.locked === true, lastLogin: null })),
+      .map((a) => ({ name: str(a.name, 64), uid: Math.max(0, num(a.uid) ?? 0), shell: str(a.shell, 200), home: str(a.home, 300), sudo: a.admin === true, locked: a.locked === true, lastLogin: null }))
+      .slice(0, LIMIT.users),
     sshKeys: items(st, "ssh_keys")
       .filter((k) => str(k.user, 64) && str(k.fingerprint, 120))
       .map((k) => ({
@@ -220,10 +225,12 @@ export function agentStateToInventory(st: AgentHostState, agent: { hostId: strin
       .map((s) => {
         const enabled = str(s.enabled, 40);
         return { name: str(s.name, 200), state: s.active === "failed" ? "failed" : str(s.sub, 40) || str(s.active, 40), enabled: enabled ? enabled.startsWith("enabled") : null };
-      }),
+      })
+      .slice(0, LIMIT.services),
     listening: items(st, "ports")
       .map((p) => ({ proto: str(p.proto, 10), address: str(p.address, 100), port: num(p.port) ?? -1, process: str(p.process, 200) || null }))
-      .filter((p) => p.port >= 0 && p.port <= 65535),
+      .filter((p) => p.port >= 0 && p.port <= 65535)
+      .slice(0, LIMIT.listening),
     firewall: {
       tool: fwTool === "nftables" || fwTool === "iptables" || fwTool === "windows" ? fwTool : "none",
       rulesHash,
@@ -234,8 +241,11 @@ export function agentStateToInventory(st: AgentHostState, agent: { hostId: strin
     },
     packages: items(st, "packages")
       .filter((p) => str(p.name, 200))
-      .map((p) => ({ name: str(p.name, 200), version: str(p.version, 200), arch: str(p.arch, 40) })),
-    scheduled: items(st, "scheduled").map((t) => ({ source: str(t.source, 300), user: str(t.user, 100), schedule: str(t.schedule, 200), program: str(t.program, 300), state: str(t.state, 40) })),
+      .map((p) => ({ name: str(p.name, 200), version: str(p.version, 200), arch: str(p.arch, 40) }))
+      .slice(0, LIMIT.packages),
+    scheduled: items(st, "scheduled")
+      .map((t) => ({ source: str(t.source, 300), user: str(t.user, 100), schedule: str(t.schedule, 200), program: str(t.program, 300), state: str(t.state, 40) }))
+      .slice(0, LIMIT.scheduled),
     containers: agentContainers(st),
     images: agentImages(st),
     engine: agentEngine(st),

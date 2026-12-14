@@ -3906,6 +3906,10 @@ describe("agent → stav hostitele a inventář (ADR-177, fáze 2)", () => {
       { hostId: "6f1b2c3d", version: "0.5.0" },
     )!;
     expect(inv.firewall).toMatchObject({ tool: "windows", defaultInput: "drop", ruleCount: 40 });
+    // příliš dlouhý seznam se zkrátí, inventář se nezahodí (řadič domény: tisíce soketů UDP serveru DNS – v1.190.1)
+    const many = Object.fromEntries(Array.from({ length: 5200 }, (_, i) => [`p${i}`, { proto: "udp", address: "0.0.0.0", port: 1024 + i, process: "dns.exe" }]));
+    const big = agentStateToInventory({ host: { hostname: "DC01" }, modules: { ports: many }, at: "2026-12-14T10:00:00Z" }, { hostId: "dc", version: "0.5.0" });
+    expect(big?.listening.length).toBe(5000);
     expect(inv.services).toEqual([{ name: "WinDefend", state: "running", enabled: true }, { name: "Spooler", state: "stopped", enabled: false }]);
     expect(inv.users.map((u) => [u.name, u.sudo])).toEqual([["spravce", true]]);
     expect(inv.system).toMatchObject({ securityUpdates: null, autoUpdates: true });
@@ -4010,6 +4014,11 @@ describe("kontejnery a hardening serveru (v1.85, ADR-180)", () => {
     expect(r.get("win.firewall_inbound")!.status).toBe("fail");
     expect(r.get("win.smb1")!.status).toBe("pass");
     expect(r.get("win.smb_signing")!.status).toBe("fail");
+    // SMB 1.0 není nainstalované (bez klienta i hodnoty serveru) = vyhovuje; nainstalovaný klient s výchozím serverem ne
+    const smb = (srv: string, cli: string) => evaluateHardening(base({ hardening: { "os.family": "windows", "smb.server.smb1": srv, "smb.client.smb1.start": cli } })).results.find((x) => x.id === "win.smb1")!;
+    expect(smb("-", "-")).toMatchObject({ status: "pass", actual: "SMB 1.0 nenainstalováno" });
+    expect(smb("-", "3").status).toBe("fail");
+    expect(smb("0", "4").status).toBe("pass");
     expect(r.get("win.rdp_nla")).toMatchObject({ status: "pass", actual: "NLA" }); // zásada má přednost
     expect(r.get("win.rdp_encryption")!.status).toBe("fail");
     expect(r.get("win.llmnr")!.status).toBe("fail");
