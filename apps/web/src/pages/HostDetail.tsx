@@ -7,7 +7,7 @@ import { FindingsTable } from "@/pages/Findings";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { fmtDate } from "@/lib/utils";
-import { attackTechniqueUrl, ATTACK_TECHNIQUE_NAMES, evaluateHardening, evaluateHost, HARDENING_ATTACK, HARDENING_BY_ID, hardeningInContext, hardeningForProfile, hostFamily, hostRole, anssiRefs, stigKeysFor, ANSSI_TITLES, HARDENING_PROFILES, HARDENING_PROFILE_LABELS, HARDENING_SOURCES, HARDENING_SOURCE_INFO, type HardeningProfile, HARDENING_CATEGORIES, HARDENING_CATEGORY_LABELS, HOST_CHANGE_LABELS, hostFindingGuide, hostFindingLabel, hostFindingSubject, mountsEngineSocket, type HardeningResult, type HostDetailDto, type HostFinding, type HostInventory } from "@contix/shared";
+import { attackTechniqueUrl, ATTACK_TECHNIQUE_NAMES, evaluateHardening, evaluateHost, HARDENING_ATTACK, HARDENING_BY_ID, hardeningInContext, hardeningForProfile, hostFamily, hostRole, anssiRefs, stigKeysFor, ANSSI_TITLES, HARDENING_PROFILES, HARDENING_PROFILE_LABELS, HARDENING_SOURCES, HARDENING_SOURCE_INFO, HOST_SERVICE_ROLE_LABELS, hostServiceRoles, type HardeningProfile, HARDENING_CATEGORIES, HARDENING_CATEGORY_LABELS, HOST_CHANGE_LABELS, hostFindingGuide, hostFindingLabel, hostFindingSubject, mountsEngineSocket, type HardeningResult, type HostDetailDto, type HostFinding, type HostInventory, type HardeningAdviceView } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
@@ -857,8 +857,14 @@ function Hardening({ d, h: host }: { d: HostInventory; h: HostDetailDto }) {
             </ul>
           </div>
         </div>
+        {hostServiceRoles(d).length > 0 && (
+          <p className="mt-4 text-xs text-slate-600" data-testid="hardening-roles">
+            <span className="font-medium">{t("hd.hard.roles")}</span> {hostServiceRoles(d).map((r) => tx(HOST_SERVICE_ROLE_LABELS[r])).join(", ")}
+          </p>
+        )}
         <p className="mt-4 text-xs text-slate-500">{t("hd.hard.sub")}</p>
       </Card>
+      <HardeningAiCard hostId={host.id} profile={profile} failed={h.fail} onCheck={setCheck} />
       {filter === "fail" && cx.priorities.length > 0 && (
         <Card data-testid="hardening-priorities">
           <CardHeader title={t("hd.hard.prio.title")} subtitle={t("hd.hard.prio.sub")} />
@@ -1008,5 +1014,103 @@ function HardeningSources({ id, windows, os }: { id: string; windows: boolean; o
         </span>
       ))}
     </p>
+  );
+}
+
+/** AI komentář hardeningu podle role serveru (v1.194, ADR-281): návrh pořadí oprav, úkoly jen na pokyn. */
+function HardeningAiCard({ hostId, profile, failed, onCheck }: { hostId: string; profile: HardeningProfile; failed: number; onCheck: (id: string) => void }) {
+  const t = useT();
+  const can = useCan();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["hosts", hostId, "hardening-advice"], queryFn: () => api.hosts.hardeningAdvice(hostId) });
+  const set = (advice: HardeningAdviceView) => qc.setQueryData(["hosts", hostId, "hardening-advice"], (old: { aiAvailable: boolean } | undefined) => ({ aiAvailable: old?.aiAvailable ?? true, advice }));
+  const build = useMutation({ mutationFn: () => api.hosts.buildHardeningAdvice(hostId, profile), onSuccess: set });
+  const mkTasks = useMutation({
+    mutationFn: (steps: number[]) => api.hosts.hardeningAdviceTasks(hostId, steps),
+    onSuccess: (r) => {
+      set(r.advice);
+      void qc.invalidateQueries({ queryKey: ["tasks"] });
+      toast(t("hd.ai.tasksCreated", { n: r.created }));
+    },
+  });
+  const a = q.data?.advice;
+  if (!q.data || (!q.data.aiAvailable && !a)) return null;
+  const canAi = q.data.aiAvailable && can("ai:use");
+  const freeSteps = a ? a.steps.map((s, i) => (s.task ? -1 : i)).filter((i) => i >= 0) : [];
+  return (
+    <Card data-testid="hardening-ai">
+      <CardHeader
+        title={t("hd.ai.title")}
+        subtitle={a ? t("hd.ai.meta", { date: fmtDate(a.generatedAt), model: a.model, profile: t.lbl(HARDENING_PROFILE_LABELS[a.profile].cs) }) : t("hd.ai.sub")}
+        action={
+          canAi && failed > 0 ? (
+            <Button variant={a ? "secondary" : "primary"} className="text-xs" onClick={() => build.mutate()} disabled={build.isPending} data-testid="hardening-ai-build">
+              {build.isPending ? t("hd.ai.working") : a ? t("hd.ai.rebuild") : t("hd.ai.build")}
+            </Button>
+          ) : undefined
+        }
+      />
+      <div className="space-y-3 px-5 pb-5 text-sm">
+        {build.error && <ErrorBox error={build.error} />}
+        {!a && <p className="text-slate-500">{t("hd.ai.intro")}</p>}
+        {a && (
+          <>
+            {a.summary && <p data-testid="hardening-ai-summary">{a.summary}</p>}
+            {a.roleNotes.length > 0 && (
+              <ul className="list-disc space-y-1 pl-5 text-slate-700">
+                {a.roleNotes.map((n, i) => (
+                  <li key={i}>{n}</li>
+                ))}
+              </ul>
+            )}
+            {a.newFailed.length > 0 && <p className="text-xs text-amber-700">{t("hd.ai.stale", { n: a.newFailed.length })}</p>}
+            <ol className="divide-y divide-slate-100 rounded-md border border-slate-200">
+              {a.steps.map((s, i) => (
+                <li key={i} className="space-y-1 px-4 py-3" data-testid={`hardening-ai-step-${i}`}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="w-5 tabular-nums text-slate-400">{i + 1}.</span>
+                    <span className={`font-medium ${s.open === 0 ? "text-slate-400 line-through" : ""}`}>{s.title}</span>
+                    {s.effort && <Badge>{t(`hd.ai.effort.${s.effort}`)}</Badge>}
+                    {s.open === 0 && <Badge tone="green">{t("hd.ai.done")}</Badge>}
+                    {s.task ? (
+                      <a href={`/actions?task=${s.task.id}`} className="text-xs text-brand-700 hover:underline">
+                        {t("hd.ai.task", { code: s.task.code })}
+                      </a>
+                    ) : (
+                      can("actions:write") &&
+                      s.open > 0 && (
+                        <Button variant="secondary" className="px-2 py-0.5 text-xs" onClick={() => mkTasks.mutate([i])} disabled={mkTasks.isPending} data-testid={`hardening-ai-task-${i}`}>
+                          {t("hd.ai.makeTask")}
+                        </Button>
+                      )
+                    )}
+                  </div>
+                  {s.why && <p className="pl-7 text-slate-600">{s.why}</p>}
+                  <p className="flex flex-wrap gap-x-3 pl-7 text-xs">
+                    {s.checks.map((c) => (
+                      <button key={c} type="button" className="text-brand-700 hover:underline" onClick={() => onCheck(c)}>
+                        {t.lbl(HARDENING_BY_ID.get(c)?.title.cs ?? c)}
+                      </button>
+                    ))}
+                  </p>
+                </li>
+              ))}
+            </ol>
+            {can("actions:write") && freeSteps.length > 1 && (
+              <Button variant="secondary" className="text-xs" onClick={() => mkTasks.mutate(freeSteps)} disabled={mkTasks.isPending} data-testid="hardening-ai-tasks-all">
+                {t("hd.ai.makeTasksAll", { n: freeSteps.length })}
+              </Button>
+            )}
+            {mkTasks.error && <ErrorBox error={mkTasks.error} />}
+            {a.caveats && (
+              <p className="text-xs text-slate-600">
+                <span className="font-medium">{t("hd.ai.caveats")}</span> {a.caveats}
+              </p>
+            )}
+            <p className="text-xs text-slate-400">{t("hd.ai.disclaimer")}</p>
+          </>
+        )}
+      </div>
+    </Card>
   );
 }

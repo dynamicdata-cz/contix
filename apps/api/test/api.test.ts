@@ -371,6 +371,11 @@ const aiServer = Bun.serve({
         const leak = prompt.includes("ERP služba") ? " LEAK" : "";
         return reply(`<think>x</think>{"summary":"Strom pokrývá hlavní útoky, chybí ověření SIEM.${leak}","items":[{"kind":"capability","ref":null,"text":"Detekce je bez dat – ověřte sběr logů."},{"kind":"level","ref":"N1","text":"Strategické riziko je nehodnocené."},{"kind":"missing","ref":"N999","text":"vymyšlený uzel"},{"kind":"joke","ref":"N2","text":"neznámý druh"}]}`);
       }
+      // komentář hardeningu (v1.194, ADR-281): neznámý / opakovaný odkaz se zahodí; únik názvu serveru, IP nebo účtu = chyba
+      if (sys.includes("Okomentuj nesplněné kontroly hardeningu")) {
+        const leak = /app-linux-01|10\.30\.0\.11|deploy-tajny|firma\.local/.test(prompt) ? " LEAK" : "";
+        return reply(`<think>x</think>{"summary":"Webový server má otevřený SSH pro roota.${leak}","roleNotes":["Server je hostitel kontejnerů."],"steps":[{"title":"Zakázat přihlášení roota","refs":["K1","K2"],"why":"Jedna změna sshd_config.","effort":"low"},{"title":"Neexistující","refs":["K99"],"why":"x","effort":"high"},{"title":"Opakovaný","refs":["K1"],"why":"y","effort":"nevim"}],"caveats":"Ověřte přístup správců klíčem."}`);
+      }
       // plán oprav nálezů (v1.70, ADR-163): seskupit první dva nálezy, neznámá reference se zahodí
       if (sys.includes("plán oprav nálezů")) {
         const leak = /\b(?:\d{1,3}\.){3}\d{1,3}\b/.test(prompt) ? "IP" : "";
@@ -11051,6 +11056,36 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(det2.context).toMatchObject({ internetFacing: false, criticality: "medium" });
     expect(det2.attackIntel["CVE-2017-0144"]).toMatchObject({ ransomware: true });
     expect(det2.attackIntel["CVE-2019-0708"]).toBeUndefined();
+    // AI komentář hardeningu (v1.194, ADR-281): bez názvu serveru, IP a zjištěných hodnot; úkoly jen na pokyn
+    const later2 = new Date(Date.now() + 120_000).toISOString();
+    await post(token, { ...inv, collectedAt: later2, users: [...inv.users, { name: "novak", uid: 1001, shell: "/bin/bash", home: "/home/novak", sudo: true, locked: false }], sshd: { permitRootLogin: "yes", passwordAuthentication: true }, system: { updatesPending: 3, securityUpdates: 1, autoUpdates: false, updates: [{ name: "openssl", version: "3.0.13", security: true }] }, hardening: { "sysctl.kernel.randomize_va_space": "0", "sudo.nopasswd": "deploy-tajny" } });
+    const adv0 = (await admin.json(`/api/hosts/${hostId}/hardening-advice`)).body;
+    expect(adv0.advice).toBeNull();
+    await admin.json("/api/ai/settings", { method: "PATCH", json: { enabled: true, provider: "openai", baseUrl: AI_URL, model: "gpt-oss:20b", apiKey: "owui-key" } });
+    const adv = await admin.json(`/api/hosts/${hostId}/hardening-advice`, { method: "POST", json: { profile: "nesmysl" } });
+    expect(adv.status).toBe(200);
+    expect(adv.body.summary).toBe("Webový server má otevřený SSH pro roota.");
+    expect(adv.body.profile).toBe("all");
+    expect(adv.body.roleNotes).toEqual(["Server je hostitel kontejnerů."]);
+    expect(adv.body.steps).toHaveLength(1);
+    expect(adv.body.steps[0].checks.length).toBeGreaterThan(0);
+    for (const c of adv.body.steps[0].checks) expect(adv.body.failed).toContain(c);
+    expect(adv.body.newFailed).toEqual([]);
+    const sentH = JSON.stringify(aiCalls.at(-1));
+    expect(sentH).toContain("Ubuntu 24.04 LTS");
+    expect(sentH).toContain("vzdálená správa (SSH / RDP)");
+    expect(sentH).not.toContain("app-linux-01");
+    expect(sentH).not.toContain("deploy-tajny");
+    expect((await admin.json(`/api/hosts/${hostId}/hardening-advice`)).body.advice).toMatchObject({ summary: "Webový server má otevřený SSH pro roota.", model: "gpt-oss:20b" });
+    const tk = await admin.json(`/api/hosts/${hostId}/hardening-advice/tasks`, { method: "POST", json: { steps: [0] } });
+    expect(tk.status).toBe(200);
+    expect(tk.body).toMatchObject({ created: 1, skipped: 0 });
+    expect(tk.body.advice.steps[0].task.code).toMatch(/^#\d+$/);
+    const [task] = await db.select().from(schema.tasks).where(eq(schema.tasks.id, tk.body.taskIds[0]));
+    expect(task!.title).toContain("app-linux-01");
+    expect(task!.description).toContain(`/discovery/hosts/${hostId}?tab=hardening&check=`);
+    expect((await admin.json(`/api/hosts/${hostId}/hardening-advice/tasks`, { method: "POST", json: { steps: [0] } })).body).toMatchObject({ created: 0, skipped: 1 });
+    expect((await admin.req(`/api/hosts/00000000-0000-4000-8000-000000000000/hardening-advice`)).status).toBe(404);
     expect(det.findings.map((f: any) => f.code)).toEqual(expect.arrayContaining(["sshd_root_login", "sshd_password_auth", "updates_security", "no_auto_updates"]));
     const kinds = det.changes[0].changes.map((x: any) => x.kind);
     expect(kinds).toEqual(expect.arrayContaining(["user_added", "finding_new"]));
@@ -13669,7 +13704,8 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(physicalRevisions({ controls: { ups: "no" }, revisions: { ups: { lastAt: "2020-01-01", intervalMonths: null } } }, "2026-01-01")).toEqual([]); // prvek, který lokalita nemá, se nehlídá
     const CO = (await admin.json("/api/companies", { method: "POST", json: { name: "RV Revize s.r.o." } })).body.id as string;
     const H = { [COMPANY_HEADER]: CO };
-    const today = new Date().toISOString().slice(0, 10);
+    // dnešek jako server (Europe/Prague) – mezi půlnocí v Praze a UTC by „dnes“ v UTC byl včerejšek
+    const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Prague" });
     const soonLast = addMonthsIso(today, -12).replace(/(\d+)$/, (d) => d); // dnes před rokem → termín dnes (brzy)
     const physical = {
       controls: { access_control: "yes", intrusion_alarm: "yes", fire_detection: "yes", hvac: "yes", ups: "yes" },

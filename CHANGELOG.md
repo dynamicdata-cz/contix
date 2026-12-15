@@ -2,6 +2,15 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.194.0
+
+Hardening: komentář AI podle role serveru.
+
+- **Komentář AI k hardeningu** v detailu serveru: pořadí oprav podle role serveru (řadič domény, webový server, databáze…), zóny, dostupnosti z internetu a kritičnosti. AI seskupí kontroly řešené jednou změnou, napíše poznámky k roli a upozorní, co může oprava rozbít (např. starší klienti po vypnutí NTLM). Kontroly v krocích se dají rozkliknout.
+- **Služby serveru** podle naslouchajících portů a procesů (web, databáze, pošta, DNS, VPN, kontejnery, vzdálená správa) – vidět jsou i u skóre hardeningu.
+- Do modelu jde jen popis role, zóny a nesplněné kontroly zvoleného profilu metodiky – ne název serveru, IP adresy, zjištěné hodnoty ani název zóny. Odkazy na kontroly se ověřují, neznámé se zahodí.
+- Rozbor se uloží u serveru (vidí ho tým) a karta upozorní, když od něj přibyly nesplněné kontroly. Úkoly z kroků vznikají jen tlačítkem – řešitel je technický garant aktiva, krok s jednou kontrolou se naváže na nález hardeningu.
+
 ## 1.193.0
 
 Hardening: vazba kontrol na ANSSI BP-028 a DISA STIG.

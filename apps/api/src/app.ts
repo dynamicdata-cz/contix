@@ -175,7 +175,7 @@ export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams
     .route("/discovery", discoveryRoutes(db, config))
     .route("/admin/connectors", connectorAdminRoutes(deps))
     .route("/admin/connections", connectionAdminRoutes(deps))
-    .route("/hosts", hostRoutes(db))
+    .route("/hosts", hostRoutes(db, { config, fetchImpl: deps.fetchImpl }))
     .route("/integrations", integrationRoutes(deps))
     .route("/zones", zoneRoutes(deps.db))
     .route("/premises", premiseRoutes(deps.db, { fetchImpl: deps.mapFetch ?? deps.fetchImpl }))

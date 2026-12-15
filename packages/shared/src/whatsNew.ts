@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.194.0",
+    items: [{ text: "Komentář AI k hardeningu podle role serveru: co opravit první na řadiči domény, webovém serveru nebo databázi, seskupení kontrol a úkoly z kroků na pokyn.", link: "/discovery" }],
+  },
+  {
     version: "1.193.0",
     items: [{ text: "Hardening serveru: u kontrol ID z metodik ANSSI BP-028 a DISA STIG (Ubuntu 22.04, RHEL 9, Windows Server 2022) a výběr profilu – skóre jen pro kontroly zvolené metodiky.", link: "/discovery" }],
   },

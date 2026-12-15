@@ -3244,4 +3244,7 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:ANSSI BP-028 – enhanced": "ANSSI BP-028 – enhanced",
   "lbl:DISA STIG": "DISA STIG",
   "lbl:Hardening serveru: u kontrol ID z metodik ANSSI BP-028 a DISA STIG (Ubuntu 22.04, RHEL 9, Windows Server 2022) a výběr profilu – skóre jen pro kontroly zvolené metodiky.": "Server hardening: checks show IDs from ANSSI BP-028 and DISA STIG (Ubuntu 22.04, RHEL 9, Windows Server 2022) and a profile selector – the score for the chosen methodology's checks only.",
+  "lbl:Komentář AI k hardeningu podle role serveru: co opravit první na řadiči domény, webovém serveru nebo databázi, seskupení kontrol a úkoly z kroků na pokyn.": "AI commentary on hardening by server role: what to fix first on a domain controller, web server or database, grouped checks and tasks from steps on request.",
+  "lbl:Komentář AI zatím není": "There is no AI commentary yet",
+  "lbl:Server nemá žádné nesplněné kontroly – není co komentovat.": "The server has no failed checks – nothing to comment on.",
 };

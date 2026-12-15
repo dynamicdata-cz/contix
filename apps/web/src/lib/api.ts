@@ -1,4 +1,5 @@
 import type {
+  HardeningAdviceView,
   IntegrationMapDto,
   FindingsQuery,
   FindingPlanViewDto,
@@ -2283,6 +2284,10 @@ export const api = {
     attachUnpaired: () => post<{ linked: number; created: number; ambiguous: string[] }>(`/hosts/attach-unpaired`, {}),
     patchFinding: (id: string, data: HostFindingPatch) => patch<{ ok: true }>(`/hosts/findings/${id}`, data),
     findingTasks: (ids: string[]) => post<SecTestTasksResult>("/hosts/findings/tasks", { ids }),
+    /** AI komentář hardeningu podle role serveru (v1.194, ADR-281). */
+    hardeningAdvice: (id: string) => request<{ advice: HardeningAdviceView | null; aiAvailable: boolean }>(`/hosts/${id}/hardening-advice`),
+    buildHardeningAdvice: (id: string, profile: string) => post<HardeningAdviceView>(`/hosts/${id}/hardening-advice`, { profile }),
+    hardeningAdviceTasks: (id: string, steps: number[]) => post<{ created: number; skipped: number; taskIds: string[]; advice: HardeningAdviceView }>(`/hosts/${id}/hardening-advice/tasks`, { steps }),
   },
   /** Hromadné úpravy v seznamech (v1.75, ADR-168). */
   /** Ukázková data z Administrace (v1.81). */

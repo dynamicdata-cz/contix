@@ -1,4 +1,4 @@
-import { HostAssetInput, HostFindingPatch, HostInventoryInput, SecTestTasksInput } from "@contix/shared";
+import { FindingPlanTasksInput, HostAssetInput, HostFindingPatch, HostInventoryInput, SecTestTasksInput } from "@contix/shared";
 import { zValidator } from "@hono/zod-validator";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { Hono } from "hono";
@@ -11,6 +11,12 @@ import { assets, connections, hostFindings, hostInventories } from "../../db/sch
 import { recomputeHealth } from "../vulnerabilities/service";
 import { closeHostFindingTasks, createHostFindingTasks, hostFindingTitle } from "./findings";
 import { attachHostToAsset, collectorByToken, hostDetail, hostDto, hostSummaries, ingestInventory } from "./service";
+import type { Config } from "../../config";
+import type { FetchLike } from "../discovery/connectors/wazuh";
+import { getAiSettings } from "../ai/service";
+import { tFor } from "../i18n/service";
+import { AiUnavailable } from "../sectests/ai";
+import { adviceView, buildHardeningAdvice, createAdviceTasks, lastHardeningAdvice, parseProfile } from "./hardeningAdvice";
 
 /* ============================================================
  * Sběrač ze serverů (v1.51, ADR-148): veřejný příjem inventáře s tokenem připojení a čtení inventářů.
@@ -45,9 +51,44 @@ export function publicHostRoutes(db: Db) {
 }
 
 /** Čtení: přehled serverů v rozsahu uživatele, detail podle aktiva. */
-export function hostRoutes(db: Db) {
+export function hostRoutes(db: Db, deps: { config?: Config; fetchImpl?: FetchLike } = {}) {
+  const loadHost = async (c: Parameters<typeof assertScope>[0], id: string) => {
+    const d = await hostDetail(db, id);
+    assertScope(c, d?.companyId, "Server nenalezen");
+    return d!;
+  };
   return new Hono<AppEnv>()
     .use("*", requireModule(db, "assets"))
+    /* ---- AI komentář hardeningu podle role serveru (v1.194, ADR-281) ---- */
+    .get("/:id{[0-9a-f-]{36}}/hardening-advice", requirePerm("assets:read"), async (c) => {
+      const d = await loadHost(c, c.req.param("id"));
+      const t = await tFor(db, c);
+      const a = await lastHardeningAdvice(db, d.id, t.locale);
+      return c.json({ advice: a ? await adviceView(db, d, a) : null, aiAvailable: (await getAiSettings(db)).enabled });
+    })
+    .post("/:id{[0-9a-f-]{36}}/hardening-advice", requirePerm("assets:read"), requirePerm("ai:use"), async (c) => {
+      const d = await loadHost(c, c.req.param("id"));
+      if (!hasPermIn(c, "ai:use", d.companyId) || !deps.config) throw new HTTPException(403, { message: "Nedostatečná oprávnění" });
+      const body = (await c.req.json().catch(() => ({}))) as { profile?: unknown };
+      try {
+        const a = await buildHardeningAdvice(db, deps.config, d, parseProfile(body.profile), await tFor(db, c), deps.fetchImpl);
+        await audit(db, { c, user: currentUser(c), action: "host.hardening_advice", entityType: "host", entityId: d.id, details: { hostname: d.hostname, model: a.model, profile: a.profile, steps: a.steps.length, durationMs: a.durationMs } });
+        return c.json(await adviceView(db, d, a));
+      } catch (e) {
+        if (e instanceof AiUnavailable) throw new HTTPException(400, { message: e.message });
+        throw new HTTPException(502, { message: `AI: ${(e as Error).message}`.slice(0, 300) });
+      }
+    })
+    .post("/:id{[0-9a-f-]{36}}/hardening-advice/tasks", requirePerm("actions:write"), zValidator("json", FindingPlanTasksInput), async (c) => {
+      const d = await loadHost(c, c.req.param("id"));
+      if (!hasPermIn(c, "actions:write", d.companyId)) throw new HTTPException(403, { message: "Nedostatečná oprávnění" });
+      const t = await tFor(db, c);
+      const a = await lastHardeningAdvice(db, d.id, t.locale);
+      if (!a) throw new HTTPException(404, { message: "Komentář AI zatím není" });
+      const r = await createAdviceTasks(db, d, a, c.req.valid("json").steps, currentUser(c).id, t);
+      await audit(db, { c, user: currentUser(c), action: "host.hardening_advice_tasks", entityType: "host", entityId: d.id, details: { created: r.created, skipped: r.skipped, taskIds: r.taskIds } });
+      return c.json({ ...r, advice: await adviceView(db, d, (await lastHardeningAdvice(db, d.id, t.locale))!) });
+    })
     .get("/", requirePerm("assets:read"), async (c) => c.json(await hostSummaries(db, inScope(c, hostInventories.companyId))))
     .get("/:id{[0-9a-f-]{36}}", requirePerm("assets:read"), async (c) => {
       const d = await hostDetail(db, c.req.param("id"));

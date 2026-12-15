@@ -4039,6 +4039,38 @@ describe("kontejnery a hardening serveru (v1.85, ADR-180)", () => {
   });
 
   // útoky a kontext (v1.191, ADR-278)
+  test("AI komentář hardeningu: role podle služeb, vstup bez názvu a hodnot, odpověď jen s platnými odkazy (ADR-281)", () => {
+    const { hostServiceRoles, hardeningAdviceRequest, parseHardeningAdvice, hardeningInContext } = require("@contix/shared") as typeof import("@contix/shared");
+    const base = HostInventoryInput.parse({ collectorVersion: "1", collectedAt: new Date().toISOString(), host: { hostname: "db-tajny-01", os: "Ubuntu 22.04", ips: ["10.9.9.9"] }, listening: [
+      { proto: "tcp", address: "0.0.0.0", port: 5432, process: "postgres" },
+      { proto: "tcp", address: "127.0.0.1", port: 80, process: "nginx" },
+      { proto: "tcp", address: "0.0.0.0", port: 22, process: "sshd" },
+      { proto: "udp", address: "127.0.0.53", port: 53, process: "systemd-resolve" },
+    ], hardening: { "sysctl.kernel.randomize_va_space": "0", "sudo.nopasswd": "svc-tajny" }, sshd: { permitRootLogin: "yes" } });
+    expect(hostServiceRoles(base)).toEqual(["database", "remote"]); // web jen na loopbacku, DNS cache se nepočítá
+    const win = HostInventoryInput.parse({ collectorVersion: "1", collectedAt: new Date().toISOString(), host: { hostname: "dc", os: "Windows Server 2022" }, listening: [{ proto: "tcp", address: "0.0.0.0", port: 139, process: null }, { proto: "tcp", address: "0.0.0.0", port: 53, process: "dns.exe" }], hardening: { "os.family": "windows", "os.role": "domain_controller" } });
+    expect(hostServiceRoles(win)).toEqual(["directory", "dns"]);
+    const h = evaluateHardening(base);
+    const ctx = { zoneKind: "dmz", internetFacing: true, criticality: "high", role: null };
+    const cx = hardeningInContext(h.results, ctx);
+    const req = hardeningAdviceRequest(base, h.results, cx, ctx, "all", h.score);
+    expect(req.text).toContain("databáze");
+    expect(req.text).toContain("Bezpečnostní zóna: dmz; dostupný z internetu: ano; kritičnost aktiva: high");
+    expect(req.text).not.toContain("db-tajny-01");
+    expect(req.text).not.toContain("10.9.9.9");
+    expect(req.text).not.toContain("svc-tajny");
+    expect(req.considered).toBe(h.fail);
+    const k1 = req.refs.get("K1")!;
+    expect(h.results.find((r) => r.id === k1)?.status).toBe("fail");
+    const p = parseHardeningAdvice('<think>x</think>```json\n{"summary":"S","roleNotes":["R",""],"steps":[{"title":"A","refs":["k1","K99"],"why":"W","effort":"low"},{"title":"B","refs":["K1"],"why":"dup"},{"title":"","refs":["K2"]},{"title":"C","refs":["K2"],"effort":"x"}],"caveats":"V"}\n```', req.refs);
+    expect(p.summary).toBe("S");
+    expect(p.roleNotes).toEqual(["R"]);
+    expect(p.steps.map((s) => s.title)).toEqual(req.refs.get("K2") ? ["A", "C"] : ["A"]);
+    expect(p.steps[0]).toMatchObject({ checks: [k1], why: "W", effort: "low" });
+    if (p.steps[1]) expect(p.steps[1].effort).toBeNull();
+    expect(parseHardeningAdvice("nevím", req.refs)).toMatchObject({ summary: "nevím", steps: [] });
+  });
+
   test("metodiky hardeningu: vazby ANSSI BP-028 / DISA STIG, profily a skóre profilu (ADR-280)", () => {
     const { HARDENING_SOURCES, anssiRefs, stigKeysFor, inHardeningProfile, hardeningForProfile, ANSSI_TITLES, ANSSI_LEVELS } = require("@contix/shared") as typeof import("@contix/shared");
     const byId = new Map(HARDENING_CHECKS.map((c) => [c.id, c]));

@@ -127,6 +127,7 @@ export * from "./bulk";
 export * from "./hardening";
 export * from "./hardeningAttack";
 export * from "./hardeningSources";
+export * from "./hardeningAdvice";
 export * from "./integrationMap";
 export * from "./zones";
 export * from "./calendar";
