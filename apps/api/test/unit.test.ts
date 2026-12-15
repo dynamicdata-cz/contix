@@ -3997,7 +3997,7 @@ describe("kontejnery a hardening serveru (v1.85, ADR-180)", () => {
     const r = new Map(sum.results.map((x) => [x.id, x]));
     expect(sum.results.every((x) => x.id.startsWith("win."))).toBe(true); // žádné linuxové kontroly
     expect(sum.results.length).toBe(HARDENING_CHECKS.filter((c) => c.os === "windows").length);
-    expect(r.get("win.pw_min_len")).toMatchObject({ status: "fail", actual: "8" });
+    expect(r.get("win.pw_min_len")).toMatchObject({ status: "fail", actual: "8 znaků" });
     expect(r.get("win.pw_history")!.status).toBe("pass");
     expect(r.get("win.pw_max_age")).toMatchObject({ status: "fail", actual: "bez omezení" });
     expect(r.get("win.lockout")).toMatchObject({ status: "fail", actual: "bez uzamčení" });
@@ -4005,7 +4005,7 @@ describe("kontejnery a hardening serveru (v1.85, ADR-180)", () => {
     expect(r.get("win.no_password_required")).toMatchObject({ status: "fail", actual: "svc_old" });
     expect(r.get("win.admin_account")!.status).toBe("fail");
     expect(r.get("win.uac")!.status).toBe("pass"); // výchozí EnableLUA = 1
-    expect(r.get("win.uac_prompt")!.status).toBe("fail"); // výchozí 5
+    expect(r.get("win.uac_prompt")).toMatchObject({ status: "fail", actual: "5 – souhlas jen u programů mimo Windows" }); // výchozí 5 (v1.197: s popisem)
     expect(r.get("win.wdigest")!.status).toBe("pass");
     expect(r.get("win.lm_hash")!.status).toBe("pass");
     expect(r.get("win.ntlm")!.status).toBe("pass");
@@ -4034,7 +4034,7 @@ describe("kontejnery a hardening serveru (v1.85, ADR-180)", () => {
     const { auditSettingCs } = require("@contix/shared") as typeof import("@contix/shared");
     expect([auditSettingCs("success,failure"), auditSettingCs("success"), auditSettingCs("failure"), auditSettingCs("none")]).toEqual(["úspěch i neúspěch", "úspěch", "neúspěch", "bez auditu"]);
     expect(r.get("win.audit_accounts")!.status).toBe("na"); // auditní politika nepřečtena
-    expect(r.get("win.security_log_size")).toMatchObject({ status: "fail", actual: "20480 KB" });
+    expect(r.get("win.security_log_size")).toMatchObject({ status: "fail", actual: "20 MB" });
     expect(r.get("win.upd_reboot")!.status).toBe("fail");
     expect(r.get("win.secure_boot")!.status).toBe("pass");
     // Windows kontroly mají vazbu na požadavky rámců a na Linuxu se nevyhodnocují

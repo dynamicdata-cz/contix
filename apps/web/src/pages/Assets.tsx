@@ -2,6 +2,7 @@ import { assetsNav } from "@/components/moduleNav";
 import { BulkBar, RowCheck, useSelection } from "@/components/bulk";
 import { UnitSelect, UserSelect } from "@/components/pickers";
 import { Combobox } from "@/components/combobox";
+import { MoreFiltersButton, useMoreFilters } from "@/components/listTools";
 import { cn, useDebounced } from "@/lib/utils";
 import { ProcessGuide } from "@/components/processGuide";
 import { useUrlParam } from "@/lib/urlState";
@@ -51,6 +52,7 @@ export function AssetsPage() {
   const [tag, setTag] = useUrlParam<string>("tag", "");
   // vlastník aktiva (osoba) – v1.165
   const [owner, setOwner] = useUrlParam<string>("owner", "");
+  const more = useMoreFilters("assets", [source, unit, owner, tag].filter(Boolean).length);
   const tagCatalog = useQuery({ queryKey: ["tags"], queryFn: api.tags.list, staleTime: 60_000 });
   const [offset, setOffset] = useState(0);
   const dq = useDebounced(q);
@@ -91,9 +93,13 @@ export function AssetsPage() {
       <ProcessGuide id="assets" />
 
       <Card className="mb-4 grid gap-3 p-4 sm:grid-cols-3 lg:grid-cols-6" data-testid="asset-filters">
-        <div className="relative sm:col-span-3 lg:col-span-6">
-          <Search size={16} className="absolute left-3 top-2.5 text-slate-400" />
-          <Input className="pl-9" placeholder={t("ast.hledatNazevHostnameIpSeriove")} value={q} onChange={(e) => reset(setQ)(e.target.value)} />
+        <div className="flex gap-2 sm:col-span-3 lg:col-span-6">
+          <div className="relative min-w-0 flex-1">
+            <Search size={16} className="absolute left-3 top-2.5 text-slate-400" />
+            <Input className="pl-9" placeholder={t("ast.hledatNazevHostnameIpSeriove")} value={q} onChange={(e) => reset(setQ)(e.target.value)} />
+          </div>
+          {/* zdroj, útvar, vlastník a štítek za tlačítkem Filtry (v1.197 – dřív dvě řady filtrů) */}
+          <MoreFiltersButton {...more} />
         </div>
         <Select value={health} onChange={(e) => reset(setHealth)(e.target.value as HealthStatus | "")} aria-label={t("ast.semaforVse")}>
           <option value="">{t("ast.semaforVse")}</option>
@@ -127,6 +133,12 @@ export function AssetsPage() {
             </option>
           ))}
         </Select>
+        <Select value={sort} onChange={(e) => reset(setSort)(e.target.value as "name" | "risk")} aria-label={t("ast.raditNazev")}>
+          <option value="name">{t("ast.raditNazev")}</option>
+          <option value="risk">{t("ast.raditRiziko")}</option>
+        </Select>
+        {more.open && (
+          <>
         <Select value={source} onChange={(e) => reset(setSource)(e.target.value as SourceType | "")} aria-label={t("ast.vsechnyZdroje")}>
           <option value="">{t("ast.vsechnyZdroje")}</option>
           {SOURCE_TYPES.map((s) => (
@@ -149,10 +161,8 @@ export function AssetsPage() {
             ...(tagCatalog.data ?? []).map((x) => ({ id: x.name, label: x.name, hint: x.count ? String(x.count) : undefined })),
           ]}
         />
-        <Select value={sort} onChange={(e) => reset(setSort)(e.target.value as "name" | "risk")} aria-label={t("ast.raditNazev")}>
-          <option value="name">{t("ast.raditNazev")}</option>
-          <option value="risk">{t("ast.raditRiziko")}</option>
-        </Select>
+          </>
+        )}
       </Card>
 
       <ErrorBox error={error} />

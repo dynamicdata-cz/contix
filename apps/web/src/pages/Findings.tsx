@@ -62,7 +62,7 @@ export function FindingsPage() {
       <PlanCard />
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 p-4">
-          <Select className="w-56" value={source} onChange={(e) => setSource(e.target.value as FindingSource | "")} aria-label={t("fnd.f.source")}>
+          <Select className="w-auto min-w-48" value={source} onChange={(e) => setSource(e.target.value as FindingSource | "")} aria-label={t("fnd.f.source")}>
             <option value="">{t("fnd.f.allSources")}</option>
             {FINDING_SOURCES.filter((s) => d?.sources.includes(s) ?? true).map((s) => (
               <option key={s} value={s}>
@@ -70,7 +70,7 @@ export function FindingsPage() {
               </option>
             ))}
           </Select>
-          <Select className="w-48" value={status} onChange={(e) => setStatus(e.target.value)} aria-label={t("fnd.f.status")}>
+          <Select className="w-auto min-w-48" value={status} onChange={(e) => setStatus(e.target.value)} aria-label={t("fnd.f.status")}>
             <option value="active">{t("fnd.f.active")}</option>
             {UNIFIED_STATUSES.map((s) => (
               <option key={s} value={s}>
@@ -79,7 +79,7 @@ export function FindingsPage() {
             ))}
             <option value="all">{t("fnd.f.all")}</option>
           </Select>
-          <Select className="w-40" value={severity} onChange={(e) => setSeverity(e.target.value as UnifiedSeverity | "")} aria-label={t("fnd.f.severity")}>
+          <Select className="w-auto min-w-40" value={severity} onChange={(e) => setSeverity(e.target.value as UnifiedSeverity | "")} aria-label={t("fnd.f.severity")}>
             <option value="">{t("fnd.f.allSeverities")}</option>
             {UNIFIED_SEVERITIES.map((s) => (
               <option key={s} value={s}>
@@ -87,7 +87,7 @@ export function FindingsPage() {
               </option>
             ))}
           </Select>
-          <Select className="w-44" value={who} onChange={(e) => setWho(e.target.value as typeof who)} aria-label={t("fnd.f.who")} data-testid="fnd-who">
+          <Select className="w-auto min-w-44" value={who} onChange={(e) => setWho(e.target.value as typeof who)} aria-label={t("fnd.f.who")} data-testid="fnd-who">
             <option value="">{t("fnd.f.whoAll")}</option>
             <option value="mine">{t("fnd.f.whoMine")}</option>
             <option value="team">{t("fnd.f.whoTeam")}</option>
@@ -218,7 +218,8 @@ export function FindingsTable({ items, loading, focus, compact }: { items: Unifi
                     <a href={f.link} onClick={go(f.link)} className="font-medium hover:text-brand-700">
                       {f.title}
                     </a>
-                    {f.detail && <div className="mt-0.5 line-clamp-1 text-xs text-slate-500">{f.detail}</div>}
+                    {/* název serveru pod nálezem jen bez sloupce Aktivum, jinak by byl dvakrát (v1.197) */}
+                    {f.detail && (compact || f.detail !== f.assetName) && <div className="mt-0.5 line-clamp-1 text-xs text-slate-500">{f.detail}</div>}
                   </td>
                   {!compact && (
                     <td className="px-3 py-2.5 text-xs">

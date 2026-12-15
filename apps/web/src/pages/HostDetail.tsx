@@ -10,7 +10,7 @@ import { fmtDate } from "@/lib/utils";
 import { attackTechniqueUrl, ATTACK_TECHNIQUE_NAMES, evaluateHardening, evaluateHost, HARDENING_ATTACK, HARDENING_BY_ID, hardeningInContext, hardeningForProfile, hostFamily, hostRole, anssiRefs, stigKeysFor, ANSSI_TITLES, HARDENING_PROFILES, HARDENING_PROFILE_LABELS, HARDENING_SOURCES, HARDENING_SOURCE_INFO, HOST_SERVICE_ROLE_LABELS, hostServiceRoles, type HardeningProfile, HARDENING_CATEGORIES, HARDENING_CATEGORY_LABELS, HOST_CHANGE_LABELS, hostFindingGuide, hostFindingLabel, hostFindingSubject, mountsEngineSocket, type HardeningResult, type HostDetailDto, type HostFinding, type HostInventory, type HardeningAdviceView } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Copy } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useUrlParam } from "@/lib/urlState";
 
@@ -62,15 +62,24 @@ export function HostDetailPage() {
           <Fact label={t("hd.collector")}>
             {h.connectionName} · {d.collectorVersion || "?"}
           </Fact>
-          <Fact label={t("hd.booted")}>{d.system?.bootedAt ? `${fmtDate(d.system.bootedAt)} (${uptime(d.system.uptimeSeconds)})` : "—"}</Fact>
+          <Fact label={t("hd.booted")}>{d.system?.bootedAt ? (d.system.uptimeSeconds ? `${fmtDate(d.system.bootedAt)} (${uptime(d.system.uptimeSeconds)})` : fmtDate(d.system.bootedAt)) : "—"}</Fact>
           <Fact label={t("hd.machineId")}>
-            <code className="text-xs">{d.host.machineId ?? "—"}</code>
+            {/* celé ID se zalomí a jde zkopírovat (v1.197 – dřív useknuté) */}
+            <span className="flex items-start gap-1.5">
+              <code className="text-xs [overflow-wrap:anywhere]">{d.host.machineId ?? "—"}</code>
+              {d.host.machineId && (
+                <button type="button" className="shrink-0 text-slate-400 hover:text-brand-700" title={t("hd.copy")} aria-label={t("hd.copy")} onClick={() => void navigator.clipboard?.writeText(d.host.machineId!).then(() => toast(t("hd.copied")))}>
+                  <Copy size={13} />
+                </button>
+              )}
+            </span>
           </Fact>
         </dl>
       </Card>
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4 2xl:grid-cols-7">
         <Tile label={t("hd.tile.findings")} onClick={() => setTab("findings")}>
-          <span className="text-red-700">{sev("high")}</span> / <span className="text-amber-700">{sev("medium")}</span> / <span className="text-slate-500">{sev("low")}</span>
+          {/* nula šedě – barva jen u skutečných nálezů (v1.197) */}
+          <span className={sev("high") ? "text-red-700" : "text-slate-400"}>{sev("high")}</span> / <span className={sev("medium") ? "text-amber-700" : "text-slate-400"}>{sev("medium")}</span> / <span className="text-slate-500">{sev("low")}</span>
         </Tile>
         <Tile label={t("hd.tile.hardening")} onClick={() => setTab("hardening")}>
           {hard.score == null ? <span className="text-base font-normal text-slate-500">—</span> : <span className={scoreTone(hard.score)}>{hard.score} %</span>}
@@ -125,7 +134,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
       <dt className="text-xs text-slate-500">{label}</dt>
-      <dd className="truncate text-slate-800">{children}</dd>
+      <dd className="text-slate-800 [overflow-wrap:anywhere]">{children}</dd>
     </div>
   );
 }
@@ -805,7 +814,7 @@ function Hardening({ d, h: host }: { d: HostInventory; h: HostDetailDto }) {
             <p className="text-xs text-slate-500">{t("hd.hard.scoreHint")}</p>
             <label className="mt-2 block text-xs text-slate-500">
               {t("hd.hard.profile")}
-              <Select value={profile} onChange={(e) => setProfile(e.target.value)} className="mt-0.5 w-56" data-testid="hardening-profile">
+              <Select value={profile} onChange={(e) => setProfile(e.target.value)} className="mt-1 block w-56" data-testid="hardening-profile">
                 {profiles.map((p) => (
                   <option key={p} value={p}>
                     {t.lbl(HARDENING_PROFILE_LABELS[p].cs)}

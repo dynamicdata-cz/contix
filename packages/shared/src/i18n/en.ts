@@ -11292,7 +11292,7 @@ export const EN: Record<keyof typeof CS, string> = {
   "qa.more": "… and {n} more (first 200 shown)",
   "qa.all": "Select all",
   "qa.none": "Clear selection",
-  "fnd.priority": "P{n}",
+  "fnd.priority": "priority {n}",
   "fnd.priorityHint": "Fix priority: severity, internet exposure, asset criticality and overdue deadline (higher = sooner)",
   "fnd.plan.title": "Fix plan",
   "fnd.plan.subtitle": "AI proposal from {date} · {n} findings · {model}",
@@ -12855,4 +12855,6 @@ export const EN: Record<keyof typeof CS, string> = {
   "navp.compact": "Collapsed",
   "navp.compact.hint": "Only the main items and favourites – expand groups as needed.",
   "xfer.button": "Move",
+  "hd.copy": "Copy",
+  "hd.copied": "Copied.",
 };

@@ -11291,7 +11291,7 @@ export const CS = {
   "qa.more": "… a dalších {n} (zobrazeno prvních 200)",
   "qa.all": "Vybrat vše",
   "qa.none": "Zrušit výběr",
-  "fnd.priority": "P{n}",
+  "fnd.priority": "priorita {n}",
   "fnd.priorityHint": "Priorita opravy: závažnost, dostupnost z internetu, kritičnost aktiva a termín po splatnosti (vyšší = dříve)",
   "fnd.plan.title": "Plán oprav",
   "fnd.plan.subtitle": "Návrh AI z {date} · {n} nálezů · {model}",
@@ -12854,4 +12854,6 @@ export const CS = {
   "navp.compact": "Sbalené",
   "navp.compact.hint": "Jen hlavní položky a oblíbené – skupiny rozbalíte podle potřeby.",
   "xfer.button": "Přesunout",
+  "hd.copy": "Kopírovat",
+  "hd.copied": "Zkopírováno.",
 } as const;

@@ -3249,4 +3249,5 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Server nemá žádné nesplněné kontroly – není co komentovat.": "The server has no failed checks – nothing to comment on.",
   "lbl:Nápověda je v horní liště vedle zvonku a stejný server hlášený dvěma sběrači je v CONTIXu jen jednou.": "Help is in the top bar next to the bell, and the same server reported by two collectors appears in CONTIX only once.",
   "lbl:Navigace: Servery mají vlastní položku v menu, mapy, zóny a lokality jsou záložky Aktiv a menu jde uspořádat podle role (nabídka uživatele → Uspořádání menu).": "Navigation: Servers have their own menu item, maps, zones and locations are Assets tabs, and the menu can be arranged by role (user menu → Menu layout).",
+  "lbl:Čitelnost: hodnoty kontrol Windows s významem, nuly bez barvy, kompaktní filtry aktiv a souhrnná čísla nahoře na přehledu.": "Readability: Windows check values with their meaning, zeros without colour, compact asset filters and key figures at the top of the overview.",
 };

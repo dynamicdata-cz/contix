@@ -942,6 +942,20 @@ const auditAll = (c: Ctx, items: [string, ("success" | "failure")[]][]): Outcome
   const bad = rs.filter(([, r]) => r.s === "fail");
   return ok(!bad.length, (bad.length ? bad : rs).map(([s, r]) => `${AUDIT_SUB_CS[s] ?? s.replace(/_/g, " ")}: ${r.a}`).join(", "));
 };
+/* lidské popisy číselných hodnot Windows (v1.197 – dřív jen „3“, „5“, „vrstva 2, šifrování 2“) */
+const NTLM_LEVEL: Record<string, string> = {
+  "0": "odesílá LM a NTLM", "1": "LM a NTLM, NTLMv2 jen při vyjednání", "2": "odesílá jen NTLM", "3": "odesílá jen NTLMv2",
+  "4": "jen NTLMv2, odmítá LM", "5": "jen NTLMv2, odmítá LM i NTLM",
+};
+const UAC_PROMPT: Record<string, string> = {
+  "0": "bez dotazu", "1": "heslo na zabezpečené ploše", "2": "souhlas na zabezpečené ploše", "3": "heslo", "4": "souhlas",
+  "5": "souhlas jen u programů mimo Windows",
+};
+const RDP_LAYER: Record<string, string> = { "0": "RDP", "1": "vyjednání", "2": "TLS" };
+const RDP_ENC: Record<string, string> = { "1": "nízké", "2": "podle klienta", "3": "vysoké", "4": "FIPS" };
+const SMB_SIGN: Record<string, string> = { "1": "vyžaduje", "0": "nevyžaduje" };
+const desc = (map: Record<string, string>, v: string | null | undefined) => (v == null ? "?" : map[v] ? `${v} – ${map[v]}` : v);
+
 const WIN_EDR = ["sense", "wazuhsvc", "csfalconservice", "sentinelagent", "osqueryd", "sysmon", "sysmon64"];
 const WIN_RISKY = ["remoteregistry", "telnet", "tlntsvr", "ftpsvc", "simptcp", "snmp", "upnphost", "ssdpsrv", "browser"];
 const running = (c: Ctx, names: string[]) => names.filter((n) => wf(c, `svc.${n}`) === "running");
@@ -960,7 +974,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     fix: t("Zásady skupiny: Konfigurace počítače → Nastavení systému Windows → Nastavení zabezpečení → Zásady účtů → Zásady hesel → Minimální délka hesla = 14.", "Group Policy: Computer Configuration → Windows Settings → Security Settings → Account Policies → Password Policy → Minimum password length = 14."),
     run: (c) => {
       const n = wnum(c, "pw.min_len");
-      return n == null ? NA : ok(n >= 14, String(n));
+      return n == null ? NA : ok(n >= 14, `${n} znaků`);
     },
   },
   {
@@ -971,7 +985,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     fix: t("Zásady hesel → Vynutit historii hesel = 24.", "Password Policy → Enforce password history = 24."),
     run: (c) => {
       const n = wnum(c, "pw.history");
-      return n == null ? NA : ok(n >= 24, String(n));
+      return n == null ? NA : ok(n >= 24, `${n} hesel`);
     },
   },
   {
@@ -984,7 +998,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
       const v = wf(c, "pw.max_age_days");
       if (v == null) return NA;
       const n = num(v);
-      return ok(n != null && n >= 1 && n <= 365, v === "never" ? "bez omezení" : v);
+      return ok(n != null && n >= 1 && n <= 365, v === "never" ? "bez omezení" : `${v} dní`);
     },
   },
   {
@@ -995,7 +1009,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     fix: t("Zásady účtů → Zásady uzamčení účtů → Prahová hodnota pro uzamčení účtu = 5.", "Account Policies → Account Lockout Policy → Account lockout threshold = 5."),
     run: (c) => {
       const n = wnum(c, "lockout.threshold");
-      return n == null ? NA : ok(n >= 1 && n <= 5, n === 0 ? "bez uzamčení" : String(n));
+      return n == null ? NA : ok(n >= 1 && n <= 5, n === 0 ? "bez uzamčení" : `po ${n} pokusech`);
     },
   },
   {
@@ -1065,7 +1079,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     fix: t("Zásada UAC: Chování výzvy ke zvýšení oprávnění pro správce = Vyzvat k souhlasu na zabezpečené ploše.", "UAC policy: Behavior of the elevation prompt for administrators = Prompt for consent on the secure desktop."),
     run: (c) => {
       const v = wd(c, "uac.consent_admin", "5");
-      return v == null ? NA : ok(v === "1" || v === "2", v);
+      return v == null ? NA : ok(v === "1" || v === "2", desc(UAC_PROMPT, v));
     },
   },
   {
@@ -1098,7 +1112,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     fix: t("Zásada Zabezpečení sítě: Neukládat hodnotu hash LAN Manageru při příští změně hesla = Povoleno.", "Policy Network security: Do not store LAN Manager hash value on next password change = Enabled."),
     run: (c) => {
       const v = wd(c, "lsa.no_lm_hash", "1");
-      return v == null ? NA : ok(v !== "0", v);
+      return v == null ? NA : ok(v !== "0", v === "0" ? "LM hash se ukládá" : "LM hash se neukládá");
     },
   },
   {
@@ -1109,7 +1123,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     fix: t("Zásada Zabezpečení sítě: Úroveň ověřování LAN Manager = Odesílat pouze odpověď NTLMv2, odmítat LM a NTLM.", "Policy Network security: LAN Manager authentication level = Send NTLMv2 response only. Refuse LM & NTLM."),
     run: (c) => {
       const v = wd(c, "lsa.lm_compat", "3");
-      return v == null ? NA : ok(v === "5", v);
+      return v == null ? NA : ok(v === "5", desc(NTLM_LEVEL, v));
     },
   },
   {
@@ -1123,7 +1137,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
       const ra = wd(c, "lsa.restrict_anonymous", "0");
       const ev = wd(c, "lsa.everyone_anonymous", "0");
       if (sam == null || ra == null) return NA;
-      return ok(sam === "1" && ra === "1" && ev !== "1", `SAM ${sam}, sdílení ${ra}, Everyone ${ev ?? "?"}`);
+      return ok(sam === "1" && ra === "1" && ev !== "1", `výčet účtů ${sam === "1" ? "omezen" : "povolen"}, sdílení ${ra === "1" ? "omezeno" : "neomezeno"}, Everyone pro anonymní ${ev === "1" ? "ano" : "ne"}`);
     },
   },
 
@@ -1182,7 +1196,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
       const s = wd(c, "smb.server.signing", "0");
       const k = wd(c, "smb.client.signing", "0");
       if (s == null && k == null) return NA;
-      return ok(s === "1" && k === "1", `server ${s ?? "?"}, klient ${k ?? "?"}`);
+      return ok(s === "1" && k === "1", `server ${SMB_SIGN[s ?? ""] ?? s ?? "?"}, klient ${SMB_SIGN[k ?? ""] ?? k ?? "?"}`);
     },
   },
   {
@@ -1210,7 +1224,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
       if (rdpOff(c)) return ok(true, "RDP vypnuté");
       const sl = wd(c, "rdp.security_layer", "1");
       const enc = num(wd(c, "rdp.min_encryption", "2"));
-      return ok(sl === "2" && (enc ?? 0) >= 3, `vrstva ${sl ?? "?"}, šifrování ${enc ?? "?"}`);
+      return ok(sl === "2" && (enc ?? 0) >= 3, `vrstva ${RDP_LAYER[sl ?? ""] ?? sl ?? "?"}, šifrování ${RDP_ENC[String(enc)] ?? enc ?? "?"}`);
     },
   },
   {
@@ -1359,7 +1373,7 @@ const WINDOWS_CHECKS: HardeningCheck[] = [
     run: (c) => {
       const pol = wf(c, "eventlog.security.max_kb.policy");
       const kb = pol && pol !== "-" ? num(pol) : num(wf(c, "eventlog.security.max_bytes")) != null ? Math.floor(num(wf(c, "eventlog.security.max_bytes"))! / 1024) : null;
-      return kb == null ? NA : ok(kb >= 196608, `${kb} KB`);
+      return kb == null ? NA : ok(kb >= 196608, kb >= 1024 ? `${Math.round(kb / 1024)} MB` : `${kb} KB`);
     },
   },
   {

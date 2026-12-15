@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.197.0",
+    items: [{ text: "Čitelnost: hodnoty kontrol Windows s významem, nuly bez barvy, kompaktní filtry aktiv a souhrnná čísla nahoře na přehledu." }],
+  },
+  {
     version: "1.196.0",
     items: [{ text: "Navigace: Servery mají vlastní položku v menu, mapy, zóny a lokality jsou záložky Aktiv a menu jde uspořádat podle role (nabídka uživatele → Uspořádání menu).", link: "/servers" }],
   },

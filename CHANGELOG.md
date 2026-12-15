@@ -2,6 +2,17 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.197.0
+
+Čitelnost.
+
+- **Hodnoty kontrol Windows s významem:** úroveň NTLM („3 – odesílá jen NTLMv2“), dotaz UAC („5 – souhlas jen u programů mimo Windows“), vzdálená plocha („vrstva TLS, šifrování vysoké“), podepisování SMB („server vyžaduje, klient nevyžaduje“), anonymní výčet, LM hash, jednotky u hesel a uzamčení („8 znaků“, „po 5 pokusech“, „90 dní“) a velikost logu v MB.
+- **Nuly bez barvy:** v detailu serveru je nula nálezů šedě, červeně a oranžově jen skutečné nálezy.
+- **Detail serveru:** Machine ID se zobrazí celé a jde zkopírovat; „Spuštěn“ bez prázdného „(—)“; výběr profilu metodiky pod popiskem.
+- **Nálezy:** priorita se píše „priorita 28“ (dřív „P28“, šlo zaměnit s lhůtami P1–P3); název serveru pod nálezem se neopakuje, když je ve sloupci Aktivum; filtry mají celé popisky.
+- **Aktiva:** méně častá kritéria (zdroj, útvar, vlastník, štítek) jsou za tlačítkem **Filtry** s počtem aktivních – seznam začíná výš.
+- **Přehled:** souhrnná čísla (míra shody, nepřijatelná rizika, zranitelnosti, povinnosti po termínu) jsou nahoře, před přehledem týdne.
+
 ## 1.196.0
 
 Navigace a orientace.

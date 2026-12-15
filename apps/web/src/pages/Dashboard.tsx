@@ -769,6 +769,8 @@ export function Dashboard() {
       />
       <ErrorBox error={dash.error} />
       <SetupBanner />
+      {/* souhrnná čísla hned nahoře, ne až pod ohybem obrazovky (v1.197) */}
+      {!group && (showRisks || showControls) && <KpiStrip className="mb-6" />}
       {!group && can("obligations:self") && <WeekCard className="mb-6" />}
       {can("obligations:self") && mine.data && (
         <Card className="mb-6 overflow-hidden" data-testid="today-card">
@@ -786,7 +788,6 @@ export function Dashboard() {
           {mineNow.length > 0 && <WorkQueue items={mineNow} showCompany={group} limit={5} compact />}
         </Card>
       )}
-      {!group && (showRisks || showControls) && <KpiStrip className="mb-6" />}
       <AiEntryCard className="mb-6" overdue={d?.obligations?.overdue ?? 0} />
 
       <div className="mb-6 grid gap-6 lg:grid-cols-3">
