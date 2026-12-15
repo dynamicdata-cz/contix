@@ -44,6 +44,7 @@ function PageNotFound() {
 /* stránky se načítají po částech až při otevření (v1.09, ADR-105) */
 const KnowledgeArticlePage = lazyRouteComponent(() => import("@/pages/Knowledge"), "KnowledgeArticlePage");
 const PositionPage = lazyRouteComponent(() => import("@/pages/Position"), "PositionPage");
+const ServersPage = lazyRouteComponent(() => import("@/pages/Servers"), "ServersPage");
 const KnowledgePage = lazyRouteComponent(() => import("@/pages/Knowledge"), "KnowledgePage");
 const AdminLayout = lazyRouteComponent(() => import("./pages/admin/AdminLayout"), "AdminLayout");
 const AdminAuditPage = lazyRouteComponent(() => import("./pages/admin/Audit"), "AdminAuditPage");
@@ -327,6 +328,7 @@ const routeTree = root.addChildren([
     r("/controls/monitoring", MonitoringPage),
     r("/assets/$assetId", AssetDetailPage),
     r("/assets/$assetId/edit", () => <AssetFormPage mode="edit" />),
+    r("/servers", ServersPage),
     r("/discovery", DiscoveryPage),
     r("/discovery/map", IntegrationMapPage),
     // neznámá adresa uvnitř aplikace – stránka „Stránka neexistuje“ s menu (v1.195)

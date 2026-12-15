@@ -2,6 +2,15 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.196.0
+
+Navigace a orientace.
+
+- **Servery mají vlastní položku v menu** (Evidence → Servery) se seznamem serverů ze sběračů a agentů. Drobečková navigace v detailu serveru vede na Servery. Stránka „Discovery & import“ se jmenuje česky **Zjišťování a import** a na seznam serverů odkazuje.
+- **Méně položek v menu:** Mapy a půdorysy, Bezpečnostní zóny a Lokality jsou záložky Aktiv (Lokality nově i jako záložka), ne samostatné položky menu.
+- **Uspořádání menu podle role** (nabídka uživatele → Uspořádání menu): manažer kybernetické bezpečnosti, správce IT, auditor, vše rozbalené nebo sbalené. Rozbalí jen skupiny, se kterými role pracuje; nastavení platí v prohlížeči.
+- **Jednotné hlavičky detailů:** tlačítko přesunu do jiné společnosti má popisek „Přesunout“ (dřív jen ikona ⇄), Upravit je vždy poslední vpravo, štítky rizika jsou pod hlavičkou jako u aktiva. V Moje práce se záložka jmenuje „Moje úkoly a akce“ (odlišení od celé stránky Akce a úkoly).
+
 ## 1.195.0
 
 Opravy z prohlídky rozhraní.

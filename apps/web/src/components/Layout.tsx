@@ -43,7 +43,7 @@ import { Activity, ShieldCheck,
   UserRound,
   KeyRound,
   Scale,
-  ChevronDown, Star, ListChecks, Fish, Rss, BrainCircuit, BadgeCheck, PackageCheck, Menu, Search, X, Library, MapPinned, UserCheck, FolderKanban, Milestone, Crosshair, Layers, CalendarDays, Warehouse } from "lucide-react";
+  ChevronDown, Star, ListChecks, Fish, Rss, BrainCircuit, BadgeCheck, PackageCheck, Menu, Search, X, Library, UserCheck, FolderKanban, Milestone, Crosshair, CalendarDays, HardDrive } from "lucide-react";
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 const linkCls = "flex items-center gap-3 rounded-lg px-3 py-[7px] text-[13.5px] text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300";
@@ -183,23 +183,14 @@ export function Layout() {
               </Link>
             )}
             {can("assets:read") && mod("assets") && (
-              <Link to="/assets" className={linkCls} activeProps={path.startsWith("/assets/maps") || path.startsWith("/assets/zones") || path.startsWith("/assets/locations") ? {} : activeCls}>
+              <Link to="/assets" className={linkCls} activeProps={activeCls}>
                 <Server size={17} /> {t("nav.assets")}
               </Link>
             )}
+            {/* servery ze sběračů a agentů (v1.196); mapy, zóny a lokality jsou záložky Aktiv */}
             {can("assets:read") && mod("assets") && (
-              <Link to="/assets/maps" className={linkCls} activeProps={activeCls}>
-                <MapPinned size={17} /> {t("map.title")}
-              </Link>
-            )}
-            {can("assets:read") && mod("assets") && (
-              <Link to="/assets/zones" className={linkCls} activeProps={activeCls} data-testid="nav-zones">
-                <Layers size={17} /> {t("zn.title")}
-              </Link>
-            )}
-            {can("assets:read") && mod("assets") && (
-              <Link to="/assets/locations" className={linkCls} activeProps={activeCls} data-testid="nav-locations">
-                <Warehouse size={17} /> {t("prem.title")}
+              <Link to="/servers" className={linkCls} activeProps={activeCls} data-testid="nav-servers">
+                <HardDrive size={17} /> {t("nav.servers")}
               </Link>
             )}
             {can("suppliers:read") && mod("suppliers") && (
@@ -425,6 +416,12 @@ function NavGroup({ id, title, children, reg, fav }: { id: string; title: string
       return true;
     }
   });
+  // předvolba uspořádání menu (v1.196) – rozbalí jen skupiny zvolené role
+  useEffect(() => {
+    const on = (e: Event) => setOpen(((e as CustomEvent<string[]>).detail ?? []).includes(id));
+    window.addEventListener("contix:navpreset", on);
+    return () => window.removeEventListener("contix:navpreset", on);
+  }, [id]);
   const path = useRouterState({ select: (st) => st.location.pathname });
   const hrefs = items.map((c) => (isValidElement<{ to?: string }>(c) ? c.props.to : undefined)).filter((x): x is string => !!x);
   const containsActive = hrefs.some((h) => path === h || path.startsWith(`${h}/`));

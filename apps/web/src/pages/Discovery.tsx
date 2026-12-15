@@ -1,5 +1,4 @@
 import { useT, tt } from "@/lib/i18n";
-import { HostList } from "@/components/hostInventory";
 import { Badge, Button, Card, CardHeader, ErrorBox, Field, Input, PageHeader, Select, statusLabel, connectorLabel, statusTone } from "@/components/ui";
 import { api } from "@/lib/api";
 import { fmtDate } from "@/lib/utils";
@@ -155,7 +154,18 @@ export function DiscoveryPage() {
         </Card>
       )}
 
-      <HostList />
+      {/* seznam serverů má vlastní stránku Servery (v1.196) */}
+      <Card data-testid="discovery-servers-link">
+        <CardHeader
+          title={t("nav.servers")}
+          subtitle={t("srv.fromDiscovery")}
+          action={
+            <Link to="/servers" className="text-sm text-brand-700 hover:underline">
+              {t("srv.open")} →
+            </Link>
+          }
+        />
+      </Card>
 
       <Card>
         <CardHeader title={t("ast.historieBehu")} />

@@ -15,8 +15,9 @@ export function TransferButton({ entity, id, companyId, onDone }: { entity: Tran
   if (me.companies.length < 2) return null;
   return (
     <>
-      <Button variant="secondary" onClick={() => setOpen(true)} title={t("doc.presunoutDoJineSpolecnostiSkupiny")}>
-        <ArrowRightLeft size={15} />
+      {/* s popiskem (v1.196) – samotná ikona ⇄ nebyla srozumitelná */}
+      <Button variant="secondary" onClick={() => setOpen(true)} title={t("doc.presunoutDoJineSpolecnostiSkupiny")} aria-label={t("doc.presunoutDoJineSpolecnostiSkupiny")}>
+        <ArrowRightLeft size={15} /> <span className="hidden sm:inline">{t("xfer.button")}</span>
       </Button>
       {open && <TransferModal entity={entity} id={id} companyId={companyId} onClose={() => setOpen(false)} onDone={onDone} />}
     </>

@@ -93,6 +93,7 @@ export function AssetDetailPage() {
         ]}
         actions={
           <>
+            {a.ownedHere && can("assets:write") && <TransferButton entity="assets" id={a.id} companyId={a.companyId} />}
             {a.canEdit && (
               <Link to="/assets/$assetId/edit" params={{ assetId }}>
                 <Button variant="secondary">
@@ -100,7 +101,6 @@ export function AssetDetailPage() {
                 </Button>
               </Link>
             )}
-            {a.ownedHere && can("assets:write") && <TransferButton entity="assets" id={a.id} companyId={a.companyId} />}
           </>
         }
       />

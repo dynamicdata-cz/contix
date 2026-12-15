@@ -844,7 +844,7 @@ test("moje práce a funkční místo: hromadné změny úkolů, předání odpov
   await expect(page.getByRole("heading", { name: "Fronta" })).toBeVisible();
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/my-queue.png`, fullPage: true });
   await expect(page.getByRole("group", { name: "Filtry fronty" }).getByRole("button", { name: /^Vše/ })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("tab", { name: "Úkoly a akce" }).click();
+  await page.getByRole("tab", { name: "Moje úkoly a akce" }).click();
   await expect(page).toHaveURL(/tab=actions/);
   // funkční místo: vše, co vlastní, a předání
   await page.goto(`/organization/positions/${pA.id}`);
@@ -2407,8 +2407,9 @@ test("mapy a půdorysy: nahrání, umístění aktiva, semafor (v1.25)", async (
   const asset = await (await page.request.post("/api/assets", { data: { name: "E2E switch patro", assetType: "network_device" }, headers })).json();
   await page.goto("/assets/maps");
   await expect(page.getByRole("heading", { name: "Mapy a půdorysy", level: 1 })).toBeVisible();
-  // v menu je zvýrazněná jen položka Mapy (ne Aktiva)
-  await expect(page.locator("nav a.nav-active")).toHaveText(["Mapy a půdorysy"]);
+  // mapy jsou záložka Aktiv (v1.196) – v menu je zvýrazněná položka Aktiva
+  await expect(page.locator("nav a.nav-active")).toHaveText(["Aktiva"]);
+  await expect(page.getByTestId("subnav").locator('[aria-current="page"]')).toContainText("Mapy a půdorysy");
   await page.getByRole("button", { name: "Nahrát mapu" }).click();
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
   await page.locator('input[type="file"]').setInputFiles({ name: "patro.png", mimeType: "image/png", buffer: png });
@@ -2433,7 +2434,7 @@ test("bezpečnostní zóny: výchozí sada, rozsah IP, mapa a zóna v detailu ak
   await page.goto("/assets");
   const headers = { origin: new URL(page.url()).origin };
   const asset = await (await page.request.post("/api/assets", { data: { name: "E2E zónový server", assetType: "server", ipAddresses: ["10.197.3.10"] }, headers })).json();
-  await page.getByTestId("nav-zones").click();
+  await page.getByTestId("subnav").getByRole("link", { name: "Bezpečnostní zóny" }).click();
   await expect(page.getByRole("heading", { name: "Bezpečnostní zóny", level: 1 })).toBeVisible();
   await page.getByTestId("zn-defaults").click();
   await expect(page.getByTestId("zn-band-server")).toBeVisible();
@@ -2455,7 +2456,7 @@ test("lokality: budova, serverovna s fyzickou bezpečností, umístění serveru
   await page.goto("/assets");
   const headers = { origin: new URL(page.url()).origin };
   const srv = await (await page.request.post("/api/assets", { data: { name: "E2E-LOK-SRV", assetType: "server", criticality: "high" }, headers })).json();
-  await page.getByTestId("nav-locations").click();
+  await page.getByTestId("subnav").getByRole("link", { name: "Lokality" }).click();
   await expect(page.getByRole("heading", { name: "Lokality", level: 1 })).toBeVisible();
   await page.getByTestId("loc-new").click();
   await page.getByTestId("loc-name").fill("E2E Budova Zlín");
@@ -3043,7 +3044,7 @@ test("cesta k souladu a panel Jak postupovat v modulech (v1.42)", async () => {
   await page.goto(`/assets/${sentBody.assetId}`);
   await expect(page.getByTestId("host-inventory").getByText("Výchozí politika příchozího provozu je ACCEPT")).toBeVisible();
   if (process.env.E2E_SHOTS) await page.getByTestId("host-inventory").screenshot({ path: `${process.env.E2E_SHOTS}/host-inventory.png` });
-  await page.goto("/discovery");
+  await page.goto("/servers");
   await expect(page.getByTestId("host-list").getByRole("link", { name: "e2e-linux-01" })).toBeVisible();
   // detail serveru s rozklikem (v1.55)
   await page.getByTestId("host-list").getByRole("link", { name: "e2e-linux-01" }).click();
@@ -3876,6 +3877,26 @@ test("neexistující stránka a nápověda v horní liště (v1.195)", async () 
   await page.getByTestId("topbar").getByRole("button", { name: "Nápověda" }).click();
   await expect(page.getByRole("dialog", { name: "Nápověda" })).toBeVisible();
   await page.keyboard.press("Escape");
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
+test("servery v menu a uspořádání menu podle role (v1.196)", async () => {
+  await page.goto("/");
+  await page.getByTestId("nav-servers").click();
+  await expect(page.getByRole("heading", { name: "Servery", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("host-list")).toBeVisible();
+  await page.getByTestId("host-list").getByRole("link", { name: "e2e-linux-01" }).click();
+  await expect(page.getByTestId("breadcrumbs")).toContainText("Servery");
+  await expect(page.getByTestId("breadcrumbs")).not.toContainText("Zjišťování a import");
+  await page.getByRole("button", { name: "Uživatelská nabídka" }).click();
+  await page.getByRole("menuitem", { name: "Uspořádání menu" }).click();
+  await page.getByTestId("nav-preset-it").click();
+  await expect(page.locator("aside button[aria-expanded]", { hasText: "Regulace" })).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("aside button[aria-expanded]", { hasText: "Bezpečnostní provoz" })).toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("button", { name: "Uživatelská nabídka" }).click();
+  await page.getByRole("menuitem", { name: "Uspořádání menu" }).click();
+  await page.getByTestId("nav-preset-all").click();
+  await expect(page.locator("aside button[aria-expanded]", { hasText: "Regulace" })).toHaveAttribute("aria-expanded", "true");
   expect(errors, errors.join("\n")).toEqual([]);
 });
 

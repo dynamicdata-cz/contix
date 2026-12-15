@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.196.0",
+    items: [{ text: "Navigace: Servery mají vlastní položku v menu, mapy, zóny a lokality jsou záložky Aktiv a menu jde uspořádat podle role (nabídka uživatele → Uspořádání menu).", link: "/servers" }],
+  },
+  {
     version: "1.195.0",
     items: [{ text: "Nápověda je v horní liště vedle zvonku a stejný server hlášený dvěma sběrači je v CONTIXu jen jednou." }],
   },

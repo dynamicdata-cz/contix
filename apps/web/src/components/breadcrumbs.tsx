@@ -91,6 +91,7 @@ const PAGES: [string, MsgKey][] = [
   ["/infoservice", "nav.infoservice"],
   ["/legislation", "nav.legislation"],
   ["/awareness", "nav.awareness"],
+  ["/servers", "nav.servers"],
   ["/discovery", "nav.discovery"],
   ["/discovery/map", "imap.open"],
   ["/security-tests", "st.title"],
@@ -118,14 +119,18 @@ const PAGES: [string, MsgKey][] = [
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
 
 /** Stránky, jejichž nadřazená sekce neodpovídá adrese (detail testu a důkazu patří pod Testy a důkazy). */
-const PARENTS: [RegExp, string][] = [[/^\/controls\/(tests|evidence)\//, "/controls/assurance"]];
+const PARENTS: [RegExp, string][] = [
+  [/^\/controls\/(tests|evidence)\//, "/controls/assurance"],
+  // detail serveru patří pod Servery (v1.196), adresa zůstává /discovery/hosts/… kvůli odkazům
+  [/^\/discovery\/hosts\//, "/servers"],
+];
 // detail alertu SOC patří pod frontu alertů (/soc), ne pod neexistující /soc/alerts
 
 /** Cesta k aktuální stránce: Přehled › sekce › podstránka › Detail (název stránky doplní `Breadcrumbs`). */
 export function crumbsFor(path: string): { to: string | null; key: MsgKey }[] {
   if (path === "/" || path === "") return [];
   const logical = PARENTS.find(([re]) => re.test(path));
-  const hits = PAGES.filter(([p]) => under(path, p) || (logical && under(logical[1], p))).sort((a, b) => a[0].length - b[0].length);
+  const hits = PAGES.filter(([p]) => (logical ? under(logical[1], p) : under(path, p))).sort((a, b) => a[0].length - b[0].length);
   const out: { to: string | null; key: MsgKey }[] = [{ to: "/", key: "nav.overview" }, ...hits.map(([to, key]) => ({ to, key }))];
   const last = hits.at(-1)?.[0];
   if (!last || path.replace(/\/$/, "") !== last) out.push({ to: null, key: "crumb.detail" });

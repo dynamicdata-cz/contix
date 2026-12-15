@@ -4,6 +4,8 @@
  */
 import { ContixMark } from "@/components/logo";
 import { openHelp } from "@/components/help/Help";
+import { Modal } from "@/components/ui";
+import { applyNavPreset, currentNavPreset, NAV_PRESETS, type NavPreset } from "@/lib/navPresets";
 import { openCommandPalette } from "@/components/commandPalette";
 import { openWhatsNew } from "@/components/whatsNew";
 import { useSwitchCompany } from "@/components/company";
@@ -15,7 +17,7 @@ import { getTopbar, TOPBAR_EVENT } from "@/lib/theme";
 import { FRAMEWORKS, GROUP_SCOPE, type TopbarColor } from "@contix/shared";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Bell, Building, Check, ChevronDown, LogOut, Menu, Network, Search, Sparkles, UserRound, CircleHelp } from "lucide-react";
+import { Bell, Building, Check, ChevronDown, LogOut, Menu, Network, Search, Sparkles, UserRound, CircleHelp, PanelLeft } from "lucide-react";
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
@@ -48,7 +50,10 @@ export function TopBar({ onMenu, pending, onLogout }: { onMenu: () => void; pend
   const me = useMe();
   const color = useTopbarColor();
   const colored = color !== "default";
+  const [presetOpen, setPresetOpen] = useState(false);
   return (
+    <>
+    <NavPresetDialog open={presetOpen} onClose={() => setPresetOpen(false)} />
     <header
       className={cn("app-topbar sticky top-0 z-30 flex h-14 items-center gap-2 px-3 md:gap-3 md:px-6", colored ? `topbar-colored topbar-c-${color}` : "border-b border-slate-200 bg-white/95 backdrop-blur")}
       data-testid="topbar"
@@ -96,12 +101,43 @@ export function TopBar({ onMenu, pending, onLogout }: { onMenu: () => void; pend
           items={[
             { label: t("top.profile"), icon: <UserRound size={16} />, to: "/profile" },
             { label: t("wn.menu"), icon: <Sparkles size={16} />, onClick: openWhatsNew },
+            { label: t("navp.menu"), icon: <PanelLeft size={16} />, onClick: () => setPresetOpen(true) },
             "separator",
             { label: t("nav.logout"), icon: <LogOut size={16} />, onClick: onLogout, danger: true },
           ]}
         />
       </div>
     </header>
+    </>
+  );
+}
+
+/** Uspořádání menu podle role (v1.196) – rozbalí skupiny, se kterými role pracuje; ostatní zůstanou sbalené. */
+function NavPresetDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const t = useT();
+  const cur = currentNavPreset();
+  const pick = (p: NavPreset) => {
+    applyNavPreset(p);
+    onClose();
+  };
+  return (
+    <Modal open={open} onClose={onClose} title={t("navp.title")}>
+      <p className="mb-3 text-sm text-slate-600">{t("navp.intro")}</p>
+      <div className="space-y-2" data-testid="nav-presets">
+        {NAV_PRESETS.map((p) => (
+          <button
+            key={p}
+            type="button"
+            onClick={() => pick(p)}
+            className={cn("block w-full rounded-lg border px-3 py-2 text-left hover:border-brand-300 hover:bg-brand-50", cur === p ? "border-brand-400 bg-brand-50" : "border-slate-200")}
+            data-testid={`nav-preset-${p}`}
+          >
+            <span className="block text-sm font-medium text-slate-900">{t(`navp.${p}`)}</span>
+            <span className="block text-xs text-slate-500">{t(`navp.${p}.hint`)}</span>
+          </button>
+        ))}
+      </div>
+    </Modal>
   );
 }
 

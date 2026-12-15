@@ -245,7 +245,6 @@ function RiskEditor({ detail, initial, onCreated }: { detail?: RiskDetail; initi
 
   return (
     <>
-      {detail && <TagBar entityType="risk" entityId={detail.id} canEdit={can("risks:write")} />}
       <div className="sticky top-14 z-20 -mx-4 mb-4 flex flex-wrap items-start justify-between gap-4 border-b border-slate-200/70 bg-slate-50/85 px-4 py-3 backdrop-blur-md md:-mx-8 md:px-8">
         <div className="min-w-0">
           {detail && <HierarchyPath ancestors={detail.ancestors} />}
@@ -277,7 +276,7 @@ function RiskEditor({ detail, initial, onCreated }: { detail?: RiskDetail; initi
         <div className="flex gap-2">
           {detail && can("risks:write") && <TransferButton entity="risks" id={detail.id} companyId={detail.companyId} />}
           {detail && can("risks:write") && (
-            <Button variant="danger" onClick={async () => (await askConfirm(t("rsk.smazatRiziko"))) && del.mutate()}>
+            <Button variant="danger" onClick={async () => (await askConfirm(t("rsk.smazatRiziko"))) && del.mutate()} title={t("rsk.smazat")} aria-label={t("rsk.smazat")}>
               <Trash2 size={15} />
             </Button>
           )}
@@ -294,6 +293,8 @@ function RiskEditor({ detail, initial, onCreated }: { detail?: RiskDetail; initi
           />
         </div>
       </div>
+      {/* štítky pod hlavičkou jako u aktiva (v1.196) */}
+      {detail && <TagBar entityType="risk" entityId={detail.id} canEdit={can("risks:write")} />}
       {save.isSuccess && detail && !editing && <SuccessBox>{t("rsk.ulozeno")}</SuccessBox>}
       <ErrorBox error={save.error ?? del.error ?? summary.error} />
 
