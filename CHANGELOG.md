@@ -2,6 +2,15 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.193.0
+
+Hardening: vazba kontrol na ANSSI BP-028 a DISA STIG.
+
+- U kontroly hardeningu jsou **metodiky**: doporučení ANSSI BP-028 v2.0 (R-číslo a úroveň minimal / intermediary / enhanced) a ID z DISA STIG – Ubuntu 22.04 LTS (V2R8), RHEL 9 (V2R10) a Windows Server 2022 (V2R11) podle systému serveru. Vazby pro Linux vycházejí z projektu ComplianceAsCode, pro Windows ze SCAP benchmarku DISA.
+- **Profil metodiky** v detailu serveru: všechny kontroly CONTIX, ANSSI BP-028 (minimal, intermediary, enhanced – vyšší úroveň zahrnuje nižší) nebo DISA STIG. Seznam kontrol, skóre a pořadí oprav se počítají jen z kontrol zvoleného profilu. Profil je v adrese stránky, odkaz jde poslat.
+- Vazba znamená související požadavek – prahové hodnoty CONTIX se mohou lišit (např. STIG pro Windows chce nejvýš 3 neúspěšná přihlášení, CONTIX 5). Kontejnery a několik kontrol (např. LLMNR, ochrana LSA, NLA u vzdálené plochy) zatím vazbu nemají, protože v těchto metodikách odpovídající požadavek není.
+- Microsoft Security Baseline zatím vazbu nemá – soubory baseline nebylo z čeho ověřit.
+
 ## 1.192.0
 
 Hardening: vlastní katalog kontrol CONTIX bez odkazů na CIS Benchmark.

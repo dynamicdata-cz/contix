@@ -7,7 +7,7 @@ import { FindingsTable } from "@/pages/Findings";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { fmtDate } from "@/lib/utils";
-import { attackTechniqueUrl, ATTACK_TECHNIQUE_NAMES, evaluateHardening, evaluateHost, HARDENING_ATTACK, HARDENING_BY_ID, hardeningInContext, hostRole, HARDENING_CATEGORIES, HARDENING_CATEGORY_LABELS, HOST_CHANGE_LABELS, hostFindingGuide, hostFindingLabel, hostFindingSubject, mountsEngineSocket, type HardeningResult, type HostDetailDto, type HostFinding, type HostInventory } from "@contix/shared";
+import { attackTechniqueUrl, ATTACK_TECHNIQUE_NAMES, evaluateHardening, evaluateHost, HARDENING_ATTACK, HARDENING_BY_ID, hardeningInContext, hardeningForProfile, hostFamily, hostRole, anssiRefs, stigKeysFor, ANSSI_TITLES, HARDENING_PROFILES, HARDENING_PROFILE_LABELS, HARDENING_SOURCES, HARDENING_SOURCE_INFO, type HardeningProfile, HARDENING_CATEGORIES, HARDENING_CATEGORY_LABELS, HOST_CHANGE_LABELS, hostFindingGuide, hostFindingLabel, hostFindingSubject, mountsEngineSocket, type HardeningResult, type HostDetailDto, type HostFinding, type HostInventory } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
@@ -774,13 +774,19 @@ function Hardening({ d, h: host }: { d: HostInventory; h: HostDetailDto }) {
   const t = useT();
   const tx = (x: { cs: string; en: string }) => (t.locale === "cs" ? x.cs : x.en);
   const [check, setCheck] = useUrlParam<string>("check", "");
-  const h = evaluateHardening(d);
+  // profil metodiky (v1.193, ADR-280): ANSSI BP-028 podle úrovně nebo DISA STIG – jen kontroly s vazbou
+  const [profileParam, setProfile] = useUrlParam<string>("profile", "all");
+  const profile = (HARDENING_PROFILES as readonly string[]).includes(profileParam) ? (profileParam as HardeningProfile) : "all";
+  const family = hostFamily(d);
+  const profiles = HARDENING_PROFILES.filter((p) => family === "linux" || p === "all" || p === "stig");
+  const hAll = evaluateHardening(d);
+  const h = hardeningForProfile(hAll, profile, d.host.os);
   // kontextové skóre a pořadí oprav (v1.191, ADR-278): zóna, internet, kritičnost, role, KEV
   const kev = Object.fromEntries(Object.entries(host.attackIntel ?? {}).map(([c, v]) => [c, { ransomware: v.ransomware }]));
   const cx = hardeningInContext(h.results, { ...(host.context ?? {}), role: hostRole(d), kev });
   // odkaz na konkrétní kontrolu (registr nálezů): když není mezi nesplněnými, ukázat všechny
   const [filter, setFilter] = useState<"fail" | "all" | "pass" | "na">(() => (check && h.results.find((r) => r.id === check)?.status !== "fail" ? "all" : "fail"));
-  if (h.score == null && !h.results.length) return <EmptyState>{t("hd.hard.noData")}</EmptyState>;
+  if (hAll.score == null && !hAll.results.length) return <EmptyState>{t("hd.hard.noData")}</EmptyState>;
   const shown = h.results.filter((r) => filter === "all" || r.status === filter);
   const cats = HARDENING_CATEGORIES.map((c) => {
     const rs = h.results.filter((r) => r.cat === c);
@@ -797,6 +803,16 @@ function Hardening({ d, h: host }: { d: HostInventory; h: HostDetailDto }) {
               {h.score == null ? "—" : `${h.score} %`}
             </p>
             <p className="text-xs text-slate-500">{t("hd.hard.scoreHint")}</p>
+            <label className="mt-2 block text-xs text-slate-500">
+              {t("hd.hard.profile")}
+              <Select value={profile} onChange={(e) => setProfile(e.target.value)} className="mt-0.5 w-56" data-testid="hardening-profile">
+                {profiles.map((p) => (
+                  <option key={p} value={p}>
+                    {t.lbl(HARDENING_PROFILE_LABELS[p].cs)}
+                  </option>
+                ))}
+              </Select>
+            </label>
             {cx.score != null && cx.context.length > 0 && (
               <p className="mt-2 text-sm" data-testid="hardening-ctx-score" title={t("hd.hard.ctxHint")}>
                 <span className="text-slate-500">{t("hd.hard.ctxScore")}</span> <span className={`font-semibold ${scoreTone(cx.score)}`}>{cx.score} %</span>
@@ -881,7 +897,7 @@ function Hardening({ d, h: host }: { d: HostInventory; h: HostDetailDto }) {
             {[...x.items]
               .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || SEV_ORDER[a.sev] - SEV_ORDER[b.sev])
               .map((r) => (
-                <HardeningRow key={r.id} r={r} focus={r.id === check} intel={host.attackIntel ?? {}} reasons={cx.priorities.find((p) => p.id === r.id)?.reasons.map(tx) ?? []} />
+                <HardeningRow key={r.id} r={r} focus={r.id === check} os={d.host.os} intel={host.attackIntel ?? {}} reasons={cx.priorities.find((p) => p.id === r.id)?.reasons.map(tx) ?? []} />
               ))}
           </Card>
         ))}
@@ -889,7 +905,7 @@ function Hardening({ d, h: host }: { d: HostInventory; h: HostDetailDto }) {
   );
 }
 
-function HardeningRow({ r, focus, intel, reasons }: { r: HardeningResult; focus?: boolean; intel: HostDetailDto["attackIntel"]; reasons: string[] }) {
+function HardeningRow({ r, focus, os, intel, reasons }: { r: HardeningResult; focus?: boolean; os?: string | null; intel: HostDetailDto["attackIntel"]; reasons: string[] }) {
   const t = useT();
   const ch = HARDENING_BY_ID.get(r.id);
   const atk = HARDENING_ATTACK[r.id];
@@ -956,6 +972,41 @@ function HardeningRow({ r, focus, intel, reasons }: { r: HardeningResult; focus?
       <p className="text-xs text-slate-500">
         {t("hd.hard.ref")} {ch.ref}
       </p>
+      <HardeningSources id={r.id} windows={ch.os === "windows"} os={os} />
     </Row>
+  );
+}
+
+/** ID z metodik u kontroly (v1.193, ADR-280): ANSSI BP-028 s úrovní, DISA STIG pro verzi OS serveru. */
+function HardeningSources({ id, windows, os }: { id: string; windows: boolean; os?: string | null }) {
+  const t = useT();
+  const src = HARDENING_SOURCES[id];
+  const anssi = anssiRefs(id);
+  const stig = stigKeysFor(windows ? "windows" : "linux", os).filter((k) => (src?.[k]?.length ?? 0) > 0);
+  if (!anssi.length && !stig.length) return <p className="text-xs text-slate-400" data-testid={`hardening-sources-${id}`}>{t("hd.hard.srcNone")}</p>;
+  return (
+    <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500" data-testid={`hardening-sources-${id}`}>
+      <span>{t("hd.hard.src")}</span>
+      {anssi.length > 0 && (
+        <span>
+          <a href={HARDENING_SOURCE_INFO.anssi.url} target="_blank" rel="noreferrer" className="text-brand-700 hover:underline">
+            {HARDENING_SOURCE_INFO.anssi.name}
+          </a>{" "}
+          {anssi.map((a) => (
+            <span key={a.id} title={ANSSI_TITLES[a.id]} className="mr-1">
+              {a.id} ({a.level})
+            </span>
+          ))}
+        </span>
+      )}
+      {stig.map((k) => (
+        <span key={k}>
+          <a href={HARDENING_SOURCE_INFO[k].url} target="_blank" rel="noreferrer" className="text-brand-700 hover:underline">
+            {HARDENING_SOURCE_INFO[k].name}
+          </a>{" "}
+          {src![k]!.join(", ")}
+        </span>
+      ))}
+    </p>
   );
 }

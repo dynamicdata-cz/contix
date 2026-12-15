@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.193.0",
+    items: [{ text: "Hardening serveru: u kontrol ID z metodik ANSSI BP-028 a DISA STIG (Ubuntu 22.04, RHEL 9, Windows Server 2022) a výběr profilu – skóre jen pro kontroly zvolené metodiky.", link: "/discovery" }],
+  },
+  {
     version: "1.192.0",
     items: [{ text: "Hardening serveru: u každé kontroly je oblast nastavení a vazba na vyhlášku 409/410 – katalog kontrol je vlastní katalog CONTIX.", link: "/discovery" }],
   },

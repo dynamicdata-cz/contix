@@ -3238,4 +3238,10 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Kontroly hardeningu pro servery s Windows (hesla, UAC, LSA, SMB, RDP, Defender, audit) – data posílá agent pro Windows.": "Hardening checks for Windows servers (passwords, UAC, LSA, SMB, RDP, Defender, audit) – data comes from the Windows agent.",
   "lbl:Hardening serveru: útok MITRE ATT&CK a zneužívání ve světě (CISA KEV) u každé kontroly, skóre v kontextu a pořadí oprav podle zóny, role serveru a kritičnosti.": "Server hardening: the MITRE ATT&CK attack and exploitation in the wild (CISA KEV) for each check, a score in context and a fix order by zone, server role and criticality.",
   "lbl:Hardening serveru: u každé kontroly je oblast nastavení a vazba na vyhlášku 409/410 – katalog kontrol je vlastní katalog CONTIX.": "Server hardening: each check shows its configuration area and link to decrees 409/410 – the check catalogue is CONTIX's own.",
+  "lbl:Všechny kontroly CONTIX": "All CONTIX checks",
+  "lbl:ANSSI BP-028 – minimal": "ANSSI BP-028 – minimal",
+  "lbl:ANSSI BP-028 – intermediary": "ANSSI BP-028 – intermediary",
+  "lbl:ANSSI BP-028 – enhanced": "ANSSI BP-028 – enhanced",
+  "lbl:DISA STIG": "DISA STIG",
+  "lbl:Hardening serveru: u kontrol ID z metodik ANSSI BP-028 a DISA STIG (Ubuntu 22.04, RHEL 9, Windows Server 2022) a výběr profilu – skóre jen pro kontroly zvolené metodiky.": "Server hardening: checks show IDs from ANSSI BP-028 and DISA STIG (Ubuntu 22.04, RHEL 9, Windows Server 2022) and a profile selector – the score for the chosen methodology's checks only.",
 };

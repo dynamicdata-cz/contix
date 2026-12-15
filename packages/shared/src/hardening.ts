@@ -1576,6 +1576,11 @@ export function evaluateHardening(inv: HostInventory): HardeningSummary {
     }
     return { id: ch.id, cat: ch.cat, sev: ch.sev, status: o.s, actual: o.a ?? null };
   });
+  return summarizeHardening(results);
+}
+
+/** Skóre a počty z výsledků kontrol (vážené závažností, bez neověřitelných) – i pro výběr podle profilu (v1.193). */
+export function summarizeHardening(results: HardeningResult[]): HardeningSummary {
   let got = 0;
   let max = 0;
   for (const r of results) {

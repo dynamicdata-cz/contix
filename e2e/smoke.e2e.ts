@@ -3415,8 +3415,15 @@ test("agent CONTIX: server bez aktiva, založení aktiva, balíčky a plánovan�
   await hard.getByTestId("hardening-ssh.weak_ciphers").locator("summary").click();
   await expect(hard.getByTestId("hardening-ssh.weak_ciphers")).toContainText("aes128-cbc");
   await expect(hard.getByTestId("hardening-ssh.weak_ciphers")).toContainText("Náprava:");
+  // metodiky (v1.193): STIG pro Ubuntu podle OS serveru, profil zúží kontroly
+  await expect(hard.getByTestId("hardening-sources-ssh.weak_ciphers")).toContainText("UBTU-22-255050");
   await hard.getByTestId("hardening-filter-pass").click();
   await expect(hard.getByTestId("hardening-kernel.aslr")).toBeVisible();
+  await hard.getByTestId("hardening-profile").selectOption("anssi_minimal");
+  await expect(hard.getByTestId("hardening-kernel.aslr")).toHaveCount(0);
+  await hard.getByTestId("hardening-profile").selectOption("stig");
+  await expect(hard.getByTestId("hardening-kernel.aslr")).toBeVisible();
+  await hard.getByTestId("hardening-profile").selectOption("all");
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/host-hardening.png`, fullPage: true });
   // kontejnery: engine a nález soketu Dockeru v detailu kontejneru
   await hd.getByRole("tab", { name: /Kontejnery/ }).click();

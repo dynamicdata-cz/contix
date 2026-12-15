@@ -4039,6 +4039,59 @@ describe("kontejnery a hardening serveru (v1.85, ADR-180)", () => {
   });
 
   // útoky a kontext (v1.191, ADR-278)
+  test("metodiky hardeningu: vazby ANSSI BP-028 / DISA STIG, profily a skóre profilu (ADR-280)", () => {
+    const { HARDENING_SOURCES, anssiRefs, stigKeysFor, inHardeningProfile, hardeningForProfile, ANSSI_TITLES, ANSSI_LEVELS } = require("@contix/shared") as typeof import("@contix/shared");
+    const byId = new Map(HARDENING_CHECKS.map((c) => [c.id, c]));
+    for (const [id, s] of Object.entries(HARDENING_SOURCES)) {
+      const c = byId.get(id);
+      expect(c, id).toBeDefined();
+      const win = c!.os === "windows";
+      // Windows jen STIG Windows Server, Linux jen ANSSI / STIG Ubuntu a RHEL
+      expect(!!s.ws2022).toBe(win);
+      if (win) expect(s.anssi ?? s.ubuntu2204 ?? s.rhel9).toBeUndefined();
+      for (const x of s.ws2022 ?? []) expect(x).toMatch(/^WN22-[A-Z0-9]{2}-\d{6}$/);
+      for (const x of s.ubuntu2204 ?? []) expect(x).toMatch(/^UBTU-22-\d{6}$/);
+      for (const x of s.rhel9 ?? []) expect(x).toMatch(/^RHEL-09-\d{6}$/);
+      for (const a of anssiRefs(id)) {
+        expect(a.id).toMatch(/^R\d+$/);
+        expect(ANSSI_LEVELS).toContain(a.level);
+        expect(ANSSI_TITLES[a.id], a.id).toBeTruthy();
+      }
+    }
+    // konkrétní vazby z dat ComplianceAsCode a SCAP DISA
+    expect(HARDENING_SOURCES["ssh.root_login"]).toEqual({ anssi: ["R33:intermediary"], rhel9: ["RHEL-09-255045"] });
+    expect(HARDENING_SOURCES["win.lm_hash"]!.ws2022).toEqual(["WN22-SO-000300"]);
+    expect(anssiRefs("acc.password_policy").map((a) => a.id)).toEqual(["R31", "R68"]);
+    expect(stigKeysFor("linux", "Ubuntu 24.04.1 LTS")).toEqual(["ubuntu2204"]);
+    expect(stigKeysFor("linux", "Rocky Linux 9.4")).toEqual(["rhel9"]);
+    expect(stigKeysFor("linux", "Arch Linux")).toEqual(["ubuntu2204", "rhel9"]);
+    expect(stigKeysFor("windows", "Windows Server 2022")).toEqual(["ws2022"]);
+    // ANSSI kumulativně: minimal ⊂ intermediary ⊂ enhanced
+    const ids = (p: Parameters<typeof inHardeningProfile>[1]) => HARDENING_CHECKS.filter((c) => inHardeningProfile(c, p, "Ubuntu 22.04")).map((c) => c.id);
+    const [mi, it, en] = [ids("anssi_minimal"), ids("anssi_intermediary"), ids("anssi_enhanced")];
+    expect(mi.length).toBeGreaterThan(0);
+    expect(mi.every((x) => it.includes(x)) && it.every((x) => en.includes(x))).toBe(true);
+    expect(it).toContain("ssh.root_login");
+    expect(mi).not.toContain("ssh.root_login");
+    expect(ids("stig")).toContain("ssh.empty_passwords");
+    expect(ids("stig")).not.toContain("ssh.root_login"); // pro Ubuntu 22.04 STIG odpovídající pravidlo nemá
+    expect(ids("all").length).toBe(HARDENING_CHECKS.length);
+    // skóre profilu jen z kontrol profilu
+    const results = [
+      { id: "ssh.root_login", cat: "ssh", sev: "medium", status: "fail", actual: "yes" },
+      { id: "ssh.empty_passwords", cat: "ssh", sev: "high", status: "pass", actual: "no" },
+      { id: "ssh.access_list", cat: "ssh", sev: "low", status: "fail", actual: null },
+    ] as import("@contix/shared").HardeningResult[];
+    const all = { score: 0, pass: 1, fail: 2, na: 0, results };
+    expect(hardeningForProfile(all, "all", "Ubuntu")).toBe(all);
+    const st = hardeningForProfile(all, "stig", "Ubuntu 22.04");
+    expect(st.results.map((r) => r.id)).toEqual(["ssh.empty_passwords"]);
+    expect(st.score).toBe(100);
+    const an = hardeningForProfile(all, "anssi_intermediary", "Ubuntu 22.04");
+    expect(an.results.map((r) => r.id)).toEqual(["ssh.root_login"]);
+    expect(an.score).toBe(0);
+  });
+
   test("vlastní katalog hardeningu: odkaz je oblast nastavení, bez kapitol CIS Benchmark (ADR-279)", () => {
     for (const c of HARDENING_CHECKS) {
       expect(c.ref.length).toBeGreaterThan(2);

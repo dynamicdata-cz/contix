@@ -12807,4 +12807,7 @@ export const CS = {
   "hd.hard.attack": "Útok:",
   "hd.hard.kev": "zneužíváno ve světě (CISA KEV)",
   "hd.hard.kevRansom": "zneužíváno ransomwarem (CISA KEV)",
+  "hd.hard.profile": "Profil metodiky",
+  "hd.hard.src": "Metodiky:",
+  "hd.hard.srcNone": "Bez odpovídajícího požadavku v ANSSI BP-028 a DISA STIG.",
 } as const;

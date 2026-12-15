@@ -12808,4 +12808,7 @@ export const EN: Record<keyof typeof CS, string> = {
   "hd.hard.attack": "Attack:",
   "hd.hard.kev": "exploited in the wild (CISA KEV)",
   "hd.hard.kevRansom": "used by ransomware (CISA KEV)",
+  "hd.hard.profile": "Methodology profile",
+  "hd.hard.src": "Methodologies:",
+  "hd.hard.srcNone": "No matching requirement in ANSSI BP-028 or DISA STIG.",
 };

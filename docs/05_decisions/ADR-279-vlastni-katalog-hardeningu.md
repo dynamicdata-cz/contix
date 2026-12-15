@@ -19,7 +19,7 @@ problémem byla tvrzení o shodě a čísla kapitol.
 2. Texty v UI, nápovědě a novinkách netvrdí shodu s CIS Benchmark. Historické záznamy v CHANGELOGu se nemění.
 3. Beze změny zůstává: ID kontrol, výpočet skóre, vazby `HARDENING_REQS` (včetně `cis8:*` – jen čísla a vlastní popisky,
    ADR-077) a výsledky Wazuh SCA (politiky dodává Wazuh, CONTIX je jen zobrazuje).
-4. Další krok (samostatná verze): ke kontrolám doplnit ID z volně použitelných metodik – DISA STIG (dílo vlády USA,
+4. Další krok (v1.193.0, [ADR-280](ADR-280-metodiky-hardeningu.md)): ke kontrolám doplnit ID z volně použitelných metodik – DISA STIG (dílo vlády USA,
    public domain), ANSSI BP-028 (Licence Ouverte, s uvedením zdroje) a Microsoft Security Baseline – podle originálních
    dokumentů, ne odhadem.
 
