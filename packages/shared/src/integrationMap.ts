@@ -142,11 +142,14 @@ const minutes = (iso: string | null | undefined, now: Date) => (iso ? (now.getTi
 const statusOf = (reasons: MapReason[], off = false): MapStatus => (off ? "off" : worst(...reasons.flatMap((r) => (r.level === "info" ? [] : [r.level]))));
 const since = (iso: string) => iso;
 
-/** Porovnání verzí „0.2.0-dev+20261117“ – jen čísla major.minor.patch (dev < vydaná). */
+/**
+ * Porovnání verzí „0.2.0-dev+20261117“ – jen čísla major.minor.patch (dev < vydaná).
+ * Sestavení z gitu „0.4.0-3-geea336d(-dirty)“ (git describe: 3 commity po 0.4.0) je novější než 0.4.0, ne předběžné (v1.194.1).
+ */
 export function versionLess(a: string, b: string): boolean {
   const parse = (v: string) => {
     const m = /(\d+)\.(\d+)\.(\d+)(-[^+\s]*)?/.exec(v);
-    return m ? { n: [Number(m[1]), Number(m[2]), Number(m[3])], pre: !!m[4] } : null;
+    return m ? { n: [Number(m[1]), Number(m[2]), Number(m[3])], pre: !!m[4] && !/^-\d+-g[0-9a-f]{4,}(-dirty)?$/.test(m[4]) } : null;
   };
   const x = parse(a);
   const y = parse(b);

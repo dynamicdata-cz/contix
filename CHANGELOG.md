@@ -2,6 +2,10 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.194.1
+
+- Mapa propojení a přehled agentů už neoznačují jako zastaralého agenta sestaveného z gitu po vydané verzi (např. 0.4.0-3-geea336d = 3 commity po 0.4.0). Takové sestavení se bralo jako předběžná verze 0.4.0, a tedy starší než 0.4.0.
+
 ## 1.194.0
 
 Hardening: komentář AI podle role serveru.

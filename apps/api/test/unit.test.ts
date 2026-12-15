@@ -4265,6 +4265,10 @@ describe("mapa propojení: zóny, stavy a vazby (v1.86, ADR-181)", () => {
     expect(versionLess("0.3.0-dev", "0.3.0")).toBe(true);
     expect(versionLess("0.3.0", "0.3.0")).toBe(false);
     expect(versionLess("1.0.0", "0.3.0")).toBe(false);
+    // sestavení z gitu po vydané verzi (git describe) není zastaralé (v1.194.1)
+    expect(versionLess("0.4.0-3-geea336d", "0.4.0")).toBe(false);
+    expect(versionLess("0.4.0-3-geea336d-dirty", "0.4.0")).toBe(false);
+    expect(versionLess("0.3.0-12-gabc1234", "0.4.0")).toBe(true);
     expect(worst("ok", "off", "warn")).toBe("warn");
     expect(worst("off")).toBe("ok");
   });
