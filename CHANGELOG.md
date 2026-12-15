@@ -2,6 +2,10 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.194.2
+
+- Nejnovější verze agenta je 0.5.0 (agent pro Windows – Windows Server 2016+, Windows 10/11). Agenti se starší verzí jsou v mapě propojení označeni jako zastaralí; aktualizace instalačním skriptem z vydání agenta (`install-agent.sh` na Linuxu, `install-agent.ps1` na Windows).
+
 ## 1.194.1
 
 - Mapa propojení a přehled agentů už neoznačují jako zastaralého agenta sestaveného z gitu po vydané verzi (např. 0.4.0-3-geea336d = 3 commity po 0.4.0). Takové sestavení se bralo jako předběžná verze 0.4.0, a tedy starší než 0.4.0.
