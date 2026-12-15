@@ -774,7 +774,11 @@ export function Dashboard() {
         <Card className="mb-6 overflow-hidden" data-testid="today-card">
           <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-3">
             <h2 className="text-base font-semibold text-slate-900">{t("wq.todayTitle")}</h2>
-            <span className="text-sm text-slate-500">{mineNow.length ? t("wq.todaySub", { n: mineNow.length, o: mineNow.filter((i) => i.urgency === "overdue").length }) : t("wq.todayNone")}</span>
+            <span className="text-sm text-slate-500">{mineNow.length
+                ? t("wq.todaySub", { n: mineNow.length, o: mineNow.filter((i) => i.urgency === "overdue").length })
+                : (d?.obligations?.overdue ?? 0) > 0
+                  ? t("wq.todayNoneOrg", { n: d!.obligations!.overdue }) // v1.195: osobně nic, ale společnost má povinnosti po termínu
+                  : t("wq.todayNone")}</span>
             <Link to="/my" className="ml-auto text-sm text-brand-600 hover:underline">
               {t("wq.toMyWork")}
             </Link>

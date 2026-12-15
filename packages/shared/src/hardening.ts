@@ -915,17 +915,32 @@ const wd = (c: Ctx, k: string, dflt: string) => {
   return v === "-" ? dflt : v;
 };
 const wnum = (c: Ctx, k: string) => num(wf(c, k));
+/** Podkategorie auditu česky (jak je ukazují česká Windows) – v1.195, dřív „account lockout: success“. */
+const AUDIT_SUB_CS: Record<string, string> = {
+  logon: "Přihlášení", account_lockout: "Uzamčení účtu", credential_validation: "Ověření přihlašovacích údajů",
+  user_account_management: "Správa uživatelských účtů", security_group_management: "Správa skupin zabezpečení",
+  audit_policy_change: "Změna zásad auditu", authentication_policy_change: "Změna zásad ověřování",
+  sensitive_privilege_use: "Použití citlivých oprávnění", special_logon: "Zvláštní přihlášení", process_creation: "Vytvoření procesu",
+  security_state_change: "Změna stavu zabezpečení", security_system_extension: "Rozšíření systému zabezpečení", system_integrity: "Integrita systému",
+};
+/** Nastavení auditu česky: success → úspěch, failure → neúspěch, none → bez auditu. */
+export const auditSettingCs = (v: string): string => {
+  const h = v.split(",");
+  if (v === "none" || !v) return "bez auditu";
+  if (h.includes("success") && h.includes("failure")) return "úspěch i neúspěch";
+  return h.map((x) => (x === "success" ? "úspěch" : x === "failure" ? "neúspěch" : x)).join(", ");
+};
 const auditHas = (c: Ctx, sub: string, need: ("success" | "failure")[]): Outcome => {
   const v = wf(c, `audit.${sub}`);
   if (v == null) return NA;
   const have = v.split(",");
-  return ok(need.every((n) => have.includes(n)), v === "none" ? "bez auditu" : v);
+  return ok(need.every((n) => have.includes(n)), auditSettingCs(v));
 };
 const auditAll = (c: Ctx, items: [string, ("success" | "failure")[]][]): Outcome => {
   const rs = items.map(([s, n]) => [s, auditHas(c, s, n)] as const).filter(([, r]) => r.s !== "na");
   if (!rs.length) return NA;
   const bad = rs.filter(([, r]) => r.s === "fail");
-  return ok(!bad.length, (bad.length ? bad : rs).map(([s, r]) => `${s.replace(/_/g, " ")}: ${r.a}`).join(", "));
+  return ok(!bad.length, (bad.length ? bad : rs).map(([s, r]) => `${AUDIT_SUB_CS[s] ?? s.replace(/_/g, " ")}: ${r.a}`).join(", "));
 };
 const WIN_EDR = ["sense", "wazuhsvc", "csfalconservice", "sentinelagent", "osqueryd", "sysmon", "sysmon64"];
 const WIN_RISKY = ["remoteregistry", "telnet", "tlntsvr", "ftpsvc", "simptcp", "snmp", "upnphost", "ssdpsrv", "browser"];

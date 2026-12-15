@@ -1,6 +1,6 @@
 import { OverlayHost } from "@/components/ui/overlay";
 import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { type RouteComponent, createRootRoute, createRoute, createRouter, lazyRouteComponent, Navigate, Outlet, RouterProvider, useRouter, useRouterState } from "@tanstack/react-router";
+import { type RouteComponent, createRootRoute, createRoute, createRouter, lazyRouteComponent, Link, Navigate, Outlet, RouterProvider, useRouter, useRouterState } from "@tanstack/react-router";
 import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { Layout } from "./components/Layout";
@@ -23,6 +23,20 @@ function PagePending() {
       <div className="skeleton h-8 w-64" />
       <div className="skeleton h-4 w-96 max-w-full" />
       <div className="skeleton h-48 w-full" />
+    </div>
+  );
+}
+
+/** Neexistující stránka (v1.195 – dřív holé „Not Found“ z routeru). */
+function PageNotFound() {
+  const t = useT();
+  return (
+    <div className="mx-auto max-w-xl py-16 text-center" data-testid="page-not-found">
+      <h1 className="text-2xl font-semibold">{t("app.notFound.title")}</h1>
+      <p className="mt-2 text-slate-500">{t("app.notFound.body")}</p>
+      <Link to="/" className="mt-6 inline-block text-brand-700 hover:underline">
+        {t("app.notFound.home")}
+      </Link>
     </div>
   );
 }
@@ -315,6 +329,8 @@ const routeTree = root.addChildren([
     r("/assets/$assetId/edit", () => <AssetFormPage mode="edit" />),
     r("/discovery", DiscoveryPage),
     r("/discovery/map", IntegrationMapPage),
+    // neznámá adresa uvnitř aplikace – stránka „Stránka neexistuje“ s menu (v1.195)
+    r("$", PageNotFound),
     r("/discovery/hosts/$hostId", HostDetailPage),
     r("/security-tests", SecurityTestsPage),
     r("/security-tests/runs/$runId", SecurityTestRunPage),
@@ -456,7 +472,7 @@ const routeTree = root.addChildren([
   ]),
 ]);
 
-const router = createRouter({ routeTree, defaultPreload: "intent", defaultPendingComponent: PagePending, defaultPendingMs: 150 });
+const router = createRouter({ routeTree, defaultPreload: "intent", defaultPendingComponent: PagePending, defaultPendingMs: 150, defaultNotFoundComponent: PageNotFound });
 declare module "@tanstack/react-router" {
   interface Register {
     router: typeof router;

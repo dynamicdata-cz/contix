@@ -398,7 +398,7 @@
   --color-brand-50: color-mix(in oklab, var(--color-brand-500) 16%, #131a26);
   --color-brand-100: color-mix(in oklab, var(--color-brand-500) 26%, #131a26);
   --color-brand-200: color-mix(in oklab, var(--color-brand-500) 40%, #131a26);
-  --color-brand-700: color-mix(in oklab, var(--color-brand-400) 55%, white);
+  --color-brand-700: color-mix(in oklab, var(--color-brand-400) 80%, white); /* v1.195: odkazy v tmavém režimu barevné, ne skoro bílé */
   --color-brand-800: color-mix(in oklab, var(--color-brand-400) 40%, white);
   --color-brand-900: color-mix(in oklab, var(--color-brand-400) 25%, white);
   --shadow-card: 0 0 0 1px rgb(255 255 255 / 0.02);
@@ -558,7 +558,7 @@
   --color-slate-500: #9aa0be;
   --color-slate-600: #b4b9d3;
   --color-slate-200: #283047;
-  --color-brand-700: color-mix(in oklab, var(--color-brand-400) 55%, white);
+  --color-brand-700: color-mix(in oklab, var(--color-brand-400) 80%, white); /* v1.195: odkazy v tmavém režimu barevné, ne skoro bílé */
 }
 :root[data-mode="dark"][data-theme="night"] .app-main [data-sticky] {
   background-color: rgb(68 70 95 / 0.88);

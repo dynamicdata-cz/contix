@@ -138,7 +138,7 @@ export function IntegrationMap({ testId = "integration-map" }: { testId?: string
   const empty = m.nodes.length <= 1;
 
   const body = (
-    <div className={cn("grid gap-4", full ? "xl:grid-cols-[1fr_22rem]" : "2xl:grid-cols-[1fr_20rem]")}>
+    <div className={cn("grid gap-4", full ? "xl:grid-cols-[minmax(0,1fr)_22rem]" : "2xl:grid-cols-[minmax(0,1fr)_20rem]")}>
       <div className="min-w-0">
         {empty && <p className="px-2 pb-2 text-sm text-slate-500">{t("imap.empty")}</p>}
         <div className="overflow-x-auto">
@@ -390,7 +390,7 @@ function Panel({ n, m, onClose }: { n: MapNodeDto | null; m: IntegrationMapDto; 
     return x ? (x.kind === "service" ? tk(t, `imap.svc.${x.id.slice(4)}`) : x.title) : id;
   };
   return (
-    <aside className="rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm" data-testid="map-panel" aria-live="polite">
+    <aside className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-sm" data-testid="map-panel" aria-live="polite">
       <div className="mb-3 flex items-start gap-2">
         <Icon size={18} className="mt-0.5 shrink-0 text-slate-500" />
         <div className="min-w-0 flex-1">
@@ -421,7 +421,7 @@ function Panel({ n, m, onClose }: { n: MapNodeDto | null; m: IntegrationMapDto; 
       {n.kind === "wazuh" && <WazuhAgentsSection connectionId={n.id.slice("wazuh-".length)} />}
       {n.facts.length > 0 && (
         <Section title={t("imap.panel.facts")}>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
             {n.facts.map((f) => (
               <FactRow key={f.key} label={tk(t, `imap.f.${f.key}`)}>
                 {DATE_FACTS.has(f.key) ? (f.value && f.value !== "—" ? fmtDate(f.value) : t("imap.never")) : f.value || "—"}
@@ -477,7 +477,7 @@ function FactRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
       <dt className="text-slate-500">{label}</dt>
-      <dd className="break-words text-slate-800">{children}</dd>
+      <dd className="min-w-0 text-slate-800 [overflow-wrap:anywhere]">{children}</dd>
     </>
   );
 }

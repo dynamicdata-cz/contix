@@ -1,6 +1,6 @@
 import { HARDENING_BY_ID, type HardeningCategory, type HardeningResult, type HardeningSeverity } from "./hardening";
 import type { HostInventory } from "./hostInventory";
-import type { ZoneKind } from "./zones";
+import { ZONE_KIND_LABELS, type ZoneKind } from "./zones";
 
 /* ============================================================
  * Útoky a kontext k hardeningu (v1.191, ADR-278):
@@ -223,12 +223,17 @@ export function hardeningInContext(results: HardeningResult[], ctx: HardeningCon
   }
   priorities.sort((a, b) => b.weight - a.weight || SEV_WEIGHT[b.sev] - SEV_WEIGHT[a.sev] || a.id.localeCompare(b.id));
   const context: Text[] = [];
-  if (ctx.zoneName || ctx.zoneKind) context.push(t(`zóna ${ctx.zoneName ?? ctx.zoneKind}`, `zone ${ctx.zoneName ?? ctx.zoneKind}`));
+  const kind = (ctx.zoneKind ?? "") as ZoneKind;
+  if (ctx.zoneName || ctx.zoneKind) context.push(t(`zóna ${ctx.zoneName ?? ZONE_KIND_LABELS[kind] ?? ctx.zoneKind}`, `zone ${ctx.zoneName ?? ZONE_KIND_EN[kind] ?? ctx.zoneKind}`));
   if (ctx.internetFacing) context.push(t("dostupný z internetu", "internet-facing"));
   if (ctx.role === "domain_controller") context.push(t("řadič domény", "domain controller"));
-  if (ctx.criticality) context.push(t(`kritičnost ${ctx.criticality}`, `criticality ${ctx.criticality}`));
+  // kritičnost aktiva česky (v1.195 – dřív „kritičnost medium“)
+  if (ctx.criticality) context.push(t(`kritičnost ${CRIT_CS[ctx.criticality] ?? ctx.criticality}`, `criticality ${ctx.criticality}`));
   return { score: max ? Math.round((got / max) * 100) : null, priorities, context };
 }
+
+const CRIT_CS: Record<string, string> = { low: "nízká", medium: "střední", high: "vysoká", critical: "kritická" };
+const ZONE_KIND_EN: Record<string, string> = { internet: "Internet", dmz: "DMZ", guest: "Guests", user: "Users", server: "Servers", management: "Management", ot: "OT / industrial control", custom: "Custom" };
 
 /** CVE ze všech mapování (pro dotaz na KEV). */
 export const hardeningAttackCves = (): string[] => [...new Set(Object.values(HARDENING_ATTACK).flatMap((a) => a.cves ?? []))];

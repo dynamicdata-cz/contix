@@ -3247,4 +3247,5 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Komentář AI k hardeningu podle role serveru: co opravit první na řadiči domény, webovém serveru nebo databázi, seskupení kontrol a úkoly z kroků na pokyn.": "AI commentary on hardening by server role: what to fix first on a domain controller, web server or database, grouped checks and tasks from steps on request.",
   "lbl:Komentář AI zatím není": "There is no AI commentary yet",
   "lbl:Server nemá žádné nesplněné kontroly – není co komentovat.": "The server has no failed checks – nothing to comment on.",
+  "lbl:Nápověda je v horní liště vedle zvonku a stejný server hlášený dvěma sběrači je v CONTIXu jen jednou.": "Help is in the top bar next to the bell, and the same server reported by two collectors appears in CONTIX only once.",
 };

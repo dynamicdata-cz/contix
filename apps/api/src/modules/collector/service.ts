@@ -2,7 +2,7 @@ import { syncHostFindings } from "./findings";
 import { recomputeHealth } from "../vulnerabilities/service";
 import { COLLECTOR_TOKEN_PREFIX, CONTIX_VERSION, diffHostInventory, evaluateHardening, evaluateHost, hardeningAttackCves, HostInventoryInput, ROOT_COMPANY_ID, type HostDetailDto, type HostInventoryDto, type CollectorConnectionDto, type CollectorConnectionInput, type HostInventory, type HostSummaryDto } from "@contix/shared";
 import { createHash, randomBytes } from "node:crypto";
-import { and, count, desc, eq, inArray, max, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, inArray, max, ne, sql, type SQL } from "drizzle-orm";
 import { decrypt, encrypt } from "../../auth/crypto";
 import { appSecret, type Config } from "../../config";
 import type { Db } from "../../db/client";
@@ -131,7 +131,23 @@ export async function ingestInventory(db: Db, conn: typeof connections.$inferSel
   const hostKey = inventoryHostKey(inv);
   const companyId = conn.companyId ?? ROOT_COMPANY_ID;
   const findings = evaluateHost(inv);
-  const [prev] = await db.select({ id: hostInventories.id, data: hostInventories.data, at: hostInventories.collectedAt, assetId: hostInventories.assetId }).from(hostInventories).where(and(eq(hostInventories.connectionId, conn.id), eq(hostInventories.hostKey, hostKey)));
+  const prevOf = () => db.select({ id: hostInventories.id, data: hostInventories.data, at: hostInventories.collectedAt, assetId: hostInventories.assetId }).from(hostInventories).where(and(eq(hostInventories.connectionId, conn.id), eq(hostInventories.hostKey, hostKey)));
+  let [prev] = await prevOf();
+  // stejný server (Machine ID) z jiného sběrače nebo koncentrátoru stejné společnosti – např. přechod ze skriptu na agenta:
+  // záznam se přesune k tomuto připojení, aby server nebyl v CONTIXu dvakrát (v1.195); nálezy, úkoly a historie zůstávají
+  if (!prev && inv.host.machineId) {
+    const [other] = await db
+      .select({ id: hostInventories.id })
+      .from(hostInventories)
+      // připojení společnosti jen v rámci své společnosti; společné připojení (bez společnosti) kdekoli
+      .where(and(eq(hostInventories.hostKey, hostKey), ne(hostInventories.connectionId, conn.id), conn.companyId ? eq(hostInventories.companyId, conn.companyId) : undefined))
+      .orderBy(desc(hostInventories.collectedAt))
+      .limit(1);
+    if (other) {
+      await db.update(hostInventories).set({ connectionId: conn.id, updatedAt: new Date() }).where(eq(hostInventories.id, other.id));
+      [prev] = await prevOf();
+    }
+  }
   const r = await ingestDiscovered(db, discoveredFromInventory(conn, inv, hostKey, opts.source ?? "collector", opts.createAsset ?? true), companyId);
   // ručně spárovaný server (zdroj zapsán při spárování) zůstává u svého aktiva
   const assetId = r.action === "created" || r.action === "updated" ? r.assetId : (prev?.assetId ?? null);

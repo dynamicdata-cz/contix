@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.195.0",
+    items: [{ text: "Nápověda je v horní liště vedle zvonku a stejný server hlášený dvěma sběrači je v CONTIXu jen jednou." }],
+  },
+  {
     version: "1.194.0",
     items: [{ text: "Komentář AI k hardeningu podle role serveru: co opravit první na řadiči domény, webovém serveru nebo databázi, seskupení kontrol a úkoly z kroků na pokyn.", link: "/discovery" }],
   },

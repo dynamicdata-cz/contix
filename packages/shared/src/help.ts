@@ -44,7 +44,7 @@ Přihlaste se firemním účtem (tlačítko SSO, pokud ho organizace používá)
 - **Dokumenty** – platné politiky, směrnice a postupy organizace.
 - **Nahlásit událost** – když si všimnete něčeho podezřelého (ztráta notebooku, neobvyklé chování systému).
 - **Nahlásit phishing** – podezřelý e-mail předáte bezpečnostnímu týmu, nejlépe jako soubor .eml (v Outlooku přetáhněte zprávu na plochu). Na odkazy neklikejte a přílohy neotevírejte.
-- Tlačítko **Nápověda** (otazník vpravo dole) ukáže postupy k obrazovce, na které právě jste.
+- Tlačítko **Nápověda** (otazník v horní liště) ukáže postupy k obrazovce, na které právě jste.
 - **Rychlé hledání** – klávesy **Ctrl+K** (na Macu **⌘K**) nebo pole **Hledat…** v horní liště: napište název nebo kód rizika, aktiva, dodavatele, opatření, incidentu, dokumentu, číslo CVE nebo název stránky a Enterem ji otevřete. Bez zadání ukáže naposledy otevřené záznamy; s AI asistentem nabídne i položení otázky.
 - **Filtry seznamů** (rizika, aktiva, opatření, dodavatelé) a vybraná záložka se ukládají do adresy stránky – po návratu z detailu zůstanou a odkaz můžete poslat kolegovi. U rizik, opatření a dodavatelů řadíte kliknutím na záhlaví sloupce a kombinaci filtrů a řazení si uložíte jako **pohled** (i sdílený s kolegy).
 - **Kompaktní seznamy** (v1.150): méně častá kritéria (u incidentů klasifikace, stav, kategorie, období…, u SOC zdroj, AI triáž, období a přiřazení, u opatření útvar) jsou za tlačítkem **Filtry**; číslo na něm ukazuje počet aktivních. Souhrny nad seznamem (Přehled SOC, Přehled oprav u zranitelností, Míra shody u opatření, Přehled rizik) jsou v jedné liště – čísla v ní filtrují seznam, podrobnosti se rozbalí kliknutím na název lišty. Prohlížeč si rozbalení pamatuje.
@@ -2024,7 +2024,7 @@ export interface TourStep {
 
 export function tourFor(audience: HelpAudience[]): TourStep[] {
   const steps: TourStep[] = [
-    { id: "welcome", title: "Vítejte v CONTIXu", text: "Krátká prohlídka ukáže, kde najdete to podstatné. Kdykoli ji spustíte znovu v panelu Nápověda (otazník vpravo dole)." },
+    { id: "welcome", title: "Vítejte v CONTIXu", text: "Krátká prohlídka ukáže, kde najdete to podstatné. Kdykoli ji spustíte znovu v panelu Nápověda (otazník v horní liště)." },
     { id: "my", title: "Moje práce", text: "Vše, co máte udělat: dokumenty k seznámení, školení a úkoly s termínem. Číslo v menu ukazuje, kolik úkolů čeká.", route: "/my" },
     { id: "docs", title: "Dokumenty", text: "Platné směrnice a postupy. Hledejte i v textu, potvrďte seznámení a pošlete připomínku, když je něco nejasné.", route: "/docs" },
     { id: "report", title: "Nahlásit událost", text: "Podezřelý e-mail, ztracený notebook nebo neobvyklé chování systému nahlaste hned – raději víckrát než jednou málo.", route: "/incidents" },
@@ -2037,6 +2037,6 @@ export function tourFor(audience: HelpAudience[]): TourStep[] {
     steps.push({ id: "compliancePath", title: "Cesta k souladu", text: "Stav všech oblastí a další doporučený krok. Na stránkách modulů je panel Jak postupovat – určete u něj garanta a další krok mu přijde do Moje práce. Tlačítko Příprava na audit vytvoří podklady pro auditora.", route: "/compliance-path" });
   if (audience.includes("admin"))
     steps.push({ id: "setup", title: "Průvodce nastavením", text: "V Administraci najdete průvodce prvním nastavením organizace a předávací protokol.", route: "/admin/setup" });
-  steps.push({ id: "help", title: "Nápověda", text: "Otazník vpravo dole otevře nápovědu k obrazovce, na které jste. Celou příručku si můžete stáhnout jako Word nebo vytisknout do PDF." });
+  steps.push({ id: "help", title: "Nápověda", text: "Otazník v horní liště otevře nápovědu k obrazovce, na které jste. Celou příručku si můžete stáhnout jako Word nebo vytisknout do PDF." });
   return steps;
 }

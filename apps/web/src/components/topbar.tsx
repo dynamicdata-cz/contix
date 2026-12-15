@@ -3,6 +3,7 @@
  * Nahrazuje pruh „Pracujete ve společnosti“, výběr společnosti a uživatele v bočním menu.
  */
 import { ContixMark } from "@/components/logo";
+import { openHelp } from "@/components/help/Help";
 import { openCommandPalette } from "@/components/commandPalette";
 import { openWhatsNew } from "@/components/whatsNew";
 import { useSwitchCompany } from "@/components/company";
@@ -14,7 +15,7 @@ import { getTopbar, TOPBAR_EVENT } from "@/lib/theme";
 import { FRAMEWORKS, GROUP_SCOPE, type TopbarColor } from "@contix/shared";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Bell, Building, Check, ChevronDown, LogOut, Menu, Network, Search, Sparkles, UserRound } from "lucide-react";
+import { Bell, Building, Check, ChevronDown, LogOut, Menu, Network, Search, Sparkles, UserRound, CircleHelp } from "lucide-react";
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
@@ -69,6 +70,9 @@ export function TopBar({ onMenu, pending, onLogout }: { onMenu: () => void; pend
         <kbd className="hidden rounded border border-slate-200 bg-white px-1.5 text-[10px] text-slate-400 md:inline">{isMac ? "⌘K" : "Ctrl K"}</kbd>
       </button>
       <div className="flex items-center gap-1 md:ml-auto">
+        <button type="button" onClick={openHelp} className="tb-fg tb-btn rounded-lg p-2 text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300" aria-label={t("help.title")} title={t("help.forScreen")} data-testid="help-button">
+          <CircleHelp size={19} />
+        </button>
         <Link to="/my" className="tb-fg tb-btn relative rounded-lg p-2 text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300" aria-label={t("top.myWork", { n: pending })} title={t("nav.myObligations")}>
           <Bell size={19} />
           {pending > 0 && <span className="absolute right-1 top-1 min-w-4 rounded-full bg-red-600 px-1 text-center text-[10px] font-semibold leading-4 text-white">{pending > 99 ? "99+" : pending}</span>}

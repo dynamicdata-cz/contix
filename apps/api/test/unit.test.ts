@@ -4028,6 +4028,11 @@ describe("kontejnery a hardening serveru (v1.85, ADR-180)", () => {
     expect(r.get("win.risky_services")).toMatchObject({ status: "fail", actual: "spooler" }); // server s tiskovou frontou
     expect(r.get("win.audit_logon")!.status).toBe("fail"); // chybí audit uzamčení
     expect(r.get("win.audit_credential")!.status).toBe("pass");
+    // hodnoty auditu česky (v1.195)
+    expect(r.get("win.audit_logon")!.actual).toMatch(/^(Přihlášení|Uzamčení účtu): /);
+    expect(r.get("win.audit_logon")!.actual).not.toMatch(/success|failure|logon|lockout/);
+    const { auditSettingCs } = require("@contix/shared") as typeof import("@contix/shared");
+    expect([auditSettingCs("success,failure"), auditSettingCs("success"), auditSettingCs("failure"), auditSettingCs("none")]).toEqual(["úspěch i neúspěch", "úspěch", "neúspěch", "bez auditu"]);
     expect(r.get("win.audit_accounts")!.status).toBe("na"); // auditní politika nepřečtena
     expect(r.get("win.security_log_size")).toMatchObject({ status: "fail", actual: "20480 KB" });
     expect(r.get("win.upd_reboot")!.status).toBe("fail");
@@ -4168,7 +4173,7 @@ describe("kontejnery a hardening serveru (v1.85, ADR-180)", () => {
     expect(dc.priorities.map((p) => p.id)).toEqual(["win.lsa_ppl", "win.rdp_nla", "win.llmnr"]);
     expect(dc.priorities[0]!.reasons.map((r) => r.cs)).toEqual(["řadič domény – kompromitace = celá doména", "vysoká kritičnost aktiva"]);
     expect(dc.score!).toBeLessThan(plain.score!);
-    expect(dc.context.map((c) => c.cs)).toEqual(["zóna Servery", "řadič domény", "kritičnost high"]);
+    expect(dc.context.map((c) => c.cs)).toEqual(["zóna Servery", "řadič domény", "kritičnost vysoká"]);
   });
 
   test("Windows: RDP vypnuté zásadou splní kontroly RDP, Defender vypnutý zásadou ne", () => {

@@ -3868,6 +3868,17 @@ test("náhledy vzhledu (světlý a tmavý režim)", async () => {
   await page.evaluate(() => localStorage.setItem("contix.mode", "light"));
 });
 
+test("neexistující stránka a nápověda v horní liště (v1.195)", async () => {
+  await page.goto("/admin/neexistuje");
+  await expect(page.getByTestId("page-not-found")).toContainText("Stránka neexistuje");
+  await page.goto("/nesmysl");
+  await expect(page.getByRole("heading", { name: "Stránka neexistuje" })).toBeVisible();
+  await page.getByTestId("topbar").getByRole("button", { name: "Nápověda" }).click();
+  await expect(page.getByRole("dialog", { name: "Nápověda" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("odhlášení", async () => {
   await page.getByRole("button", { name: "Uživatelská nabídka" }).click();
   await page.getByRole("menuitem", { name: "Odhlásit" }).click();

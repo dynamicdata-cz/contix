@@ -11105,6 +11105,23 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(((await admin.json("/api/hosts")).body as any[]).some((h) => h.assetId === res.assetId)).toBe(false);
   });
 
+  test("stejný server ze dvou sběračů je jeden záznam podle Machine ID (v1.195)", async () => {
+    const a = await admin.json("/api/admin/connections/collector", { method: "POST", json: { name: "Skript dup", companyId: null } });
+    const b = await admin.json("/api/admin/connections/collector", { method: "POST", json: { name: "Agent dup", companyId: null } });
+    const post = (tok: string, body: unknown) => admin.req("/api/public/hosts/inventory", { method: "POST", headers: { authorization: `Bearer ${tok}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+    const inv = { collectorVersion: "1", collectedAt: new Date().toISOString(), host: { hostname: "dup-srv-01", machineId: "d".repeat(32), os: "Ubuntu 24.04 LTS" } };
+    const r1 = (await (await post(a.body.token, inv)).json()) as any;
+    const r2 = (await (await post(b.body.token, { ...inv, collectedAt: new Date(Date.now() + 60_000).toISOString() })).json()) as any;
+    expect(r2.inventoryId).toBe(r1.inventoryId);
+    const rows = ((await admin.json("/api/hosts")).body as any[]).filter((h) => h.hostname === "dup-srv-01");
+    expect(rows).toHaveLength(1);
+    expect(rows[0].connectionId).toBe(b.body.id);
+    // bez Machine ID (jen název) se nespojuje – stejný název může mít jiný počítač
+    const n1 = (await (await post(a.body.token, { ...inv, host: { hostname: "dup-bez-id" } })).json()) as any;
+    const n2 = (await (await post(b.body.token, { ...inv, host: { hostname: "dup-bez-id" } })).json()) as any;
+    expect(n2.inventoryId).not.toBe(n1.inventoryId);
+  });
+
   test("bezpečnostní testy (v1.56): rozsah se schválením, úloha pro sondu, výsledek nmap, nálezy, import, AI", async () => {
     const probe = await admin.json("/api/admin/connections/probe", { method: "POST", json: { name: "Kali", companyId: null } });
     expect(probe.status).toBe(201);

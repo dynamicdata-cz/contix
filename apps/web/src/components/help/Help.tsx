@@ -6,7 +6,7 @@ import { useCan, useMe } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { HELP_AUDIENCE_LABELS, helpAudienceOf, helpForRoute, localizeTopic, tourFor, type HelpAudience, type HelpTopic, type Permission } from "@contix/shared";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { ArrowLeft, BookOpen, CircleHelp, Download, Map as MapIcon, Printer, Search, X } from "lucide-react";
+import { ArrowLeft, BookOpen, Download, Map as MapIcon, Printer, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 /* Nápověda v aplikaci (panel k aktuální obrazovce), úvodní prohlídka a příručka ke stažení. */
@@ -32,6 +32,9 @@ function useAudience(): HelpAudience[] {
   return helpAudienceOf((p) => can(p as Permission));
 }
 
+/** Otevře panel Nápověda (tlačítko v horní liště – v1.195, dřív plovoucí tlačítko vpravo dole překrývalo obsah). */
+export const openHelp = () => window.dispatchEvent(new Event("contix:help"));
+
 export function HelpWidget() {
   const t = useT();
   const me = useMe();
@@ -44,16 +47,13 @@ export function HelpWidget() {
   useEffect(() => {
     if (!seen(me.user.id) && !externalOnly) setTour(true);
   }, [me.user.id, externalOnly]);
+  useEffect(() => {
+    const on = () => setOpen(true);
+    window.addEventListener("contix:help", on);
+    return () => window.removeEventListener("contix:help", on);
+  }, []);
   return (
     <>
-      <button
-        onClick={() => setOpen(true)}
-        className="fixed bottom-5 right-5 z-40 flex h-11 w-11 items-center justify-center rounded-full bg-brand-600 text-white shadow-lg hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-300"
-        aria-label={t("help.title")}
-        title={t("help.forScreen")}
-      >
-        <CircleHelp size={22} />
-      </button>
       {open && (
         <HelpDrawer
           audience={audience}

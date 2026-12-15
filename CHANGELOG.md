@@ -2,6 +2,17 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.195.0
+
+Opravy z prohlídky rozhraní.
+
+- **Nápověda je v horní liště** (otazník vedle zvonku). Plovoucí tlačítko vpravo dole překrývalo obsah stránek, např. hodnoty kontrol hardeningu.
+- **Stejný server ze dvou sběračů je jeden záznam.** Když server se stejným Machine ID začne hlásit jiný sběrač nebo koncentrátor stejné společnosti (např. přechod ze skriptu na agenta), záznam se k němu přesune i s nálezy, úkoly a historií. Server tak není v mapě propojení ani v nálezech dvakrát. Bez Machine ID (jen podle názvu) se servery nespojují.
+- **Čeština místo angličtiny:** kontext hardeningu ukazuje „kritičnost střední“ a název druhu zóny (dřív „kritičnost medium“); hodnoty auditu Windows jsou česky („Uzamčení účtu: úspěch“ místo „account lockout: success“); neexistující stránka ukáže českou stránku „Stránka neexistuje“ s odkazem na přehled (dřív holé „Not Found“).
+- **Přehled si neodporuje:** „Dnes pro vás“ říká, že vám osobně nic nečeká, a když má společnost povinnosti po termínu, upozorní na ně (dřív „Nic nečeká – vše je hotovo“ vedle povinností po termínu).
+- **Tmavý režim:** odkazy jsou barevné (dřív téměř bílé a nešly odlišit od textu).
+- **Mapa propojení:** dlouhé hodnoty v panelu (systém, otisk klíče) se zalamují a panel nepřetéká mimo obrazovku.
+
 ## 1.194.2
 
 - Nejnovější verze agenta je 0.5.0 (agent pro Windows – Windows Server 2016+, Windows 10/11). Agenti se starší verzí jsou v mapě propojení označeni jako zastaralí; aktualizace instalačním skriptem z vydání agenta (`install-agent.sh` na Linuxu, `install-agent.ps1` na Windows).
