@@ -154,13 +154,13 @@ export function DiscoveryPage() {
         </Card>
       )}
 
-      {/* seznam serverů má vlastní stránku Servery (v1.196) */}
+      {/* seznam zařízení je záložka Aktiva → Hardening (v1.198) */}
       <Card data-testid="discovery-servers-link">
         <CardHeader
-          title={t("nav.servers")}
+          title={t("ahd.title")}
           subtitle={t("srv.fromDiscovery")}
           action={
-            <Link to="/servers" className="text-sm text-brand-700 hover:underline">
+            <Link to="/assets/hardening" className="text-sm text-brand-700 hover:underline">
               {t("srv.open")} →
             </Link>
           }

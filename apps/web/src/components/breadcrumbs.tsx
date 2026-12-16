@@ -71,6 +71,7 @@ const PAGES: [string, MsgKey][] = [
   ["/assets/scope", "scope.nav"],
   ["/assets/maps", "map.title"],
   ["/assets/zones", "zn.title"],
+  ["/assets/hardening", "ahd.tab"],
   ["/assets/locations", "prem.title"],
   ["/vulnerabilities", "nav.vulnerabilities"],
   ["/processes", "nav.processes"],
@@ -91,7 +92,6 @@ const PAGES: [string, MsgKey][] = [
   ["/infoservice", "nav.infoservice"],
   ["/legislation", "nav.legislation"],
   ["/awareness", "nav.awareness"],
-  ["/servers", "nav.servers"],
   ["/discovery", "nav.discovery"],
   ["/discovery/map", "imap.open"],
   ["/security-tests", "st.title"],
@@ -121,8 +121,8 @@ const under = (path: string, prefix: string) => path === prefix || path.startsWi
 /** Stránky, jejichž nadřazená sekce neodpovídá adrese (detail testu a důkazu patří pod Testy a důkazy). */
 const PARENTS: [RegExp, string][] = [
   [/^\/controls\/(tests|evidence)\//, "/controls/assurance"],
-  // detail serveru patří pod Servery (v1.196), adresa zůstává /discovery/hosts/… kvůli odkazům
-  [/^\/discovery\/hosts\//, "/servers"],
+  // detail zařízení patří pod Aktiva → Hardening (v1.198), adresa zůstává /discovery/hosts/… kvůli odkazům
+  [/^\/discovery\/hosts\//, "/assets/hardening"],
 ];
 // detail alertu SOC patří pod frontu alertů (/soc), ne pod neexistující /soc/alerts
 

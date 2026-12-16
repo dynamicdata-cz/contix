@@ -43,7 +43,7 @@ import { Activity, ShieldCheck,
   UserRound,
   KeyRound,
   Scale,
-  ChevronDown, Star, ListChecks, Fish, Rss, BrainCircuit, BadgeCheck, PackageCheck, Menu, Search, X, Library, UserCheck, FolderKanban, Milestone, Crosshair, CalendarDays, HardDrive } from "lucide-react";
+  ChevronDown, Star, ListChecks, Fish, Rss, BrainCircuit, BadgeCheck, PackageCheck, Menu, Search, X, Library, UserCheck, FolderKanban, Milestone, Crosshair, CalendarDays } from "lucide-react";
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 const linkCls = "flex items-center gap-3 rounded-lg px-3 py-[7px] text-[13.5px] text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300";
@@ -187,12 +187,7 @@ export function Layout() {
                 <Server size={17} /> {t("nav.assets")}
               </Link>
             )}
-            {/* servery ze sběračů a agentů (v1.196); mapy, zóny a lokality jsou záložky Aktiv */}
-            {can("assets:read") && mod("assets") && (
-              <Link to="/servers" className={linkCls} activeProps={activeCls} data-testid="nav-servers">
-                <HardDrive size={17} /> {t("nav.servers")}
-              </Link>
-            )}
+            {/* hardening zařízení, mapy, zóny a lokality jsou záložky Aktiv (v1.196, v1.198) */}
             {can("suppliers:read") && mod("suppliers") && (
               <Link to="/suppliers" className={linkCls} activeProps={activeCls}>
                 <Truck size={17} /> {t("nav.suppliers")}

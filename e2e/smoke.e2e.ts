@@ -3046,7 +3046,7 @@ test("cesta k souladu a panel Jak postupovat v modulech (v1.42)", async () => {
   await page.goto(`/assets/${sentBody.assetId}`);
   await expect(page.getByTestId("host-inventory").getByText("Výchozí politika příchozího provozu je ACCEPT")).toBeVisible();
   if (process.env.E2E_SHOTS) await page.getByTestId("host-inventory").screenshot({ path: `${process.env.E2E_SHOTS}/host-inventory.png` });
-  await page.goto("/servers");
+  await page.goto("/assets/hardening");
   await expect(page.getByTestId("host-list").getByRole("link", { name: "e2e-linux-01" })).toBeVisible();
   // detail serveru s rozklikem (v1.55)
   await page.getByTestId("host-list").getByRole("link", { name: "e2e-linux-01" }).click();
@@ -3882,14 +3882,20 @@ test("neexistující stránka a nápověda v horní liště (v1.195)", async () 
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
-test("servery v menu a uspořádání menu podle role (v1.196)", async () => {
-  await page.goto("/");
-  await page.getByTestId("nav-servers").click();
-  await expect(page.getByRole("heading", { name: "Servery", level: 1 })).toBeVisible();
+test("hardening zařízení jako záložka Aktiv a uspořádání menu podle role (v1.196, v1.198)", async () => {
+  await page.goto("/assets");
+  await expect(page.getByTestId("nav-servers")).toHaveCount(0);
+  await page.getByRole("link", { name: "Hardening", exact: true }).click();
+  await expect(page).toHaveURL(/\/assets\/hardening$/);
+  await expect(page.getByRole("heading", { name: "Hardening zařízení", level: 1 })).toBeVisible();
   await expect(page.getByTestId("host-list")).toBeVisible();
   await page.getByTestId("host-list").getByRole("link", { name: "e2e-linux-01" }).click();
-  await expect(page.getByTestId("breadcrumbs")).toContainText("Servery");
+  await expect(page.getByTestId("breadcrumbs")).toContainText("Aktiva");
+  await expect(page.getByTestId("breadcrumbs")).toContainText("Hardening");
   await expect(page.getByTestId("breadcrumbs")).not.toContainText("Zjišťování a import");
+  // stará adresa z v1.196 přesměruje na záložku
+  await page.goto("/servers");
+  await expect(page).toHaveURL(/\/assets\/hardening$/);
   await page.getByRole("button", { name: "Uživatelská nabídka" }).click();
   await page.getByRole("menuitem", { name: "Uspořádání menu" }).click();
   await page.getByTestId("nav-preset-it").click();

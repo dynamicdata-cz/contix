@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.198.0
+
+Hardening zařízení patří k aktivům.
+
+- **Aktiva → Hardening:** seznam zařízení, která hlásí sběrač nebo agent CONTIX – servery, stanice i notebooky – se skóre hardeningu a nálezy je nová záložka Aktiv. Samostatná položka menu „Servery“ z 1.196.0 zmizela; agent neběží jen na serverech a stránka je přehled hardeningu, ne evidence serverů. Stará adresa `/servers` přesměruje na záložku.
+- **Drobečková navigace** v detailu zařízení vede Aktiva › Hardening › název zařízení. Stránka Zjišťování a import odkazuje na záložku.
+- **Neutrální názvy:** „Zařízení ze sběrače a agentů“, „Hardening zařízení“, „Detail zařízení“ místo „serveru“.
+
 ## 1.197.0
 
 Čitelnost.

@@ -15,6 +15,7 @@ export const controlsNav = (t: T): SubNavItem[] => [
 
 export const assetsNav = (t: T): SubNavItem[] => [
   { to: "/assets", label: t("ast.nav.inventory"), exact: true },
+  { to: "/assets/hardening", label: t("ahd.tab") },
   { to: "/assets/scope", label: t("scope.nav") },
   { to: "/assets/graph", label: t("ag.title") },
   { to: "/assets/resilience", label: t("res.title") },
