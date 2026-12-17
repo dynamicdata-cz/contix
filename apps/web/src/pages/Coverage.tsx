@@ -319,6 +319,8 @@ function SectionRows({ section, rows, docsVisible }: { section: string; rows: Co
                           {docStateLabel(t, d.ai ?? "unscored")}
                           {d.aiStale ? ` · ${t("cov.docs.stale")}` : ""}
                           {d.via === "section" ? ` · ${t("cov.viaSection")}` : ""}
+                          {d.via === "crosswalk" ? ` · ${t("cov.viaCrosswalk")}` : ""}
+                          {d.ownerCompanyName ? ` · ${t("psc.sharedFrom", { owner: d.ownerCompanyName })}` : ""}
                         </span>
                       </span>
                     </div>

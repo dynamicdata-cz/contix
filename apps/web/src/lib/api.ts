@@ -646,6 +646,7 @@ import type {
   WazuhSocCapability,
   PolicyShareInput,
   Audience,
+  PolicyTargetLinkKind,
 } from "@contix/shared";
 import { tt } from "./i18n";
 
@@ -1920,6 +1921,10 @@ export const api = {
     },
     /** Dokumenty navázané na proces / aktivum / riziko / dodavatele / opatření / požadavek. */
     linked: (kind: PolicyLinkKind, id: string) => request<PolicyRef[]>(`/policies/linked?${qs({ kind, id })}`),
+    /** Vazba sdíleného dokumentu skupiny ze záznamu (ADR-283, fáze 3). */
+    linkTarget: (policyId: string, kind: PolicyTargetLinkKind, targetId: string) => post<PolicyRef[]>(`/policies/${policyId}/links`, { kind, targetId }),
+    unlinkTarget: (policyId: string, kind: PolicyTargetLinkKind, targetId: string) => del<PolicyRef[]>(`/policies/${policyId}/links/${kind}/${targetId}`),
+    scopeRequirements: (policyId: string, companyId: string, requirementIds: string[]) => put<PolicyDetail>(`/policies/${policyId}/companies/${companyId}/requirements`, { requirementIds }),
     create: (data: PolicyInput) => post<PolicyDetail>("/policies", data),
     update: (id: string, data: Partial<PolicyInput>) => patch<PolicyDetail>(`/policies/${id}`, data),
     remove: (id: string) => del(`/policies/${id}`),

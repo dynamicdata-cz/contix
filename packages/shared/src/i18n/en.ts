@@ -12907,4 +12907,13 @@ export const EN: Record<keyof typeof CS, string> = {
   "psc.audienceTitle": "Audience – {company}",
   "psc.audienceHint": "Who in the company has to acknowledge the document. By default all its employees; you can narrow it to this company's units and positions.",
   "psc.peopleCompany": "Company",
+  "cov.viaCrosswalk": "derived from Decree 409 (indicative)",
+  "psc.linkShared": "Link a group document…",
+  "psc.link": "Link",
+  "psc.unlink": "Remove link to the shared document",
+  "psc.requirements": "Our company's requirements",
+  "psc.editRequirements": "Edit requirements",
+  "psc.requirementsTitle": "Requirements – {company}",
+  "psc.requirementsHint": "Requirements of this company's framework covered by the shared document. They take precedence over the indicative Decree 409 → 410 section mapping.",
+  "psc.noRequirements": "section mapping (indicative)",
 };

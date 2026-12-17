@@ -166,6 +166,9 @@ export interface PolicyRef {
   docType: PolicyType;
   status: PolicyStatus;
   currentVersion?: string | null;
+  /** Karta záznamu: sdílený dokument jiné společnosti (rozsah platnosti) a název vlastní společnosti; vazbu lze zrušit z karty záznamu. */
+  ownerCompanyName?: string | null;
+  canUnlink?: boolean;
 }
 
 /** Nadřazený dokument nesmí vytvořit cyklus (dokument nemůže být pod sebou ani pod svým potomkem). */
@@ -361,7 +364,7 @@ export interface PolicyDetail extends PolicyListItem {
   /** Společnosti, do kterých smí uživatel dokument zařadit (jen u `canShare`). */
   shareTargets: string[];
   /** Okruh dotčených osob ve společnostech rozsahu platnosti (null = všichni zaměstnanci); čtenář sdíleného dokumentu vidí jen své společnosti. */
-  scopeAudiences: { companyId: string; audience: Audience | null; canEdit: boolean }[];
+  scopeAudiences: { companyId: string; audience: Audience | null; canEdit: boolean; requirements: { id: string; framework: string; ref: string; text: string }[] }[];
   description: string | null;
   reviewMonths: number;
   location: string | null;

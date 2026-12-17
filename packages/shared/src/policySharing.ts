@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ancestorsOf, descendantsOf } from "./companies";
 import { Audience } from "./policies";
+import { CROSSWALK_409 } from "./frameworks";
 
 /* ============================================================
  * Rozsah platnosti dokumentů ve skupině (v1.200, ADR-283).
@@ -37,6 +38,38 @@ export interface PolicyShareDto {
 export function policyScopeOf(p: { shareWithSubsidiaries: boolean; sharedWith: string[] }): PolicyScope {
   return p.shareWithSubsidiaries ? "group" : p.sharedWith.length ? "selected" : "own";
 }
+
+/**
+ * Oddíly vyhlášky 409 → oddíly vyhlášky 410 (převod přes CROSSWALK_409) pro sdílený dokument společnosti s vyhláškou 409
+ * v dceřiné společnosti s vyhláškou 410. Opačně (410 → 409) se nepřevádí – 410 je hrubší.
+ */
+export function sections409to410(sections: string[]): string[] {
+  const out = new Set<string>();
+  for (const s of sections) {
+    const n = s.match(/§\s*(\d+)/)?.[1];
+    for (const x of (n && CROSSWALK_409[n]?.cz410) || []) out.add(`§ ${x}`);
+  }
+  return [...out];
+}
+
+/**
+ * Oddíly sdíleného dokumentu platné ve společnosti rozsahu: stejná vyhláška → oddíly beze změny („section“),
+ * vyhláška 409 → 410 přes převodník („crosswalk“, orientačně), jinak nic.
+ */
+export function sharedDocSections(sections: string[], ownerDecree: string, targetDecree: string): { sections: string[]; via: "section" | "crosswalk" } | null {
+  if (ownerDecree === targetDecree) return { sections, via: "section" };
+  if (ownerDecree === "cz409" && targetDecree === "cz410") return { sections: sections409to410(sections), via: "crosswalk" };
+  return null;
+}
+
+export const PolicyCompanyRequirementsInput = z.object({ requirementIds: z.array(z.string().min(1).max(100)).max(500) });
+export type PolicyCompanyRequirementsInput = z.infer<typeof PolicyCompanyRequirementsInput>;
+
+/** Vazba sdíleného dokumentu na záznam cílové společnosti (zakládá se z karty záznamu). */
+export const POLICY_TARGET_LINK_KINDS = ["process", "asset", "risk", "supplier", "control"] as const;
+export type PolicyTargetLinkKind = (typeof POLICY_TARGET_LINK_KINDS)[number];
+export const PolicyTargetLinkInput = z.object({ kind: z.enum(POLICY_TARGET_LINK_KINDS), targetId: z.string().uuid() });
+export type PolicyTargetLinkInput = z.infer<typeof PolicyTargetLinkInput>;
 
 type CoRow = { id: string; parentId: string | null; active?: boolean };
 

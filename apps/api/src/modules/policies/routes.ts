@@ -1,4 +1,4 @@
-import { withLegalRefs, czDecreeOf, profileOf, ancestorsOf, descendantsOf, EMPTY_AUDIENCE, type Audience, type DocImportRow, PolicyShareInput, PolicyScopeAudienceInput, policyShareTargets,
+import { withLegalRefs, czDecreeOf, profileOf, sharedDocSections, PolicyCompanyRequirementsInput, PolicyTargetLinkInput, POLICY_TARGET_LINK_KINDS, type PolicyTargetLinkKind, ancestorsOf, descendantsOf, EMPTY_AUDIENCE, type Audience, type DocImportRow, PolicyShareInput, PolicyScopeAudienceInput, policyShareTargets,
   CheckinInput,
   DisposeInput,
   DOC_CODE_PREFIX,
@@ -73,6 +73,7 @@ import {
   controls,
   policies,
   policyCompanies,
+  policyCompanyRequirements,
   policyAcknowledgements,
   policyComments,
   policyControls,
@@ -571,7 +572,14 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
       db.select({ id: trainingCourses.id, code: trainingCourses.code, title: trainingCourses.title, form: trainingCourses.form }).from(trainingCourses).where(eq(trainingCourses.policyId, id)),
       x.row.disposedById ? db.select({ n: users.displayName }).from(users).where(eq(users.id, x.row.disposedById)) : Promise.resolve([]),
     ]);
-    const links = await linksOf(id, x.row.parentId, sharedView ? scopeOf(c).ids : undefined);
+    // nadřazený dokument jiné společnosti, kterému byl zrušen rozsah platnosti (ADR-283) – vazba zůstává, upozorní se
+    if (x.row.parentId && !sharedView) {
+      const [par] = await db.select().from(policies).where(eq(policies.id, x.row.parentId));
+      if (par && !(await lineage(x.row.companyId)).includes(par.companyId) && !(await effectiveCompaniesOf(db, par)).includes(x.row.companyId))
+        x.item.gaps = [...x.item.gaps, `Nadřazený dokument ${par.code ?? par.title} společnosti mimo linii už pro tuto společnost neplatí (zrušený rozsah platnosti).`];
+    }
+    // vazby jen na záznamy společností, ke kterým má čtenář přístup (sdílený dokument: jen jeho společnosti; vlastní: dostupné + nadřazené)
+    const links = await linksOf(id, x.row.parentId, sharedView ? scopeOf(c).ids : [...new Set([...scopeOf(c).accessible, ...(await lineage(x.row.companyId))])]);
     const ackAt = x.current
       ? new Map((await db.select().from(policyAcknowledgements).where(eq(policyAcknowledgements.versionId, x.current.v.id))).map((k) => [k.userId, k.at.toISOString()]))
       : new Map<string, string>();
@@ -688,9 +696,51 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
     const rows = (await shareRowsMap(db, [p.id])).get(p.id) ?? [];
     const eff = await effectiveCompaniesOf(db, p);
     const ids = scopeOf(c).ids;
+    const reqs = eff.length ? await db.select().from(policyCompanyRequirements).where(and(eq(policyCompanyRequirements.policyId, p.id), inArray(policyCompanyRequirements.companyId, eff))) : [];
     return eff
       .filter((id) => !sharedView || ids.includes(id))
-      .map((companyId) => ({ companyId, audience: rows.find((r) => r.companyId === companyId)?.audience ?? null, canEdit: hasPermIn(c, "policies:write", companyId) && !p.disposedAt }));
+      .map((companyId) => ({
+        companyId,
+        audience: rows.find((r) => r.companyId === companyId)?.audience ?? null,
+        canEdit: hasPermIn(c, "policies:write", companyId) && !p.disposedAt,
+        // požadavky rámce cílové společnosti (fáze 3) – mají přednost před převodem oddílů
+        requirements: reqs
+          .filter((r) => r.companyId === companyId)
+          .map((r) => requirementById(r.requirementId))
+          .filter((r): r is NonNullable<typeof r> => !!r)
+          .map((r) => ({ id: r.id, framework: r.framework, ref: r.ref, text: r.text })),
+      }));
+  }
+
+  /** Cílová společnost rozsahu platnosti, kde má uživatel `perm` (jinak 403 / 404). */
+  async function targetOf(c: Ctx, id: string, companyId: string, perm: Permission = "policies:write") {
+    const r = await readable(c, id);
+    if (!scopeOf(c).ids.includes(companyId) || !hasPermIn(c, perm, companyId)) throw new HTTPException(403, { message: "Nedostatečná oprávnění" });
+    if (!(await effectiveCompaniesOf(db, r.p)).includes(companyId)) throw new HTTPException(404, { message: "Dokument v této společnosti neplatí." });
+    if (r.p.disposedAt) throw new HTTPException(409, { message: "Dokument byl skartován / předán do archivu – nelze ho měnit." });
+    return r.p;
+  }
+
+  /** Záznam pro vazbu z karty: druh → tabulka, tabulka vazeb a oprávnění k zápisu. */
+  const TARGET_LINK = {
+    process: { t: processes, link: policyProcesses, perm: "processes:write" },
+    asset: { t: assets, link: policyAssets, perm: "assets:write" },
+    risk: { t: risks, link: policyRisks, perm: "risks:write" },
+    supplier: { t: suppliers, link: policySuppliers, perm: "suppliers:write" },
+    control: { t: controls, link: null, perm: "controls:write" },
+  } as const satisfies Record<PolicyTargetLinkKind, { t: unknown; link: unknown; perm: Permission }>;
+
+  /** Vazba sdíleného dokumentu na záznam společnosti rozsahu platnosti – zakládá ji ten, kdo smí záznam měnit (ADR-283, fáze 3). */
+  async function targetLink(c: Ctx, id: string, kind: PolicyTargetLinkKind, targetId: string) {
+    const r = await readable(c, id);
+    const d = TARGET_LINK[kind];
+    const [rec] = (await db.select({ id: d.t.id, companyId: d.t.companyId }).from(d.t).where(eq(d.t.id, targetId))) as { id: string; companyId: string }[];
+    if (!rec || !scopeOf(c).ids.includes(rec.companyId)) throw new HTTPException(404, { message: "Záznam nenalezen" });
+    if (!hasPermIn(c, d.perm as Permission, rec.companyId)) throw new HTTPException(403, { message: "Nedostatečná oprávnění" });
+    // z karty záznamu jen sdílené dokumenty platné ve společnosti záznamu; vlastní dokumenty se navazují na kartě dokumentu
+    if (rec.companyId === r.p.companyId || !(await effectiveCompaniesOf(db, r.p)).includes(rec.companyId))
+      throw new HTTPException(400, { message: "Z karty záznamu lze navázat jen dokument jiné společnosti, který ve společnosti záznamu platí." });
+    return { p: r.p, rec, d };
   }
 
   /** `only` = společnosti čtenáře sdíleného dokumentu: vazby jen na jejich záznamy a dokumenty v nich platné (ADR-283). */
@@ -767,9 +817,13 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
     const allowed = await lineage(companyId);
     if (v.parentId !== undefined) {
       if (v.parentId) {
-        const [par] = await db.select({ id: policies.id, companyId: policies.companyId }).from(policies).where(eq(policies.id, v.parentId));
-        if (!par || !allowed.includes(par.companyId)) throw new HTTPException(400, { message: "Nadřazený dokument nepatří do společnosti dokumentu." });
-        const tree = await db.select({ id: policies.id, parentId: policies.parentId }).from(policies).where(inArray(policies.companyId, allowed));
+        const [par] = await db.select().from(policies).where(eq(policies.id, v.parentId));
+        // nadřazený: dokument vlastní nebo nadřazené společnosti, nebo dokument s rozsahem platnosti zahrnujícím společnost (ADR-283, fáze 3)
+        if (!par || (!allowed.includes(par.companyId) && !(await effectiveCompaniesOf(db, par)).includes(companyId))) throw new HTTPException(400, { message: "Nadřazený dokument nepatří do společnosti dokumentu." });
+        const tree = await db
+          .select({ id: policies.id, parentId: policies.parentId })
+          .from(policies)
+          .where(or(inArray(policies.companyId, allowed), await policyInCompanies(db, [companyId])));
         if (parentCycle(tree, policyId, v.parentId)) throw new HTTPException(400, { message: "Nadřazený dokument nemůže být tento dokument ani dokument pod ním." });
       }
       await db.update(policies).set({ parentId: v.parentId }).where(eq(policies.id, policyId));
@@ -878,19 +932,36 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
   /** Dokumenty navázané na záznam (karta procesu, aktiva, rizika, dodavatele, opatření, požadavku). */
   async function linkedTo(c: Ctx, kind: PolicyLinkKind, id: string): Promise<PolicyRef[]> {
     let ids: string[];
-    if (kind === "requirement") ids = (await db.select({ id: policyRequirements.policyId }).from(policyRequirements).where(eq(policyRequirements.requirementId, id))).map((x) => x.id);
+    if (kind === "requirement")
+      ids = [
+        ...(await db.select({ id: policyRequirements.policyId }).from(policyRequirements).where(eq(policyRequirements.requirementId, id))).map((x) => x.id),
+        // požadavky přiřazené sdílenému dokumentu společnostmi v rozsahu požadavku (ADR-283, fáze 3)
+        ...(await db
+          .select({ id: policyCompanyRequirements.policyId })
+          .from(policyCompanyRequirements)
+          .where(and(eq(policyCompanyRequirements.requirementId, id), inArray(policyCompanyRequirements.companyId, scopeOf(c).ids.length ? scopeOf(c).ids : ["00000000-0000-0000-0000-000000000000"])))).map((x) => x.id),
+      ];
     else if (kind === "control") ids = (await db.select({ id: policyControls.policyId }).from(policyControls).where(eq(policyControls.controlId, id))).map((x) => x.id);
     else {
       const link = { process: policyProcesses, asset: policyAssets, risk: policyRisks, supplier: policySuppliers }[kind];
       ids = (await db.select({ id: link.policyId }).from(link).where(eq(link.targetId, id))).map((x) => x.id);
     }
     if (!ids.length) return [];
+    // i dokumenty platné ve společnostech požadavku (rozsah platnosti, ADR-283) – u nich jen platná verze
     const rows = await db
-      .select({ ...refCols, currentVersion: policyVersions.version })
+      .select({ ...refCols, companyId: policies.companyId, currentVersion: policyVersions.version })
       .from(policies)
       .leftJoin(policyVersions, and(eq(policyVersions.policyId, policies.id), eq(policyVersions.status, "approved")))
-      .where(and(inArray(policies.id, ids), inScope(c, policies.companyId)));
-    return rows.sort(byCode);
+      .where(and(inArray(policies.id, ids), await policyInScope(db, c)));
+    const sids = scopeOf(c).ids;
+    const cos = await getCompanies(db);
+    const writePerm = kind === "requirement" ? null : (TARGET_LINK[kind as PolicyTargetLinkKind]?.perm as Permission | undefined);
+    return rows
+      .filter((r) => sids.includes(r.companyId) || r.status === "active")
+      .map(({ companyId, ...r }) =>
+        sids.includes(companyId) ? r : { ...r, ownerCompanyName: cos.find((x) => x.id === companyId)?.name ?? null, canUnlink: !!writePerm && sids.some((s) => hasPermIn(c, writePerm, s)) },
+      )
+      .sort(byCode);
   }
 
   async function event(versionId: string, action: PolicyEventAction, from: PolicyVersionStatus, to: PolicyVersionStatus, userId: string, note?: string | null) {
@@ -1179,15 +1250,28 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
         const reqs = requirementsOf(fw);
         const sections = new Map<string, string>();
         for (const r of reqs) if (!sections.has(r.section)) sections.set(r.section, r.sectionTitle);
-        const list = (await loadPolicies(db, and(inScope(c, policies.companyId), eq(policies.status, "active")), { withAck: false })).filter((x) => x.current);
+        // i platné dokumenty s rozsahem platnosti zahrnujícím společnost (ADR-283, fáze 3)
+        const list = (await loadPolicies(db, and(await policyInScope(db, c), eq(policies.status, "active")), { withAck: false })).filter((x) => x.current);
         const bySection = new Map<string, Set<string>>();
         const add = (sec: string, id: string) => bySection.set(sec, (bySection.get(sec) ?? new Set()).add(id));
-        // oddíly dokumentu se vztahují k vyhlášce podle režimu společnosti
-        if (fw === decree) for (const x of list) for (const sec of x.row.sections) if (sections.has(sec)) add(sec, x.row.id);
+        const ids = scopeOf(c).ids;
+        const ownerDecree = new Map<string, string>();
+        for (const oid of new Set(list.map((x) => x.row.companyId))) ownerDecree.set(oid, ids.includes(oid) ? decree : profileOf(await settingsFor(db, null, oid)).defaultFramework);
+        // oddíly dokumentu se vztahují k vyhlášce podle režimu společnosti; sdílený dokument 409 v dceřiné 410 přes převodník
+        if (fw === decree)
+          for (const x of list) {
+            const od = ownerDecree.get(x.row.companyId);
+            const secs = ids.includes(x.row.companyId) ? x.row.sections : (sharedDocSections(x.row.sections, od ?? "", decree)?.sections ?? []);
+            for (const sec of secs) if (sections.has(sec)) add(sec, x.row.id);
+          }
         if (list.length) {
           const sectionOf = new Map(reqs.map((r) => [r.id, r.section]));
-          const links = await db.select().from(policyRequirements).where(inArray(policyRequirements.policyId, list.map((x) => x.row.id)));
-          for (const l of links) {
+          const pids = list.map((x) => x.row.id);
+          const [links, own] = await Promise.all([
+            db.select().from(policyRequirements).where(inArray(policyRequirements.policyId, pids)),
+            db.select().from(policyCompanyRequirements).where(and(inArray(policyCompanyRequirements.policyId, pids), inArray(policyCompanyRequirements.companyId, ids))),
+          ]);
+          for (const l of [...links, ...own]) {
             const sec = sectionOf.get(l.requirementId);
             if (sec) add(sec, l.policyId);
           }
@@ -1560,10 +1644,7 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
       /** Okruh dotčených osob v cílové společnosti rozsahu platnosti – určuje sama cílová společnost (ADR-283, fáze 2). */
       .put("/:id/companies/:companyId/audience", requirePerm("policies:write"), zValidator("json", PolicyScopeAudienceInput), async (c) => {
         const { id, companyId } = c.req.param();
-        const r = await readable(c, id);
-        if (!scopeOf(c).ids.includes(companyId) || !hasPermIn(c, "policies:write", companyId)) throw new HTTPException(403, { message: "Nedostatečná oprávnění" });
-        if (!(await effectiveCompaniesOf(db, r.p)).includes(companyId)) throw new HTTPException(404, { message: "Dokument v této společnosti neplatí." });
-        if (r.p.disposedAt) throw new HTTPException(409, { message: "Dokument byl skartován / předán do archivu – nelze ho měnit." });
+        const r = { p: await targetOf(c, id, companyId) };
         const a = c.req.valid("json").audience;
         if (a) {
           // útvary a funkční místa cílové společnosti (útvary holdingu v ní neexistují)
@@ -1582,6 +1663,39 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
           .onConflictDoUpdate({ target: [policyCompanies.policyId, policyCompanies.companyId], set: { audience: a } });
         await audit(db, { c, user: currentUser(c), action: "policy.scope_audience", entityType: "policy", entityId: id, details: { title: r.p.title, companyId, audience: a } });
         return c.json(await detail(c, id));
+      })
+      /** Požadavky rámce cílové společnosti ke sdílenému dokumentu (ADR-283, fáze 3). */
+      .put("/:id/companies/:companyId/requirements", requirePerm("policies:write"), zValidator("json", PolicyCompanyRequirementsInput), async (c) => {
+        const { id, companyId } = c.req.param();
+        const p = await targetOf(c, id, companyId);
+        const reqIds = [...new Set(c.req.valid("json").requirementIds)];
+        const unknown = reqIds.filter((x) => !requirementById(x));
+        if (unknown.length) throw new ApiError(400, "err.req.unknownList", { ids: unknown.slice(0, 3).join(", ") });
+        await db.transaction(async (tx) => {
+          await tx.delete(policyCompanyRequirements).where(and(eq(policyCompanyRequirements.policyId, id), eq(policyCompanyRequirements.companyId, companyId)));
+          if (reqIds.length) await tx.insert(policyCompanyRequirements).values(reqIds.map((requirementId) => ({ policyId: id, companyId, requirementId })));
+        });
+        await audit(db, { c, user: currentUser(c), action: "policy.scope_requirements", entityType: "policy", entityId: id, details: { title: p.title, companyId, requirements: reqIds } });
+        return c.json(await detail(c, id));
+      })
+      /** Vazba sdíleného dokumentu na záznam (karta procesu, aktiva, rizika, dodavatele, opatření) – ADR-283, fáze 3. */
+      .post("/:id/links", requirePerm(...ANY), zValidator("json", PolicyTargetLinkInput), async (c) => {
+        const { kind, targetId } = c.req.valid("json");
+        const { p, rec, d } = await targetLink(c, c.req.param("id"), kind, targetId);
+        if (kind === "control") await db.insert(policyControls).values({ policyId: p.id, controlId: rec.id }).onConflictDoNothing();
+        else await db.insert(d.link!).values({ policyId: p.id, targetId: rec.id }).onConflictDoNothing();
+        await audit(db, { c, user: currentUser(c), action: "policy.target_linked", entityType: "policy", entityId: p.id, details: { title: p.title, kind, targetId: rec.id, companyId: rec.companyId } });
+        return c.json(await linkedTo(c, kind, rec.id), 201);
+      })
+      .delete("/:id/links/:kind/:targetId", requirePerm(...ANY), async (c) => {
+        const { kind, targetId } = c.req.param();
+        if (!(POLICY_TARGET_LINK_KINDS as readonly string[]).includes(kind) || !/^[0-9a-f-]{36}$/i.test(targetId)) throw new HTTPException(400, { message: "Neplatný dotaz" });
+        const k = kind as PolicyTargetLinkKind;
+        const { p, rec, d } = await targetLink(c, c.req.param("id"), k, targetId);
+        if (k === "control") await db.delete(policyControls).where(and(eq(policyControls.policyId, p.id), eq(policyControls.controlId, rec.id)));
+        else await db.delete(d.link!).where(and(eq(d.link!.policyId, p.id), eq(d.link!.targetId, rec.id)));
+        await audit(db, { c, user: currentUser(c), action: "policy.target_unlinked", entityType: "policy", entityId: p.id, details: { title: p.title, kind: k, targetId: rec.id, companyId: rec.companyId } });
+        return c.json(await linkedTo(c, k, rec.id));
       })
       .patch("/:id", requirePerm(...ANY), zValidator("json", PolicyPatch), async (c) => {
         const id = c.req.param("id");

@@ -4,10 +4,12 @@ import { Button, Checkbox, ErrorBox, Modal } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
-import { EMPTY_AUDIENCE, policyScopeOf, type Audience, type PolicyDetail, type PolicyScope } from "@contix/shared";
+import { EMPTY_AUDIENCE, policyScopeOf, requirementsOf, type Audience, type PolicyDetail, type PolicyScope } from "@contix/shared";
+import { IdMultiSelect } from "@/components/pickers";
+import { useDecree } from "@/lib/regime";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Building, Layers, Users } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 export function PolicyScopeCard({ p }: { p: PolicyDetail }) {
   const t = useT();
@@ -122,6 +124,17 @@ function ScopeAudiences({ p, name }: { p: PolicyDetail; name: (id: string) => st
   const me = useMe();
   const qc = useQueryClient();
   const [edit, setEdit] = useState<{ companyId: string; audience: Audience; all: boolean } | null>(null);
+  const [reqEdit, setReqEdit] = useState<{ companyId: string; ids: string[] } | null>(null);
+  const decree = useDecree(me.activeCompanyId);
+  const reqOptions = useMemo(() => requirementsOf(decree).map((r) => ({ id: r.id, label: `${r.ref} ${r.text.slice(0, 90)}` })), [decree]);
+  const saveReq = useMutation({
+    mutationFn: () => api.policies.scopeRequirements(p.id, reqEdit!.companyId, reqEdit!.ids),
+    onSuccess: (d) => {
+      qc.invalidateQueries({ queryKey: ["policies"] });
+      qc.setQueryData(["policies", "detail", d.id], d);
+      setReqEdit(null);
+    },
+  });
   const save = useMutation({
     mutationFn: () => api.policies.scopeAudience(p.id, edit!.companyId, edit!.all ? null : edit!.audience),
     onSuccess: (d) => {
@@ -148,9 +161,48 @@ function ScopeAudiences({ p, name }: { p: PolicyDetail; name: (id: string) => st
               ) : (
                 <span className="ml-auto text-xs text-slate-400">{t("psc.switchToEdit")}</span>
               ))}
+            {me.activeCompanyId === x.companyId && (
+              <div className="flex w-full flex-wrap items-center gap-2 pl-4 text-xs" data-testid="scope-requirements">
+                <span className="text-slate-500">{t("psc.requirements")}:</span>
+                <span className="text-slate-700">{x.requirements.length ? x.requirements.map((r) => r.ref).join(", ") : t("psc.noRequirements")}</span>
+                {x.canEdit && (
+                  <Button variant="ghost" className="ml-auto px-2 py-1 text-xs" onClick={() => setReqEdit({ companyId: x.companyId, ids: x.requirements.map((r) => r.id) })}>
+                    {t("psc.editRequirements")}
+                  </Button>
+                )}
+              </div>
+            )}
           </li>
         ))}
       </ul>
+      {reqEdit && (
+        <Modal
+          open
+          onClose={() => setReqEdit(null)}
+          title={t("psc.requirementsTitle", { company: name(reqEdit.companyId) })}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setReqEdit(null)}>
+                {t("common.cancelAction")}
+              </Button>
+              <Button disabled={saveReq.isPending} onClick={() => saveReq.mutate()}>
+                {t("usr.ulozit")}
+              </Button>
+            </>
+          }
+        >
+          <p className="mb-3 text-sm text-slate-500">{t("psc.requirementsHint")}</p>
+          <IdMultiSelect
+            value={reqEdit.ids}
+            onChange={(v) => setReqEdit({ ...reqEdit, ids: v })}
+            options={reqOptions}
+            known={(p.scopeAudiences.find((x) => x.companyId === reqEdit.companyId)?.requirements ?? []).map((r) => ({ id: r.id, label: r.ref }))}
+            placeholder={t("dms.pridatPozadavek")}
+            emptyLabel={t("dms.zadnePozadavky")}
+          />
+          <ErrorBox error={saveReq.error} />
+        </Modal>
+      )}
       {edit && (
         <Modal
           open

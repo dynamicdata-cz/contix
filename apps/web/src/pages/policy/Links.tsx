@@ -59,7 +59,9 @@ export function PolicyLinksCard({ p, value, onChange, disabled }: { p: PolicyDet
   const all = docs.data ?? [];
   const companyDocs = all.filter((d) => d.id !== p?.id && (!p || d.companyId === p.companyId));
   // nadřazený nesmí vytvořit cyklus (dokument pod sebou / pod svým potomkem)
-  const parentOptions = p ? companyDocs.filter((d) => !parentCycle(all, p.id, d.id)) : companyDocs;
+  // nadřazeným může být i platný dokument skupiny s rozsahem platnosti zahrnujícím společnost (ADR-283)
+  const parentPool = [...companyDocs, ...all.filter((d) => d.shared && d.status === "active" && d.id !== p?.id)];
+  const parentOptions = p ? parentPool.filter((d) => !parentCycle(all, p.id, d.id)) : parentPool;
   const reqOptions = useMemo(() => requirementsOf(fw).map((r) => ({ id: r.id, label: `${r.ref} ${r.text.slice(0, 90)}` })), [fw]);
   const reqKnown = useMemo(
     () => allRequirements().filter((r) => value.requirementIds.includes(r.id)).map((r) => ({ id: r.id, label: `${fwShort(r.framework)} ${r.ref}` })),

@@ -2934,7 +2934,7 @@ describe.skipIf(!url)("API (integrace)", () => {
     const emptyAud = { all: false, unitIds: [], positionIds: [], securityRoles: [], management: false };
     const na = await ua.json(`/api/policies/${p.body.id}/companies/${a.body.id}/audience`, { method: "PUT", json: { audience: emptyAud } });
     expect(na.status).toBe(200);
-    expect(na.body.scopeAudiences).toEqual([{ companyId: a.body.id, audience: emptyAud, canEdit: true }]);
+    expect(na.body.scopeAudiences).toEqual([{ companyId: a.body.id, audience: emptyAud, canEdit: true, requirements: [] }]);
     expect(((await ua.json("/api/policies/mine")).body as any[]).some((x) => x.policyId === p.body.id)).toBe(false);
     // holding okruh A měnit nesmí přes cizí společnost (admin v rozsahu A může – má zápis v A)
     expect((await ua.json(`/api/policies/${p.body.id}/companies/${root.id}/audience`, { method: "PUT", json: { audience: null } })).status).toBe(403);
@@ -2979,6 +2979,68 @@ describe.skipIf(!url)("API (integrace)", () => {
     await admin.json(`/api/policies/${p.body.id}/companies`, { method: "PUT", headers: HR, json: { companyIds: [], shareWithSubsidiaries: false } });
     // úklid: schválený dokument nejde smazat – zrušit, ať nezasahuje do dalších testů
     expect((await admin.json(`/api/policies/${p.body.id}`, { method: "PATCH", headers: HR, json: { status: "retired" } })).status).toBe(200);
+  });
+
+  test("rozsah platnosti – fáze 3: vazby z karty záznamu, nadřazený přes sdílení, pokrytí s převodem § 409 → § 410, požadavky cílové společnosti (ADR-283)", async () => {
+    const root = ((await admin.json("/api/companies")).body as any[]).find((x) => !x.parentId);
+    const a = await admin.json("/api/companies", { method: "POST", json: { name: "Pokrytí A", regime: "lower" } });
+    const b = await admin.json("/api/companies", { method: "POST", json: { name: "Pokrytí B", regime: "lower" } });
+    const HA = { "x-contix-company": a.body.id };
+    const HB = { "x-contix-company": b.body.id };
+    const HR = { "x-contix-company": root.id };
+    // dokument holdingu (vyhl. 409, § 13 řízení přístupu) platný v A
+    const p = await admin.json("/api/policies", { method: "POST", headers: HR, json: { code: "SK-31", title: "Řízení přístupu ve skupině", docType: "directive", sections: ["§ 13"] } });
+    const v = await admin.json(`/api/policies/${p.body.id}/versions`, { method: "POST", headers: HR, json: { version: "1.0", content: "# Přístupy" } });
+    await admin.json(`/api/policies/${p.body.id}/versions/${v.body.versions[0].id}/approve`, { method: "POST", headers: HR });
+    await admin.json(`/api/policies/${p.body.id}/companies`, { method: "PUT", headers: HR, json: { companyIds: [a.body.id] } });
+    // pokrytí A (vyhl. 410): § 13 vyhl. 409 → § 7 vyhl. 410, označené jako odvozené
+    const cov = (await admin.json("/api/coverage?framework=cz410", { headers: HA })).body;
+    const rows7 = (cov.rows as any[]).filter((r) => r.section === "§ 7");
+    expect(rows7.length).toBeGreaterThan(0);
+    expect(rows7[0].docs).toEqual([expect.objectContaining({ id: p.body.id, via: "crosswalk", ownerCompanyName: root.name, ai: null })]);
+    expect((cov.documents as any[]).find((d) => d.id === p.body.id)).toMatchObject({ ownerCompanyName: root.name });
+    // B dokument v pokrytí nemá
+    expect(((await admin.json("/api/coverage?framework=cz410", { headers: HB })).body.documents as any[]).some((d) => d.id === p.body.id)).toBe(false);
+    // ruční požadavek cílové společnosti má přednost před odvozením
+    const req3 = (cov.rows as any[]).find((r) => r.section === "§ 3");
+    const rq = await admin.json(`/api/policies/${p.body.id}/companies/${a.body.id}/requirements`, { method: "PUT", headers: HA, json: { requirementIds: [req3.id] } });
+    expect(rq.status).toBe(200);
+    expect(rq.body.scopeAudiences[0].requirements.map((x: any) => x.id)).toEqual([req3.id]);
+    expect((await admin.json(`/api/policies/${p.body.id}/companies/${b.body.id}/requirements`, { method: "PUT", headers: HB, json: { requirementIds: [] } })).status).toBe(404);
+    expect((await admin.json(`/api/policies/${p.body.id}/companies/${a.body.id}/requirements`, { method: "PUT", headers: HA, json: { requirementIds: ["neni:x"] } })).status).toBe(400);
+    const cov2 = (await admin.json("/api/coverage?framework=cz410", { headers: HA })).body;
+    expect((cov2.rows as any[]).find((r) => r.id === req3.id).docs[0]).toMatchObject({ id: p.body.id, via: "link" });
+    expect(((await admin.json(`/api/policies/linked?kind=requirement&id=${encodeURIComponent(req3.id)}`, { headers: HA })).body as any[]).map((x) => x.id)).toContain(p.body.id);
+    // vazba z karty procesu A; úprava dokumentu v holdingu ji nesmaže
+    const procA = await admin.json("/api/processes", { method: "POST", headers: HA, json: { name: "Správa účtů A" } });
+    const procB = await admin.json("/api/processes", { method: "POST", headers: HB, json: { name: "Proces B" } });
+    const ln = await admin.json(`/api/policies/${p.body.id}/links`, { method: "POST", headers: HA, json: { kind: "process", targetId: procA.body.id } });
+    expect(ln.status).toBe(201);
+    expect(ln.body.find((x: any) => x.id === p.body.id)).toMatchObject({ ownerCompanyName: root.name, canUnlink: true });
+    // B dokument nevidí (neplatí v ní) → 404; vlastní dokument z karty záznamu nejde → 400
+    expect((await admin.json(`/api/policies/${p.body.id}/links`, { method: "POST", headers: HB, json: { kind: "process", targetId: procB.body.id } })).status).toBe(404);
+    const procR = await admin.json("/api/processes", { method: "POST", headers: HR, json: { name: "Proces holdingu" } });
+    expect((await admin.json(`/api/policies/${p.body.id}/links`, { method: "POST", headers: HR, json: { kind: "process", targetId: procR.body.id } })).status).toBe(400);
+    expect((await admin.json(`/api/policies/${p.body.id}/links`, { method: "POST", headers: HA, json: { kind: "process", targetId: procB.body.id } })).status).toBe(404);
+    await admin.json(`/api/policies/${p.body.id}`, { method: "PATCH", headers: HR, json: { title: "Řízení přístupu ve skupině (upraveno)", processIds: [] } });
+    expect(((await admin.json(`/api/policies/linked?kind=process&id=${procA.body.id}`, { headers: HA })).body as any[]).map((x) => x.id)).toEqual([p.body.id]);
+    // nadřazený dokument dceřiné společnosti = sdílený dokument holdingu
+    const own = await admin.json("/api/policies", { method: "POST", headers: HA, json: { code: "A-13", title: "Postup přidělování účtů A", docType: "procedure", parentId: p.body.id } });
+    expect(own.status).toBe(201);
+    expect(own.body.parent).toMatchObject({ id: p.body.id });
+    // dokument sesterské společnosti bez rozsahu platnosti nadřazeným být nemůže
+    expect((await admin.json("/api/policies", { method: "POST", headers: HB, json: { title: "Cizí", parentId: own.body.id } })).status).toBe(400);
+    // zrušení vazby z karty
+    expect((await admin.req(`/api/policies/${p.body.id}/links/process/${procA.body.id}`, { method: "DELETE", headers: HA })).status).toBe(200);
+    expect(((await admin.json(`/api/policies/linked?kind=process&id=${procA.body.id}`, { headers: HA })).body as any[]).length).toBe(0);
+    // zrušení rozsahu: dokument holdingu (nadřazené společnosti) zůstává platným nadřazeným bez upozornění
+    await admin.json(`/api/policies/${p.body.id}/companies`, { method: "PUT", headers: HR, json: { companyIds: [] } });
+    const ownAfter = (await admin.json(`/api/policies/${own.body.id}`, { headers: HA })).body;
+    expect(ownAfter.parent).toMatchObject({ id: p.body.id });
+    expect(ownAfter.gaps.join()).not.toContain("už pro tuto společnost neplatí");
+    await admin.req(`/api/policies/${own.body.id}`, { method: "DELETE", headers: HA });
+    await admin.json(`/api/policies/${p.body.id}`, { method: "PATCH", headers: HR, json: { status: "retired" } });
+    for (const pr of [procA, procB, procR]) await admin.req(`/api/processes/${pr.body.id}`, { method: "DELETE" });
   });
 
   test("sdílené aktivum holdingu a scénář s více hrozbami a zranitelnostmi (ADR-085)", async () => {

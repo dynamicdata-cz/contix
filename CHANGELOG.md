@@ -2,6 +2,16 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.202.0
+
+Rozsah platnosti dokumentů – fáze 3: vazby a pokrytí požadavků ([ADR-283](docs/05_decisions/ADR-283-rozsah-platnosti-dokumentu.md)).
+
+- **Vazby z karty záznamu:** na kartě procesu, aktiva, rizika, dodavatele a opatření lze v sekci Dokumentace navázat platný dokument skupiny (např. směrnici holdingu) a vazbu zrušit; stačí oprávnění měnit záznam. Úprava dokumentu v holdingu tyto vazby nesmaže.
+- **Nadřazený dokument:** vlastní dokument dceřiné společnosti může mít jako nadřazený dokument skupiny s rozsahem platnosti; přesun dokumentu do jiné společnosti takovou vazbu zachová.
+- **Pokrytí požadavků:** sdílený dokument se započítá do pokrytí společnosti. Oddíly vyhlášky 409 holdingu se u společnosti s vyhláškou 410 převedou přes převodník (označeno „odvozeno z vyhl. 409 (orientačně)“); 410 → 409 se nepřevádí.
+- **Požadavky naší společnosti:** společnost v kartě rozsahu určí, které požadavky jejího rámce sdílený dokument pokrývá; mají přednost před převodem a zobrazí se i v prohlášení o aplikovatelnosti.
+- Hodnocení AI sdíleného dokumentu je ve společnosti „neposouzeno“ a hromadné hodnocení ho vynechá (přijde ve fázi 4).
+
 ## 1.201.0
 
 Rozsah platnosti dokumentů – fáze 2: seznámení ve skupině ([ADR-283](docs/05_decisions/ADR-283-rozsah-platnosti-dokumentu.md)).

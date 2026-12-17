@@ -1,6 +1,6 @@
 # ADR-283: Rozsah platnosti dokumentů ve skupině společností
 
-Stav: **přijato – fáze 1** (v1.200.0), **fáze 2** (v1.201.0). Navazuje na [ADR-085](ADR-085-shared-assets-scenarios.md) (sdílená aktiva holdingu)
+Stav: **přijato – fáze 1** (v1.200.0), **fáze 2** (v1.201.0), **fáze 3** (v1.202.0). Navazuje na [ADR-085](ADR-085-shared-assets-scenarios.md) (sdílená aktiva holdingu)
 a [ADR-208](ADR-208-import-dokumentace-nova-verze.md) (import dokumentace).
 
 ## Kontext
@@ -50,7 +50,8 @@ společnosti by rozdělily verze, schvalování i přezkumy.
 | `policies/dms.ts` – složky | vlastní; sdílené dokumenty ve virtuální složce v UI (bez kopie `policy_folders`) |
 | `policies/dms.ts` – skartační lhůty | vlastní (workflow vlastníka) |
 | `notifications/obligations.ts` – přezkum, oběh, skartace | vlastní (workflow vlastníka) |
-| `coverage/routes.ts`, `legislation/service.ts`, `policies/routes.ts /coverage` – pokrytí požadavků | zatím vlastní; fáze 3 s převodem § 409 → § 410 (jinak by dokument 409 pokrýval nesprávné paragrafy 410) |
+| `coverage/routes.ts`, `policies/routes.ts /coverage` – pokrytí požadavků | od fáze 3 `policyInCompanies` s převodem § 409 → § 410 a požadavky cílové společnosti |
+| `legislation/service.ts` – dopady změn předpisů | zatím vlastní; fáze 4 |
 | `controls/monitors.ts` – seznámení | od fáze 2 `policyInCompanies` + seznámení osob dané společnosti |
 | `guides/routes.ts:201, 380` – podklady průvodců | zatím vlastní; fáze 4 |
 | `ai/usecases.ts`, `policies/qa.ts` (index „Zeptej se dokumentace“), MCP | zatím vlastní; fáze 4 |
@@ -82,13 +83,35 @@ společnosti by rozdělily verze, schvalování i přezkumy.
    nebo útvary / funkční místa vlastní společnosti oddělené `;`). Neznámé společnosti a útvary = varování v náhledu.
    Chybějící sloupec = beze změny (i u aktualizace existujících dokumentů).
 
+## Fáze 3 – vazby, nadřazené dokumenty a pokrytí (v1.202.0)
+
+1. **Vazby z karty záznamu**: `POST /policies/:id/links {kind, targetId}` a `DELETE /policies/:id/links/:kind/:targetId`
+   (proces, aktivum, riziko, dodavatel, opatření). Jen dokument jiné společnosti, který ve společnosti záznamu platí;
+   oprávnění k zápisu do záznamu (`processes:write` …) ve společnosti záznamu. Vlastní dokumenty se dál navazují na kartě
+   dokumentu. Audit `policy.target_linked` / `policy.target_unlinked`. Karta Dokumentace na záznamu ukazuje i sdílené
+   dokumenty (štítek vlastníka, jen platné) a nabídne jejich navázání. Úprava dokumentu ve vlastní společnosti tyto vazby
+   nemaže (fáze 1).
+2. **Nadřazený dokument** smí být i dokument s rozsahem platnosti zahrnujícím společnost (vedle vlastní a nadřazené
+   společnosti); kontrola cyklu nad dokumenty viditelnými ve společnosti. Přesun dokumentu `parent_id` nenuluje, pokud
+   nadřazený v nové společnosti platí. Nadřazený ze sesterské společnosti, kterému byl zrušen rozsah, zůstane a detail
+   upozorní.
+3. **Pokrytí požadavků** (`computeCoverage`, záložka Pokrytí oddílů): zahrnuje platné dokumenty s rozsahem platnosti.
+   Oddíly sdíleného dokumentu se párují, má-li vlastní společnost stejnou vyhlášku; 409 → 410 přes `CROSSWALK_409`
+   (`sections409to410`, vazba `crosswalk`, v UI „odvozeno z vyhl. 409 (orientačně)“); 410 → 409 se nepřevádí.
+4. **Požadavky cílové společnosti**: tabulka `policy_company_requirements (policy_id, company_id, requirement_id)`,
+   `PUT /policies/:id/companies/:companyId/requirements` (`policies:write` v cílové společnosti). Mají přednost před
+   převodem (vazba `link`); zobrazují se i v prohlášení o aplikovatelnosti (navázaná dokumentace u požadavku).
+5. **AI hodnocení**: pokrytí bere hodnocení `policy_review` jen za danou společnost – u sdíleného dokumentu „neposouzeno“;
+   hromadné hodnocení sdílené dokumenty zatím vynechává (hodnocení proti požadavkům cílové společnosti je fáze 4).
+6. Mimo rozsah fáze 3: dopady změn legislativy (`legislation/service.ts`) a výstupy AI dál pracují s vlastními dokumenty.
+
 ## Fáze
 
 | Fáze | Verze | Obsah |
 |---|---|---|
 | 1 | 1.200.0 | datový model, `policyInCompanies`, `PUT /policies/:id/companies`, karta Rozsah platnosti, virtuální složka, 403, oprava vazeb |
 | 2 | 1.201.0 | seznámení po společnostech, sjednocení „Všichni“, portál, Kvalita dat, import sloupců „Platí pro“ a „Okruh dotčených osob“ – **hotovo** |
-| 3 | 1.202.0 | vazby z cílových záznamů, `parent_id` přes sdílení, pokrytí s převodem § 409 → § 410, požadavky cílové společnosti, SoA |
+| 3 | 1.202.0 | vazby z cílových záznamů, `parent_id` přes sdílení, pokrytí s převodem § 409 → § 410, požadavky cílové společnosti, SoA – **hotovo** |
 | 4 | 1.203.0 | notifikace, AI/MCP, evidence přijetí, výchozí rozsah složky |
 
 ## Důsledky

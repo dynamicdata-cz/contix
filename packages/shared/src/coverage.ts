@@ -32,8 +32,10 @@ export interface CoverageDoc {
   code: string | null;
   title: string;
   status: "draft" | "active";
-  /** Vazba: oddíl vyhlášky (section) nebo navázaný požadavek (link). */
-  via: "section" | "link";
+  /** Vazba: oddíl vyhlášky (section), navázaný požadavek (link) nebo převod oddílu vyhl. 409 → 410 u sdíleného dokumentu (crosswalk, orientačně). */
+  via: "section" | "link" | "crosswalk";
+  /** Sdílený dokument jiné společnosti (rozsah platnosti, ADR-283) – název vlastní společnosti. */
+  ownerCompanyName?: string | null;
   ai: GapStatus | null;
   /** AI hodnotila starší verzi dokumentu. */
   aiStale: boolean;
@@ -82,7 +84,8 @@ export interface CoverageDto {
   rows: CoverageRow[];
   summary: CoverageSummary;
   /** Dokumenty, které se týkají rámce, a stav jejich AI hodnocení. */
-  documents: { id: string; code: string | null; title: string; status: "draft" | "active"; requirements: number; scored: boolean; stale: boolean; score: number | null }[];
+  /** `ownerCompanyName` = sdílený dokument jiné společnosti (rozsah platnosti, ADR-283). */
+  documents: { id: string; code: string | null; title: string; status: "draft" | "active"; requirements: number; scored: boolean; stale: boolean; score: number | null; ownerCompanyName?: string | null }[];
 }
 
 export interface CoverageBatchStatus {

@@ -12906,4 +12906,13 @@ export const CS = {
   "psc.audienceTitle": "Okruh dotčených osob – {company}",
   "psc.audienceHint": "Kdo se má ve společnosti s dokumentem seznámit. Výchozí jsou všichni její zaměstnanci; zúžit lze na útvary a funkční místa této společnosti.",
   "psc.peopleCompany": "Společnost",
+  "cov.viaCrosswalk": "odvozeno z vyhl. 409 (orientačně)",
+  "psc.linkShared": "Navázat dokument skupiny…",
+  "psc.link": "Navázat",
+  "psc.unlink": "Zrušit vazbu na sdílený dokument",
+  "psc.requirements": "Požadavky naší společnosti",
+  "psc.editRequirements": "Upravit požadavky",
+  "psc.requirementsTitle": "Požadavky – {company}",
+  "psc.requirementsHint": "Požadavky rámce této společnosti, které sdílený dokument pokrývá. Mají přednost před orientačním převodem oddílů vyhlášky 409 → 410.",
+  "psc.noRequirements": "převod oddílů (orientačně)",
 } as const;

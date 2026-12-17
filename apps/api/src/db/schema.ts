@@ -2899,6 +2899,22 @@ export const policyCompanies = pgTable(
   (t) => [primaryKey({ columns: [t.policyId, t.companyId] }), index("policy_companies_company_idx").on(t.companyId)],
 );
 
+/** Požadavky rámce cílové společnosti přiřazené sdílenému dokumentu (v1.202, ADR-283) – mají přednost před převodem oddílů. */
+export const policyCompanyRequirements = pgTable(
+  "policy_company_requirements",
+  {
+    policyId: uuid("policy_id")
+      .notNull()
+      .references(() => policies.id, { onDelete: "cascade" }),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+    requirementId: varchar("requirement_id", { length: 100 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.policyId, t.companyId, t.requirementId] }), index("policy_company_req_company_idx").on(t.companyId)],
+);
+
 export const policyVersions = pgTable(
   "policy_versions",
   {

@@ -1,5 +1,6 @@
 import { ancestorsOf, TRANSFER_LABELS, type Permission, type TransferEntity, type TransferInput, type TransferResult } from "@contix/shared";
 import { and, eq, inArray, isNotNull, notInArray, sql } from "drizzle-orm";
+import { effectiveCompaniesOf } from "../policies/sharing";
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { currentUser } from "../../auth/middleware";
@@ -150,7 +151,16 @@ export async function transferRecords(db: Db, c: Context<AppEnv>, input: Transfe
     if (input.entity === "policies") {
       await tx.update(policies).set({ folderId: null }).where(inArray(policies.id, move));
       // hierarchie dokumentace patří společnosti – vazba nadřazený/podřízený se mimo přesouvanou skupinu ruší
-      await tx.update(policies).set({ parentId: null }).where(and(inArray(policies.id, move), isNotNull(policies.parentId), notInArray(policies.parentId, move)));
+      // … ledaže nadřazený dokument v nové vlastní společnosti platí (nadřazená společnost nebo rozsah platnosti, ADR-283)
+      const keepParent: string[] = [];
+      for (const r of await tx.select({ id: policies.id, parentId: policies.parentId }).from(policies).where(and(inArray(policies.id, move), isNotNull(policies.parentId), notInArray(policies.parentId, move)))) {
+        const [par] = await tx.select().from(policies).where(eq(policies.id, r.parentId!));
+        if (par && (ancestorsOf(all, target.id).includes(par.companyId) || (await effectiveCompaniesOf(db, par)).includes(target.id))) keepParent.push(r.id);
+      }
+      await tx
+        .update(policies)
+        .set({ parentId: null })
+        .where(and(inArray(policies.id, move), isNotNull(policies.parentId), notInArray(policies.parentId, move), keepParent.length ? notInArray(policies.id, keepParent) : undefined));
       await tx.update(policies).set({ parentId: null }).where(and(inArray(policies.parentId, move), notInArray(policies.id, move)));
       // index „Zeptej se dokumentace“ patří společnosti – přeindexuje se plánovačem
       await tx.delete(docChunks).where(inArray(docChunks.policyId, move));

@@ -5725,7 +5725,7 @@ describe("Wazuh 5 – čtení indexeru (v1.199)", () => {
   });
 });
 
-import { policyEffectiveCompanies, policyScopeOf, policyShareTargets } from "@contix/shared";
+import { policyEffectiveCompanies, policyScopeOf, policyShareTargets, sections409to410 } from "@contix/shared";
 
 describe("Rozsah platnosti dokumentů (ADR-283)", () => {
   // R (kořen) → H (holding) → A, B ; H → A → A1 ; R → X (jiná větev)
@@ -5751,5 +5751,10 @@ describe("Rozsah platnosti dokumentů (ADR-283)", () => {
     expect(policyScopeOf({ shareWithSubsidiaries: false, sharedWith: [] })).toBe("own");
     expect(policyScopeOf({ shareWithSubsidiaries: false, sharedWith: ["A"] })).toBe("selected");
     expect(policyScopeOf({ shareWithSubsidiaries: true, sharedWith: ["A"] })).toBe("group");
+  });
+  test("převod oddílů vyhlášky 409 → 410 (CROSSWALK_409)", () => {
+    expect(sections409to410(["§ 13", "§ 6"]).sort()).toEqual(["§ 3", "§ 7"]);
+    expect(sections409to410(["§ 14"]).sort()).toEqual(["§ 10", "§ 14"]);
+    expect(sections409to410(["§ 11", "§ 99", "bez oddílu"])).toEqual([]);
   });
 });

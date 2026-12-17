@@ -3261,4 +3261,6 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Útvar nepatří do společnosti, pro kterou okruh nastavujete.": "The unit does not belong to the company you are setting the audience for.",
   "lbl:Funkční místo nepatří do společnosti, pro kterou okruh nastavujete.": "The position does not belong to the company you are setting the audience for.",
   "lbl:Dokument v této společnosti neplatí.": "The document does not apply in this company.",
+  "lbl:Dokumenty skupiny na kartách: směrnici holdingu navážete přímo na proces, aktivum nebo riziko své společnosti a započítá se do pokrytí požadavků (převod § 409 → § 410).": "Group documents on record cards: link a holding directive directly to your company's process, asset or risk and it counts towards requirement coverage (Decree 409 → 410 mapping).",
+  "lbl:Z karty záznamu lze navázat jen dokument jiné společnosti, který ve společnosti záznamu platí.": "From a record card you can only link another company's document that applies in the record's company.",
 };

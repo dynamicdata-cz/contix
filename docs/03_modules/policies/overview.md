@@ -146,4 +146,7 @@ a monitor opatření počítají s celým okruhem; přehled seznámení v detail
 „Dokumenty s okruhem Všichni, které dřív platily i pro dceřiné společnosti“ s hromadnou opravou „Celá skupina“.
 Import dokumentace: sloupce **Platí pro** a **Okruh dotčených osob**.
 
-Pokrytí požadavků cílové společnosti zatím sdílený dokument nezapočítává – viz fáze v ADR-283.
+**Vazby a pokrytí (v1.202):** vazbu sdíleného dokumentu na záznam společnosti zakládá z karty záznamu ten, kdo smí
+záznam měnit (`POST/DELETE /api/policies/:id/links`). Nadřazeným dokumentem může být dokument s rozsahem platnosti.
+Pokrytí požadavků započítá sdílené dokumenty: oddíly 409 → 410 přes `CROSSWALK_409` (orientačně), přednost mají
+požadavky cílové společnosti (`policy_company_requirements`, `PUT /api/policies/:id/companies/:companyId/requirements`).

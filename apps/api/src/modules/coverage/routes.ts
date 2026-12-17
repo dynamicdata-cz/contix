@@ -1,5 +1,5 @@
 import { controlFindingCounts } from "../controls/findings";
-import { profileOf, bestDocState,
+import { profileOf, bestDocState, sharedDocSections,
   COVERAGE_LABELS,
   coverageGaps,
   CoverageScoreInput,
@@ -22,11 +22,12 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { currentUser, requireModule, requirePerm } from "../../auth/middleware";
-import { hasPermIn, settingsFor, soleCompany } from "../../auth/scope";
+import { getCompanies, hasPermIn, settingsFor, soleCompany } from "../../auth/scope";
 import { audit, getSettings, type AppEnv } from "../../auth/service";
 import type { Config } from "../../config";
 import type { Db } from "../../db/client";
-import { aiSuggestions, coverageSnapshots, policies, policyRequirements, policyVersions, users } from "../../db/schema";
+import { aiSuggestions, coverageSnapshots, policies, policyCompanyRequirements, policyRequirements, policyVersions, users } from "../../db/schema";
+import { policyInCompanies } from "../policies/sharing";
 import { ApiError } from "../../lib/apiError";
 import { getAiSettings, prepareRequest, runSuggestion } from "../ai/service";
 import { loadRequirementRows } from "../controls/routes";
@@ -51,31 +52,46 @@ export async function computeCoverage(db: Db, companyId: string, fw: FrameworkId
   if (withDocs) {
     const settings = await settingsFor(db, null, companyId);
     const decree = profileOf(settings).defaultFramework;
+    // vlastní dokumenty (návrh i platné) + platné dokumenty s rozsahem platnosti zahrnujícím společnost (ADR-283, fáze 3)
     const list = await db
-      .select({ id: policies.id, code: policies.code, title: policies.title, status: policies.status, system: policies.system, sections: policies.sections })
+      .select({ id: policies.id, companyId: policies.companyId, code: policies.code, title: policies.title, status: policies.status, system: policies.system, sections: policies.sections })
       .from(policies)
-      .where(and(eq(policies.companyId, companyId), inArray(policies.status, ["draft", "active"])));
+      .where(and(await policyInCompanies(db, [companyId]), inArray(policies.status, ["draft", "active"])));
+    for (let i = list.length - 1; i >= 0; i--) if (list[i]!.companyId !== companyId && list[i]!.status !== "active") list.splice(i, 1);
     const ids = list.map((p) => p.id);
-    const [links, versions, scores] = ids.length
+    const cos = await getCompanies(db);
+    const ownerDecree = new Map<string, string>();
+    for (const oid of new Set(list.map((p) => p.companyId))) ownerDecree.set(oid, oid === companyId ? decree : profileOf(await settingsFor(db, null, oid)).defaultFramework);
+    const [links, versions, scores, own] = ids.length
       ? await Promise.all([
           db.select().from(policyRequirements).where(inArray(policyRequirements.policyId, ids)),
           db.select({ id: policyVersions.id, policyId: policyVersions.policyId }).from(policyVersions).where(inArray(policyVersions.policyId, ids)).orderBy(desc(policyVersions.createdAt)),
           db
             .select({ entityId: aiSuggestions.entityId, items: aiSuggestions.items, input: aiSuggestions.input, at: aiSuggestions.updatedAt })
             .from(aiSuggestions)
-            .where(and(eq(aiSuggestions.useCase, "policy_review"), inArray(aiSuggestions.entityId, ids), inArray(aiSuggestions.status, [...DONE_STATUSES])))
+            // hodnocení AI za tuto společnost – u sdíleného dokumentu „neposouzeno“, dokud ho nespustí cílová společnost
+            .where(and(eq(aiSuggestions.useCase, "policy_review"), inArray(aiSuggestions.entityId, ids), eq(aiSuggestions.companyId, companyId), inArray(aiSuggestions.status, [...DONE_STATUSES])))
             .orderBy(desc(aiSuggestions.createdAt)),
+          db.select().from(policyCompanyRequirements).where(and(inArray(policyCompanyRequirements.policyId, ids), eq(policyCompanyRequirements.companyId, companyId))),
         ])
-      : [[], [], []];
+      : [[], [], [], []];
     const latestVersion = new Map<string, string>();
     for (const v of versions) if (!latestVersion.has(v.policyId)) latestVersion.set(v.policyId, v.id);
     const latestScore = new Map<string, (typeof scores)[number]>();
     for (const s of scores) if (!latestScore.has(s.entityId)) latestScore.set(s.entityId, s);
     const reqIds = new Set(reqRows.map((r) => r.id));
     for (const p of list) {
-      const via = new Map<string, "section" | "link">();
-      if (fw === decree && p.system === "isms") for (const r of reqRows) if (p.sections.includes(r.section)) via.set(r.id, "section");
+      const via = new Map<string, "section" | "link" | "crosswalk">();
+      const shared = p.companyId !== companyId;
+      const od = ownerDecree.get(p.companyId);
+      if (fw === decree && p.system === "isms") {
+        // sdílený dokument: stejná vyhláška beze změny, 409 → 410 přes převodník (orientačně)
+        const m = shared ? sharedDocSections(p.sections, od ?? "", decree) : { sections: p.sections, via: "section" as const };
+        if (m) for (const r of reqRows) if (m.sections.includes(r.section)) via.set(r.id, m.via);
+      }
       for (const l of links) if (l.policyId === p.id && reqIds.has(l.requirementId)) via.set(l.requirementId, "link");
+      // ruční přiřazení cílové společnosti má přednost před odvozením
+      for (const l of own) if (l.policyId === p.id && reqIds.has(l.requirementId)) via.set(l.requirementId, "link");
       if (!via.size) continue;
       const sc = latestScore.get(p.id);
       const items = ((sc?.items ?? []) as GapItem[]).filter((i) => reqIds.has(i.requirementId));
@@ -84,10 +100,10 @@ export async function computeCoverage(db: Db, companyId: string, fw: FrameworkId
       const status = p.status as "draft" | "active";
       for (const [rid, how] of via) {
         const v = verdict.get(rid);
-        const d: CoverageDoc = { id: p.id, code: p.code, title: p.title, status, via: how, ai: v?.status ?? null, aiStale: !!v && stale, aiReason: v?.reason ?? null, aiAt: v ? sc!.at.toISOString() : null };
+        const d: CoverageDoc = { id: p.id, code: p.code, title: p.title, status, via: how, ai: v?.status ?? null, aiStale: !!v && stale, aiReason: v?.reason ?? null, aiAt: v ? sc!.at.toISOString() : null, ...(shared ? { ownerCompanyName: cos.find((x) => x.id === p.companyId)?.name ?? null } : {}) };
         docsByReq.set(rid, [...(docsByReq.get(rid) ?? []), d]);
       }
-      documents.push({ id: p.id, code: p.code, title: p.title, status, requirements: via.size, scored: !!sc, stale, score: gapScore(items) });
+      documents.push({ id: p.id, code: p.code, title: p.title, status, requirements: via.size, scored: !!sc, stale, score: gapScore(items), ...(shared ? { ownerCompanyName: cos.find((x) => x.id === p.companyId)?.name ?? null } : {}) });
     }
   }
   // otevřené závažné nálezy k opatřením (v1.67, ADR-160)
@@ -196,7 +212,8 @@ export function coverageRoutes(deps: { db: Db; config: Config; fetchImpl?: Fetch
         if (!(await getAiSettings(db)).enabled) throw new ApiError(409, "err.cov.aiOff");
         if (batches.get(companyId)?.running) throw new ApiError(409, "err.cov.batchRunning");
         const cov = await computeCoverage(db, companyId, framework, true);
-        const targets = cov.documents.filter((d) => !onlyStale || !d.scored || d.stale);
+        // sdílené dokumenty jiných společností (ADR-283) hromadné hodnocení AI zatím nezahrnuje
+        const targets = cov.documents.filter((d) => !d.ownerCompanyName && (!onlyStale || !d.scored || d.stale));
         if (!targets.length) throw new ApiError(409, "err.cov.nothingToScore");
         const st: CoverageBatchStatus = { ...idle(), running: true, framework, total: targets.length, startedAt: new Date().toISOString() };
         batches.set(companyId, st);
