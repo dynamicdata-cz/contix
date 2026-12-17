@@ -20,9 +20,9 @@ import { audit, getSettings, type AppEnv } from "../../auth/service";
 import type { Config } from "../../config";
 import type { Db } from "../../db/client";
 import { alertSuggestions, assets, assetSources, connections, incidentAssets, incidents } from "../../db/schema";
-import { alertsIndexer, alertsIndexPath, assetForAgent, listWazuh, setWazuhState, wazuhIndexerReady, type WazuhConn } from "../connections/wazuh";
+import { assetForAgent, listWazuh, setWazuhState, wazuhIndexerReady, type WazuhConn } from "../connections/wazuh";
 import type { FetchLike } from "../discovery/connectors/wazuh";
-import { indexerCall } from "../vulnerabilities/sources";
+import { alertsSearch, detectWazuhVersion } from "../connections/wazuhAdapter";
 import { activeSuppressions, correlateAlerts, suppressGroup } from "../soc/service";
 import { refreshExposure } from "../soc/exposure";
 
@@ -98,11 +98,12 @@ export async function syncAlerts(db: Db, config: Config, fetchImpl: FetchLike = 
 
 async function syncConnectionAlerts(db: Db, w: WazuhConn, fetchImpl: FetchLike, now: Date) {
   if (!wazuhIndexerReady(w)) throw new Error("Není nastaven Wazuh Indexer (Administrace → Konektory).");
+  await detectWazuhVersion(db, w, fetchImpl, { now });
   const since = w.state.alertsLastSyncAt ?? new Date(now.getTime() - 24 * 3600_000).toISOString();
   const s = { alertMinLevel: w.alertMinLevel };
-  const res = await indexerCall(
-    alertsIndexer(w),
-    alertsIndexPath(w),
+  // Wazuh 4.x: wazuh-alerts-*; Wazuh 5: findings převedené adaptérem do tvaru 4.x (ADR-282)
+  const res = await alertsSearch(
+    w,
     {
       size: 1000,
       sort: [{ timestamp: { order: "asc" } }],

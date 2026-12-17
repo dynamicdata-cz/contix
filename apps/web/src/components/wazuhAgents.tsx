@@ -58,7 +58,7 @@ function AgentLine({ a }: { a: WazuhAgentDto }) {
           {[
             a.ip,
             a.state === "active" ? null : a.offlineDays === null ? t("imap.wz.never") : offline(t, a.offlineDays),
-            a.version && (a.outdated ? `${a.version} · ${t("imap.wz.old")}` : a.version),
+            a.version && (a.awaitingUpgrade ? `${a.version} · ${t("wz5.awaiting")}` : a.outdated ? `${a.version} · ${t("imap.wz.old")}` : a.version),
             a.criticalVulns ? t("imap.wz.crit", { n: a.criticalVulns }) : null,
           ]
             .filter(Boolean)
@@ -206,7 +206,7 @@ function AgentsModal({ connectionId, title, items, lastSyncAt, initial, onClose 
                     {a.version ?? "—"}
                     {a.outdated && (
                       <Badge tone="amber">
-                        {t("imap.wz.old")}
+                        {a.awaitingUpgrade ? t("wz5.awaiting") : t("imap.wz.old")}
                       </Badge>
                     )}
                   </td>

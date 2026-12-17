@@ -55,7 +55,8 @@ const str = (v: unknown, max = 4000) => (v == null || v === "" ? null : String(A
 export function fromIndexerDoc(src: any): VulnRecord | null {
   const v = src?.vulnerability ?? {};
   const pkg = src?.package ?? v.package ?? {};
-  const agentId = src?.agent?.id;
+  // Wazuh 4.x: agent.id; Wazuh 5: wazuh.agent.id (v1.199)
+  const agentId = src?.agent?.id ?? src?.wazuh?.agent?.id;
   const cveId = v.id ?? v.cve;
   if (!agentId || !cveId) return null;
   const score = num(v.score?.base ?? v.cvss?.cvss3?.base_score ?? v.cvss?.cvss2?.base_score);
@@ -146,13 +147,15 @@ export async function* fetchIndexerVulns(
   log: (m: string) => void,
   fetchImpl: FetchLike = fetch as FetchLike,
   meta: VulnStreamMeta = { sortedByAgent: false, total: null, read: 0 },
+  /** Pole ID agenta: Wazuh 4.x `agent.id`, Wazuh 5 `wazuh.agent.id` (v1.199). */
+  agentField: "agent.id" | "wazuh.agent.id" = "agent.id",
 ): AsyncGenerator<VulnRecord> {
   const index = encodeURIComponent(p.indexPattern).replace(/%2A/g, "*");
   // track_total_hits: přesný počet (jinak indexer ohlásí jen dolní odhad a kontrola úplnosti čtení by neplatila – v1.188.2)
-  const body = { size: 1000, track_total_hits: true, _source: ["agent.id", "agent.name", "package.name", "package.version", "vulnerability"], query: { match_all: {} } };
+  const body = { size: 1000, track_total_hits: true, _source: [agentField, agentField.replace(/id$/, "name"), "package.name", "package.version", "vulnerability"], query: { match_all: {} } };
   let page: any;
   try {
-    page = await indexerCall(p, `/${index}/_search?scroll=5m`, { ...body, sort: [{ "agent.id": "asc" }, "_doc"] }, fetchImpl);
+    page = await indexerCall(p, `/${index}/_search?scroll=5m`, { ...body, sort: [{ [agentField]: "asc" }, "_doc"] }, fetchImpl);
     meta.sortedByAgent = true;
   } catch (e) {
     if (!/HTTP 400/.test((e as Error).message)) throw e;

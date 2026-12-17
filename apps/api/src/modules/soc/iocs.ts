@@ -1,3 +1,4 @@
+import { alertsSearch } from "../connections/wazuhAdapter";
 import {
   SOC_IOC_DEFAULT_DAYS,
   SOC_IOC_FEED_TYPES,
@@ -32,10 +33,9 @@ import { audit, getSettings, type AppEnv } from "../../auth/service";
 import type { Config } from "../../config";
 import type { Db } from "../../db/client";
 import { alertSuggestions, socIocFeeds, socIocs, users } from "../../db/schema";
-import { alertsIndexer, alertsIndexPath, indexersFor } from "../connections/wazuh";
+import { indexersFor } from "../connections/wazuh";
 import type { FetchLike } from "../discovery/connectors/wazuh";
 import { hashToken } from "../suppliers/questionnaires";
-import { indexerCall } from "../vulnerabilities/sources";
 
 /* ============================================================
  * Indikátory kompromitace (ADR-054): evidence, kandidáti z alertu (potvrzuje analytik), zpětné vyhledání
@@ -71,9 +71,8 @@ export async function huntIoc(db: Db, config: Config, ioc: Pick<Row, "companyId"
     const conns = await indexersFor(db, config, ioc.companyId);
     if (!conns.length) throw new Error("Wazuh Indexer není nastaven (Administrace → Konektory) – hledalo se jen v alertech CONTIXu.");
     for (const w of conns) {
-      const res = await indexerCall(
-        alertsIndexer(w),
-        alertsIndexPath(w),
+      const res = await alertsSearch(
+        w,
         {
           size: 0,
           track_total_hits: true,

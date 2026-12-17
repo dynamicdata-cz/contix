@@ -6,7 +6,8 @@ import { audit } from "../../auth/service";
 import type { Config } from "../../config";
 import type { Db } from "../../db/client";
 import { assetSources, discoveryRuns } from "../../db/schema";
-import { listWazuh, wazuhApiReady, type WazuhConn } from "../connections/wazuh";
+import { listWazuh, wazuhApiReady, wazuhIndexerReady, type WazuhConn } from "../connections/wazuh";
+import { detectWazuhVersion, wazuh5Inventory } from "../connections/wazuhAdapter";
 import { recomputeHealth, syncVulnerabilities } from "../vulnerabilities/service";
 import { fetchApiVulns, fetchIndexerVulns, type VulnStreamMeta } from "../vulnerabilities/sources";
 import { createWazuhConnector, type WazuhParams } from "./connectors/wazuh";
@@ -42,19 +43,29 @@ function scopedConnector(w: WazuhConn, fallbackCompany: string): Connector<Wazuh
 }
 
 export async function startWazuhSync(db: Db, w: WazuhConn, companyId: string, trigger: "manual" | "schedule") {
+  // verze Wazuhu (ADR-282): 5.x čte inventář, SCA i zranitelnosti z indexeru
+  const major = await detectWazuhVersion(db, w, undefined, { force: true });
+  if (major === 5 && !wazuhIndexerReady(w)) throw new Error("Wazuh 5 ukládá inventář agentů jen do Wazuh Indexeru – vyplňte u připojení Wazuh Indexer (port 9200).");
   return startRun(
     db,
     "wazuh",
     scopedConnector(w, companyId),
-    { url: w.url, user: w.user, password: w.password!, verifyTls: w.verifyTls, includePackages: w.includePackages },
-    { url: w.url, connection: w.name, vulnerabilities: w.vulnEnabled, trigger },
+    {
+      url: w.url,
+      user: w.user,
+      password: w.password!,
+      verifyTls: w.verifyTls,
+      includePackages: w.includePackages,
+      ...(major === 5 ? { inventory5: () => wazuh5Inventory(w, { packages: w.includePackages }) } : {}),
+    },
+    { url: w.url, connection: w.name, vulnerabilities: w.vulnEnabled, trigger, wazuhVersion: w.state.apiVersion ?? `${major}.x` },
     async (ctx) => {
       let stats: Record<string, number> = {};
       if (w.vulnEnabled) {
         const useIndexer = !!(w.indexerUrl && w.indexerUser && w.indexerPassword);
         const meta: VulnStreamMeta = { sortedByAgent: false, total: null, read: 0 };
         const records = useIndexer
-          ? fetchIndexerVulns({ url: w.indexerUrl, user: w.indexerUser, password: w.indexerPassword!, verifyTls: w.indexerVerifyTls, indexPattern: w.indexPattern }, ctx.log, undefined, meta)
+          ? fetchIndexerVulns({ url: w.indexerUrl, user: w.indexerUser, password: w.indexerPassword!, verifyTls: w.indexerVerifyTls, indexPattern: w.indexPattern }, ctx.log, undefined, meta, major === 5 ? "wazuh.agent.id" : "agent.id")
           : fetchApiVulns(
               { url: w.url, user: w.user, password: w.password!, verifyTls: w.verifyTls },
               (await db.select({ ref: assetSources.sourceRef }).from(assetSources).where(and(eq(assetSources.sourceType, "wazuh"), eq(assetSources.connectionId, w.id)))).map((r) => r.ref),
@@ -102,7 +113,12 @@ export async function autoWazuhSync(db: Db, config: Config, now = new Date()): P
       .orderBy(desc(discoveryRuns.createdAt))
       .limit(1);
     if (last && now.getTime() - last.at.getTime() < w.autoSyncHours * 3600_000) continue;
-    const { runId } = await startWazuhSync(db, w, last?.companyId ?? ROOT_COMPANY_ID, "schedule");
+    let runId: string;
+    try {
+      ({ runId } = await startWazuhSync(db, w, last?.companyId ?? ROOT_COMPANY_ID, "schedule"));
+    } catch {
+      continue; // nastavení připojení nestačí (Wazuh 5 bez indexeru) – ukáže se při ruční synchronizaci
+    }
     await audit(db, { action: "discovery.started", entityType: "discovery_run", entityId: runId, details: { connector: "wazuh", connection: w.name, trigger: "schedule" } });
     started ??= runId;
   }

@@ -20,6 +20,7 @@ import {
   type SocAiTriage,
   type SocResponseSettings,
   connectionCovers,
+  wazuhCapabilities,
 } from "@contix/shared";
 import { zValidator } from "@hono/zod-validator";
 import { and, desc, eq, gte, inArray, sql, type SQL } from "drizzle-orm";
@@ -114,6 +115,9 @@ export async function wazuhBlockIp(
   const all = await listWazuh(db, config, { enabledOnly: true });
   const w = (where.connectionId && all.find((x) => x.id === where.connectionId)) || all.find((x) => !where.companyId || connectionCovers(x, where.companyId)) || null;
   if (!w?.url) throw new Error("Není nastavena adresa Wazuh Server API (Administrace → Konektory).");
+  // Wazuh 5 zrušil PUT /active-response; zápis do indexeru CONTIX nedělá (ADR-282)
+  if (!wazuhCapabilities(w.major).activeResponse)
+    throw new Error("Wazuh 5 neumí blokaci přes Wazuh API. Automatickou blokaci nastavte ve Wazuhu jako Active Response monitor (Alerting) – CONTIX ji u Wazuhu 5 zatím neprovádí.");
   // účet pro Active Response: u připojení, jinak společný ze SOC → Reakce
   const arUser = w.arUser || st.wazuhUser;
   const password = w.arUser ? w.arPassword : st.wazuhPasswordEnc ? decrypt(st.wazuhPasswordEnc, appSecret(config)) : null;

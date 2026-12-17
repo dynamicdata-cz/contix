@@ -97,7 +97,14 @@ export function discoveryRoutes(db: Db, config: Config) {
           if (wanted || ws.length === 1) throw new HTTPException(409, { message: "Synchronizace s Wazuhem už běží." });
           continue;
         }
-        const { runId } = await startWazuhSync(db, w, targetCompany(c), "manual");
+        let runId: string;
+        try {
+          ({ runId } = await startWazuhSync(db, w, targetCompany(c), "manual"));
+        } catch (e) {
+          // např. Wazuh 5 bez indexeru (v1.199) – u jednoho připojení chyba, jinak přeskočit
+          if (wanted || ws.length === 1) throw new HTTPException(400, { message: (e as Error).message });
+          continue;
+        }
         await audit(db, { c, user: currentUser(c), action: "discovery.started", entityType: "discovery_run", entityId: runId, details: { connector: "wazuh", connection: w.name } });
         runIds.push(runId);
       }

@@ -125,6 +125,9 @@ export function ProposeActionModal({ alertId, ip, agentId, onClose, onDone }: { 
   const [reason, setReason] = useState("");
   const agentIds = agents.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
   const m = useMutation({ mutationFn: () => api.soc.proposeAction({ kind, target: target.trim(), agentIds: kind === "block_ip" ? agentIds : [], reason: reason.trim(), alertId }), onSuccess: onDone });
+  // Wazuh 5 (v1.199): blokace přes Wazuh API neexistuje
+  const wz = useQuery({ queryKey: ["soc", "wazuh-capabilities"], queryFn: api.soc.wazuhCapabilities });
+  const noAr = (wz.data ?? []).filter((w) => !w.activeResponse);
   return (
     <Modal
       open
@@ -154,6 +157,11 @@ export function ProposeActionModal({ alertId, ip, agentId, onClose, onDone }: { 
       <Field label={kind === "block_ip" ? t("soc.act.targetIp") : t("soc.act.target")} hint={kind === "block_ip" ? undefined : t("soc.act.targetHint")}>
         <Input value={target} maxLength={500} onChange={(e) => setTarget(e.target.value)} />
       </Field>
+      {kind === "block_ip" && noAr.length > 0 && (
+        <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900" data-testid="block-wazuh5">
+          {noAr.map((w) => w.name).join(", ")}: {t("wz5.blockUnsupported")}
+        </p>
+      )}
       {kind === "block_ip" && (
         <Field label={t("soc.act.agentIds")} hint={t("soc.act.agentIdsHint")}>
           <Input value={agents} placeholder="001, 004" onChange={(e) => setAgents(e.target.value)} />

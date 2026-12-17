@@ -15,7 +15,8 @@ import type { Db } from "../../db/client";
 import { connections } from "../../db/schema";
 import { testWazuh } from "../discovery/connectors/wazuh";
 import { testIndexer } from "../vulnerabilities/sources";
-import { getWazuh, saveWazuh, wazuhDtos } from "./wazuh";
+import { getWazuh, saveWazuh, setWazuhState, wazuhDtos } from "./wazuh";
+import { effectiveWazuhMajor, wazuhIndexPattern, WAZUH5_INDEXES } from "@contix/shared";
 import { buildCollectorInstaller, collectorDtos, collectorToken, rotateCollectorToken, saveCollector } from "../collector/service";
 import { buildProbeInstaller, probeDtos, probeToken, rotateProbeToken, saveProbe } from "../sectests/service";
 import { scheduleAgentProcessing } from "../agents/process";
@@ -331,7 +332,14 @@ export function connectionAdminRoutes(deps: { db: Db; config: Config }) {
       let result: ConnectorTestResult;
       try {
         const r = await testWazuh({ url: input.url, user: input.user, password, verifyTls: input.verifyTls });
-        result = { ok: true, message: `Připojeno k Wazuh API${r.apiVersion ? ` ${r.apiVersion}` : ""}: ${r.agents} agentů${r.activeAgents !== null ? ` (${r.activeAgents} aktivních)` : ""}.`, details: r };
+        // verze Wazuhu (ADR-282): uložit k připojení, u Wazuhu 5 upozornit na indexer
+        if (stored && r.apiVersion) await setWazuhState(db, stored.id, { apiVersion: r.apiVersion, apiVersionAt: new Date().toISOString() });
+        const major = effectiveWazuhMajor(input.version, r.apiVersion);
+        result = {
+          ok: true,
+          message: `Připojeno k Wazuh API${r.apiVersion ? ` ${r.apiVersion}` : ""}: ${r.agents} agentů${r.activeAgents !== null ? ` (${r.activeAgents} aktivních)` : ""}.${major === 5 ? " Wazuh 5: inventář, zranitelnosti, SCA a alerty CONTIX čte z Wazuh Indexeru – vyplňte ho níže." : ""}`,
+          details: { ...r, major },
+        };
       } catch (e) {
         result = { ok: false, message: (e as Error).message };
       }
@@ -347,8 +355,18 @@ export function connectionAdminRoutes(deps: { db: Db; config: Config }) {
       if (!password) throw new HTTPException(400, { message: "Zadejte heslo k Wazuh Indexeru" });
       let result: ConnectorTestResult;
       try {
-        const r = await testIndexer({ url: input.indexerUrl, user: input.indexerUser, password, verifyTls: input.indexerVerifyTls, indexPattern: input.indexPattern });
-        result = { ok: true, message: `Připojeno k Wazuh Indexeru: ${r.count} záznamů o zranitelnostech v ${input.indexPattern}.`, details: r };
+        const major = effectiveWazuhMajor(input.version, stored?.state.apiVersion);
+        const pattern = wazuhIndexPattern("vulnerabilities", input.indexPattern, major);
+        const p = { url: input.indexerUrl, user: input.indexerUser, password, verifyTls: input.indexerVerifyTls };
+        const r = await testIndexer({ ...p, indexPattern: pattern });
+        let extra = "";
+        if (major === 5) {
+          // Wazuh 5: inventář a alerty jsou v dalších indexech – ověřit, že je účet indexeru čte
+          const inv = await testIndexer({ ...p, indexPattern: WAZUH5_INDEXES.system }).catch((e: Error) => ({ count: -1, error: e.message }));
+          const fnd = await testIndexer({ ...p, indexPattern: wazuhIndexPattern("alerts", input.alertsIndexPattern, 5) }).catch((e: Error) => ({ count: -1, error: e.message }));
+          extra = ` Wazuh 5: inventář ${inv.count >= 0 ? `${inv.count} agentů` : "nečitelný"}, findings ${fnd.count >= 0 ? `${fnd.count} záznamů` : "nečitelné"}.`;
+        }
+        result = { ok: true, message: `Připojeno k Wazuh Indexeru: ${r.count} záznamů o zranitelnostech v ${pattern}.${extra}`, details: { ...r, major } };
       } catch (e) {
         result = { ok: false, message: (e as Error).message };
       }

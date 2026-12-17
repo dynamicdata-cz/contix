@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.199.0",
+    items: [{ text: "CONTIX podporuje Wazuh 5: verze se zjistí sama a ukáže se u připojení, alerty, inventář, SCA a zranitelnosti se čtou z indexeru a agenti čekající na upgrade jsou označení.", link: "/admin/connectors" }],
+  },
+  {
     version: "1.198.0",
     items: [{ text: "Hardening zařízení je záložka Aktiv: servery, stanice i notebooky s agentem najdete v Aktiva → Hardening, samostatná položka menu Servery zmizela.", link: "/assets/hardening" }],
   },

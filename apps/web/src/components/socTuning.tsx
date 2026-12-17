@@ -25,6 +25,9 @@ export function TuningCard() {
   const can = useCan();
   const qc = useQueryClient();
   const list = useQuery({ queryKey: ["soc", "tuning"], queryFn: api.soc.tuning });
+  // Wazuh 5 (v1.199): pravidla jsou Sigma detektory v indexeru – XML export pro ně neplatí
+  const wz = useQuery({ queryKey: ["soc", "wazuh-capabilities"], queryFn: api.soc.wazuhCapabilities });
+  const wz5 = (wz.data ?? []).filter((w) => !w.tuningXml);
   const [creating, setCreating] = useState(false);
   const refresh = () => qc.invalidateQueries({ queryKey: ["soc", "tuning"] });
   const items = list.data ?? [];
@@ -48,6 +51,11 @@ export function TuningCard() {
           </div>
         }
       />
+      {wz5.length > 0 && (
+        <div className="border-b border-slate-100 bg-amber-50 px-5 py-3 text-sm text-amber-900" data-testid="tuning-wazuh5">
+          {t("wz5.tuning", { names: wz5.map((w) => w.name).join(", ") })}
+        </div>
+      )}
       <ErrorBox error={list.error} />
       {!list.data ? (
         <EmptyState>{t("common.loading")}</EmptyState>

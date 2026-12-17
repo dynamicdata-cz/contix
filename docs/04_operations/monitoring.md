@@ -34,4 +34,7 @@ scrape_configs:
   expr: time() - contix_scheduler_last_run_timestamp_seconds > 45 * 60
 ```
 
+Wazuh 4.x i 5.x (v1.199.0): u připojení v Konektorech je zjištěná verze Wazuhu; selhání zjištění verze nebo chybějící
+indexer u 5.x se projeví ve stavu synchronizace (Discovery & import) a v logu API.
+
 Wazuh: logy kontejnerů (JSON z Caddy, stdout API) lze sbírat Wazuh agentem na hostiteli (`/var/lib/docker/containers/*/*.log`).

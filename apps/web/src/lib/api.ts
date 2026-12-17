@@ -643,6 +643,7 @@ import type {
   MaturityTaskDto,
   MaturityTasksInput,
   RegisterInput,
+  WazuhSocCapability,
 } from "@contix/shared";
 import { tt } from "./i18n";
 
@@ -1711,6 +1712,8 @@ export const api = {
     riskSignals: (riskId: string, days = 90) => request<SocRiskSignals>(`/soc/risk-signals/${riskId}?${qs({ days })}`),
     ruleStats: (days = 90) => request<SocRuleStat[]>(`/soc/rule-stats?${qs({ days })}`),
     tuning: () => request<TuningProposalDto[]>("/soc/tuning"),
+    /** Verze Wazuhů a co u nich CONTIX umí (v1.199). */
+    wazuhCapabilities: () => request<WazuhSocCapability[]>("/soc/tuning/wazuh"),
     tuningXmlUrl: () => withCompany("/api/soc/tuning/rules.xml"),
     createTuning: (data: TuningProposalInput) => post<TuningProposalDto>("/soc/tuning", data),
     suggestTuning: (ruleId: string, days = 30) => post<TuningProposalDto>("/soc/tuning/suggest", { ruleId, days }),

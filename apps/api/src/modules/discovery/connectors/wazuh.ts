@@ -1,4 +1,5 @@
 import type { AssetType } from "@contix/shared";
+import type { AgentInventory } from "../../connections/wazuhAdapter";
 import type { Connector, DiscoveredAsset } from "../types";
 
 /**
@@ -7,7 +8,9 @@ import type { Connector, DiscoveredAsset } from "../types";
  * Používá endpointy:
  *   POST /security/user/authenticate      – JWT token (basic auth)
  *   GET  /agents                          – seznam agentů (stránkováno)
- *   GET  /syscollector/{id}/os|hardware|netiface|netaddr|packages – inventář agenta
+ *   GET  /syscollector/{id}/os|hardware|netiface|netaddr|packages – inventář agenta (Wazuh 4.x)
+ *
+ * Wazuh 5 syscollector v API nemá – inventář se načte jednou ze stavových indexů (`inventory5`, ADR-282).
  *
  * Doporučení: v Wazuhu vytvořit read-only uživatele s rolí jen pro agents:read a syscollector:read.
  */
@@ -21,6 +24,8 @@ export interface WazuhParams {
   /** Jen agenti ve stavu active (výchozí false = všichni kromě never_connected). */
   onlyActive?: boolean;
   pageSize?: number;
+  /** Wazuh 5: inventář všech agentů z indexeru (místo /syscollector po agentech). */
+  inventory5?: () => Promise<Map<string, AgentInventory>>;
 }
 
 export type FetchLike = (input: string, init?: RequestInit & { tls?: { rejectUnauthorized?: boolean } }) => Promise<Response>;
@@ -120,6 +125,8 @@ export function createWazuhConnector(fetchImpl: FetchLike = fetch as FetchLike):
         }
       };
 
+      const inv5 = p.inventory5 ? await p.inventory5() : null;
+      if (inv5) ctx.log(`Wazuh 5: inventář ${inv5.size} agentů z Wazuh Indexeru`);
       const pageSize = p.pageSize ?? 500;
       const status = p.onlyActive ? "&status=active" : "";
       for (let offset = 0; ; offset += pageSize) {
@@ -128,11 +135,23 @@ export function createWazuhConnector(fetchImpl: FetchLike = fetch as FetchLike):
 
         for (const agent of page.items) {
           if (agent.status === "never_connected") continue;
-          const [os] = await safe<any>(`/syscollector/${agent.id}/os`);
-          const [hw] = await safe<any>(`/syscollector/${agent.id}/hardware`);
-          const ifaces = await safe<any>(`/syscollector/${agent.id}/netiface`);
-          const addrs = await safe<any>(`/syscollector/${agent.id}/netaddr`);
-          const pkgs = p.includePackages ? await safe<any>(`/syscollector/${agent.id}/packages?limit=10000`) : undefined;
+          let os: any, hw: any, ifaces: any[], addrs: any[], pkgs: any[] | undefined;
+          if (inv5) {
+            // Wazuh 5: inventář z indexeru; agent bez dat = inventář se teprve synchronizuje
+            const v = inv5.get(String(agent.id));
+            if (!v) ctx.log(`agent ${agent.name}: inventář ve Wazuh Indexeru zatím není (synchronizuje se)`);
+            os = v?.os;
+            hw = v?.hardware;
+            ifaces = v?.netiface ?? [];
+            addrs = v?.netaddr ?? [];
+            pkgs = p.includePackages && v ? v.packages : undefined;
+          } else {
+            [os] = await safe<any>(`/syscollector/${agent.id}/os`);
+            [hw] = await safe<any>(`/syscollector/${agent.id}/hardware`);
+            ifaces = await safe<any>(`/syscollector/${agent.id}/netiface`);
+            addrs = await safe<any>(`/syscollector/${agent.id}/netaddr`);
+            pkgs = p.includePackages ? await safe<any>(`/syscollector/${agent.id}/packages?limit=10000`) : undefined;
+          }
 
           const osName: string | undefined = os?.os?.name ?? agent.os?.name;
           const ips = [

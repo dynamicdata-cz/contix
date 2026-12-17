@@ -1,3 +1,4 @@
+import { WAZUH_VERSION_MODES, type WazuhMajor, type WazuhVersionMode } from "./wazuhVersion";
 import { z } from "zod";
 import { WazuhSettingsInput } from "./asset";
 
@@ -26,6 +27,8 @@ export const WazuhConnectionInput = WazuhSettingsInput.extend({
   /** Účet pro Active Response v tomto Wazuhu (prázdné = účet ze SOC → Reakce). */
   arUser: z.string().trim().max(200).optional(),
   arPassword: z.string().max(500).optional(),
+  /** Verze Wazuhu (v1.199): auto = podle Wazuh API, nebo ručně 4 / 5. */
+  version: z.enum(WAZUH_VERSION_MODES).default("auto"),
 });
 export type WazuhConnectionInput = z.input<typeof WazuhConnectionInput>;
 
@@ -61,6 +64,10 @@ export interface WazuhConnectionDto {
   lastSyncStatus: string | null;
   lastAlertSyncAt: string | null;
   lastAlertResult: string | null;
+  /** Volba verze (auto | 4 | 5), zjištěná verze API (např. „5.0.0“) a platná hlavní verze (v1.199). */
+  version: WazuhVersionMode;
+  detectedVersion: string | null;
+  major: WazuhMajor;
 }
 
 /**

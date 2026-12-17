@@ -1,4 +1,4 @@
-import { connectionCovers, type WazuhConnectionDto, type WazuhConnectionInput } from "@contix/shared";
+import { connectionCovers, effectiveWazuhMajor, wazuhIndexPattern, type WazuhConnectionDto, type WazuhConnectionInput, type WazuhMajor, type WazuhVersionMode } from "@contix/shared";
 import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { decrypt, encrypt } from "../../auth/crypto";
 import { appSecret, type Config } from "../../config";
@@ -24,11 +24,17 @@ export interface WazuhConn extends WazuhConfig {
   arUser: string;
   arPassword: string | null;
   state: WazuhState;
+  /** Volba verze (auto | 4 | 5) a platná hlavní verze (v1.199, ADR-282). */
+  version: WazuhVersionMode;
+  major: WazuhMajor;
 }
 
 export interface WazuhState {
   alertsLastSyncAt?: string | null;
   alertsLastResult?: string | null;
+  /** Verze Wazuh API zjištěná při posledním spojení (GET /) a kdy (v1.199). */
+  apiVersion?: string | null;
+  apiVersionAt?: string | null;
 }
 
 interface StoredConfig {
@@ -46,6 +52,7 @@ interface StoredConfig {
   alertMinLevel: number;
   alertsIndexPattern: string;
   arUser: string;
+  version: WazuhVersionMode;
 }
 
 const DEFAULTS: StoredConfig = {
@@ -63,6 +70,7 @@ const DEFAULTS: StoredConfig = {
   alertMinLevel: 10,
   alertsIndexPattern: "wazuh-alerts-*",
   arUser: "",
+  version: "auto",
 };
 
 type Row = typeof connections.$inferSelect;
@@ -76,6 +84,8 @@ function toConn(r: Row, config: Config, primary: boolean): WazuhConn {
       return null; // změněný APP_SECRET → heslo je potřeba zadat znovu
     }
   };
+  const state = (r.state ?? {}) as WazuhState;
+  const major = effectiveWazuhMajor(c.version, state.apiVersion);
   return {
     source: "db",
     id: r.id,
@@ -85,10 +95,14 @@ function toConn(r: Row, config: Config, primary: boolean): WazuhConn {
     companyId: r.companyId,
     groupMap: r.groupMap ?? [],
     ...c,
+    // vzory indexů podle verze: výchozí vzor 4.x se u Wazuhu 5 nahradí výchozím vzorem 5.x (ADR-282)
+    indexPattern: wazuhIndexPattern("vulnerabilities", c.indexPattern, major),
+    alertsIndexPattern: wazuhIndexPattern("alerts", c.alertsIndexPattern, major),
+    major,
     password: dec(r.secrets.password),
     indexerPassword: dec(r.secrets.indexerPassword),
     arPassword: dec(r.secrets.arPassword),
-    state: (r.state ?? {}) as WazuhState,
+    state,
   };
 }
 
@@ -150,6 +164,8 @@ export async function saveWazuh(db: Db, config: Config, id: string | null, i: Wa
     alertMinLevel: i.alertMinLevel ?? 10,
     alertsIndexPattern: i.alertsIndexPattern ?? DEFAULTS.alertsIndexPattern,
     arUser: i.arUser ?? "",
+    // starší rozhraní (Konektory) verzi neposílá → ponechat uloženou
+    version: i.version ?? ((prev?.config as Partial<StoredConfig> | undefined)?.version ?? "auto"),
   };
   const values = { kind: "wazuh", name: i.name, enabled: i.enabled ?? true, companyId: i.companyId ?? null, config: cfg as unknown as Record<string, unknown>, secrets, groupMap: i.companyId ? [] : (i.groupMap ?? []), updatedAt: new Date() };
   if (prev) {
@@ -212,6 +228,9 @@ export async function wazuhDtos(db: Db, config: Config): Promise<WazuhConnection
       lastSyncStatus: run?.status ?? null,
       lastAlertSyncAt: w.state.alertsLastSyncAt ?? null,
       lastAlertResult: w.state.alertsLastResult ?? null,
+      version: w.version,
+      detectedVersion: w.state.apiVersion ?? null,
+      major: w.major,
     };
   });
 }

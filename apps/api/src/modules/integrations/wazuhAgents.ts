@@ -3,9 +3,12 @@ import { and, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import type { Db } from "../../db/client";
 import { assets, assetSources, assetVulnerabilities, connections, discoveryRuns } from "../../db/schema";
 
+/** Hlavní číslo verze („v4.14.1“ → 4); neznámé = 0. */
+const majorNum = (v: string) => Number(v.match(/(\d+)\./)?.[1] ?? 0);
+
 /* ============================================================
  * Agenti Wazuhu (v1.93, ADR-187): stav z poslední synchronizace (uložený v asset_sources.raw.agent),
- * verze proti manageru (agent 000), zranitelnosti spárovaného aktiva. Agent, který při poslední úspěšné
+ * verze proti manageru (agent 000; Wazuh 5 agenta 000 nemá → verze API zjištěná u připojení, v1.199), zranitelnosti spárovaného aktiva. Agent, který při poslední úspěšné
  * synchronizaci ve Wazuhu chyběl, je „odebraný“.
  * ============================================================ */
 
@@ -32,14 +35,19 @@ async function lastSync(db: Db, ids: string[]) {
 /** Agenti jednoho nebo více připojení. `assetScope` omezí na aktiva v rozsahu uživatele (agenti bez aktiva se pak nezobrazí). */
 export async function wazuhAgents(db: Db, connectionIds: string[], assetScope?: SQL, now = new Date()) {
   if (!connectionIds.length) return new Map<string, { managerVersion: string | null; lastSyncAt: Date | null; items: WazuhAgentDto[] }>();
-  const [rows, synced] = await Promise.all([
+  const [rows, synced, conns] = await Promise.all([
     db
       .select({ conn: assetSources.connectionId, ref: assetSources.sourceRef, raw: assetSources.raw, syncedAt: assetSources.lastSyncedAt, assetId: assets.id, assetName: assets.name, criticality: assets.criticality })
       .from(assetSources)
       .innerJoin(assets, eq(assets.id, assetSources.assetId))
       .where(and(eq(assetSources.sourceType, "wazuh"), inArray(assetSources.connectionId, connectionIds), assetScope)),
     lastSync(db, connectionIds),
+    db.select({ id: connections.id, state: connections.state }).from(connections).where(inArray(connections.id, connectionIds)),
   ]);
+  const apiVersionOf = (cid: string) => {
+    const v = (conns.find((x) => x.id === cid)?.state as { apiVersion?: string | null } | undefined)?.apiVersion;
+    return v ? (v.startsWith("v") ? v : `v${v}`) : null;
+  };
   const ids = [...new Set(rows.map((r) => r.assetId))];
   const vulns = ids.length
     ? await db
@@ -57,7 +65,7 @@ export async function wazuhAgents(db: Db, connectionIds: string[], assetScope?: 
   for (const cid of connectionIds) {
     const mine = rows.filter((r) => r.conn === cid);
     const manager = mine.find((r) => r.ref === "000");
-    const managerVersion = (manager?.raw as Raw | null)?.agent?.version ?? null;
+    const managerVersion = (manager?.raw as Raw | null)?.agent?.version ?? apiVersionOf(cid);
     const syncAt = synced.get(cid) ?? null;
     const items = mine
       .filter((r) => r.ref !== "000")
@@ -76,6 +84,7 @@ export async function wazuhAgents(db: Db, connectionIds: string[], assetScope?: 
           state,
           version: a.version ?? null,
           outdated: !!managerVersion && !!a.version && wazuhVersionCmp(a.version, managerVersion) < 0,
+          awaitingUpgrade: !!managerVersion && !!a.version && majorNum(a.version) > 0 && majorNum(a.version) < majorNum(managerVersion),
           groups: a.group ?? [],
           os: [os?.name, os?.version].filter(Boolean).join(" ") || null,
           lastKeepAlive: ka?.toISOString() ?? null,

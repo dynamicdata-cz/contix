@@ -1,3 +1,4 @@
+import { alertsSearch } from "../connections/wazuhAdapter";
 import {
   ATTACK_ID_RE,
   SOC_OPEN_STATUSES,
@@ -29,10 +30,9 @@ import { appSecret, type Config } from "../../config";
 import type { Db } from "../../db/client";
 import { alertSuggestions, appSettings, assets, assetSources, threatIntel } from "../../db/schema";
 import { safeUnzip } from "../../lib/zip";
-import { alertsIndexer, alertsIndexPath, assetForAgent, indexersFor, type WazuhConn } from "../connections/wazuh";
+import { assetForAgent, indexersFor, type WazuhConn } from "../connections/wazuh";
 import type { FetchLike } from "../discovery/connectors/wazuh";
 import type { Mailer, TeamsPoster } from "../notifications/service";
-import { indexerCall } from "../vulnerabilities/sources";
 import { loadIntegrations, mispPullRecords, pollEnrichments } from "./enrich";
 import { refreshExposure } from "./exposure";
 import { notifyNewAlerts } from "./response";
@@ -225,9 +225,8 @@ export async function huntThreatIntel(d: Deps, now = new Date()) {
     const should = [...(ips.length ? IP_FIELDS.map((f) => ({ terms: { [f]: ips } })) : []), ...(domains.length ? DOMAIN_FIELDS.map((f) => ({ terms: { [f]: domains } })) : [])];
     const hits: { h: any; w: WazuhConn }[] = [];
     for (const w of conns) {
-      const res = await indexerCall(
-      alertsIndexer(w),
-      alertsIndexPath(w),
+      const res = await alertsSearch(
+      w,
       {
         size: 1000,
         sort: [{ timestamp: { order: "asc" } }],

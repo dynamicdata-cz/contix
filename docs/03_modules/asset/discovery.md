@@ -39,8 +39,10 @@ Alternativně `.env`: `WAZUH_API_URL`, `WAZUH_API_USER`, `WAZUH_API_PASSWORD`, `
 - `WAZUH_VERIFY_TLS=false` jen pro test s self-signed certifikátem; v provozu přidat CA Wazuhu.
 - `source_ref` = ID agenta → opakovaná synchronizace je idempotentní.
 - Agenti ve stavu `never_connected` se přeskakují.
-- Novější verze Wazuhu ukládají inventář (IT Hygiene) také do Wazuh Indexeru – pro velká prostředí (tisíce agentů) může být
-  efektivnější číst přímo z indexeru hromadně. Ověřit podle nasazené verze Wazuhu; konektor lze rozšířit bez změny zbytku.
+- **Wazuh 5.x** (v1.199.0, [ADR-282](../../05_decisions/ADR-282-podpora-vice-verzi-wazuhu.md)): API už nemá `/syscollector`;
+  agenti se čtou z `GET /agents`, inventář hromadně z indexeru (`wazuh-states-inventory-system|hardware|interfaces|networks|packages-*`,
+  vazba přes `wazuh.agent.id`). Indexer je proto u 5.x povinný. Agent, pro kterého inventář ještě není, se založí jen s údaji
+  z `/agents` a v logu běhu se uvede.
 - Budoucí rozšíření: zranitelnosti agentů (vulnerability detector) → vazba na rizika.
 
 ## Síťový sken (nmap)

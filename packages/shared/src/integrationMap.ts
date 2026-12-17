@@ -589,6 +589,8 @@ export interface WazuhAgentDto {
   version: string | null;
   /** Starší verze než manager (agent 000). */
   outdated: boolean;
+  /** Agent je o hlavní verzi starší než manager (např. 4.x u Wazuhu 5) – čeká na upgrade (v1.199). */
+  awaitingUpgrade: boolean;
   groups: string[];
   os: string | null;
   lastKeepAlive: string | null;

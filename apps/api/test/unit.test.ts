@@ -5491,3 +5491,236 @@ describe("pravidla výjimek zranitelností (v1.189)", () => {
     expect(VulnExceptionRuleInput.safeParse({ cveId: "neni-cve", versionMode: "any", reason: "špatné CVE" }).success).toBe(false);
   });
 });
+
+/* ---------- Wazuh 4.x / 5.x – adaptér (v1.199, ADR-282) ---------- */
+import { effectiveWazuhMajor, wazuh5LevelFor, wazuh5LevelNumber, wazuh5LevelsAtLeast, wazuhCapabilities, wazuhIndexPattern, wazuhMajorOf } from "@contix/shared";
+import { alertsSearch, scaCheckNumber, wazuh5AlertBody, wazuh5Field, wazuh5Inventory, wazuh5QueryString, wazuh5Rules, wazuh5Sca, wazuh5ToAlert } from "../src/modules/connections/wazuhAdapter";
+import type { WazuhConn } from "../src/modules/connections/wazuh";
+
+describe("Wazuh 5 – verze a výchozí hodnoty (v1.199)", () => {
+  test("hlavní verze z API a ruční volba", () => {
+    expect(wazuhMajorOf("5.0.0")).toBe(5);
+    expect(wazuhMajorOf("v4.14.1")).toBe(4);
+    expect(wazuhMajorOf(null)).toBeNull();
+    expect(effectiveWazuhMajor("auto", "5.0.0")).toBe(5);
+    expect(effectiveWazuhMajor("auto", null)).toBe(4);
+    expect(effectiveWazuhMajor("4", "5.0.0")).toBe(4);
+    expect(effectiveWazuhMajor("5", null)).toBe(5);
+  });
+  test("vzory indexů: výchozí 4.x se u Wazuhu 5 nahradí, vlastní zůstane", () => {
+    expect(wazuhIndexPattern("alerts", "wazuh-alerts-*", 5)).toBe("wazuh-findings-v5-*");
+    expect(wazuhIndexPattern("alerts", "wazuh-alerts-*", 4)).toBe("wazuh-alerts-*");
+    expect(wazuhIndexPattern("alerts", "firma-alerty-*", 5)).toBe("firma-alerty-*");
+    expect(wazuhIndexPattern("vulnerabilities", "", 5)).toBe("wazuh-states-vulnerabilities*");
+  });
+  test("závažnost slovem ↔ úroveň 0–16", () => {
+    expect(wazuh5LevelNumber("High")).toBe(11);
+    expect(wazuh5LevelNumber("neznámá")).toBe(0);
+    expect(wazuh5LevelsAtLeast(10)).toEqual(["high", "critical"]);
+    expect(wazuh5LevelsAtLeast(1)).toEqual(["informational", "low", "medium", "high", "critical"]);
+    expect(wazuh5LevelFor(9)).toBe("high");
+    expect(wazuhCapabilities(5)).toMatchObject({ activeResponse: false, tuningXml: false, needsIndexer: true });
+    expect(wazuhCapabilities(4).activeResponse).toBe(true);
+  });
+});
+
+describe("Wazuh 5 – převod dotazů nad alerty (v1.199)", () => {
+  test("synchronizace alertů: práh → slova, timestamp → @timestamp, pole → WCS", () => {
+    const b = wazuh5AlertBody({
+      size: 1000,
+      sort: [{ timestamp: { order: "asc" } }],
+      _source: ["timestamp", "rule.id", "agent.id", "data.srcip", "data.win.eventdata.ipAddress"],
+      query: { bool: { filter: [{ range: { "rule.level": { gte: 10 } } }, { range: { timestamp: { gt: "2026-12-01T00:00:00Z" } } }] } },
+    }) as any;
+    expect(b.sort).toEqual([{ "@timestamp": { order: "asc" } }]);
+    expect(b.query.bool.filter[0]).toEqual({ terms: { "wazuh.rule.level": ["high", "critical"] } });
+    expect(b.query.bool.filter[1]).toEqual({ range: { "@timestamp": { gt: "2026-12-01T00:00:00Z" } } });
+    expect(b._source).toContain("wazuh.rule.id");
+    expect(b._source).toContain("legacy.alert.rule.id");
+    expect(b._source).toContain("source.ip");
+    expect(b._source).toContain("legacy.alert.data.win.eventdata.ipAddress");
+    expect(b.size).toBe(1000);
+  });
+  test("agregace hledání hrozeb: jen pole agregace, ne parametry", () => {
+    const b = wazuh5AlertBody({ aggs: { hunt: { terms: { field: "agent.id", size: 50, min_doc_count: 3 }, aggs: { first: { min: { field: "timestamp" } } } } } }) as any;
+    expect(b.aggs.hunt.terms).toEqual({ field: "wazuh.agent.id", size: 50, min_doc_count: 3 });
+    expect(b.aggs.hunt.aggs.first.min.field).toBe("@timestamp");
+  });
+  test("IOC: hledání ve WCS i v migrovaných alertech, dotaz query_string", () => {
+    const b = wazuh5AlertBody({ query: { multi_match: { query: "198.51.100.7", type: "phrase", fields: ["data.srcip", "full_log"], lenient: true } } }) as any;
+    expect(b.query.multi_match.fields).toEqual(["source.ip", "legacy.alert.data.srcip", "event.original", "legacy.alert.full_log"]);
+    expect(wazuh5QueryString("rule.groups:authentication_failed AND NOT data.srcip:10.*")).toBe("wazuh.rule.tags:authentication_failed AND NOT source.ip:10.*");
+    expect(wazuh5QueryString("rule.level:>=10")).toBe("rule.level:>=10");
+    expect(wazuh5Field("data.win.system.eventID")).toBe("legacy.alert.data.win.system.eventID");
+  });
+});
+
+/** Findings Wazuhu 5 (tvar ověřený na Wazuhu 5.0.0, hodnoty smyšlené). */
+const FINDING5 = {
+  "@timestamp": "2026-12-17T10:00:00.000Z",
+  host: { hostname: "srv-test" },
+  source: { ip: "198.51.100.7" },
+  user: { name: "admin" },
+  event: { original: "Failed password for admin from 198.51.100.7" },
+  wazuh: {
+    agent: { id: "003", name: "srv-test", host: { ip: ["10.0.0.5"] } },
+    rule: { id: "9b2c6f4e-0000-4000-8000-000000000001", level: "high", title: "Opakované neúspěšné přihlášení", tags: ["authentication_failed"], mitre: { technique: { id: ["T1110"], name: ["Brute Force"] }, tactic: { id: ["TA0006"], name: ["Credential Access"] } } },
+    protocol: { location: "journald" },
+  },
+};
+/** Migrovaný alert 4.x v indexu findings (wazuh-legacy-4x-alerts-*). */
+const LEGACY5 = {
+  "@timestamp": "2026-11-30T08:00:00.000Z",
+  wazuh: { agent: { id: "003", name: "srv-test" }, rule: { id: "5710", level: "medium", title: "sshd: attempt to login using a non-existent user" } },
+  legacy: { alert: { timestamp: "2026-11-30T08:00:00.000+0000", rule: { id: "5710", level: 5, description: "sshd: attempt to login using a non-existent user", groups: ["sshd"] }, agent: { id: "003", name: "srv-test" }, data: { srcip: "203.0.113.9" } } },
+};
+
+describe("Wazuh 5 – findings → alert 4.x (v1.199)", () => {
+  test("nový finding: úroveň číslem, MITRE, zdrojová IP", () => {
+    const a = wazuh5ToAlert(FINDING5);
+    expect(a).toMatchObject({
+      timestamp: "2026-12-17T10:00:00.000Z",
+      rule: { id: "9b2c6f4e-0000-4000-8000-000000000001", level: 11, description: "Opakované neúspěšné přihlášení", groups: ["authentication_failed"], mitre: { id: ["T1110"], tactic: ["Credential Access"] } },
+      agent: { id: "003", name: "srv-test", ip: "10.0.0.5" },
+      data: { srcip: "198.51.100.7", srcuser: "admin" },
+      location: "journald",
+    });
+  });
+  test("migrovaný alert 4.x zůstává v původní podobě (stejné ID pravidla a úroveň)", () => {
+    const a = wazuh5ToAlert(LEGACY5);
+    expect(a.rule).toMatchObject({ id: "5710", level: 5 });
+    expect(a.data.srcip).toBe("203.0.113.9");
+    expect(a.timestamp).toBe("2026-11-30T08:00:00.000+0000");
+  });
+});
+
+/** Připojení k Wazuhu 5 pro testy (bez databáze). */
+const conn5 = (over: Partial<WazuhConn> = {}) =>
+  ({
+    source: "db",
+    id: "00000000-0000-4000-8000-000000000005",
+    name: "Wazuh 5",
+    primary: true,
+    enabled: true,
+    companyId: null,
+    groupMap: [],
+    url: "https://wazuh:55000",
+    user: "u",
+    password: "p",
+    verifyTls: true,
+    includePackages: true,
+    vulnEnabled: true,
+    indexerUrl: "https://wazuh:9200",
+    indexerUser: "admin",
+    indexerPassword: "x",
+    indexerVerifyTls: true,
+    indexPattern: "wazuh-states-vulnerabilities*",
+    autoSyncHours: 24,
+    alertsEnabled: true,
+    alertMinLevel: 10,
+    alertsIndexPattern: "wazuh-findings-v5-*",
+    arUser: "",
+    arPassword: null,
+    state: { apiVersion: "5.0.0" },
+    version: "auto",
+    major: 5,
+    ...over,
+  }) as WazuhConn;
+
+/** Indexer se scrollem: index → dokumenty; zaznamená dotazy. */
+function fakeIndexer(docs: Record<string, unknown[]>, calls: { url: string; body: any }[] = []) {
+  return async (url: string, init?: RequestInit) => {
+    const body = init?.body ? JSON.parse(String(init.body)) : null;
+    calls.push({ url, body });
+    if (url.includes("/_search/scroll")) return Response.json(init?.method === "DELETE" ? {} : { hits: { hits: [] } });
+    const idx = Object.keys(docs).find((k) => url.includes(`/${k}`));
+    const list = idx ? docs[idx]! : [];
+    return Response.json({ _scroll_id: "s1", hits: { total: { value: list.length }, hits: list.map((d) => ({ _source: d })) } });
+  };
+}
+
+describe("Wazuh 5 – čtení indexeru (v1.199)", () => {
+  test("alertsSearch: dotaz do findings, výsledek ve tvaru 4.x", async () => {
+    const calls: { url: string; body: any }[] = [];
+    const res = await alertsSearch(conn5(), { size: 10, query: { range: { "rule.level": { gte: 10 } } } }, fakeIndexer({ "wazuh-findings-v5-*": [FINDING5, LEGACY5] }, calls) as any);
+    expect(calls[0]!.url).toBe("https://wazuh:9200/wazuh-findings-v5-*/_search");
+    expect(calls[0]!.body.query).toEqual({ terms: { "wazuh.rule.level": ["high", "critical"] } });
+    expect(res.hits.hits.map((h: any) => h._source.rule.level)).toEqual([11, 5]);
+  });
+  test("inventář: OS, hardware, rozhraní, adresy a balíčky po agentech", async () => {
+    const a = { wazuh: { agent: { id: "003" } } };
+    const inv = await wazuh5Inventory(
+      conn5(),
+      { packages: true },
+      fakeIndexer({
+        "wazuh-states-inventory-system": [{ ...a, host: { hostname: "srv-test", architecture: "x86_64", os: { name: "Ubuntu", version: "24.04", platform: "ubuntu" } } }],
+        "wazuh-states-inventory-hardware": [{ ...a, host: { serial_number: "SN-1", cpu: { name: "Xeon", cores: 4 }, memory: { total: 8_589_934_592 } } }],
+        "wazuh-states-inventory-interfaces": [{ ...a, host: { mac: ["02:00:00:00:00:01"] }, interface: { name: "eth0" } }],
+        "wazuh-states-inventory-networks": [{ ...a, interface: { name: "eth0" }, network: { ip: ["10.0.0.5", "fe80::1"] } }],
+        "wazuh-states-inventory-packages": [{ ...a, package: { name: "openssl", version: "3.0.13", vendor: "Ubuntu" } }],
+      }) as any,
+    );
+    const v = inv.get("003")!;
+    expect(v.os).toMatchObject({ os: { name: "Ubuntu", version: "24.04" }, architecture: "x86_64" });
+    expect(v.hardware).toMatchObject({ board_serial: "SN-1", cpu: { cores: 4 }, ram: { total: 8_388_608 } });
+    expect(v.netiface).toEqual([{ mac: "02:00:00:00:00:01", name: "eth0" }]);
+    expect(v.netaddr.map((x) => x.address)).toEqual(["10.0.0.5", "fe80::1"]);
+    expect(v.packages).toEqual([{ name: "openssl", version: "3.0.13", vendor: "Ubuntu" }]);
+  });
+  test("konektor: agenti z API, inventář z indexeru (bez /syscollector)", async () => {
+    const paths: string[] = [];
+    const fakeFetch = async (url: string) => {
+      const path = url.replace("https://wazuh:55000", "");
+      paths.push(path);
+      if (path === "/security/user/authenticate") return Response.json({ data: { token: "t" } });
+      if (path.startsWith("/agents")) return Response.json({ data: { affected_items: [{ id: "003", name: "srv-test", ip: "10.0.0.5", status: "active", version: "v4.14.1" }], total_affected_items: 1 } });
+      return new Response("nf", { status: 404 });
+    };
+    const inventory5 = async () =>
+      new Map([["003", { os: { os: { name: "Ubuntu", version: "24.04", platform: "ubuntu" }, hostname: "srv-test" }, hardware: { board_serial: "SN-1" }, netiface: [{ mac: "02:00:00:00:00:01" }], netaddr: [{ address: "10.0.0.6" }], packages: [{ name: "openssl", version: "3.0.13" }] }]]);
+    const out: DiscoveredAsset[] = [];
+    for await (const x of createWazuhConnector(fakeFetch).collect({ url: "https://wazuh:55000", user: "u", password: "p", includePackages: true, inventory5 }, { log: () => {} })) out.push(x);
+    expect(paths.some((p) => p.startsWith("/syscollector"))).toBe(false);
+    expect(out[0]).toMatchObject({ sourceRef: "003", osName: "Ubuntu", osVersion: "24.04", serialNumber: "SN-1", ipAddresses: ["10.0.0.5", "10.0.0.6"], macAddresses: ["02:00:00:00:00:01"] });
+    expect(out[0]!.software).toEqual([{ name: "openssl", version: "3.0.13", vendor: undefined }]);
+  });
+  test("SCA: politiky se souhrnem a kontroly ze wazuh-states-sca", async () => {
+    const base = { wazuh: { agent: { id: "003" } }, policy: { id: "cis_ubuntu24-04", name: "CIS Ubuntu 24.04" } };
+    const sca = await wazuh5Sca(
+      conn5(),
+      ["003"],
+      fakeIndexer({
+        "wazuh-states-sca": [
+          { ...base, check: { id: "35000", name: "Kontrola A", result: "Passed" }, state: { modified_at: "2026-12-17T09:00:00Z" } },
+          { ...base, check: { id: "35001", name: "Kontrola B", result: "Failed", remediation: "Oprava B" }, state: { modified_at: "2026-12-17T09:05:00Z" } },
+          { ...base, check: { id: "35002", name: "Kontrola C", result: "Not applicable" } },
+        ],
+      }) as any,
+    );
+    const [p] = sca.get("003")!;
+    expect(p!.policy).toEqual({ policy_id: "cis_ubuntu24-04", name: "CIS Ubuntu 24.04", pass: 1, fail: 1, not_applicable: 1, end_scan: "2026-12-17T09:05:00Z" });
+    expect(p!.checks.map((c) => [c.id, c.result])).toEqual([[35000, "passed"], [35001, "failed"], [35002, "not applicable"]]);
+    expect(scaCheckNumber("cis-1.2.3")).toBe(scaCheckNumber("cis-1.2.3"));
+    expect(scaCheckNumber("cis-1.2.3")).toBeGreaterThan(0);
+    expect(scaCheckNumber("")).toBeNull();
+  });
+  test("katalog pravidel: úroveň a MITRE pro pokrytí ATT&CK", async () => {
+    const rules = await wazuh5Rules(
+      conn5(),
+      fakeIndexer({
+        "wazuh-threatintel-rules": [
+          { document: { level: "high", enabled: true, mitre: { technique: { id: ["T1110"] } } } },
+          { document: { level: "low", enabled: false, threat: { technique: { id: ["T1059.001"] } } } },
+        ],
+      }) as any,
+    );
+    expect(rules).toEqual([
+      { level: 11, mitre: { id: ["T1110"] }, status: "enabled" },
+      { level: 5, mitre: { id: ["T1059.001"] }, status: "disabled" },
+    ]);
+    expect(wazuhRuleTechniques(rules, 10).counts).toEqual({ T1110: 1 });
+  });
+  test("zranitelnosti: agent z wazuh.agent.id", () => {
+    expect(fromIndexerDoc({ wazuh: { agent: { id: "003" } }, package: { name: "openssl", version: "3.0.13" }, vulnerability: { id: "CVE-2026-0001", severity: "High", score: { base: 7.5 } } })).toMatchObject({ agentId: "003", cveId: "CVE-2026-0001", severity: "high" });
+  });
+});

@@ -2,6 +2,18 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.199.0
+
+Podpora Wazuhu 5.0 vedle Wazuhu 4.x ([ADR-282](docs/05_decisions/ADR-282-podpora-vice-verzi-wazuhu.md)).
+
+- **Verze u připojení:** nové pole *Verze Wazuhu* (zjistit automaticky / 4.x / 5.x). Verze se čte z Wazuh API při testu a synchronizaci a je vidět u připojení. Bez zjištění platí 4.x – stávající připojení fungují beze změny.
+- **Adaptační vrstva:** dotazy nad alerty (návrhy událostí, SOC fronta, hledání hrozeb, IOC, threat intel, ladění pravidel) se pro Wazuh 5 převádějí na schéma findings (`wazuh-findings-v5-*`) a výsledky zpět; převedené alerty ze 4.x se čtou beze změny.
+- **Inventář, SCA a katalog pravidel** se u Wazuhu 5 čtou z indexeru (API už `/syscollector`, `/sca` ani `/rules` nemá); zranitelnosti se párují přes `wazuh.agent.id`. Indexer je u Wazuhu 5 povinný – synchronizace bez něj skončí srozumitelnou chybou.
+- **Závažnost:** slovní úroveň Wazuhu 5 se převádí na číslo (informační 3, nízká 5, střední 8, vysoká 11, kritická 14); minimální závažnost alertů se u Wazuhu 5 volí slovem.
+- **Omezení Wazuhu 5:** blokace IP z CONTIXu není k dispozici (formulář zásahu na to upozorní) a export ladění pravidel do XML platí jen pro 4.x (upozornění v ladění pravidel).
+- **Smíšené prostředí:** verze manageru se bere z API (Wazuh 5 nemá agenta 000); agent starší hlavní verze je označen *čeká na upgrade*.
+- Dokumentace: instalace (kap. 8.1), discovery, návrhy událostí, monitoring; nápověda Konektorů a ladění pravidel (CZ i EN).
+
 ## 1.198.0
 
 Hardening zařízení patří k aktivům.

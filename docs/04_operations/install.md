@@ -262,6 +262,40 @@ u obou **Otestovat** → **Uložit**. Pak **Discovery & import → Wazuh** (prvn
 běhu (i ručního). Wazuh **alerty** → návrhy bezpečnostních událostí se načítají každých 15 minut.
 Stav posledního běhu je u konektoru a v Discovery & import.
 
+### 8.1 Wazuh 5.x (od CONTIX 1.199.0)
+
+CONTIX obsluhuje Wazuh 4.x i 5.x současně (každé připojení zvlášť, viz [ADR-282](../05_decisions/ADR-282-podpora-vice-verzi-wazuhu.md)).
+U připojení je **Verze Wazuhu** – *Zjistit automaticky* (doporučeno, čte se z `GET /` Wazuh API), případně ručně 4.x / 5.x.
+
+Rozdíly u Wazuhu 5:
+
+- **Indexer je povinný** – inventář agentů, SCA, katalog pravidel i alerty (findings) jsou jen v indexeru.
+- Role indexeru `contix_read` místo `contix_vuln_read`: Cluster permissions `cluster_composite_ops_ro`, Index permissions
+  `read` na `wazuh-findings-v5-*`, `wazuh-states-*` a `wazuh-threatintel-rules*`.
+- Výchozí vzory indexů: alerty `wazuh-findings-v5-*` (zahrnuje i převedené alerty ze 4.x), zranitelnosti
+  `wazuh-states-vulnerabilities*`. Vzor upravený ručně ve 4.x zůstane – po přechodu ho zkontrolujte.
+- Minimální závažnost alertů se volí slovem (informační / nízká / střední / vysoká / kritická).
+- Blokace IP z CONTIXu a export ladění pravidel do XML nejsou k dispozici.
+
+**Účty jen pro čtení.** Po migraci na 5.0 jsou hesla vestavěných účtů v `/etc/wazuh-manager/export/credentials.env`.
+Účet `wazuh` má plná práva – pro CONTIX ho **nepoužívejte**, založte vlastní:
+
+- Wazuh API: uživatel `contix-ro` s rolí jen pro čtení agentů a clusteru (ve Wazuh Dashboardu → Security).
+  Názvy rolí a politik v 5.0 ověřte podle dokumentace nasazené verze – na testované instalaci (5.0.0 rc3) nebyly
+  ověřeny.
+- Indexer: `contix-indexer` s rolí `contix_read` (výše).
+
+**Kontrola ze serveru CONTIX (5.x):**
+
+```bash
+TOKEN=$(curl -sk -u 'contix-ro:HESLO' -X POST "https://<wazuh>:55000/security/user/authenticate?raw=true")
+curl -sk -H "Authorization: Bearer $TOKEN" "https://<wazuh>:55000/" | head -c 300; echo   # api_version 5.x
+curl -sk -u 'contix-indexer:HESLO' "https://<wazuh>:9200/wazuh-findings-v5-*/_count"; echo
+curl -sk -u 'contix-indexer:HESLO' "https://<wazuh>:9200/wazuh-states-inventory-system*/_count"; echo
+```
+
+**Smíšené prostředí:** agenti 4.x připojení k manageru 5.x jsou v přehledu agentů označeni *čeká na upgrade*.
+
 ## 8a. Převodní služba dokumentů (PDF, vyhledávání, porovnání)
 
 Kontejner `converter` (LibreOffice) převádí Word/Excel/PowerPoint do PDF pro čtení v portálu, čte text z PDF
@@ -349,6 +383,8 @@ sudo ./infra/scripts/update.sh                     # aktualizace (záloha → gi
 | AI: HTTP 401 | neplatný API klíč nebo v Open WebUI vypnuté API klíče (Administrace → Obecné) |
 | Wazuh indexer: `Connection refused` | indexer jen na localhostu (`network.host: 127.0.0.1`) – kap. 8 |
 | Wazuh indexer: 403 / 404 | roli chybí index (`wazuh-states-vulnerabilities-*`, `wazuh-alerts-*`) nebo mapování uživatele / není zapnutá detekce zranitelností |
+| Wazuh 5: „vyžaduje Wazuh Indexer“ při synchronizaci | u připojení chybí URL nebo účet indexeru – kap. 8.1 |
+| Wazuh 5: aktiva bez OS a softwaru | inventář se po instalaci nebo migraci teprve plní (desítky minut); roli chybí `wazuh-states-*` |
 
 ## 12. Předávací kontrolní seznam (zákazník)
 

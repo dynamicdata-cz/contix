@@ -114,6 +114,7 @@ export * from "./charts";
 export * from "./threatModeling";
 export * from "./guides";
 export * from "./connections";
+export * from "./wazuhVersion";
 export * from "./hostInventory";
 export * from "./agentProtocol";
 export * from "./tags";

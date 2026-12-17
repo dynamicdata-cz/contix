@@ -1,8 +1,10 @@
-/** Pravidla Wazuhu s technikami ATT&CK pro matici pokrytí (v1.145, ADR-235): načtení přes Wazuh API, mezipaměť 30 min. */
+/** Pravidla Wazuhu s technikami ATT&CK pro matici pokrytí (v1.145, ADR-235): načtení přes Wazuh API (Wazuh 5: katalog
+ * pravidel v indexeru wazuh-threatintel-rules, v1.199), mezipaměť 30 min. */
 import { connectionCovers, wazuhRuleTechniques, type AttackRuleSource } from "@contix/shared";
 import type { Config } from "../../config";
 import type { Db } from "../../db/client";
-import { listWazuh, wazuhApiReady } from "../connections/wazuh";
+import { listWazuh, wazuhApiReady, wazuhIndexerReady } from "../connections/wazuh";
+import { detectWazuhVersion, wazuh5Rules } from "../connections/wazuhAdapter";
 import { wazuhApiClient, type FetchLike } from "../discovery/connectors/wazuh";
 
 const TTL = 30 * 60_000;
@@ -30,12 +32,17 @@ export async function wazuhRuleCoverage(
     let e = cache.get(key);
     if (!e || opts.refresh || now - e.at > TTL) {
       try {
-        const api = await wazuhApiClient({ url: w.url, user: w.user, password: w.password!, verifyTls: w.verifyTls }, opts.fetchImpl);
         const items: { level?: number; mitre?: unknown; status?: string }[] = [];
-        for (let offset = 0; offset < MAX; offset += PAGE) {
-          const page = await api.get(`/rules?status=enabled&limit=${PAGE}&offset=${offset}`);
-          items.push(...page.items);
-          if (!page.items.length || offset + page.items.length >= page.total) break;
+        if ((await detectWazuhVersion(db, w, opts.fetchImpl)) === 5) {
+          if (!wazuhIndexerReady(w)) throw new Error("Wazuh 5 má katalog pravidel jen ve Wazuh Indexeru – vyplňte u připojení indexer.");
+          items.push(...(await wazuh5Rules(w, opts.fetchImpl)));
+        } else {
+          const api = await wazuhApiClient({ url: w.url, user: w.user, password: w.password!, verifyTls: w.verifyTls }, opts.fetchImpl);
+          for (let offset = 0; offset < MAX; offset += PAGE) {
+            const page = await api.get(`/rules?status=enabled&limit=${PAGE}&offset=${offset}`);
+            items.push(...page.items);
+            if (!page.items.length || offset + page.items.length >= page.total) break;
+          }
         }
         const r = wazuhRuleTechniques(items, w.alertMinLevel);
         e = { at: now, counts: r.counts, source: { name: w.name, rules: r.rules, mapped: r.mapped, minLevel: w.alertMinLevel, error: null } };

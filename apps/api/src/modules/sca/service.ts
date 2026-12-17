@@ -12,13 +12,14 @@ import { and, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import type { Config } from "../../config";
 import type { Db } from "../../db/client";
 import { appSettings, assets, assetSources, controlAutomations, controls, scaCheckDefs, scaCheckResults, scaResults } from "../../db/schema";
-import { listWazuh, wazuhApiReady } from "../connections/wazuh";
+import { listWazuh, wazuhApiReady, wazuhIndexerReady, type WazuhConn } from "../connections/wazuh";
+import { detectWazuhVersion, wazuh5Sca } from "../connections/wazuhAdapter";
 import { wazuhApiClient, type FetchLike } from "../discovery/connectors/wazuh";
 import { finishAutomationTest, storeAutomationEvidence } from "../identity/automations";
 
 /* ============================================================
  * Wazuh SCA (ADR-064): načtení výsledků politik a kontrol z Wazuh API (jen čtení) za aktiva spárovaná
- * s agenty Wazuhu; kontroly se načítají jen při změně skenu. Automatický test opatření podle skóre shody.
+ * s agenty Wazuhu; kontroly se načítají jen při změně skenu. Wazuh 5 nemá /sca v API → stavový index wazuh-states-sca (v1.199). Automatický test opatření podle skóre shody.
  * ============================================================ */
 
 const KEY = "sca.lastSync";
@@ -58,22 +59,23 @@ export async function syncSca(db: Db, config: Config, fetchImpl?: FetchLike): Pr
     // všechna připojení k Wazuhu (ADR-146); agenti každého jen proti jeho API
     const conns = (await listWazuh(db, config, { enabledOnly: true })).filter(wazuhApiReady);
     if (!conns.length) throw new Error("Wazuh API není nastaveno (Administrace → Konektory).");
+    for (const w of conns) await detectWazuhVersion(db, w, fetchImpl);
     const prev = new Map((await db.select().from(scaResults)).map((r) => [`${r.assetId}|${r.policyId}`, r]));
     const errors: string[] = [];
     for (const w of conns) {
-      let api: Awaited<ReturnType<typeof wazuhApiClient>>;
-      try {
-        api = await wazuhApiClient({ url: w.url, user: w.user, password: w.password!, verifyTls: w.verifyTls }, fetchImpl);
-      } catch (e) {
-        errors.push(`${w.name}: ${(e as Error).message}`);
-        continue;
-      }
       const mapped = await db
         .select({ assetId: assets.id, companyId: assets.companyId, agentId: assetSources.sourceRef })
         .from(assetSources)
         .innerJoin(assets, eq(assets.id, assetSources.assetId))
         .where(and(eq(assetSources.sourceType, "wazuh"), eq(assetSources.connectionId, w.id)));
-      await scaForAgents(api, mapped, prev);
+      let src: ScaSource;
+      try {
+        src = w.major === 5 ? await indexerSource(w, mapped.map((m) => m.agentId)) : await apiSource(w);
+      } catch (e) {
+        errors.push(`${w.name}: ${(e as Error).message}`);
+        continue;
+      }
+      await scaForAgents(src, mapped, prev);
     }
     if (errors.length) out.error = errors.join("; ").slice(0, 500);
   } catch (e) {
@@ -82,14 +84,49 @@ export async function syncSca(db: Db, config: Config, fetchImpl?: FetchLike): Pr
   await db.insert(appSettings).values({ key: KEY, value: out }).onConflictDoUpdate({ target: appSettings.key, set: { value: out, updatedAt: new Date() } });
   return out;
 
-  async function scaForAgents(api: Awaited<ReturnType<typeof wazuhApiClient>>, mapped: { assetId: string; companyId: string; agentId: string }[], prev: Map<string, typeof scaResults.$inferSelect>) {
+  /** Zdroj SCA: Wazuh 4.x API (/sca), Wazuh 5 stavový index wazuh-states-sca (ADR-282). */
+  type ScaSource = { policies(agentId: string): Promise<any[] | null>; checks(agentId: string, policyId: string): Promise<any[]> };
+
+  async function apiSource(w: WazuhConn): Promise<ScaSource> {
+    const api = await wazuhApiClient({ url: w.url, user: w.user, password: w.password!, verifyTls: w.verifyTls }, fetchImpl);
+    return {
+      async policies(agentId) {
+        try {
+          return (await api.get(`/sca/${encodeURIComponent(agentId)}?limit=500`)).items;
+        } catch {
+          return null; // agent bez SCA / odpojený – přeskočit
+        }
+      },
+      async checks(agentId, policyId) {
+        const checks: any[] = [];
+        for (let offset = 0; offset < 5000; offset += 500) {
+          const page = await api.get(`/sca/${encodeURIComponent(agentId)}/checks/${encodeURIComponent(policyId)}?limit=500&offset=${offset}`);
+          checks.push(...page.items);
+          if (page.items.length < 500 || checks.length >= page.total) break;
+        }
+        return checks;
+      },
+    };
+  }
+
+  async function indexerSource(w: WazuhConn, agentIds: string[]): Promise<ScaSource> {
+    if (!wazuhIndexerReady(w)) throw new Error("Wazuh 5 ukládá SCA jen do Wazuh Indexeru – vyplňte u připojení Wazuh Indexer.");
+    const data = await wazuh5Sca(w, agentIds, fetchImpl);
+    return {
+      async policies(agentId) {
+        const list = data.get(agentId);
+        return list ? list.map((x) => x.policy) : null;
+      },
+      async checks(agentId, policyId) {
+        return data.get(agentId)?.find((x) => x.policy.policy_id === policyId)?.checks ?? [];
+      },
+    };
+  }
+
+  async function scaForAgents(api: ScaSource, mapped: { assetId: string; companyId: string; agentId: string }[], prev: Map<string, typeof scaResults.$inferSelect>) {
     for (const m of mapped) {
-      let policies: any[];
-      try {
-        policies = (await api.get(`/sca/${encodeURIComponent(m.agentId)}?limit=500`)).items;
-      } catch {
-        continue; // agent bez SCA / odpojený – přeskočit
-      }
+      const policies = await api.policies(m.agentId);
+      if (!policies) continue;
       out.agents++;
       for (const p of policies) {
         const policyId = String(p.policy_id ?? "").slice(0, 100);
@@ -109,12 +146,7 @@ export async function syncSca(db: Db, config: Config, fetchImpl?: FetchLike): Pr
           });
         // kontroly jen při novém skenu
         if (old && old.scannedAt && scannedAt && old.scannedAt.getTime() === scannedAt.getTime()) continue;
-        const checks: any[] = [];
-        for (let offset = 0; offset < 5000; offset += 500) {
-          const page = await api.get(`/sca/${encodeURIComponent(m.agentId)}/checks/${encodeURIComponent(policyId)}?limit=500&offset=${offset}`);
-          checks.push(...page.items);
-          if (page.items.length < 500 || checks.length >= page.total) break;
-        }
+        const checks = await api.checks(m.agentId, policyId);
         for (const c of checks) {
           const checkId = Number(c.id);
           if (!Number.isFinite(checkId)) continue;

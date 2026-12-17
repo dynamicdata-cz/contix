@@ -5,7 +5,8 @@ import { IntegrationMap } from "@/components/integrationMap";
 import { useT } from "@/lib/i18n";
 import { Badge, Button, Card, CardHeader, Checkbox, ErrorBox, Field, Input, Select, SuccessBox, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
-import type { AgentDto, CollectorConnectionDto, CompanyDto, ConcentratorConnectionDto, ProbeConnectionDto, ConnectorSettingsDto, ConnectorTestResult, WazuhConnectionDto } from "@contix/shared";
+import type { AgentDto, CollectorConnectionDto, CompanyDto, ConcentratorConnectionDto, ProbeConnectionDto, ConnectorSettingsDto, ConnectorTestResult, WazuhConnectionDto, WazuhVersionMode } from "@contix/shared";
+import { effectiveWazuhMajor, WAZUH5_LEVEL_ORDER, WAZUH5_LEVELS, wazuh5LevelFor } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Crosshair, Network, Plus, Radar, Server, ShieldCheck, Trash2, XCircle } from "lucide-react";
 import { askConfirm } from "@/components/ui/overlay";
@@ -535,6 +536,7 @@ function WazuhCard({ w, companies, companyName, onClose }: { w: WazuhConnectionD
     alertsIndexPattern: w?.alertsIndexPattern ?? "wazuh-alerts-*",
     arUser: w?.arUser ?? "",
     arPassword: "",
+    version: (w?.version ?? "auto") as WazuhVersionMode,
   });
   const [f, setF] = useState(init);
   useEffect(() => setF(init()), [JSON.stringify(w)]);
@@ -559,6 +561,9 @@ function WazuhCard({ w, companies, companyName, onClose }: { w: WazuhConnectionD
       refresh();
     },
   });
+  // verze Wazuhu (v1.199): ruční volba, jinak zjištěná při testu / synchronizaci
+  const detected = ((test.data?.details as { apiVersion?: string | null } | undefined)?.apiVersion ?? w?.detectedVersion) || null;
+  const major = effectiveWazuhMajor(f.version, detected);
   const scope = (x: { companyId: string | null; groupMap: { group: string; companyId: string }[] }) =>
     x.companyId ? companyName(x.companyId) : x.groupMap.length ? t("cn.scope.mapped", { n: x.groupMap.length }) : t("cn.scope.group");
 
@@ -571,6 +576,9 @@ function WazuhCard({ w, companies, companyName, onClose }: { w: WazuhConnectionD
             <span className="font-semibold text-slate-900">{w.name}</span>
             {w.enabled ? <Badge tone="green">{t("con.zapnuto")}</Badge> : <Badge>{t("con.vypnuto")}</Badge>}
             {w.alertsEnabled && <Badge tone="blue">{t("cn.alertsOn")}</Badge>}
+            <span data-testid="wazuh-version-badge">
+              <Badge tone={w.major === 5 ? "violet" : "slate"}>{w.detectedVersion ? `Wazuh ${w.detectedVersion}` : t("wz5.majorX", { n: w.major })}</Badge>
+            </span>
           </div>
           <div className="truncate text-xs text-slate-500">
             {w.url} · {scope(w)} · {t("cn.agents", { n: w.agents })}
@@ -654,6 +662,19 @@ function WazuhCard({ w, companies, companyName, onClose }: { w: WazuhConnectionD
           hint={t("con.vypneteJenProTestS")}
         />
         <Checkbox checked={f.includePackages} onChange={(v) => setF({ ...f, includePackages: v })} label={t("con.nacitatSeznamNainstalovanehoSoftwaru")} />
+        <Field label={t("wz5.version")} hint={detected ? t("wz5.detected", { v: detected }) : t("wz5.notDetected")}>
+          <Select value={f.version} onChange={(e) => setF({ ...f, version: e.target.value as WazuhVersionMode })} data-testid="wazuh-version">
+            <option value="auto">{t("wz5.auto")}</option>
+            <option value="4">Wazuh 4.x</option>
+            <option value="5">Wazuh 5.x</option>
+          </Select>
+        </Field>
+        {major === 5 && (
+          <div className="rounded-md border border-brand-200 bg-brand-50 p-3 text-sm text-slate-700" data-testid="wazuh5-note">
+            <p className="font-semibold text-slate-800">{t("wz5.noteTitle")}</p>
+            <p className="mt-1">{t("wz5.note")}</p>
+          </div>
+        )}
         <Checkbox checked={f.enabled} onChange={(v) => setF({ ...f, enabled: v })} label={t("con.konektorZapnuty")} />
         <Field label={t("con.automatickaSynchronizaceAktivAZranitelno")} hint={w?.lastSyncAt ? t("con.posledniSynchronizaceX", { date: fmtDate(w.lastSyncAt), status: w.lastSyncStatus === "succeeded" ? t("con.uspesna") : w.lastSyncStatus === "running" ? t("con.bezi") : t("con.sChybou") }) : t("con.zatimNeprobehlaSpustteJiV")}>
           <Select value={String(f.autoSyncHours)} onChange={(e) => setF({ ...f, autoSyncHours: Number(e.target.value) as 0 | 6 | 12 | 24 })}>
@@ -718,9 +739,21 @@ function WazuhCard({ w, companies, companyName, onClose }: { w: WazuhConnectionD
           <p className="text-sm font-semibold text-slate-800">{t("cn.alerts")}</p>
           <Checkbox checked={f.alertsEnabled} onChange={(v) => setF({ ...f, alertsEnabled: v })} label={t("cn.alertsEnabled")} hint={w?.lastAlertResult ?? undefined} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={t("cn.alertMinLevel")}>
-              <Input type="number" min={1} max={15} value={f.alertMinLevel} onChange={(e) => setF({ ...f, alertMinLevel: Number(e.target.value) || 10 })} />
-            </Field>
+            {major === 5 ? (
+              <Field label={t("wz5.alertMinSeverity")} hint={t("wz5.alertMinSeverityHint")}>
+                <Select value={wazuh5LevelFor(f.alertMinLevel)} onChange={(e) => setF({ ...f, alertMinLevel: WAZUH5_LEVELS[e.target.value as keyof typeof WAZUH5_LEVELS] })} data-testid="wazuh5-min-severity">
+                  {WAZUH5_LEVEL_ORDER.map((k) => (
+                    <option key={k} value={k}>
+                      {t(`wz5.sev.${k}`)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            ) : (
+              <Field label={t("cn.alertMinLevel")}>
+                <Input type="number" min={1} max={15} value={f.alertMinLevel} onChange={(e) => setF({ ...f, alertMinLevel: Number(e.target.value) || 10 })} />
+              </Field>
+            )}
             <Field label={t("cn.alertsIndex")}>
               <Input value={f.alertsIndexPattern} onChange={(e) => setF({ ...f, alertsIndexPattern: e.target.value })} className="font-mono" />
             </Field>

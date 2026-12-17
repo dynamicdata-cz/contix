@@ -1,3 +1,4 @@
+import { alertsSearch } from "../connections/wazuhAdapter";
 import {
   ATTACK_ID_RE,
   SEVERITY_LEVEL,
@@ -24,10 +25,9 @@ import { audit, type AppEnv } from "../../auth/service";
 import type { Config } from "../../config";
 import type { Db } from "../../db/client";
 import { alertSuggestions, assets, assetSources, socHunts, users } from "../../db/schema";
-import { alertsIndexer, alertsIndexPath, assetForAgent, indexersFor, type WazuhConn } from "../connections/wazuh";
+import { assetForAgent, indexersFor, type WazuhConn } from "../connections/wazuh";
 import type { FetchLike } from "../discovery/connectors/wazuh";
 import type { Mailer, TeamsPoster } from "../notifications/service";
-import { indexerCall } from "../vulnerabilities/sources";
 import { refreshExposure } from "./exposure";
 import { notifyNewAlerts } from "./response";
 import { activeSuppressions, correlateAlerts, suppressGroup } from "./service";
@@ -61,9 +61,8 @@ async function searchHunt(d: Deps, h: Pick<Row, "query" | "groupBy" | "threshold
 }
 
 async function searchHuntIn(d: Deps, w: WazuhConn, h: Pick<Row, "query" | "groupBy" | "threshold">, since: Date, until: Date): Promise<{ total: number; buckets: SocHuntBucket[] }> {
-  const res = await indexerCall(
-    alertsIndexer(w),
-    alertsIndexPath(w),
+  const res = await alertsSearch(
+    w,
     {
       size: 0,
       track_total_hits: true,

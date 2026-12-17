@@ -1,3 +1,4 @@
+import { alertsSearch } from "../connections/wazuhAdapter";
 import {
   TUNING_RULE_ID_BASE,
   TUNING_RULE_ID_MAX,
@@ -25,9 +26,9 @@ import { audit, type AppEnv } from "../../auth/service";
 import type { Config } from "../../config";
 import type { Db } from "../../db/client";
 import { alertSuggestions, socRuleTunings, users } from "../../db/schema";
-import { alertsIndexer, alertsIndexPath, indexersFor } from "../connections/wazuh";
+import { indexersFor, listWazuh } from "../connections/wazuh";
+import { connectionCovers, wazuhCapabilities, type WazuhSocCapability } from "@contix/shared";
 import type { FetchLike } from "../discovery/connectors/wazuh";
-import { indexerCall } from "../vulnerabilities/sources";
 import { getResponseSettings } from "./response";
 
 /* ============================================================
@@ -63,9 +64,7 @@ export function socTuningRoutes(deps: Deps) {
   async function indexer(companyId: string) {
     const [w] = await indexersFor(db, config, companyId);
     if (!w) return null;
-    const p = alertsIndexer(w);
-    const path = alertsIndexPath(w);
-    return { search: (body: unknown) => indexerCall(p, path, body, fetchImpl) };
+    return { search: (body: unknown) => alertsSearch(w, body, fetchImpl), major: w.major };
   }
   const base = (ruleId: string, since: Date, until: Date) => [{ term: { "rule.id": ruleId } }, { range: { timestamp: { gte: since.toISOString(), lte: until.toISOString() } } }];
   const totalOf = (r: any) => Number(typeof r?.hits?.total === "object" ? r.hits.total.value : r?.hits?.total) || 0;
@@ -220,6 +219,12 @@ export function socTuningRoutes(deps: Deps) {
     .use("/tuning", requireModule(db, "soc"))
     .use("/tuning/*", requireModule(db, "soc"))
     .get("/tuning", requirePerm("soc:read"), async (c) => c.json(await dtos(c, inIds(idsOf(c)))))
+    /** Verze Wazuhů pokrývajících společnosti uživatele a co CONTIX u nich umí (v1.199, ADR-282) – pro ladění a blokaci. */
+    .get("/tuning/wazuh", requirePerm("soc:read"), async (c) => {
+      const ids = idsOf(c);
+      const list = (await listWazuh(db, config, { enabledOnly: true })).filter((w) => ids.some((id) => connectionCovers(w, id)));
+      return c.json(list.map((w): WazuhSocCapability => ({ id: w.id, name: w.name, major: w.major, apiVersion: w.state.apiVersion ?? null, ...wazuhCapabilities(w.major) })));
+    })
     /** Schválené návrhy jako soubor pravidel pro ruční nasazení na manager Wazuh. */
     .get("/tuning/rules.xml", requirePerm("soc:read"), async (c) => {
       const list = (await dtos(c, and(inIds(idsOf(c)), eq(socRuleTunings.status, "approved"))!)).sort((a, b) => a.wazuhRuleId - b.wazuhRuleId);
