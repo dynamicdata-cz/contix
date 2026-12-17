@@ -119,3 +119,25 @@ dokument a článek. Odpověď připraví lokální model (Open WebUI / Ollama v
 Nastavení: Administrace → AI asistent → „Zeptej se dokumentace“ + model pro embedding (na serveru s Ollamou
 `ollama pull bge-m3`). Indexace běží po schválení verze a v plánovači (každých 15 minut – nové texty z převodní služby,
 změna modelu, zrušené dokumenty). Návrhy verzí se nikdy neindexují. Každý dotaz se zapisuje do auditního záznamu.
+
+## Rozsah platnosti ve skupině (v1.200, ADR-283)
+
+Dokument má jednu **vlastní společnost** (verze, schvalování, přezkum, připomínky, skartace). Karta **Rozsah platnosti**
+v detailu dokumentu určí, kde dokument dále platí:
+
+| Rozsah | Uložení | Význam |
+|---|---|---|
+| Jen vlastní společnost | – | výchozí |
+| Celá skupina | `policies.share_with_subsidiaries` | všechny dceřiné společnosti vlastní společnosti, i později založené |
+| Vybrané společnosti | `policy_companies` | dceřiné nebo sesterské společnosti pod stejnou společností nejvyšší úrovně |
+
+API: `PUT /api/policies/:id/companies` `{ companyIds, shareWithSubsidiaries, confirmRestricted? }` (oprávnění
+`policies:write` ve vlastní společnosti; „Přísně důvěrné“ jen s potvrzením; audit `policy.shared`).
+
+Ve společnostech rozsahu je dokument jen pro čtení: seznam (příznak `shared`, `ownerCompanyName`), virtuální složka
+**Sdílené dokumenty skupiny**, detail s platnou a nahrazenými verzemi, soubory, PDF, text a porovnání verzí. Správa
+sdíleného dokumentu z cílové společnosti vrací 403. Úprava dokumentu ve vlastní společnosti mění jen vazby na její
+záznamy (a záznamy nadřazených společností), vazby cílových společností zachová.
+
+Zatím se nemění seznámení (okruh dotčených osob je okruh vlastní společnosti) ani pokrytí požadavků cílové společnosti –
+viz fáze v ADR-283.

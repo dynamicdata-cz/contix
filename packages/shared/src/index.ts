@@ -25,6 +25,7 @@ export * from "./doraIncident";
 export * from "./incidents";
 export * from "./audits";
 export * from "./companies";
+export * from "./policySharing";
 export * from "./methodology";
 export * from "./checklists";
 export * from "./policies";

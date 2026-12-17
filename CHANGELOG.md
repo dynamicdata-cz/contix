@@ -2,6 +2,17 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.200.0
+
+Rozsah platnosti dokumentů ve skupině společností – fáze 1 ([ADR-283](docs/05_decisions/ADR-283-rozsah-platnosti-dokumentu.md)).
+
+- **Rozsah platnosti dokumentu:** nová karta v detailu dokumentu – *Jen vlastní společnost*, *Celá skupina* (všechny dceřiné společnosti, i později založené) nebo *Vybrané společnosti* (dceřiné a sesterské společnosti skupiny). Dokument zůstává v jedné vlastní společnosti; rozsah mění jen ona. Rozšíření přísně důvěrného dokumentu vyžaduje potvrzení, každá změna je v auditním logu.
+- **Ve společnostech rozsahu jen pro čtení:** dokumenty jsou v seznamu se štítkem vlastníka, ve virtuální složce *Sdílené dokumenty skupiny* (podle vlastníka a jeho složek) a ve filtru Vlastní / Sdílené. Čtenář vidí platnou a nahrazené verze, soubory, PDF a porovnání verzí; okruh a seznámení, připomínky, opatření a požadavky vlastní společnosti nevidí a vazby vidí jen na své záznamy. Úpravy, nové verze, oběh, úprava v Office, skartace i změna rozsahu vrací ze sdílené společnosti 403.
+- **Vazby dokumentu po společnostech:** úprava dokumentu nahrazuje jen vazby na záznamy vlastní (a nadřazené) společnosti; vazby jiných společností se nesmažou.
+- **Sdílená politika se počítá** v kontrolním seznamu nastavení, v průvodci (výchozí politika se nezakládá) a u dokumentů navázaných na aktivum.
+- Přesun dokumentu do jiné společnosti rozsah zachová.
+- Migrace nic automaticky nesdílí. Seznámení ve společnostech rozsahu, import sloupců „Platí pro“ a „Okruh dotčených osob“ a pokrytí požadavků s převodem § 409 → § 410 přijdou v dalších verzích.
+
 ## 1.199.0
 
 Podpora Wazuhu 5.0 vedle Wazuhu 4.x ([ADR-282](docs/05_decisions/ADR-282-podpora-vice-verzi-wazuhu.md)).

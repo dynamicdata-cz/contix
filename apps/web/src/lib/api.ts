@@ -644,6 +644,7 @@ import type {
   MaturityTasksInput,
   RegisterInput,
   WazuhSocCapability,
+  PolicyShareInput,
 } from "@contix/shared";
 import { tt } from "./i18n";
 
@@ -1904,6 +1905,8 @@ export const api = {
     coverage: (framework?: string) => request<PolicyCoverageRow[]>(`/policies/coverage${framework ? `?framework=${framework}` : ""}`),
     mine: () => request<MyPolicyItem[]>("/policies/mine"),
     get: (id: string) => request<PolicyDetail>(`/policies/${id}`),
+    /** Rozsah platnosti ve skupině (v1.200, ADR-283). */
+    share: (id: string, body: PolicyShareInput) => put<PolicyDetail>(`/policies/${id}/companies`, body),
     /** Hromadný import: ZIP s tabulkou metadat a soubory – náhled / založení. */
     importDocs: <M extends "preview" | "commit">(file: File, mode: M, options: DocImportOptions = {}) => {
       const fd = new FormData();

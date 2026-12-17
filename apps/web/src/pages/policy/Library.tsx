@@ -30,9 +30,42 @@ import { useRef, useState } from "react";
 
 export const ALL = "__all";
 export const NONE = "__none";
+/** Virtuální složka sdílených dokumentů skupiny (ADR-283): „__shared“, „__shared:<společnost>“, „__shared:<společnost>:<cesta>“. */
+export const SHARED = "__shared";
+export interface SharedFolderGroup {
+  companyId: string;
+  name: string;
+  n: number;
+  paths: { path: string; n: number }[];
+}
+/** Patří sdílený dokument do zvolené virtuální složky? */
+export function inSharedFolder(value: string, p: { shared?: boolean; companyId: string; folderPath: string | null }) {
+  if (!p.shared) return false;
+  if (value === SHARED) return true;
+  const [, co, ...path] = value.split(":");
+  if (co !== p.companyId) return false;
+  return !path.length || p.folderPath === path.join(":");
+}
+/** Skupiny virtuální složky ze seznamu dokumentů. */
+export function sharedGroups(list: { shared?: boolean; companyId: string; ownerCompanyName?: string | null; folderPath: string | null }[]): SharedFolderGroup[] {
+  const by = new Map<string, SharedFolderGroup>();
+  for (const p of list) {
+    if (!p.shared) continue;
+    const g = by.get(p.companyId) ?? { companyId: p.companyId, name: p.ownerCompanyName ?? p.companyId, n: 0, paths: [] };
+    g.n++;
+    if (p.folderPath) {
+      const x = g.paths.find((y) => y.path === p.folderPath);
+      if (x) x.n++;
+      else g.paths.push({ path: p.folderPath, n: 1 });
+    }
+    by.set(p.companyId, g);
+  }
+  for (const g of by.values()) g.paths.sort((a, b) => a.path.localeCompare(b.path, "cs"));
+  return [...by.values()].sort((a, b) => a.name.localeCompare(b.name, "cs"));
+}
 
 /** Navigace ve složkách dokumentace (vlevo vedle seznamu). */
-export function FolderTree({ value, onChange, counts }: { value: string; onChange: (id: string) => void; counts: { all: number; none: number } }) {
+export function FolderTree({ value, onChange, counts, shared = [] }: { value: string; onChange: (id: string) => void; counts: { all: number; none: number }; shared?: SharedFolderGroup[] }) {
   const t = useT();
   const can = useCan();
   const group = useGroupView();
@@ -71,6 +104,17 @@ export function FolderTree({ value, onChange, counts }: { value: string; onChang
       {item(ALL, t("pol.vsechnyDokumenty"), counts.all)}
       {(folders.data ?? []).map((f) => item(f.id, f.name, f.documents, f.depth, value === f.id))}
       {counts.none > 0 && item(NONE, t("pol.nezarazene"), counts.none)}
+      {shared.length > 0 && (
+        <div className="mt-1 border-t border-slate-100 pt-1" data-testid="shared-folder">
+          {item(SHARED, t("psc.sharedFolder"), shared.reduce((a, g) => a + g.n, 0), 0, value.startsWith(SHARED))}
+          {shared.map((g) => (
+            <div key={g.companyId}>
+              {item(`${SHARED}:${g.companyId}`, g.name, g.n, 1, value.startsWith(`${SHARED}:${g.companyId}`))}
+              {g.paths.map((x) => item(`${SHARED}:${g.companyId}:${x.path}`, x.path, x.n, 2, value === `${SHARED}:${g.companyId}:${x.path}`))}
+            </div>
+          ))}
+        </div>
+      )}
       <ErrorBox error={folders.error} />
       {edit && <FolderModal folder={edit === "new" ? null : edit} parentId={edit === "new" && current ? current.id : null} folders={folders.data ?? []} onClose={() => setEdit(null)} onDeleted={() => onChange(ALL)} />}
     </Card>

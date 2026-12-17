@@ -5,6 +5,7 @@ import { currentUser, requirePerm } from "../../auth/middleware";
 import { providersFor } from "../../auth/oidc";
 import { adLoginSources } from "../../auth/adLogin";
 import { companySettings, getCompanies, inScope, scopeOf, targetCompany } from "../../auth/scope";
+import { policyInScope } from "../policies/sharing";
 import { audit, getSettings, type AppEnv } from "../../auth/service";
 import type { Config } from "../../config";
 import type { Db } from "../../db/client";
@@ -93,6 +94,8 @@ export function setupRoutes(deps: { db: Db; config: Config }) {
     const mod = (k: string) => s.enabledModules.includes(k);
     const ids = scopeOf(c).ids;
     const inCo = <T extends Parameters<typeof inScope>[1]>(col: T) => inScope(c, col);
+    // dokumentace platná ve společnosti včetně skupinové (rozsah platnosti, ADR-283)
+    const polScope = await policyInScope(db, c);
     const [
       unitsN,
       positionsN,
@@ -151,8 +154,8 @@ export function setupRoutes(deps: { db: Db; config: Config }) {
       db
         .select({ id: policies.id, status: policies.status, approved: sql<boolean>`exists (select 1 from policy_versions v where v.policy_id = ${policies.id} and v.status = 'approved')` })
         .from(policies)
-        .where(and(inCo(policies.companyId), eq(policies.docType, "policy"), ne(policies.status, "retired"))),
-      n(db.select({ n: count() }).from(policies).innerJoin(policyVersions, and(eq(policyVersions.policyId, policies.id), eq(policyVersions.status, "approved"))).where(inCo(policies.companyId))),
+        .where(and(polScope, eq(policies.docType, "policy"), ne(policies.status, "retired"))),
+      n(db.select({ n: count() }).from(policies).innerJoin(policyVersions, and(eq(policyVersions.policyId, policies.id), eq(policyVersions.status, "approved"))).where(polScope)),
       n(db.select({ n: count() }).from(trainingCourses).where(and(inCo(trainingCourses.companyId), eq(trainingCourses.active, true)))),
       getNotificationSettings(db),
       getAiSettings(db),

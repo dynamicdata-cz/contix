@@ -5724,3 +5724,32 @@ describe("Wazuh 5 – čtení indexeru (v1.199)", () => {
     expect(fromIndexerDoc({ wazuh: { agent: { id: "003" } }, package: { name: "openssl", version: "3.0.13" }, vulnerability: { id: "CVE-2026-0001", severity: "High", score: { base: 7.5 } } })).toMatchObject({ agentId: "003", cveId: "CVE-2026-0001", severity: "high" });
   });
 });
+
+import { policyEffectiveCompanies, policyScopeOf, policyShareTargets } from "@contix/shared";
+
+describe("Rozsah platnosti dokumentů (ADR-283)", () => {
+  // R (kořen) → H (holding) → A, B ; H → A → A1 ; R → X (jiná větev)
+  const rows = [
+    { id: "R", parentId: null },
+    { id: "H", parentId: "R" },
+    { id: "A", parentId: "H" },
+    { id: "B", parentId: "H" },
+    { id: "A1", parentId: "A" },
+    { id: "X", parentId: "R" },
+    { id: "Z", parentId: "H", active: false },
+  ];
+  test("cíle: dceřiné a sesterské pod stejnou společností nejvyšší úrovně, ne nahoru ani jiná větev", () => {
+    expect(policyShareTargets(rows, "H").sort()).toEqual(["A", "A1", "B"]);
+    expect(policyShareTargets(rows, "A").sort()).toEqual(["A1", "B"]);
+    expect(policyShareTargets(rows, "A1").sort()).toEqual(["B"]);
+    expect(policyShareTargets(rows, "R").sort()).toEqual(["A", "A1", "B", "H", "X"]);
+  });
+  test("platnost: výčet + celá skupina dynamicky (i nová dceřiná), bez neaktivních", () => {
+    expect(policyEffectiveCompanies(rows, { companyId: "H", shareWithSubsidiaries: false }, ["B", "H"])).toEqual(["B"]);
+    expect(policyEffectiveCompanies(rows, { companyId: "H", shareWithSubsidiaries: true }, []).sort()).toEqual(["A", "A1", "B"]);
+    expect(policyEffectiveCompanies([...rows, { id: "C", parentId: "H" }], { companyId: "H", shareWithSubsidiaries: true }, []).sort()).toEqual(["A", "A1", "B", "C"]);
+    expect(policyScopeOf({ shareWithSubsidiaries: false, sharedWith: [] })).toBe("own");
+    expect(policyScopeOf({ shareWithSubsidiaries: false, sharedWith: ["A"] })).toBe("selected");
+    expect(policyScopeOf({ shareWithSubsidiaries: true, sharedWith: ["A"] })).toBe("group");
+  });
+});

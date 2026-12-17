@@ -21,6 +21,7 @@ import {
   ismsObjectives,
   orgUnits,
   policies,
+  policyCompanies,
   positions,
   processAssets,
   processes,
@@ -154,6 +155,8 @@ export async function transferRecords(db: Db, c: Context<AppEnv>, input: Transfe
       // index „Zeptej se dokumentace“ patří společnosti – přeindexuje se plánovačem
       await tx.delete(docChunks).where(inArray(docChunks.policyId, move));
       await tx.delete(docIndexState).where(inArray(docIndexState.policyId, move));
+      // rozsah platnosti (ADR-283) se zachová; nová vlastní společnost z výčtu vypadne
+      await tx.delete(policyCompanies).where(and(inArray(policyCompanies.policyId, move), eq(policyCompanies.companyId, target.id)));
     }
     // úkoly (ADR-043) jdou se záznamem, ke kterému patří
     const taskSource: Partial<Record<string, string>> = { assets: "asset", risks: "risk", processes: "process", controls: "control", suppliers: "supplier", incidents: "incident", audits: "audit", changes: "change", policies: "policy", processing: "processing", ai_systems: "ai_system", cra_products: "cra_product" };

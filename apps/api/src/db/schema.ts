@@ -2874,9 +2874,29 @@ export const policies = pgTable(
     disposalMode: varchar("disposal_mode", { length: 20 }),
     disposalReference: varchar("disposal_reference", { length: 200 }),
     disposalNote: text("disposal_note"),
+    /** Rozsah platnosti „Celá skupina“ (v1.200, ADR-283): dokument platí i pro všechny dceřiné společnosti vlastní společnosti, i později založené. */
+    shareWithSubsidiaries: boolean("share_with_subsidiaries").notNull().default(false),
     ...timestamps,
   },
   (t) => [index("policies_company_idx").on(t.companyId)],
+);
+
+/** Rozsah platnosti „Vybrané společnosti“ (v1.200, ADR-283): dokument vlastní společnosti platí i v uvedené společnosti (jen pro čtení). */
+export const policyCompanies = pgTable(
+  "policy_companies",
+  {
+    policyId: uuid("policy_id")
+      .notNull()
+      .references(() => policies.id, { onDelete: "cascade" }),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+    /** Okruh dotčených osob v cílové společnosti (fáze 2); null = všichni zaměstnanci cílové společnosti. */
+    audience: jsonb("audience").$type<Audience>(),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.policyId, t.companyId] }), index("policy_companies_company_idx").on(t.companyId)],
 );
 
 export const policyVersions = pgTable(

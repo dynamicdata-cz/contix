@@ -2806,6 +2806,88 @@ describe.skipIf(!url)("API (integrace)", () => {
     for (const id of [a.body.id, b.body.id]) await admin.req(`/api/companies/${id}`, { method: "DELETE" });
   });
 
+  test("rozsah platnosti dokumentu ve skupině: čtení ve sdílené společnosti, 403 pro správu, celá skupina, izolace, vazby (ADR-283)", async () => {
+    const root = ((await admin.json("/api/companies")).body as any[]).find((x) => !x.parentId);
+    const a = await admin.json("/api/companies", { method: "POST", json: { name: "Rozsah A" } });
+    const b = await admin.json("/api/companies", { method: "POST", json: { name: "Rozsah B" } });
+    const HA = { "x-contix-company": a.body.id };
+    const HB = { "x-contix-company": b.body.id };
+    const HR = { "x-contix-company": root.id };
+    const u = await admin.json("/api/admin/users", {
+      method: "POST",
+      json: { email: "rozsah.a@test.cz", displayName: "Čtenář A", password: PW, companyId: a.body.id, roleAssignments: [{ roleId: await roleId("security_manager"), companyId: a.body.id }] },
+    });
+    expect(u.status).toBe(201);
+    const ua = browser();
+    await ua.login("rozsah.a@test.cz");
+    await ua.json("/api/auth/password", { method: "POST", json: { currentPassword: PW, newPassword: "Rozsah-A-Heslo-2026!!" } });
+    // dokument holdingu se schválenou verzí a návrhem další verze
+    const p = await admin.json("/api/policies", { method: "POST", headers: HR, json: { code: "SK-04", title: "Skupinová směrnice", docType: "directive" } });
+    expect(p.status).toBe(201);
+    const v1 = await admin.json(`/api/policies/${p.body.id}/versions`, { method: "POST", headers: HR, json: { version: "1.0", content: "# Směrnice skupiny" } });
+    await admin.json(`/api/policies/${p.body.id}/versions/${v1.body.versions[0].id}/approve`, { method: "POST", headers: HR });
+    const v2 = await admin.json(`/api/policies/${p.body.id}/versions`, { method: "POST", headers: HR, json: { version: "1.1", content: "# Rozpracováno" } });
+    const draftId = v2.body.versions.find((x: any) => x.version === "1.1").id;
+    const approvedId = v1.body.versions[0].id;
+    // bez rozsahu ho A nevidí
+    expect((await ua.json(`/api/policies/${p.body.id}`)).status).toBe(404);
+    expect(((await ua.json("/api/policies")).body as any[]).some((x) => x.id === p.body.id)).toBe(false);
+    // zařazení do A; nesdílený dokument z pohledu A neexistuje
+    expect((await admin.json(`/api/policies/${p.body.id}/companies`, { method: "PUT", headers: HA, json: { companyIds: [] } })).status).toBe(404);
+    expect((await admin.json(`/api/policies/${p.body.id}/companies`, { method: "PUT", headers: HR, json: { companyIds: ["00000000-0000-4000-8000-0000000000ff"] } })).status).toBe(400);
+    const sh = await admin.json(`/api/policies/${p.body.id}/companies`, { method: "PUT", headers: HR, json: { companyIds: [a.body.id, root.id] } });
+    expect(sh.status).toBe(200);
+    expect(sh.body).toMatchObject({ sharedWith: [a.body.id], shareWithSubsidiaries: false, ownedHere: true, canShare: true, effectiveCompanies: [a.body.id] });
+    // z A rozsah měnit nejde (dokument tam není vlastní)
+    expect((await admin.json(`/api/policies/${p.body.id}/companies`, { method: "PUT", headers: HA, json: { companyIds: [] } })).status).toBe(403);
+    // čtenář v A: seznam, detail jen pro čtení, jen platná verze, soubor/text
+    const listA = (await ua.json("/api/policies")).body as any[];
+    expect(listA.find((x) => x.id === p.body.id)).toMatchObject({ shared: true, ownerCompanyName: root.name, companyId: root.id, pendingVersion: null });
+    const d = await ua.json(`/api/policies/${p.body.id}`);
+    expect(d.status).toBe(200);
+    expect(d.body).toMatchObject({ ownedHere: false, canEdit: false, canShare: false, people: [], controls: [] });
+    expect(d.body.versions.map((x: any) => x.version)).toEqual(["1.0"]);
+    expect((await ua.json(`/api/policies/${p.body.id}/versions/${approvedId}/content`)).body.content).toBe("# Směrnice skupiny");
+    expect((await ua.json(`/api/policies/${p.body.id}/versions/${draftId}/content`)).status).toBe(404);
+    // správa sdíleného dokumentu z A → 403
+    expect((await ua.json(`/api/policies/${p.body.id}`, { method: "PATCH", json: { title: "Cizí" } })).status).toBe(403);
+    expect((await ua.json(`/api/policies/${p.body.id}/versions`, { method: "POST", json: { version: "2.0" } })).status).toBe(403);
+    expect((await ua.json(`/api/policies/${p.body.id}/versions/${draftId}/workflow`, { method: "POST", json: { action: "submit" } })).status).toBe(403);
+    expect((await ua.json(`/api/policies/${p.body.id}/companies`, { method: "PUT", json: { companyIds: [] } })).status).toBe(403);
+    expect((await ua.req(`/api/policies/${p.body.id}/package`)).status).toBe(403);
+    expect((await ua.req(`/api/policies/${p.body.id}`, { method: "DELETE" })).status).toBe(403);
+    // izolace: B ho nevidí
+    expect((await admin.json(`/api/policies/${p.body.id}`, { headers: HB })).status).toBe(404);
+    expect(((await admin.json("/api/policies", { headers: HB })).body as any[]).some((x) => x.id === p.body.id)).toBe(false);
+    // vazba z A (záznam cílové společnosti) se úpravou dokumentu v holdingu nesmaže
+    const procA = await admin.json("/api/processes", { method: "POST", headers: HA, json: { name: "Proces A" } });
+    const procR = await admin.json("/api/processes", { method: "POST", headers: HR, json: { name: "Proces holdingu" } });
+    await db.insert(schema.policyProcesses).values({ policyId: p.body.id, targetId: procA.body.id } as any);
+    await admin.json(`/api/policies/${p.body.id}`, { method: "PATCH", headers: HR, json: { processIds: [procR.body.id] } });
+    const linked = await db.select().from(schema.policyProcesses).where(eq(schema.policyProcesses.policyId, p.body.id));
+    expect(linked.map((x: any) => x.targetId).sort()).toEqual([procA.body.id, procR.body.id].sort());
+    // čtenář v A vidí jen vazbu na svůj proces, ne na proces holdingu
+    expect((await ua.json(`/api/policies/${p.body.id}`)).body.processes.map((x: any) => x.id)).toEqual([procA.body.id]);
+    // celá skupina: i později založená dceřiná společnost
+    await admin.json(`/api/policies/${p.body.id}/companies`, { method: "PUT", headers: HR, json: { companyIds: [], shareWithSubsidiaries: true } });
+    const c2 = await admin.json("/api/companies", { method: "POST", json: { name: "Rozsah C" } });
+    const HC = { "x-contix-company": c2.body.id };
+    expect((await admin.json(`/api/policies/${p.body.id}`, { headers: HC })).body).toMatchObject({ ownedHere: false });
+    expect((await admin.json(`/api/policies/${p.body.id}`, { headers: HB })).status).toBe(200);
+    // přísně důvěrný dokument vyžaduje potvrzení
+    const sec = await admin.json("/api/policies", { method: "POST", headers: HR, json: { title: "Tajný plán", classification: "restricted" } });
+    expect((await admin.json(`/api/policies/${sec.body.id}/companies`, { method: "PUT", headers: HR, json: { companyIds: [a.body.id] } })).status).toBe(409);
+    expect((await admin.json(`/api/policies/${sec.body.id}/companies`, { method: "PUT", headers: HR, json: { companyIds: [a.body.id], confirmRestricted: true } })).status).toBe(200);
+    // audit
+    const log = (await admin.json("/api/admin/audit-log?limit=40")).body as any[];
+    expect(log.some((x) => x.action === "policy.shared" && x.entityId === p.body.id)).toBe(true);
+    // zrušení rozsahu: A dokument opět nevidí
+    await admin.json(`/api/policies/${p.body.id}/companies`, { method: "PUT", headers: HR, json: { companyIds: [], shareWithSubsidiaries: false } });
+    expect((await ua.json(`/api/policies/${p.body.id}`)).status).toBe(404);
+    for (const id of [p.body.id, sec.body.id]) await admin.req(`/api/policies/${id}`, { method: "DELETE", headers: HR });
+    for (const pr of [procA, procR]) await admin.req(`/api/processes/${pr.body.id}`, { method: "DELETE" });
+  });
+
   test("sdílené aktivum holdingu a scénář s více hrozbami a zranitelnostmi (ADR-085)", async () => {
     const root = ((await admin.json("/api/companies")).body as any[]).find((x) => !x.parentId);
     const a = await admin.json("/api/companies", { method: "POST", json: { name: "Dcera A" } });

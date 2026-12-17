@@ -1,0 +1,75 @@
+# ADR-283: Rozsah platnosti dokumentů ve skupině společností
+
+Stav: **přijato – fáze 1** (v1.200.0). Navazuje na [ADR-085](ADR-085-shared-assets-scenarios.md) (sdílená aktiva holdingu)
+a [ADR-208](ADR-208-import-dokumentace-nova-verze.md) (import dokumentace).
+
+## Kontext
+
+Ve skupině společností vydává bezpečnostní dokumentaci typicky jedna společnost (holding provozující sdílenou ICT
+infrastrukturu, vyhl. 409); dceřiné společnosti (často vyhl. 410) ji přijímají rozhodnutím statutárního orgánu. Dosud
+byl dokument viditelný jen ve své společnosti (a pro uživatele s rolí v nadřazené společnosti). Kopie dokumentů do každé
+společnosti by rozdělily verze, schvalování i přezkumy.
+
+## Rozhodnutí
+
+1. **Vlastník zůstává jeden**: `policies.company_id`. Vlastník, verze, schvalování, přezkum, připomínky, skartace a změna
+   rozsahu jsou jen ve vlastní společnosti.
+2. **Rozsah platnosti** (UI „Rozsah platnosti / Platí pro“):
+   - *Jen vlastní společnost* – výchozí;
+   - *Celá skupina* – `policies.share_with_subsidiaries`; platí ve všech aktivních dceřiných společnostech vlastní
+     společnosti, **i později založených** (vyhodnocuje se dynamicky přes strom společností, nic se neukládá);
+   - *Vybrané společnosti* – řádky `policy_companies (policy_id, company_id, audience, created_by_id, created_at)`.
+   Kam lze zařadit (`policyShareTargets`): dceřiné společnosti vlastní společnosti a sesterské společnosti pod stejnou
+   společností nejvyšší úrovně (přímý potomek kořene); ne nahoru a jen do společností, ke kterým má uživatel přístup.
+   `policy_companies.audience` je připravený pro fázi 2 (okruh dotčených osob v cílové společnosti; null = všichni).
+3. **Jeden helper pro čtení**: `policyInCompanies(db, ids)` = vlastní společnost v `ids` **nebo** řádek `policy_companies`
+   **nebo** „celá skupina“ a vlastní společnost je předkem některé z `ids`. `policyReadAccess` vrací `owned` / `sharedIn`
+   (společnost rozsahu, kde má uživatel `policies:read`).
+4. **Oprávnění**: čtení sdíleného dokumentu = `policies:read` v cílové společnosti. Čtenář vidí jen platnou a nahrazené
+   verze (ne rozpracované), soubory, PDF, text a porovnání těchto verzí; nevidí okruh a seznámení, připomínky, opatření
+   ani požadavky vlastní společnosti a vazby vidí jen na záznamy a dokumenty platné ve svých společnostech. Všechny
+   zápisy a workflow (úprava, verze, oběh, rezervace, Office pro úpravu, balíček k archivaci, skartace, rozsah) vrací
+   pro sdílený dokument **403**; nesdílený cizí dokument dál **404**. Odkaz k úpravě v Office se tak pro sdílený
+   dokument nevydá; odkaz jen pro čtení ano.
+5. **Vazby po společnostech**: úprava dokumentu (`setLinks`, `setControls`) maže a nahrazuje jen vazby na záznamy linie
+   vlastní společnosti; vazby, které založí cílové společnosti (fáze 3), zůstanou.
+6. **Klasifikace „Přísně důvěrné“**: rozšíření rozsahu vyžaduje potvrzení (`confirmRestricted`, jinak 409). Každá změna
+   rozsahu se zapíše do auditu (`policy.shared`: před/po, přidané a odebrané společnosti, klasifikace).
+7. **Přesun dokumentu do jiné společnosti**: rozsah se zachová, nová vlastní společnost z výčtu vypadne.
+8. **Okruh „Všichni“ a seznámení**: ve fázi 1 beze změny. Migrace nic automaticky nesdílí. Sjednocení okruhu po
+   společnostech, portál a seznámení ve společnostech rozsahu jsou fáze 2.
+
+### Místa, která čtou dokumenty podle společnosti (rozhodnutí fáze 1)
+
+| Místo | Rozhodnutí |
+|---|---|
+| `policies/routes.ts` – seznam, vyhledávání, detail, soubory, PDF, text verze, porovnání | čtení přes `policyInCompanies` / `policyReadAccess` |
+| `policies/routes.ts` – úprava, verze, oběh, rezervace, Office (úprava), balíček, skartace, mazání, rozsah | jen vlastní společnost (403 pro sdílený) |
+| `assets/status.ts` – dokumenty navázané na aktivum | `policyInCompanies` |
+| `setup/routes.ts` – kontrolní seznam (bezpečnostní politika, schválené dokumenty) | `policyInCompanies` |
+| `guides/routes.ts:596` – výchozí politika průvodce (existuje-li, nezakládá se) | `policyInCompanies` |
+| `policies/dms.ts` – složky | vlastní; sdílené dokumenty ve virtuální složce v UI (bez kopie `policy_folders`) |
+| `policies/dms.ts` – skartační lhůty | vlastní (workflow vlastníka) |
+| `notifications/obligations.ts` – přezkum, oběh, skartace | vlastní (workflow vlastníka) |
+| `coverage/routes.ts`, `legislation/service.ts`, `policies/routes.ts /coverage` – pokrytí požadavků | zatím vlastní; fáze 3 s převodem § 409 → § 410 (jinak by dokument 409 pokrýval nesprávné paragrafy 410) |
+| `controls/monitors.ts` – seznámení | zatím vlastní; fáze 2 |
+| `guides/routes.ts:201, 380` – podklady průvodců | zatím vlastní; fáze 4 |
+| `ai/usecases.ts`, `policies/qa.ts` (index „Zeptej se dokumentace“), MCP | zatím vlastní; fáze 4 |
+| `aiact/routes.ts` – generování dokumentů | vlastní (zápis) |
+| `trust/center.ts` – trust center | vlastní; sdílené dokumenty se nenabízejí |
+| `ai/routes.ts:212`, `legislation/routes.ts:193`, `actions/service.ts` – zjištění společnosti záznamu | beze změny |
+
+## Fáze
+
+| Fáze | Verze | Obsah |
+|---|---|---|
+| 1 | 1.200.0 | datový model, `policyInCompanies`, `PUT /policies/:id/companies`, karta Rozsah platnosti, virtuální složka, 403, oprava vazeb |
+| 2 | 1.201.0 | seznámení po společnostech, sjednocení „Všichni“, portál, Kvalita dat, import sloupců „Platí pro“ a „Okruh dotčených osob“ |
+| 3 | 1.202.0 | vazby z cílových záznamů, `parent_id` přes sdílení, pokrytí s převodem § 409 → § 410, požadavky cílové společnosti, SoA |
+| 4 | 1.203.0 | notifikace, AI/MCP, evidence přijetí, výchozí rozsah složky |
+
+## Důsledky
+
+- Souhrnný pohled skupiny ukazuje dokument jednou (dotaz nad `policies` s podmínkou, ne spojení).
+- Zrušení rozsahu nic nemaže: dokument v cílové společnosti přestane být vidět, data cílové společnosti zůstanou.
+- Do pokrytí požadavků dceřiné společnosti se sdílený dokument zatím nezapočítá (fáze 3).

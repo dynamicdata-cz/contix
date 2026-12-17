@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.200.0",
+    items: [{ text: "Rozsah platnosti dokumentů: holding může vydat dokumentaci pro celou skupinu nebo vybrané společnosti – ty ji najdou ve složce Sdílené dokumenty skupiny jen pro čtení.", link: "/policies" }],
+  },
+  {
     version: "1.199.0",
     items: [{ text: "CONTIX podporuje Wazuh 5: verze se zjistí sama a ukáže se u připojení, alerty, inventář, SCA a zranitelnosti se čtou z indexeru a agenti čekající na upgrade jsou označení.", link: "/admin/connectors" }],
   },

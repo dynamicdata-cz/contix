@@ -341,9 +341,25 @@ export interface PolicyListItem {
   /** Verze rezervovaná k úpravě. */
   locked: { version: string; userName: string | null; at: string } | null;
   updatedAt: string;
+  /** Rozsah platnosti (v1.200, ADR-283): celá skupina (i budoucí dceřiné společnosti). */
+  shareWithSubsidiaries: boolean;
+  /** Výslovně vybrané společnosti rozsahu platnosti. */
+  sharedWith: string[];
+  /** Jen v seznamu: dokument jiné společnosti platný v rozsahu požadavku (jen pro čtení) a název jeho vlastní společnosti. */
+  shared?: boolean;
+  ownerCompanyName?: string | null;
 }
 
 export interface PolicyDetail extends PolicyListItem {
+  /** Dokument patří společnosti v rozsahu požadavku (false = sdílený z jiné společnosti, jen pro čtení). */
+  ownedHere: boolean;
+  /** Smí měnit rozsah platnosti (policies:write ve vlastní společnosti). */
+  canShare: boolean;
+  ownerCompanyName: string | null;
+  /** Kde dokument platí kromě vlastní společnosti (výčet + dceřiné společnosti při „celé skupině“). */
+  effectiveCompanies: string[];
+  /** Společnosti, do kterých smí uživatel dokument zařadit (jen u `canShare`). */
+  shareTargets: string[];
   description: string | null;
   reviewMonths: number;
   location: string | null;

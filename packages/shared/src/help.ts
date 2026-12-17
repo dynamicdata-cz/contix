@@ -370,6 +370,9 @@ V kartě **Dotčené osoby a seznámení** určete okruh (všichni, útvary, fun
 
 ## Skartace
 U dokumentu je skartační znak (A archiválie, S skartace, V výběr) a lhůta. Lhůta začíná 1. ledna roku po zrušení dokumentu. Záložka **Skartace** ukazuje stav; po uplynutí lhůty stáhněte **Balíček (ZIP)** a dokument skartujte nebo předejte do archivu s číslem protokolu.
+
+## Rozsah platnosti ve skupině
+Ve skupině společností může dokumentaci vydávat jedna společnost (typicky holding) a ostatní ji přijímají. Karta **Rozsah platnosti** v detailu dokumentu nastaví, pro koho dokument platí: **Jen vlastní společnost**, **Celá skupina** (všechny dceřiné společnosti, i později založené) nebo **Vybrané společnosti** (dceřiné nebo sesterské společnosti skupiny). Rozsah mění jen vlastní společnost dokumentu s oprávněním upravovat dokumentaci; u přísně důvěrného dokumentu je třeba rozšíření potvrdit. Ve společnostech rozsahu je dokument **jen pro čtení**: uživatelé s oprávněním číst dokumentaci ho najdou ve virtuální složce **Sdílené dokumenty skupiny** (podle vlastníka a jeho složek), vidí jeho platnou a nahrazené verze, otevřou PDF a soubory a mohou verze porovnat. Verze, schvalování, přezkum, připomínky a skartace zůstávají ve vlastní společnosti. Seznámení zaměstnanců společností rozsahu a započtení do pokrytí požadavků přijde v dalších verzích.
 `,
   },
   {

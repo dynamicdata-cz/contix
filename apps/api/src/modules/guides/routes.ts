@@ -7,6 +7,7 @@ import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import { currentUser, requirePerm } from "../../auth/middleware";
 import { getCompanies, hasPermIn, scopeOf, settingsFor, targetCompany } from "../../auth/scope";
+import { policyInCompanies } from "../policies/sharing";
 import { audit, getSettings, type AppEnv } from "../../auth/service";
 import type { Db } from "../../db/client";
 import { assetVulnerabilities, assets, companies, guideOwners, incidentReports, incidents, ismsObjectives, orgUnits, policies, policyFiles, policyFolders, policyVersions, positions, risks, suppliers, threatProfiles, trainingCourses, vulnIntel } from "../../db/schema";
@@ -593,7 +594,7 @@ export function guideRoutes(db: Db, deps?: { dispatch: () => Dispatch }) {
         } else if (item === "policy") {
           if (!enabled.includes("policies")) out.push({ item, status: "skipped", detail: "module" });
           else {
-            const [ex] = await db.select({ n: sql<number>`count(*)::int` }).from(policies).where(and(eq(policies.companyId, companyId), eq(policies.docType, "policy"), ne(policies.status, "retired")));
+            const [ex] = await db.select({ n: sql<number>`count(*)::int` }).from(policies).where(and(await policyInCompanies(db, [companyId]), eq(policies.docType, "policy"), ne(policies.status, "retired"))); // i skupinová politika (ADR-283)
             if (ex!.n) out.push({ item, status: "exists", detail: null });
             else {
               const t = await tFor(db, c);

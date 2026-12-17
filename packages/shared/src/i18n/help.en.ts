@@ -416,6 +416,9 @@ On the **Affected persons and acknowledgment** card, define the audience (everyo
 
 ## Disposal
 A document has a retention code (A archival records, S disposal, V selection) and a retention period. The period starts on 1 January of the year after the document is withdrawn. The **Disposal** tab shows the status; once the period has elapsed, download the **Package (ZIP)** and dispose of the document or hand it over to the archive with a protocol number.
+
+## Scope of validity within the group
+In a group of companies one company (typically the holding) can issue the documentation and the others adopt it. The **Scope of validity** card in the document detail sets who the document applies to: **Own company only**, **Whole group** (all subsidiaries, including ones created later) or **Selected companies** (subsidiaries or sister companies of the group). Only the owning company with permission to edit documentation can change the scope; extending a strictly confidential document has to be confirmed. In the companies within the scope the document is **read-only**: users allowed to read documentation find it in the virtual folder **Shared group documents** (by owner and its folders), see its valid and superseded versions, open PDFs and files and can compare versions. Versions, approval, review, comments and disposal stay with the owning company. Acknowledgement by employees of the companies in scope and counting towards requirement coverage will follow in later versions.
 `,
   },
   organization: {

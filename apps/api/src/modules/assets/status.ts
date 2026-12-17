@@ -20,6 +20,7 @@ import type { Context } from "hono";
 import { hasPerm } from "../../auth/middleware";
 import { getSettings, type AppEnv } from "../../auth/service";
 import { inScope, riskPolicies } from "../../auth/scope";
+import { policyInScope } from "../policies/sharing";
 import type { Db } from "../../db/client";
 import {
   agents,
@@ -324,7 +325,7 @@ export async function buildAssetStatus(db: Db, c: Context<AppEnv>, a: AssetRow, 
       .from(policies)
       .innerJoin(policyAssets, eq(policyAssets.policyId, policies.id))
       .leftJoin(policyVersions, and(eq(policyVersions.policyId, policies.id), eq(policyVersions.status, "approved")))
-      .where(and(eq(policyAssets.targetId, a.id), inScope(c, policies.companyId), ne(policies.status, "retired")))
+      .where(and(eq(policyAssets.targetId, a.id), await policyInScope(db, c), ne(policies.status, "retired"))) // i dokumenty platné ve společnosti (ADR-283)
       .groupBy(policies.id);
     docs = {
       count: rows.length,

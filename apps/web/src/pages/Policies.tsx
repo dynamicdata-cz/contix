@@ -11,7 +11,8 @@ import { AiSuggestPanel } from "@/components/ai";
 import { CommentsCard, CoursesCard, QuizCard, VersionsCard } from "./policy/Dms";
 import { linkStateOf, PolicyLinksCard } from "./policy/Links";
 import { ImportTab } from "./policy/Import";
-import { ALL, DisposalCard, FolderSelect, FolderTree, NONE, RetentionFields, RetentionTab, TemplatesTab } from "./policy/Library";
+import { PolicyScopeCard } from "@/components/policyScope";
+import { ALL, DisposalCard, FolderSelect, FolderTree, inSharedFolder, NONE, SHARED, sharedGroups, RetentionFields, RetentionTab, TemplatesTab } from "./policy/Library";
 import { TransferButton } from "@/components/transfer";
 import { AudienceEditor, audienceSummary } from "@/components/audience";
 import { CompanyCell, useGroupView } from "@/components/company";
@@ -57,6 +58,7 @@ export function PoliciesPage() {
   const [q, setQ] = useState("");
   const [folder, setFolder] = useState(ALL);
   const [showRetired, setShowRetired] = useState(false);
+  const [ownership, setOwnership] = useState<"" | "own" | "shared">("");
   // útvar z adresy (odkaz z Organizace, v1.80)
   const [unit, setUnit] = useUrlParam("unit");
   const list = useQuery({ queryKey: unit ? ["policies", "unit", unit] : ["policies"], queryFn: () => (unit ? api.policies.listByUnit(unit) : api.policies.list()) });
@@ -65,10 +67,12 @@ export function PoliciesPage() {
   const [covFw, setCovFw] = useState<FrameworkId | "">("");
   const [system, setSystem] = useState<ManagementSystem | "">("");
   const cov = useQuery({ queryKey: ["policies", "coverage", covFw], queryFn: () => api.policies.coverage(covFw || undefined), enabled: tab === "coverage" && !group });
-  const inFolder = folder === ALL || folder === NONE ? null : folderDescendants(folders.data ?? [], folder);
+  const inFolder = folder === ALL || folder === NONE || folder.startsWith(SHARED) ? null : folderDescendants(folders.data ?? [], folder);
   const live = (list.data ?? []).filter((p) => showRetired || p.status !== "retired");
+  const anyShared = live.some((p) => p.shared);
   const rows = live
-    .filter((p) => (folder === NONE ? !p.folderId : !inFolder || (p.folderId && inFolder.has(p.folderId))))
+    .filter((p) => (folder.startsWith(SHARED) ? inSharedFolder(folder, p) : folder === NONE ? !p.folderId && !p.shared : !inFolder || (p.folderId && inFolder.has(p.folderId))))
+    .filter((p) => !ownership || (ownership === "shared") === !!p.shared)
     .filter((p) => !system || p.system === system)
     .filter((p) => !q || `${p.code ?? ""} ${p.title}`.toLowerCase().includes(q.toLowerCase()));
   const systems = [...new Set((list.data ?? []).map((p) => p.system))];
@@ -117,7 +121,7 @@ export function PoliciesPage() {
         <RetentionTab />
       ) : tab === "docs" ? (
         <div className="grid gap-4 lg:grid-cols-[15rem_1fr]">
-        <FolderTree value={folder} onChange={setFolder} counts={{ all: live.length, none: live.filter((p) => !p.folderId).length }} />
+        <FolderTree value={folder} onChange={setFolder} counts={{ all: live.length, none: live.filter((p) => !p.folderId && !p.shared).length }} shared={sharedGroups(live)} />
         <Card className="min-w-0 overflow-hidden">
           <div className="flex flex-wrap items-center gap-4 border-b border-slate-100 p-4">
             <Input className="max-w-xs" placeholder={t("pol.hledatVNazvuIObsahu")} value={q} onChange={(e) => setQ(e.target.value)} />
@@ -130,6 +134,13 @@ export function PoliciesPage() {
                     {t.lbl(POLICY_LABELS.system[x])}
                   </option>
                 ))}
+              </Select>
+            )}
+            {anyShared && (
+              <Select className="w-48" value={ownership} onChange={(e) => setOwnership(e.target.value as "" | "own" | "shared")} aria-label={t("psc.ownership")} data-testid="policy-ownership">
+                <option value="">{t("psc.own.all")}</option>
+                <option value="own">{t("psc.own.own")}</option>
+                <option value="shared">{t("psc.own.shared")}</option>
               </Select>
             )}
             {retired > 0 && (
@@ -167,6 +178,11 @@ export function PoliciesPage() {
                         </span>
                       )}
                       {folder === ALL && p.folderPath && <div className="text-xs text-slate-400">{p.folderPath}</div>}
+                      {p.shared && (
+                        <div className="mt-0.5">
+                          <Badge tone="violet">{t("psc.sharedFrom", { owner: p.ownerCompanyName ?? "?" })}</Badge>
+                        </div>
+                      )}
                       {group && (
                         <div>
                           <CompanyCell id={p.companyId} />
@@ -370,6 +386,7 @@ function PolicyEditor({ p }: { p: PolicyDetail | null }) {
           ))}
         </div>
       )}
+      {p && <PolicyScopeCard p={p} />}
       {save.isSuccess && !editing && <SuccessBox>{t("pol.ulozeno")}</SuccessBox>}
       <ErrorBox error={save.error ?? del.error} />
 
@@ -484,7 +501,7 @@ function PolicyEditor({ p }: { p: PolicyDetail | null }) {
               hint={t("pol.absolvovaniKurzuNavazanychNaDokument")}
             />
           </fieldset>
-          {p && p.currentVersion && f.requireAcknowledgement && (
+          {p?.ownedHere && p.currentVersion && f.requireAcknowledgement && (
             <div className="border-t border-slate-100 px-5 py-4">
               <div className="mb-2 text-sm font-medium text-slate-700">
                 {t("pol.seznamenoSVerziZ", { currentVersion: p.currentVersion, done: p.ack.done, required: p.ack.required })}
@@ -542,9 +559,9 @@ function PolicyEditor({ p }: { p: PolicyDetail | null }) {
       )}
 
       {p && <VersionsCard p={p} onDone={done} onOpen={setVersion} onReview={() => setReview(true)} />}
-      {p && <DisposalCard p={p} onDone={done} />}
-      {p && <CommentsCard p={p} onDone={done} />}
-      {p && (
+      {p?.ownedHere && <DisposalCard p={p} onDone={done} />}
+      {p?.ownedHere && <CommentsCard p={p} onDone={done} />}
+      {p?.ownedHere && (
         <div className="mt-6 grid gap-6 lg:grid-cols-2">
           <QuizCard p={p} onDone={done} />
           <CoursesCard p={p} />

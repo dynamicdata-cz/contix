@@ -1,4 +1,4 @@
-import { withLegalRefs, czDecreeOf, profileOf, ancestorsOf,
+import { withLegalRefs, czDecreeOf, profileOf, ancestorsOf, PolicyShareInput, policyShareTargets,
   CheckinInput,
   DisposeInput,
   DOC_CODE_PREFIX,
@@ -72,6 +72,7 @@ import { tFor } from "../i18n/service";
 import {
   controls,
   policies,
+  policyCompanies,
   policyAcknowledgements,
   policyComments,
   policyControls,
@@ -110,6 +111,7 @@ import { diffText } from "./diff";
 import { mimeFor } from "./mime";
 import { buildPreview, IMPORT_ZIP_MAX, readImportZip } from "./bulkImport";
 import { askDocs, indexPolicy, indexStatus, processDocIndex } from "./qa";
+import { policyInScope, policyReadAccess, sharedWithMap, effectiveCompaniesOf, visiblePolicyIds } from "./sharing";
 import { getAiSettings } from "../ai/service";
 import { closeOfficeSessions, createOfficeSession } from "./webdav";
 import { config as globalConfig, type Config } from "../../config";
@@ -179,6 +181,7 @@ export async function loadPolicies(db: Db, where?: SQL, opts: { withAck?: boolea
   ]);
   const files = new Map(fileCounts.map((f) => [f.versionId, Number(f.n)]));
   const paths = await folderPaths(db, rows.map((r) => r.p.companyId));
+  const shared = await sharedWithMap(db, ids);
   // hromadně: verze podle dokumentu, okruhy dotčených osob v paměti, seznámení s platnými verzemi jedním dotazem
   const currentIds = versions.filter((x) => x.v.status === "approved").map((x) => x.v.id);
   const acks = new Map<string, Set<string>>();
@@ -246,6 +249,8 @@ export async function loadPolicies(db: Db, where?: SQL, opts: { withAck?: boolea
       retention: retentionFor(p),
       locked: lockedV ? { version: lockedV.v.version, userName: lockedV.lockedBy, at: lockedV.v.lockedAt!.toISOString() } : null,
       updatedAt: p.updatedAt.toISOString(),
+      shareWithSubsidiaries: p.shareWithSubsidiaries,
+      sharedWith: shared.get(p.id) ?? [],
     };
     const hasContent = !!current && (!!current.v.content || (files.get(current.v.id) ?? 0) > 0);
     // odkazy na § vyhlášky jen v balíčku CZ (ADR-081)
@@ -253,6 +258,11 @@ export async function loadPolicies(db: Db, where?: SQL, opts: { withAck?: boolea
     out.push({ item, row: p, versions: vs, current, members, ackSet, files, resolve });
   }
   return out;
+}
+
+/** Položka sdíleného dokumentu pro čtenáře z jiné společnosti: bez údajů o oběhu a seznámení vlastní společnosti (ADR-283). */
+export function sharedListItem(i: PolicyListItem, ownerCompanyName: string | null): PolicyListItem {
+  return { ...i, pendingVersion: null, locked: null, openComments: 0, ack: { done: 0, required: 0 }, shared: true, ownerCompanyName };
 }
 
 /** Funkční místa přihlášeného uživatele. */
@@ -385,12 +395,27 @@ async function commentsOf(db: Db, where: SQL, userId: string): Promise<PolicyCom
 }
 
 export function policyRoutes(db: Db, config: Config = globalConfig) {
+  /** Dokument ke správě – jen ve vlastní společnosti; sdílený dokument (rozsah platnosti, ADR-283) → 403. */
   async function row(c: Ctx, id: string): Promise<PolicyRow> {
     const [p] = await db.select().from(policies).where(eq(policies.id, id));
     if (!p) throw new HTTPException(404, { message: "Dokument nenalezen" });
-    assertScope(c, p.companyId, "Dokument nenalezen");
+    if (!scopeOf(c).ids.includes(p.companyId)) {
+      if ((await policyReadAccess(db, c, p)).sharedIn) throw new HTTPException(403, { message: "Sdílený dokument je jen pro čtení – upravuje ho jeho vlastní společnost." });
+      throw new HTTPException(404, { message: "Dokument nenalezen" });
+    }
     return p;
   }
+
+  /** Dokument ke čtení: vlastní, nebo sdílený do společnosti, kde má uživatel policies:read (ADR-283). */
+  async function readable(c: Ctx, id: string) {
+    const [p] = await db.select().from(policies).where(eq(policies.id, id));
+    if (!p) throw new HTTPException(404, { message: "Dokument nenalezen" });
+    const r = await policyReadAccess(db, c, p);
+    if (!r.owned && !r.sharedIn) throw new HTTPException(404, { message: "Dokument nenalezen" });
+    return { p, ...r };
+  }
+  /** Verze, které čtenář sdíleného dokumentu vidí – jen platná a nahrazené (ne rozpracované). */
+  const SHARED_VERSION_STATUSES = new Set<string>(["approved", "superseded"]);
 
   async function versionRow(policyId: string, vid: string): Promise<VersionRow> {
     const [v] = await db.select().from(policyVersions).where(and(eq(policyVersions.id, vid), eq(policyVersions.policyId, policyId)));
@@ -497,8 +522,12 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
   async function detail(c: Ctx, id: string): Promise<PolicyDetail> {
     const [x] = await loadPolicies(db, eq(policies.id, id));
     if (!x) throw new HTTPException(404, { message: "Dokument nenalezen" });
-    assertScope(c, x.row.companyId, "Dokument nenalezen");
-    const a = await accessOf(db, c, x.row);
+    const ra = await policyReadAccess(db, c, x.row);
+    if (!ra.owned && !ra.sharedIn) throw new HTTPException(404, { message: "Dokument nenalezen" });
+    const sharedView = !ra.owned;
+    // čtenář sdíleného dokumentu: jen čtení, jen platná a nahrazené verze (ADR-283)
+    if (sharedView) x.versions = x.versions.filter((v) => SHARED_VERSION_STATUSES.has(v.v.status));
+    const a: Access = sharedView ? { manager: false, editor: false, gestor: false, canReview: false, canApprove: false, docsApprover: false, roleHolder: false } : await accessOf(db, c, x.row);
     const user = currentUser(c);
     const officeRows = x.versions.length
       ? await db
@@ -525,7 +554,7 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
       db.select({ id: trainingCourses.id, code: trainingCourses.code, title: trainingCourses.title, form: trainingCourses.form }).from(trainingCourses).where(eq(trainingCourses.policyId, id)),
       x.row.disposedById ? db.select({ n: users.displayName }).from(users).where(eq(users.id, x.row.disposedById)) : Promise.resolve([]),
     ]);
-    const links = await linksOf(id, x.row.parentId);
+    const links = await linksOf(id, x.row.parentId, sharedView ? scopeOf(c).ids : undefined);
     const ackAt = x.current
       ? new Map((await db.select().from(policyAcknowledgements).where(eq(policyAcknowledgements.versionId, x.current.v.id))).map((k) => [k.userId, k.at.toISOString()]))
       : new Map<string, string>();
@@ -598,6 +627,13 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
         ? { at: x.row.disposedAt.toISOString(), byName: disposer[0]?.n ?? null, mode: x.row.disposalMode as DisposalMode, note: x.row.disposalNote, reference: x.row.disposalReference }
         : null,
       canEdit: a.editor && !x.row.disposedAt,
+      ownedHere: !sharedView,
+      canShare: !sharedView && hasPermIn(c, "policies:write", x.row.companyId) && !x.row.disposedAt,
+      ownerCompanyName: (await getCompanies(db)).find((co) => co.id === x.row.companyId)?.name ?? null,
+      effectiveCompanies: await effectiveCompaniesOf(db, x.row),
+      shareTargets: !sharedView && hasPermIn(c, "policies:write", x.row.companyId) ? policyShareTargets(await getCompanies(db), x.row.companyId).filter((id) => scopeOf(c).accessible.includes(id)) : [],
+      // u sdíleného dokumentu se nezveřejňují údaje vlastní společnosti (opatření, okruh a seznámení, připomínky, požadavky jejího rámce)
+      ...(sharedView ? { controls: [], people: [], comments: [], requirements: [], pendingVersion: null, locked: null, openComments: 0, ack: { done: 0, required: 0 } } : {}),
     };
   }
 
@@ -614,8 +650,12 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
       if (ok.length !== u.length) throw new HTTPException(400, { message: "Opatření nepatří do společnosti dokumentu." });
       u = ok.map((x) => x.id);
     }
-    await db.delete(policyControls).where(eq(policyControls.policyId, policyId));
-    if (u.length) await db.insert(policyControls).values(u.map((controlId) => ({ policyId, controlId })));
+    // nahrazují se jen vazby na opatření linie vlastní společnosti – vazby z jiných společností rozsahu platnosti zůstanou (ADR-283)
+    const own = companyId ? await lineage(companyId) : null;
+    await db
+      .delete(policyControls)
+      .where(and(eq(policyControls.policyId, policyId), own ? sql`${policyControls.controlId} in (select id from controls where company_id in (${sql.join(own.map((x) => sql`${x}::uuid`), sql`, `)}))` : undefined));
+    if (u.length) await db.insert(policyControls).values(u.map((controlId) => ({ policyId, controlId }))).onConflictDoNothing();
   }
 
   /* ---------- vazby dokumentu (v0.31) ---------- */
@@ -624,7 +664,40 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
   const byCode = <T extends { code: string | null; title?: string; name?: string }>(a: T, b: T) =>
     (a.code ?? "￿").localeCompare(b.code ?? "￿", "cs", { numeric: true }) || (a.title ?? a.name ?? "").localeCompare(b.title ?? b.name ?? "", "cs");
 
-  async function linksOf(id: string, parentId: string | null) {
+  /** `only` = společnosti čtenáře sdíleného dokumentu: vazby jen na jejich záznamy a dokumenty v nich platné (ADR-283). */
+  async function linksOf(id: string, parentId: string | null, only?: string[]) {
+    const raw = await linkRows(id, parentId);
+    if (!only) return raw;
+    const docIds = [...new Set([...(raw.parent ? [raw.parent.id] : []), ...raw.children.map((x) => x.id), ...raw.related.map((x) => x.id)])];
+    const vis = await visiblePolicyIds(db, only, docIds);
+    const co = async <T extends { id: string }>(t: typeof processes | typeof risks | typeof suppliers, list: T[]) => {
+      if (!list.length) return list;
+      const ok = new Set((await db.select({ id: t.id }).from(t).where(and(inArray(t.id, list.map((x) => x.id)), inArray(t.companyId, only)))).map((x) => x.id));
+      return list.filter((x) => ok.has(x.id));
+    };
+    const okAssets = raw.assets.length
+      ? new Set(
+          (
+            await db
+              .select({ id: assets.id })
+              .from(assets)
+              .where(and(inArray(assets.id, raw.assets.map((x) => x.id)), or(inArray(assets.companyId, only), sql`exists (select 1 from asset_companies ac where ac.asset_id = ${assets.id} and ac.company_id in (${sql.join(only.map((x) => sql`${x}::uuid`), sql`, `)}))`)))
+          ).map((x) => x.id),
+        )
+      : new Set<string>();
+    return {
+      ...raw,
+      parent: raw.parent && vis.has(raw.parent.id) ? raw.parent : null,
+      children: raw.children.filter((x) => vis.has(x.id)),
+      related: raw.related.filter((x) => vis.has(x.id)),
+      processes: await co(processes, raw.processes),
+      assets: raw.assets.filter((x) => okAssets.has(x.id)),
+      risks: await co(risks, raw.risks),
+      suppliers: await co(suppliers, raw.suppliers),
+    };
+  }
+
+  async function linkRows(id: string, parentId: string | null) {
     const [parent, children, relOut, relIn, reqs, procs, assetRows, riskRows, supRows] = await Promise.all([
       parentId ? db.select(refCols).from(policies).where(eq(policies.id, parentId)) : Promise.resolve([]),
       db.select(refCols).from(policies).where(eq(policies.parentId, id)),
@@ -678,9 +751,10 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
         const ok = await db.select({ id: policies.id }).from(policies).where(and(inArray(policies.id, ids), inArray(policies.companyId, allowed)));
         if (ok.length !== ids.length) throw new HTTPException(400, { message: "Související dokument nepatří do společnosti dokumentu." });
       }
-      // obousměrná vazba: smazat oba směry, uložit jednou
-      await db.delete(policyRelated).where(or(eq(policyRelated.policyId, policyId), eq(policyRelated.targetId, policyId)));
-      if (ids.length) await db.insert(policyRelated).values(ids.map((targetId) => ({ policyId, targetId })));
+      // obousměrná vazba: smazat oba směry, uložit jednou; jen dokumenty linie vlastní společnosti (ADR-283)
+      const inOwn = sql`(select id from policies where company_id in (${sql.join(allowed.map((x) => sql`${x}::uuid`), sql`, `)}))`;
+      await db.delete(policyRelated).where(or(and(eq(policyRelated.policyId, policyId), sql`${policyRelated.targetId} in ${inOwn}`), and(eq(policyRelated.targetId, policyId), sql`${policyRelated.policyId} in ${inOwn}`)));
+      if (ids.length) await db.insert(policyRelated).values(ids.map((targetId) => ({ policyId, targetId }))).onConflictDoNothing();
     }
     if (v.requirementIds) {
       const ids = [...new Set(v.requirementIds)];
@@ -698,8 +772,9 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
         const ok = await db.select({ id: t.id }).from(t).where(and(inArray(t.id, ids), inArray(t.companyId, allowed)));
         if (ok.length !== ids.length) throw new ApiError(400, key === "processIds" ? "err.policies.linkCompanyProcess" : key === "assetIds" ? "err.policies.linkCompanyAsset" : key === "riskIds" ? "err.policies.linkCompanyRisk" : "err.policies.linkCompanySupplier");
       }
-      await db.delete(link).where(eq(link.policyId, policyId));
-      if (ids.length) await db.insert(link).values(ids.map((targetId) => ({ policyId, targetId })));
+      // nahradí jen vazby na záznamy linie vlastní společnosti; vazby z jiných společností rozsahu platnosti zůstanou (ADR-283)
+      await db.delete(link).where(and(eq(link.policyId, policyId), sql`${link.targetId} in (select id from ${t} where company_id in (${sql.join(allowed.map((x) => sql`${x}::uuid`), sql`, `)}))`));
+      if (ids.length) await db.insert(link).values(ids.map((targetId) => ({ policyId, targetId }))).onConflictDoNothing();
     }
   }
 
@@ -848,6 +923,8 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
     } catch {
       ok = false;
     }
+    // čtenář sdíleného dokumentu (ADR-283): platná a nahrazené verze
+    if (!ok && SHARED_VERSION_STATUSES.has(v.status)) ok = !!(await policyReadAccess(db, c, p)).sharedIn;
     if (!ok) ok = v.status === "approved" && !f.supersededAt && (await portalVisible(db, c, p)).visible;
     if (!ok) throw new HTTPException(404, { message: "Soubor nenalezen" });
     return { p, v, f };
@@ -1031,8 +1108,12 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
         // útvar včetně podřízených (v1.80, odkaz z Organizace)
         const unit = c.req.query("unit");
         if (unit && !/^[0-9a-f-]{36}$/i.test(unit)) throw new HTTPException(400, { message: "Neplatný útvar" });
-        const where = unit ? and(inScope(c, policies.companyId), sql`${policies.ownerUnitId} in ${unitSubtreeSql(unit)}`) : inScope(c, policies.companyId);
-        return c.json((await loadPolicies(db, where)).map((x) => x.item));
+        // vlastní dokumenty i dokumenty s rozsahem platnosti zahrnujícím společnost (ADR-283)
+        const scopeSql = await policyInScope(db, c);
+        const where = unit ? and(scopeSql, sql`${policies.ownerUnitId} in ${unitSubtreeSql(unit)}`) : scopeSql;
+        const ids = scopeOf(c).ids;
+        const cos = await getCompanies(db);
+        return c.json((await loadPolicies(db, where)).map((x) => (ids.includes(x.item.companyId) ? x.item : sharedListItem(x.item, cos.find((co) => co.id === x.item.companyId)?.name ?? null))));
       })
 
       /** Pokrytí oddílů vyhlášky platnou dokumentací (§ 6 odst. 1). */
@@ -1207,7 +1288,13 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
           .from(policyVersions)
           .innerJoin(policies, eq(policies.id, policyVersions.policyId))
           .leftJoin(policyFiles, and(eq(policyFiles.versionId, policyVersions.id), isNull(policyFiles.supersededAt), sql`${policyFiles.searchText} like ${like}`))
-          .where(and(inScope(c, policies.companyId), or(sql`${policyFiles.id} is not null`, ilike(policyVersions.content, `%${likeEsc(q)}%`))))
+          .where(
+            and(
+              // sdílené dokumenty (ADR-283) jen v platných a nahrazených verzích
+              or(inScope(c, policies.companyId), and(await policyInScope(db, c), inArray(policyVersions.status, ["approved", "superseded"]))),
+              or(sql`${policyFiles.id} is not null`, ilike(policyVersions.content, `%${likeEsc(q)}%`)),
+            ),
+          )
           .orderBy(desc(policyVersions.createdAt))
           .limit(200);
         const out: PolicySearchHit[] = [];
@@ -1361,8 +1448,56 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
         return c.json(await detail(c, p!.id), 201);
       })
       .get("/:id", requirePerm(...ANY), async (c) => {
-        await managed(c, c.req.param("id"));
+        const r = await readable(c, c.req.param("id"));
+        // vlastní dokument: správa (správce / držitel role); sdílený: čtenář s policies:read v cílové společnosti (ADR-283)
+        if (r.owned) await managed(c, c.req.param("id"));
         return c.json(await detail(c, c.req.param("id")));
+      })
+      /** Rozsah platnosti dokumentu ve skupině (v1.200, ADR-283) – nastavuje vlastní společnost dokumentu. */
+      .put("/:id/companies", requirePerm("policies:write"), zValidator("json", PolicyShareInput), async (c) => {
+        const p = await row(c, c.req.param("id"));
+        if (!hasPermIn(c, "policies:write", p.companyId)) throw new HTTPException(403, { message: "Nedostatečná oprávnění" });
+        if (p.disposedAt) throw new HTTPException(409, { message: "Dokument byl skartován / předán do archivu – nelze ho měnit." });
+        const v = c.req.valid("json");
+        const ids = [...new Set(v.companyIds)].filter((x) => x !== p.companyId);
+        const all = await getCompanies(db);
+        const targets = new Set(policyShareTargets(all, p.companyId));
+        const accessible = scopeOf(c).accessible;
+        if (ids.some((x) => !targets.has(x) || !accessible.includes(x)))
+          throw new HTTPException(400, { message: "Dokument lze zařadit jen do dceřiných a sesterských společností skupiny, ke kterým máte přístup." });
+        const widening = v.shareWithSubsidiaries || ids.length > 0;
+        if (p.classification === "restricted" && widening && !v.confirmRestricted)
+          throw new HTTPException(409, { message: "Dokument je přísně důvěrný – potvrďte, že má platit i v dalších společnostech." });
+        const before = { companyIds: (await sharedWithMap(db, [p.id])).get(p.id) ?? [], shareWithSubsidiaries: p.shareWithSubsidiaries };
+        const effBefore = await effectiveCompaniesOf(db, p);
+        const me = currentUser(c);
+        await db.transaction(async (tx) => {
+          // okruh cílové společnosti (fáze 2) se u ponechaných řádků zachová
+          const keep = new Set(ids);
+          const drop = before.companyIds.filter((x) => !keep.has(x));
+          if (drop.length) await tx.delete(policyCompanies).where(and(eq(policyCompanies.policyId, p.id), inArray(policyCompanies.companyId, drop)));
+          const add = ids.filter((x) => !before.companyIds.includes(x));
+          if (add.length) await tx.insert(policyCompanies).values(add.map((companyId) => ({ policyId: p.id, companyId, createdById: me.id }))).onConflictDoNothing();
+          await tx.update(policies).set({ shareWithSubsidiaries: v.shareWithSubsidiaries, updatedAt: new Date() }).where(eq(policies.id, p.id));
+        });
+        const effAfter = await effectiveCompaniesOf(db, { ...p, shareWithSubsidiaries: v.shareWithSubsidiaries });
+        const name = (id: string) => all.find((x) => x.id === id)?.name ?? id;
+        await audit(db, {
+          c,
+          user: me,
+          action: "policy.shared",
+          entityType: "policy",
+          entityId: p.id,
+          details: {
+            title: p.title,
+            classification: p.classification,
+            before,
+            after: { companyIds: ids.sort(), shareWithSubsidiaries: v.shareWithSubsidiaries },
+            added: effAfter.filter((x) => !effBefore.includes(x)).map(name),
+            removed: effBefore.filter((x) => !effAfter.includes(x)).map(name),
+          },
+        });
+        return c.json(await detail(c, p.id));
       })
       .patch("/:id", requirePerm(...ANY), zValidator("json", PolicyPatch), async (c) => {
         const id = c.req.param("id");
@@ -1547,7 +1682,8 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
       /** Porovnání textu dvou verzí (výchozí: s předchozí verzí). */
       .get("/:id/versions/:vid/diff", requirePerm(...ANY), async (c) => {
         const { id, vid } = c.req.param();
-        await managed(c, id);
+        const r = await readable(c, id);
+        if (r.owned) await managed(c, id);
         let base = c.req.query("base");
         if (!base) {
           const vs = await db.select({ id: policyVersions.id }).from(policyVersions).where(eq(policyVersions.policyId, id)).orderBy(asc(policyVersions.createdAt));
@@ -1555,6 +1691,8 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
           base = i > 0 ? vs[i - 1]!.id : undefined;
         }
         if (!base) throw new HTTPException(409, { message: "Není s čím porovnat – jde o první verzi." });
+        // čtenář sdíleného dokumentu porovnává jen platné a nahrazené verze (ADR-283)
+        if (!r.owned) for (const x of [vid, base]) if (!SHARED_VERSION_STATUSES.has((await versionRow(id, x)).status)) throw new HTTPException(404, { message: "Verze nenalezena" });
         return c.json(await diffVersions(id, base, vid));
       })
 
@@ -1682,6 +1820,7 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
       /** Balíček dokumentu (ZIP: všechny verze se soubory, texty, historie a seznámení) – před předáním do archivu / skartací. */
       .get("/:id/package", requirePerm("policies:read"), async (c) => {
         const id = c.req.param("id");
+        await row(c, id); // balíček k archivaci / skartaci jen ve vlastní společnosti
         const d = await detail(c, id);
         const files = await db
           .select({ f: policyFiles, version: policyVersions.version, content: policyVersions.content })
@@ -1805,6 +1944,7 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
         } catch {
           ok = false;
         }
+        if (!ok && SHARED_VERSION_STATUSES.has(v.status)) ok = !!(await policyReadAccess(db, c, p)).sharedIn;
         if (!ok) ok = v.status === "approved" && (await portalVisible(db, c, p)).visible;
         if (!ok) throw new HTTPException(404, { message: "Dokument nenalezen" });
         return c.json({ title: p.title, code: p.code, version: v.version, status: v.status, content: v.content, location: p.location, classification: p.classification });
