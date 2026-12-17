@@ -25,11 +25,13 @@ export const QUALITY_CHECKS = [
   "assets_tags_uncatalogued",
   // v1.88 (ADR-183): kritičnost aktiva nižší než kritičnost procesu, který podporuje
   "assets_crit_below_process",
+  // v1.201 (ADR-283): okruh „Všichni“ už nezahrnuje dceřiné společnosti – dokumenty, kterým tím zmizelo seznámení v dceřiných společnostech
+  "policies_all_subsidiaries",
 ] as const;
 export type QualityCheck = (typeof QUALITY_CHECKS)[number];
 
 /** Hromadná oprava: osoba (uživatel) nebo funkční místo. */
-export const QUALITY_FIXES = ["asset_owner", "asset_technical", "position", "unit", "normalize"] as const;
+export const QUALITY_FIXES = ["asset_owner", "asset_technical", "position", "unit", "normalize", "share_group"] as const;
 export type QualityFix = (typeof QUALITY_FIXES)[number];
 
 export const QUALITY_META: Record<QualityCheck, { module: ModuleKey | null; perm: Permission; write: Permission; fix: QualityFix | null; weight: "high" | "medium" | "low" }> = {
@@ -48,6 +50,7 @@ export const QUALITY_META: Record<QualityCheck, { module: ModuleKey | null; perm
   assets_unit_text: { module: "assets", perm: "assets:read", write: "assets:write", fix: "unit", weight: "low" },
   assets_tags_uncatalogued: { module: "assets", perm: "assets:read", write: "assets:write", fix: "normalize", weight: "low" },
   assets_crit_below_process: { module: "processes", perm: "assets:read", write: "assets:write", fix: null, weight: "medium" },
+  policies_all_subsidiaries: { module: "policies", perm: "policies:read", write: "policies:write", fix: "share_group", weight: "medium" },
 };
 
 export const QUALITY_LABELS: Record<QualityCheck, string> = {
@@ -66,6 +69,7 @@ export const QUALITY_LABELS: Record<QualityCheck, string> = {
   assets_unit_text: "Aktiva s útvarem jen jako text (bez vazby na strukturu)",
   assets_tags_uncatalogued: "Aktiva se štítky mimo katalog nebo v jiném zápisu",
   assets_crit_below_process: "Aktiva s nižší kritičností než proces, který podporují (priorita nálezů)",
+  policies_all_subsidiaries: "Dokumenty s okruhem „Všichni“, které dřív platily i pro dceřiné společnosti (bez rozsahu platnosti)",
 };
 
 export interface QualityItem {

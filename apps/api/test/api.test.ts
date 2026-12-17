@@ -2845,7 +2845,9 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(listA.find((x) => x.id === p.body.id)).toMatchObject({ shared: true, ownerCompanyName: root.name, companyId: root.id, pendingVersion: null });
     const d = await ua.json(`/api/policies/${p.body.id}`);
     expect(d.status).toBe(200);
-    expect(d.body).toMatchObject({ ownedHere: false, canEdit: false, canShare: false, people: [], controls: [] });
+    expect(d.body).toMatchObject({ ownedHere: false, canEdit: false, canShare: false, controls: [] });
+    // okruh a seznámení jen za společnost čtenáře (výchozí všichni zaměstnanci A)
+    expect(d.body.people.every((x: any) => x.companyId === a.body.id)).toBe(true);
     expect(d.body.versions.map((x: any) => x.version)).toEqual(["1.0"]);
     expect((await ua.json(`/api/policies/${p.body.id}/versions/${approvedId}/content`)).body.content).toBe("# Směrnice skupiny");
     expect((await ua.json(`/api/policies/${p.body.id}/versions/${draftId}/content`)).status).toBe(404);
@@ -2886,6 +2888,97 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect((await ua.json(`/api/policies/${p.body.id}`)).status).toBe(404);
     for (const id of [p.body.id, sec.body.id]) await admin.req(`/api/policies/${id}`, { method: "DELETE", headers: HR });
     for (const pr of [procA, procR]) await admin.req(`/api/processes/${pr.body.id}`, { method: "DELETE" });
+  });
+
+  test("rozsah platnosti – fáze 2: seznámení po společnostech, okruh cílové společnosti, Kvalita dat, import Platí pro (ADR-283)", async () => {
+    const root = ((await admin.json("/api/companies")).body as any[]).find((x) => !x.parentId);
+    const a = await admin.json("/api/companies", { method: "POST", json: { name: "Seznámení A", ico: "27000001" } });
+    const HA = { "x-contix-company": a.body.id };
+    const HR = { "x-contix-company": root.id };
+    const u = await admin.json("/api/admin/users", {
+      method: "POST",
+      json: { email: "seznameni.a@test.cz", displayName: "Zaměstnanec A", password: PW, companyId: a.body.id, roleAssignments: [{ roleId: await roleId("security_manager"), companyId: a.body.id }] },
+    });
+    expect(u.status).toBe(201);
+    const ua = browser();
+    await ua.login("seznameni.a@test.cz");
+    await ua.json("/api/auth/password", { method: "POST", json: { currentPassword: PW, newPassword: "Seznameni-A-Heslo-2026!!" } });
+    // dokument holdingu s okruhem „Všichni“ – po sjednocení jen zaměstnanci holdingu
+    const p = await admin.json("/api/policies", { method: "POST", headers: HR, json: { code: "SK-14", title: "Skupinová směrnice o seznámení", docType: "directive", audience: { all: true } } });
+    const v = await admin.json(`/api/policies/${p.body.id}/versions`, { method: "POST", headers: HR, json: { version: "1.0", content: "# Seznámení" } });
+    await admin.json(`/api/policies/${p.body.id}/versions/${v.body.versions[0].id}/approve`, { method: "POST", headers: HR });
+    const vid = v.body.versions[0].id;
+    expect(((await ua.json("/api/policies/mine")).body as any[]).some((x) => x.policyId === p.body.id)).toBe(false);
+    expect((await ua.json(`/api/policies/${p.body.id}/versions/${vid}/acknowledge`, { method: "POST" })).status).toBe(403);
+    // Kvalita dat: dokument s okruhem Všichni bez rozsahu → hromadně „celá skupina“
+    const q = (await admin.json("/api/quality", { headers: HR })).body;
+    const chk = q.checks.find((x: any) => x.key === "policies_all_subsidiaries");
+    expect(chk.items.map((x: any) => x.id)).toContain(p.body.id);
+    expect((await admin.json("/api/quality/fix", { method: "POST", headers: HR, json: { check: "policies_all_subsidiaries", ids: [p.body.id] } })).status).toBe(200);
+    const d = (await admin.json(`/api/policies/${p.body.id}`, { headers: HR })).body;
+    expect(d.shareWithSubsidiaries).toBe(true);
+    expect(d.people.find((x: any) => x.name === "Zaměstnanec A")).toMatchObject({ companyId: a.body.id, acknowledgedAt: null });
+    // zaměstnanec A: povinnost, portál, seznámení
+    const mine = (await ua.json("/api/policies/mine")).body as any[];
+    expect(mine.find((x) => x.policyId === p.body.id)).toMatchObject({ versionId: vid, acknowledgedAt: null });
+    expect(((await ua.json("/api/policies/portal")).body as any[]).find((x) => x.id === p.body.id)).toMatchObject({ mustAcknowledge: true });
+    expect((await ua.json(`/api/policies/${p.body.id}/versions/${vid}/acknowledge`, { method: "POST" })).status).toBe(200);
+    const dA = (await ua.json(`/api/policies/${p.body.id}`)).body;
+    expect(dA.people.map((x: any) => x.name)).toEqual(["Zaměstnanec A"]);
+    expect(dA.ack).toEqual({ done: 1, required: 1 });
+    expect(((await ua.json("/api/policies")).body as any[]).find((x) => x.id === p.body.id).ack).toEqual({ done: 1, required: 1 });
+    // okruh cílové společnosti určuje A (útvar A); útvar holdingu odmítnut
+    const units = (await admin.json("/api/org/units", { headers: HR })).body as any[];
+    const rootUnit = Array.isArray(units) ? units.find((x: any) => x.companyId === root.id) : null;
+    if (rootUnit) expect((await ua.json(`/api/policies/${p.body.id}/companies/${a.body.id}/audience`, { method: "PUT", json: { audience: { all: false, unitIds: [rootUnit.id], positionIds: [], securityRoles: [], management: false } } })).status).toBe(400);
+    const emptyAud = { all: false, unitIds: [], positionIds: [], securityRoles: [], management: false };
+    const na = await ua.json(`/api/policies/${p.body.id}/companies/${a.body.id}/audience`, { method: "PUT", json: { audience: emptyAud } });
+    expect(na.status).toBe(200);
+    expect(na.body.scopeAudiences).toEqual([{ companyId: a.body.id, audience: emptyAud, canEdit: true }]);
+    expect(((await ua.json("/api/policies/mine")).body as any[]).some((x) => x.policyId === p.body.id)).toBe(false);
+    // holding okruh A měnit nesmí přes cizí společnost (admin v rozsahu A může – má zápis v A)
+    expect((await ua.json(`/api/policies/${p.body.id}/companies/${root.id}/audience`, { method: "PUT", json: { audience: null } })).status).toBe(403);
+    // znovu uložení „celé skupiny“ okruh A zachová
+    await admin.json(`/api/policies/${p.body.id}/companies`, { method: "PUT", headers: HR, json: { companyIds: [], shareWithSubsidiaries: true } });
+    expect((await admin.json(`/api/policies/${p.body.id}`, { headers: HR })).body.scopeAudiences[0].audience).toEqual(emptyAud);
+    await ua.json(`/api/policies/${p.body.id}/companies/${a.body.id}/audience`, { method: "PUT", json: { audience: null } });
+    expect(((await ua.json("/api/policies/mine")).body as any[]).find((x) => x.policyId === p.body.id).acknowledgedAt).toBeTruthy();
+    // import se sloupci Platí pro a Okruh dotčených osob
+    const csv = [
+      "ID;Název;Druh;Platí pro;Okruh dotčených osob",
+      "SK-21;Směrnice pro skupinu;Směrnice;skupina;Všichni",
+      "SK-22;Směrnice pro A;Směrnice;27000001;Neexistující útvar",
+      "SK-23;Směrnice jen holding;Směrnice;Neznámá s.r.o.;",
+    ].join("\n");
+    const zip = zipSync({ "meta.csv": strToU8(csv) });
+    const send = async (mode: string) => {
+      const fd = new FormData();
+      fd.append("file", new File([zip], "sada.zip", { type: "application/zip" }));
+      fd.append("mode", mode);
+      fd.append("options", JSON.stringify({}));
+      const r = await admin.req("/api/policies/import", { method: "POST", body: fd, headers: HR });
+      return { status: r.status, body: (await r.json()) as any };
+    };
+    const pv = await send("preview");
+    expect(pv.status).toBe(200);
+    const [r1, r2, r3] = pv.body.rows;
+    expect(r1.scope).toMatchObject({ mode: "group" });
+    expect(r1.audience).toMatchObject({ all: true });
+    expect(r2.scope).toMatchObject({ mode: "selected", companyIds: [a.body.id] });
+    expect(r2.warnings.join()).toContain("Neexistující útvar");
+    expect(r3.scope).toMatchObject({ mode: "own" });
+    expect(r3.warnings.join()).toContain("Neznámá s.r.o.");
+    const cm = await send("commit");
+    expect(cm.status).toBe(201);
+    const byCode = new Map((cm.body.created as any[]).map((x) => [x.code, x.id]));
+    const d21 = (await admin.json(`/api/policies/${byCode.get("SK-21")}`, { headers: HR })).body;
+    expect(d21).toMatchObject({ shareWithSubsidiaries: true, audience: { all: true } });
+    expect((await admin.json(`/api/policies/${byCode.get("SK-22")}`, { headers: HR })).body).toMatchObject({ shareWithSubsidiaries: false, sharedWith: [a.body.id] });
+    expect((await admin.json(`/api/policies/${byCode.get("SK-23")}`, { headers: HR })).body).toMatchObject({ shareWithSubsidiaries: false, sharedWith: [] });
+    for (const id of byCode.values()) await admin.req(`/api/policies/${id}`, { method: "DELETE", headers: HR });
+    await admin.json(`/api/policies/${p.body.id}/companies`, { method: "PUT", headers: HR, json: { companyIds: [], shareWithSubsidiaries: false } });
+    // úklid: schválený dokument nejde smazat – zrušit, ať nezasahuje do dalších testů
+    expect((await admin.json(`/api/policies/${p.body.id}`, { method: "PATCH", headers: HR, json: { status: "retired" } })).status).toBe(200);
   });
 
   test("sdílené aktivum holdingu a scénář s více hrozbami a zranitelnostmi (ADR-085)", async () => {

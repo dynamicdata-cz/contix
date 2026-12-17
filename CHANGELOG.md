@@ -2,6 +2,16 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.201.0
+
+Rozsah platnosti dokumentů – fáze 2: seznámení ve skupině ([ADR-283](docs/05_decisions/ADR-283-rozsah-platnosti-dokumentu.md)).
+
+- **Seznámení ve společnostech rozsahu:** zaměstnanci společností, pro které dokument platí, dostanou úkol k seznámení, vidí dokument v portálu, mohou absolvovat test a potvrdit seznámení; nová verze v holdingu (s opakováním) vyvolá nové seznámení i u nich.
+- **Okruh v cílové společnosti:** výchozí jsou všichni její zaměstnanci; společnost ho v kartě rozsahu zúží na své útvary a funkční místa (*Upravit okruh*).
+- **Přehled seznámení po společnostech:** u osob v detailu dokumentu je společnost a filtr; čtenář ze společnosti rozsahu vidí jen své lidi a seznam i monitor opatření počítají seznámení za danou společnost.
+- **Změna chování – okruh „Všichni“:** u dokumentů znamená jen zaměstnance vlastní společnosti (dřív i dceřiných společností, které ale dokument neviděly). Dokumentům holdingu bez rozsahu platnosti tak v dceřiných společnostech zmizí povinnost seznámení – **Kvalita dat** je vypíše (*Dokumenty s okruhem „Všichni“, které dřív platily i pro dceřiné společnosti*) a umí jim hromadně nastavit rozsah *Celá skupina*. Bezpečnostní role a vedení v okruhu se nově berou jen z vlastní společnosti dokumentu.
+- **Import dokumentace:** nové sloupce **Platí pro** (`skupina` / prázdné / IČO nebo názvy společností oddělené `;`) a **Okruh dotčených osob** (`Všichni` / útvary a funkční místa oddělené `;`); neznámé společnosti a útvary hlásí náhled jako varování. Bez sloupce se rozsah ani okruh nemění.
+
 ## 1.200.0
 
 Rozsah platnosti dokumentů ve skupině společností – fáze 1 ([ADR-283](docs/05_decisions/ADR-283-rozsah-platnosti-dokumentu.md)).

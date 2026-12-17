@@ -645,6 +645,7 @@ import type {
   RegisterInput,
   WazuhSocCapability,
   PolicyShareInput,
+  Audience,
 } from "@contix/shared";
 import { tt } from "./i18n";
 
@@ -1907,6 +1908,8 @@ export const api = {
     get: (id: string) => request<PolicyDetail>(`/policies/${id}`),
     /** Rozsah platnosti ve skupině (v1.200, ADR-283). */
     share: (id: string, body: PolicyShareInput) => put<PolicyDetail>(`/policies/${id}/companies`, body),
+    /** Okruh dotčených osob v cílové společnosti rozsahu platnosti (null = všichni zaměstnanci). */
+    scopeAudience: (id: string, companyId: string, audience: Audience | null) => put<PolicyDetail>(`/policies/${id}/companies/${companyId}/audience`, { audience }),
     /** Hromadný import: ZIP s tabulkou metadat a soubory – náhled / založení. */
     importDocs: <M extends "preview" | "commit">(file: File, mode: M, options: DocImportOptions = {}) => {
       const fd = new FormData();

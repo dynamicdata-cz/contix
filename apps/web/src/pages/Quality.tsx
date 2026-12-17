@@ -89,7 +89,7 @@ function CheckCard({ c }: { c: QualityCheckDto }) {
   const companies = new Set(c.items.filter((i) => sel.includes(i.id)).map((i) => i.companyId));
   const fix = useMutation({
     mutationFn: () =>
-      api.quality.fix({ check: c.key, ids: sel, ...(m.fix === "position" ? { positionId: positionId! } : m.fix === "unit" ? { unitId: unitId! } : m.fix === "normalize" ? {} : { userId }) }),
+      api.quality.fix({ check: c.key, ids: sel, ...(m.fix === "position" ? { positionId: positionId! } : m.fix === "unit" ? { unitId: unitId! } : m.fix === "normalize" || m.fix === "share_group" ? {} : { userId }) }),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["quality"] });
       setSel([]);
@@ -109,7 +109,9 @@ function CheckCard({ c }: { c: QualityCheckDto }) {
           {c.canFix && (
             <div className="flex flex-wrap items-center gap-2 bg-slate-50/60 px-5 py-2.5 text-sm">
               <span className="text-slate-600">{t("qa.fixSelected", { n: sel.length })}</span>
-              {m.fix === "normalize" ? (
+              {m.fix === "share_group" ? (
+                <span className="text-xs text-slate-600">{t("qa.shareGroupHint")}</span>
+              ) : m.fix === "normalize" ? (
                 <span className="text-xs text-slate-600">{t("qa.normalizeHint")}</span>
               ) : m.fix === "unit" ? (
                 <UnitSelect className="w-64" value={unitId} onChange={setUnitId} ariaLabel={t("ast.ownerUnit")} emptyLabel={t("qa.pickUnit")} />
@@ -118,7 +120,7 @@ function CheckCard({ c }: { c: QualityCheckDto }) {
               ) : (
                 <UserSelect value={(userId) || null} onChange={(v) => setUserId((v ?? ""))} ariaLabel={t("qa.person")} className="w-64" emptyLabel={t("qa.pickPerson")} />
               )}
-              <Button variant="secondary" className="px-3 py-1.5 text-xs" disabled={!sel.length || fix.isPending || (m.fix === "position" ? !positionId : m.fix === "unit" ? !unitId : m.fix === "normalize" ? false : !userId)} onClick={() => fix.mutate()} data-testid="qa-fix">
+              <Button variant="secondary" className="px-3 py-1.5 text-xs" disabled={!sel.length || fix.isPending || (m.fix === "position" ? !positionId : m.fix === "unit" ? !unitId : m.fix === "normalize" || m.fix === "share_group" ? false : !userId)} onClick={() => fix.mutate()} data-testid="qa-fix">
                 {t("qa.apply")}
               </Button>
               {(m.fix === "position" || m.fix === "unit") && companies.size > 1 && <span className="text-xs text-amber-700">{t("qa.oneCompany")}</span>}

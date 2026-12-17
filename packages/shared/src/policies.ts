@@ -360,6 +360,8 @@ export interface PolicyDetail extends PolicyListItem {
   effectiveCompanies: string[];
   /** Společnosti, do kterých smí uživatel dokument zařadit (jen u `canShare`). */
   shareTargets: string[];
+  /** Okruh dotčených osob ve společnostech rozsahu platnosti (null = všichni zaměstnanci); čtenář sdíleného dokumentu vidí jen své společnosti. */
+  scopeAudiences: { companyId: string; audience: Audience | null; canEdit: boolean }[];
   description: string | null;
   reviewMonths: number;
   location: string | null;
@@ -386,7 +388,8 @@ export interface PolicyDetail extends PolicyListItem {
   suppliers: { id: string; name: string }[];
   versions: PolicyVersionDto[];
   /** Dotčené osoby a stav seznámení s platnou verzí. */
-  people: { userId: string; name: string; acknowledgedAt: string | null }[];
+  /** `companyId` = společnost, za kterou je osoba v okruhu (vlastní nebo rozsah platnosti). */
+  people: { userId: string; name: string; companyId: string | null; acknowledgedAt: string | null }[];
   /** Vlastní hodnoty (null = výchozí dle druhu). */
   retentionYears: number | null;
   retentionMark: RetentionMark | null;

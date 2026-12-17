@@ -10,6 +10,13 @@ export interface AudienceMember {
   email: string;
   /** Nejdřívější nástup do funkčního místa, které ho do okruhu zařadilo (pro lhůty vstupních školení). */
   since: string | null;
+  /** Společnost, za kterou je osoba v okruhu (dokumenty s rozsahem platnosti, ADR-283). */
+  companyId?: string;
+}
+
+/** Volby vyhodnocení okruhu: `companyOnly` = jen uživatelé a funkční místa dané společnosti (okruh dokumentu po společnostech, ADR-283). */
+export interface AudienceOpts {
+  companyOnly?: boolean;
 }
 
 /**
@@ -72,7 +79,7 @@ export async function audienceResolver(db: Db) {
   const [companies, activeUsers, units, holders] = await Promise.all([
     getCompanies(db),
     db.select({ userId: users.id, name: users.displayName, email: users.email, companyId: users.companyId }).from(users).where(eq(users.isActive, true)),
-    db.select({ id: orgUnits.id, parentId: orgUnits.parentId }).from(orgUnits),
+    db.select({ id: orgUnits.id, parentId: orgUnits.parentId, companyId: orgUnits.companyId }).from(orgUnits),
     db
       .select({ userId: positionHolders.userId, positionId: positions.id, unitId: positions.orgUnitId, isManager: positions.isManager, securityRoles: positions.securityRoles, since: positionHolders.since })
       .from(positionHolders)
@@ -80,6 +87,7 @@ export async function audienceResolver(db: Db) {
   ]);
   const userById = new Map(activeUsers.map((u) => [u.userId, u]));
   const parentOf = new Map(units.map((u) => [u.id, u.parentId]));
+  const unitCompany = new Map(units.map((u) => [u.id, u.companyId]));
   const childrenOf = new Map<string, string[]>();
   for (const u of units) if (u.parentId) childrenOf.set(u.parentId, [...(childrenOf.get(u.parentId) ?? []), u.id]);
   const subtree = (ids: string[]) => {
@@ -89,8 +97,9 @@ export async function audienceResolver(db: Db) {
     return out;
   };
   const cache = new Map<string, AudienceMember[]>();
-  return (companyId: string, a: Audience): AudienceMember[] => {
-    const key = `${companyId}|${JSON.stringify(a)}`;
+  return (companyId: string, a: Audience, opts: AudienceOpts = {}): AudienceMember[] => {
+    const only = !!opts.companyOnly;
+    const key = `${companyId}|${only ? 1 : 0}|${JSON.stringify(a)}`;
     const hit = cache.get(key);
     if (hit) return hit;
     const out = new Map<string, AudienceMember>();
@@ -100,8 +109,8 @@ export async function audienceResolver(db: Db) {
       else if (r.since && (!cur.since || r.since < cur.since)) cur.since = r.since;
     };
     if (a.all) {
-      const ids = new Set([companyId, ...descendantsOf(companies, companyId)]);
-      for (const u of activeUsers) if (ids.has(u.companyId)) add({ userId: u.userId, name: u.name, email: u.email, since: null });
+      const ids = new Set(only ? [companyId] : [companyId, ...descendantsOf(companies, companyId)]);
+      for (const u of activeUsers) if (ids.has(u.companyId)) add({ userId: u.userId, name: u.name, email: u.email, since: null, ...(only ? { companyId } : {}) });
     }
     const pos = new Set(a.positionIds);
     const unitSet = a.unitIds.length ? subtree(a.unitIds) : null;
@@ -109,12 +118,13 @@ export async function audienceResolver(db: Db) {
     for (const h of holders) {
       const u = userById.get(h.userId);
       if (!u) continue;
+      if (only && unitCompany.get(h.unitId) !== companyId) continue;
       const hit =
         pos.has(h.positionId) ||
         (unitSet?.has(h.unitId) ?? false) ||
         (roles.size > 0 && h.securityRoles.some((r) => roles.has(r))) ||
         (a.management && h.isManager && !parentOf.get(h.unitId));
-      if (hit) add({ userId: u.userId, name: u.name, email: u.email, since: h.since });
+      if (hit) add({ userId: u.userId, name: u.name, email: u.email, since: h.since, ...(only ? { companyId } : {}) });
     }
     const res = [...out.values()].sort((x, y) => x.name.localeCompare(y.name, "cs"));
     cache.set(key, res);

@@ -7,7 +7,7 @@ import { currentUser, requirePerm } from "../../auth/middleware";
 import { hasPermIn, scopeOf } from "../../auth/scope";
 import { audit, getSettings, type AppEnv } from "../../auth/service";
 import type { Db } from "../../db/client";
-import { assets, controls, orgUnits, positions, processes, risks, tasks, trendSnapshots, users } from "../../db/schema";
+import { assets, controls, orgUnits, policies, positions, processes, risks, tasks, trendSnapshots, users } from "../../db/schema";
 import { reassignHostFindingTasks } from "../collector/findings";
 import { canonicalTags } from "../tags/routes";
 import { reassignFindingTasks } from "../sectests/tasks";
@@ -58,6 +58,12 @@ const CHECK_SQL: Record<QualityCheck, (ids: SQL) => SQL> = {
     from assets x join worst w on w.asset_id = x.id
     where x.company_id in (${ids}) and x.${ACTIVE} and array_position(array['low','medium','high','critical']::text[], x.criticality::text) < w.rank
     order by w.rank desc, x.name`,
+  // ADR-283: „Všichni“ = jen vlastní společnost; dokument holdingu bez rozsahu platnosti už v dceřiných společnostech seznámení nevyžaduje
+  policies_all_subsidiaries: (ids) => sql`select x.id, x.company_id, coalesce(x.code || ' ', '') || x.title as label, '/policies/' || x.id as link from policies x
+    where x.company_id in (${ids}) and x.status = 'active' and x.require_acknowledgement and coalesce((x.audience->>'all')::boolean, false) and not x.share_with_subsidiaries
+      and exists (select 1 from companies k where k.parent_id = x.company_id and k.active)
+      and not exists (select 1 from policy_companies pc where pc.policy_id = x.id)
+    order by x.code nulls last, x.title`,
   suppliers_no_contract: (ids) => sql`select x.id, x.company_id, x.name as label, '/suppliers/' || x.id as link from suppliers x where x.company_id in (${ids}) and x.significant
     and not exists (select 1 from supplier_contracts k where k.supplier_id = x.id and (k.valid_to is null or k.valid_to >= current_date)) order by x.name`,
 };
@@ -117,7 +123,7 @@ export async function qualityGapsByUser(db: Db, enabledModules: string[], perUse
 
 export function qualityRoutes(db: Db) {
   return new Hono<AppEnv>()
-    .get("/", requirePerm("assets:read", "risks:read", "controls:read", "processes:read", "suppliers:read", "actions:read", "sectests:read"), async (c) => {
+    .get("/", requirePerm("assets:read", "risks:read", "controls:read", "processes:read", "suppliers:read", "actions:read", "sectests:read", "policies:read"), async (c) => {
       const mods = new Set((await getSettings(db)).enabledModules as string[]);
       const sc = scopeOf(c);
       const base = sc.active ? [sc.active] : sc.ids;
@@ -140,14 +146,14 @@ export function qualityRoutes(db: Db) {
       }
       return c.json(dto);
     })
-    .post("/fix", requirePerm("assets:write", "risks:write", "controls:write", "processes:write", "actions:write"), zValidator("json", QualityFixInput), async (c) => {
+    .post("/fix", requirePerm("assets:write", "risks:write", "controls:write", "processes:write", "actions:write", "policies:write"), zValidator("json", QualityFixInput), async (c) => {
       const i = c.req.valid("json");
       const m = QUALITY_META[i.check];
       if (!m.fix) throw new HTTPException(400, { message: "Tuto kontrolu nelze opravit hromadně" });
-      if (m.fix === "position" ? !i.positionId : m.fix === "unit" ? !i.unitId : m.fix === "normalize" ? !!(i.userId || i.positionId || i.unitId) : !i.userId)
+      if (m.fix === "position" ? !i.positionId : m.fix === "unit" ? !i.unitId : m.fix === "normalize" || m.fix === "share_group" ? !!(i.userId || i.positionId || i.unitId) : !i.userId)
         throw new HTTPException(400, { message: "Vyberte osobu, nebo funkční místo" });
       const ids = [...new Set(i.ids)];
-      const T = { assets_no_owner: assets, assets_findings_no_tech: assets, assets_unit_text: assets, assets_tags_uncatalogued: assets, risks_no_owner: risks, controls_no_owner: controls, processes_no_owner: processes, tasks_unassigned: tasks } as const;
+      const T = { policies_all_subsidiaries: policies, assets_no_owner: assets, assets_findings_no_tech: assets, assets_unit_text: assets, assets_tags_uncatalogued: assets, risks_no_owner: risks, controls_no_owner: controls, processes_no_owner: processes, tasks_unassigned: tasks } as const;
       const tbl = T[i.check as keyof typeof T];
       if (!tbl) throw new HTTPException(400, { message: "Tuto kontrolu nelze opravit hromadně" });
       const rows = (await db.select({ id: tbl.id, companyId: tbl.companyId }).from(tbl).where(inArray(tbl.id, ids))) as { id: string; companyId: string }[];
@@ -163,6 +169,8 @@ export function qualityRoutes(db: Db) {
         target = u.name;
       } else if (m.fix === "normalize") {
         target = "katalog štítků";
+      } else if (m.fix === "share_group") {
+        target = "rozsah platnosti: celá skupina";
       } else {
         const [u] = await db.select({ id: users.id, name: users.displayName, active: users.isActive }).from(users).where(eq(users.id, i.userId!));
         if (!u?.active) throw new HTTPException(400, { message: "Cílový uživatel neexistuje nebo není aktivní" });
@@ -182,6 +190,8 @@ export function qualityRoutes(db: Db) {
       if (i.check === "assets_tags_uncatalogued")
         for (const a of await db.select({ id: assets.id, tags: assets.tags }).from(assets).where(inArray(assets.id, ids)))
           await db.update(assets).set({ tags: await canonicalTags(db, a.tags), updatedAt: now }).where(eq(assets.id, a.id));
+      // rozsah platnosti „Celá skupina“ (ADR-283) – dokument opět platí i v dceřiných společnostech
+      if (i.check === "policies_all_subsidiaries") await db.update(policies).set({ shareWithSubsidiaries: true, updatedAt: now }).where(and(inArray(policies.id, ids), eq(policies.shareWithSubsidiaries, false)));
       if (i.check === "risks_no_owner") await db.update(risks).set({ ownerPositionId: i.positionId!, updatedAt: now }).where(and(inArray(risks.id, ids), sql`${risks.ownerPositionId} is null`));
       if (i.check === "controls_no_owner") await db.update(controls).set({ ownerPositionId: i.positionId!, updatedAt: now }).where(and(inArray(controls.id, ids), sql`${controls.ownerPositionId} is null`));
       if (i.check === "processes_no_owner") await db.update(processes).set({ ownerPositionId: i.positionId!, updatedAt: now }).where(and(inArray(processes.id, ids), sql`${processes.ownerPositionId} is null`));

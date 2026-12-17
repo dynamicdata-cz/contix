@@ -331,6 +331,11 @@ function PolicyEditor({ p }: { p: PolicyDetail | null }) {
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
   const controls = useQuery({ queryKey: ["controls", "all"], queryFn: () => api.controls.list({ withGroup: "1" }), enabled: mod("controls") && can("controls:read") });
   const [version, setVersion] = useState<"new" | string | null>(null);
+  // přehled seznámení po společnostech rozsahu platnosti (ADR-283)
+  const me = useMe();
+  const [peopleCo, setPeopleCo] = useState("");
+  const peopleCos = [...new Set((p?.people ?? []).map((x) => x.companyId).filter((x): x is string => !!x))];
+  const people = (p?.people ?? []).filter((x) => !peopleCo || x.companyId === peopleCo);
   const [review, setReview] = useState(false);
   const done = (d: PolicyDetail) => {
     qc.invalidateQueries({ queryKey: ["policies"] });
@@ -491,6 +496,7 @@ function PolicyEditor({ p }: { p: PolicyDetail | null }) {
         </Card>
         <Card>
           <CardHeader title={t("pol.dotceneOsobyASeznameni")} subtitle={t("pol.6Odst5PismB")} />
+          {(!p || p.ownedHere) && (
           <fieldset disabled={!edit} className="space-y-4 p-5">
             <AudienceEditor value={f.audience} onChange={(v) => set("audience", v)} disabled={!edit} />
             <Checkbox checked={f.requireAcknowledgement} onChange={(v) => set("requireAcknowledgement", v)} label={t("pol.vyzadovatProkazatelneSeznameniSKazdou")} />
@@ -501,15 +507,29 @@ function PolicyEditor({ p }: { p: PolicyDetail | null }) {
               hint={t("pol.absolvovaniKurzuNavazanychNaDokument")}
             />
           </fieldset>
-          {p?.ownedHere && p.currentVersion && f.requireAcknowledgement && (
+          )}
+          {p && p.currentVersion && f.requireAcknowledgement && (
             <div className="border-t border-slate-100 px-5 py-4">
-              <div className="mb-2 text-sm font-medium text-slate-700">
-                {t("pol.seznamenoSVerziZ", { currentVersion: p.currentVersion, done: p.ack.done, required: p.ack.required })}
+              <div className="mb-2 flex flex-wrap items-center gap-2 text-sm font-medium text-slate-700">
+                <span className="flex-1">{t("pol.seznamenoSVerziZ", { currentVersion: p.currentVersion, done: people.filter((x) => x.acknowledgedAt).length, required: people.length })}</span>
+                {peopleCos.length > 1 && (
+                  <Select className="w-56 text-xs" value={peopleCo} onChange={(e) => setPeopleCo(e.target.value)} aria-label={t("psc.peopleCompany")} data-testid="people-company">
+                    <option value="">{t("psc.own.all")}</option>
+                    {peopleCos.map((id) => (
+                      <option key={id} value={id}>
+                        {me.companies.find((x) => x.id === id)?.name ?? id}
+                      </option>
+                    ))}
+                  </Select>
+                )}
               </div>
               <div className="max-h-56 space-y-1 overflow-y-auto text-sm">
-                {p.people.map((x) => (
+                {people.map((x) => (
                   <div key={x.userId} className="flex justify-between gap-3">
-                    <span>{x.name}</span>
+                    <span>
+                      {x.name}
+                      {peopleCos.length > 1 && !peopleCo && x.companyId && <span className="ml-1.5 text-xs text-slate-400">{me.companies.find((co) => co.id === x.companyId)?.name}</span>}
+                    </span>
                     {x.acknowledgedAt ? <span className="text-xs text-emerald-700">{fmtDay(x.acknowledgedAt)}</span> : <span className="text-xs text-amber-700">{t("pol.ceka")}</span>}
                   </div>
                 ))}

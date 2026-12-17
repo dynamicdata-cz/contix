@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ancestorsOf, descendantsOf } from "./companies";
+import { Audience } from "./policies";
 
 /* ============================================================
  * Rozsah platnosti dokumentů ve skupině (v1.200, ADR-283).
@@ -18,6 +19,10 @@ export const PolicyShareInput = z.object({
   confirmRestricted: z.boolean().optional(),
 });
 export type PolicyShareInput = z.infer<typeof PolicyShareInput>;
+
+/** Okruh dotčených osob v cílové společnosti (null = všichni zaměstnanci té společnosti). */
+export const PolicyScopeAudienceInput = z.object({ audience: Audience.nullable() });
+export type PolicyScopeAudienceInput = z.infer<typeof PolicyScopeAudienceInput>;
 
 export interface PolicyShareDto {
   ownerCompanyId: string;

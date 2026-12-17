@@ -204,6 +204,16 @@ export function ImportTab() {
                       <td className="px-3 py-1.5">
                         {r.errors.length ? <Badge tone="red">{t("dms.chyba")}</Badge> : r.exists ? (updateExisting ? <Badge tone="violet">{t("dms.imp.newVersion")}</Badge> : <Badge tone="blue">{t("dms.existuje2")}</Badge>) : <Badge tone="green">{t("dms.novy")}</Badge>}
                         {r.replaces.length > 0 && <div className="mt-1 text-xs text-slate-400">{t("dms.imp.replaces", { codes: r.replaces.join(", ") })}</div>}
+                        {r.scope && r.scope.mode !== "own" && (
+                          <div className="mt-1 text-xs text-violet-700" data-testid="imp-scope">
+                            {t("psc.validFor")} {r.scope.mode === "group" ? t("psc.mode.group") : t("dms.imp.scopeCompanies", { n: r.scope.companyIds.length })}
+                          </div>
+                        )}
+                        {r.audience && (
+                          <div className="mt-1 text-xs text-slate-500">
+                            {t("dms.imp.audience")} {r.audience.all ? t("dms.imp.audienceAll") : t("dms.imp.audienceN", { n: r.audience.unitIds.length + r.audience.positionIds.length })}
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))}

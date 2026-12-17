@@ -1,11 +1,12 @@
 /** Rozsah platnosti dokumentu ve skupině (v1.200, ADR-283): jen vlastní společnost / celá skupina / vybrané společnosti. */
+import { AudienceEditor, audienceSummary } from "@/components/audience";
 import { Button, Checkbox, ErrorBox, Modal } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
-import { policyScopeOf, type PolicyDetail, type PolicyScope } from "@contix/shared";
+import { EMPTY_AUDIENCE, policyScopeOf, type Audience, type PolicyDetail, type PolicyScope } from "@contix/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Building, Layers } from "lucide-react";
+import { Building, Layers, Users } from "lucide-react";
 import { useState } from "react";
 
 export function PolicyScopeCard({ p }: { p: PolicyDetail }) {
@@ -34,6 +35,7 @@ export function PolicyScopeCard({ p }: { p: PolicyDetail }) {
   const needConfirm = p.classification === "restricted" && widening;
   const targets = me.companies.filter((c) => p.shareTargets.includes(c.id));
   return (
+    <>
     <div className="mb-4 flex flex-wrap items-center gap-2 rounded-md border border-slate-200 bg-white px-4 py-2.5 text-sm" data-testid="policy-scope">
       <Building size={14} className="text-slate-400" />
       <span className="text-slate-500">{t("psc.owner")}</span>
@@ -108,6 +110,73 @@ export function PolicyScopeCard({ p }: { p: PolicyDetail }) {
         )}
         <ErrorBox error={save.error} />
       </Modal>
+    </div>
+    {p.scopeAudiences.length > 0 && <ScopeAudiences p={p} name={name} />}
+    </>
+  );
+}
+
+/** Okruh dotčených osob ve společnostech rozsahu platnosti (ADR-283, fáze 2): nastavuje cílová společnost. */
+function ScopeAudiences({ p, name }: { p: PolicyDetail; name: (id: string) => string }) {
+  const t = useT();
+  const me = useMe();
+  const qc = useQueryClient();
+  const [edit, setEdit] = useState<{ companyId: string; audience: Audience; all: boolean } | null>(null);
+  const save = useMutation({
+    mutationFn: () => api.policies.scopeAudience(p.id, edit!.companyId, edit!.all ? null : edit!.audience),
+    onSuccess: (d) => {
+      qc.invalidateQueries({ queryKey: ["policies"] });
+      qc.setQueryData(["policies", "detail", d.id], d);
+      setEdit(null);
+    },
+  });
+  return (
+    <div className="mb-4 rounded-md border border-slate-200 bg-white px-4 py-2.5 text-sm" data-testid="policy-scope-audiences">
+      <div className="mb-1 flex items-center gap-2 text-slate-500">
+        <Users size={14} className="text-slate-400" /> {t("psc.audiences")}
+      </div>
+      <ul className="space-y-1">
+        {p.scopeAudiences.map((x) => (
+          <li key={x.companyId} className="flex flex-wrap items-center gap-2">
+            <span className="font-medium text-slate-800">{name(x.companyId)}</span>
+            <span className="text-slate-500">{x.audience ? audienceSummary(x.audience) : t("psc.allEmployees")}</span>
+            {x.canEdit &&
+              (me.activeCompanyId === x.companyId ? (
+                <Button variant="ghost" className="ml-auto px-2 py-1 text-xs" onClick={() => setEdit({ companyId: x.companyId, audience: x.audience ?? { ...EMPTY_AUDIENCE, all: true }, all: !x.audience })}>
+                  {t("psc.editAudience")}
+                </Button>
+              ) : (
+                <span className="ml-auto text-xs text-slate-400">{t("psc.switchToEdit")}</span>
+              ))}
+          </li>
+        ))}
+      </ul>
+      {edit && (
+        <Modal
+          open
+          onClose={() => setEdit(null)}
+          title={t("psc.audienceTitle", { company: name(edit.companyId) })}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setEdit(null)}>
+                {t("common.cancelAction")}
+              </Button>
+              <Button disabled={save.isPending} onClick={() => save.mutate()}>
+                {t("usr.ulozit")}
+              </Button>
+            </>
+          }
+        >
+          <p className="mb-3 text-sm text-slate-500">{t("psc.audienceHint")}</p>
+          <Checkbox checked={edit.all} onChange={(v) => setEdit({ ...edit, all: v })} label={t("psc.allEmployees")} />
+          {!edit.all && (
+            <div className="mt-3">
+              <AudienceEditor value={edit.audience} onChange={(a) => setEdit({ ...edit, audience: a })} />
+            </div>
+          )}
+          <ErrorBox error={save.error} />
+        </Modal>
+      )}
     </div>
   );
 }

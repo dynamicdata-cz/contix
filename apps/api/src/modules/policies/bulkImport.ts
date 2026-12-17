@@ -81,6 +81,8 @@ export function buildPreview(
   positions: { id: string; name: string }[],
   decree: "cz409" | "cz410" = "cz409",
   opts: { updateExisting?: boolean } = {},
+  /** Rozsah platnosti a okruh (v1.201, ADR-283): povolené cílové společnosti, útvary a funkční místa vlastní společnosti. */
+  ref: { companies?: { id: string; name: string; shortName?: string | null; ico?: string | null }[]; units?: { id: string; name: string }[]; ownPositions?: { id: string; name: string }[] } = {},
 ): DocImportPreviewDto {
   const cols = docImportColumns(archive.table.headers);
   const used = new Set<string>();
@@ -94,6 +96,26 @@ export function buildPreview(
     const declared = cols.file != null ? (r[cols.file] ?? "").trim() : "";
     row.file = matchFile(archive.files, used, declared, row.code);
     if (row.file) used.add(row.file);
+    if (row.scope?.mode === "selected") {
+      for (const n of row.scope.companies) {
+        const k = normName(n);
+        const co = (ref.companies ?? []).find((x) => normName(x.name) === k || (!!x.shortName && normName(x.shortName) === k) || (!!x.ico && x.ico.replace(/\s/g, "") === n.replace(/\s/g, "")));
+        if (co) row.scope.companyIds.push(co.id);
+        else row.warnings.push(`Společnost „${n}“ ve sloupci Platí pro neznám nebo do ní dokument nelze zařadit – vynechá se.`);
+      }
+      row.scope.companyIds = [...new Set(row.scope.companyIds)];
+      if (!row.scope.companyIds.length) row.scope.mode = "own";
+    }
+    if (row.audience && !row.audience.all) {
+      for (const n of row.audience.names) {
+        const k = normName(n);
+        const u = (ref.units ?? []).find((x) => normName(x.name) === k);
+        const p = u ? null : (ref.ownPositions ?? []).find((x) => normName(x.name) === k);
+        if (u) row.audience.unitIds.push(u.id);
+        else if (p) row.audience.positionIds.push(p.id);
+        else row.warnings.push(`Útvar ani funkční místo „${n}“ ve sloupci Okruh dotčených osob neznám – vynechá se.`);
+      }
+    }
     else if (!row.errors.length) row.warnings.push(declared ? `Soubor „${declared}“ v archivu není – založí se dokument bez souboru.` : "Soubor dokumentu nenalezen – založí se dokument bez souboru.");
     return row;
   });

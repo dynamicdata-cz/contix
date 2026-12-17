@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.201.0",
+    items: [{ text: "Seznámení ve skupině: zaměstnanci společností, pro které dokument holdingu platí, ho najdou v Mých povinnostech a v portálu; Kvalita dat ukáže dokumenty, kterým chybí rozsah platnosti.", link: "/quality" }],
+  },
+  {
     version: "1.200.0",
     items: [{ text: "Rozsah platnosti dokumentů: holding může vydat dokumentaci pro celou skupinu nebo vybrané společnosti – ty ji najdou ve složce Sdílené dokumenty skupiny jen pro čtení.", link: "/policies" }],
   },

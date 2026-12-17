@@ -61,7 +61,8 @@ import { sourceSecret } from "../identity/service";
 import { socSlaItems } from "../soc/service";
 import { loadCourses } from "../awareness/routes";
 import { collectObligations, kindsForModules } from "../notifications/obligations";
-import { loadPolicies } from "../policies/routes";
+import { ackFor, loadPolicies } from "../policies/routes";
+import { policyInCompanies } from "../policies/sharing";
 import { normalizeInventory } from "../collector/service";
 import { getVulnSla, vulnOverdueSql, vulnPrioritySql } from "../vulnerabilities/intel";
 import { locationsOf } from "../premises/service";
@@ -299,7 +300,8 @@ export async function collectMonitor(db: Db, config: Config, m: MonitorRow, now 
       return { value, population: req, exceptions: req - ok, summary: `Splněno ${value} % povinných školení (${ok} z ${req} v ${list.length} kurzech)`, details: top(weak, (x) => ({ ref: `${x.code ? `${x.code} ` : ""}${x.title}`.slice(0, 200), detail: `${okOf(x)} z ${x.required} (${pct(okOf(x), x.required)} %), po termínu ${x.stats.overdue + x.stats.missing}` })) };
     }
     case "policy_ack": {
-      const list = (await loadPolicies(db, eq(policies.companyId, m.companyId))).map((x) => x.item).filter((x) => x.ack.required > 0);
+      // dokumenty platné ve společnosti (vlastní i rozsah platnosti) a seznámení jen jejích osob (ADR-283)
+      const list = (await loadPolicies(db, await policyInCompanies(db, [m.companyId]))).map((x) => ({ ...x.item, ack: ackFor(x.members, x.ackSet, [m.companyId]) })).filter((x) => x.ack.required > 0);
       if (!list.length) throw new MonitorError("Žádný platný dokument s povinným seznámením.");
       const req = list.reduce((a, x) => a + x.ack.required, 0);
       const done = list.reduce((a, x) => a + x.ack.done, 0);

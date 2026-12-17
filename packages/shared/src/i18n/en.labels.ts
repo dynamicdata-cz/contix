@@ -3256,4 +3256,9 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Sdílený dokument je jen pro čtení – upravuje ho jeho vlastní společnost.": "The shared document is read-only – it is managed by its owning company.",
   "lbl:Dokument lze zařadit jen do dceřiných a sesterských společností skupiny, ke kterým máte přístup.": "The document can only be extended to subsidiaries and sister companies of the group that you have access to.",
   "lbl:Dokument je přísně důvěrný – potvrďte, že má platit i v dalších společnostech.": "The document is strictly confidential – confirm that it should also apply in other companies.",
+  "lbl:Dokumenty s okruhem „Všichni“, které dřív platily i pro dceřiné společnosti (bez rozsahu platnosti)": "Documents with the “Everyone” audience that used to apply to subsidiaries too (no scope of validity)",
+  "lbl:Seznámení ve skupině: zaměstnanci společností, pro které dokument holdingu platí, ho najdou v Mých povinnostech a v portálu; Kvalita dat ukáže dokumenty, kterým chybí rozsah platnosti.": "Acknowledgement within the group: employees of companies a holding document applies to find it in My obligations and the portal; Data quality shows documents missing a scope of validity.",
+  "lbl:Útvar nepatří do společnosti, pro kterou okruh nastavujete.": "The unit does not belong to the company you are setting the audience for.",
+  "lbl:Funkční místo nepatří do společnosti, pro kterou okruh nastavujete.": "The position does not belong to the company you are setting the audience for.",
+  "lbl:Dokument v této společnosti neplatí.": "The document does not apply in this company.",
 };

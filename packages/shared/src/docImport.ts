@@ -28,6 +28,10 @@ export const DOC_IMPORT_COLUMNS = {
   requirements: ["Požadavky", "Požadavky předpisů", "Requirements"],
   /** Označení dokumentů, které nová verze sady nahrazuje (sloučené dokumenty, v1.117). */
   replaces: ["Nahrazuje", "Nahrazuje dokumenty", "Replaces"],
+  /** Rozsah platnosti ve skupině (v1.201, ADR-283): „skupina“ / prázdné / výčet IČO nebo názvů společností. */
+  scope: ["Platí pro", "Rozsah platnosti", "Sdílet se společnostmi", "Applies to"],
+  /** Okruh dotčených osob: „Všichni“ nebo útvary / funkční místa oddělené středníkem. */
+  audience: ["Okruh dotčených osob", "Okruh", "Dotčené osoby", "Audience"],
 } as const;
 export type DocImportColumn = keyof typeof DOC_IMPORT_COLUMNS;
 export const DOC_IMPORT_MAX_ROWS = 1000;
@@ -155,8 +159,27 @@ export interface DocImportRow {
   exists: boolean;
   /** Označení dokumentů, které tento dokument nahrazuje (sloupec „Nahrazuje“). */
   replaces: string[];
+  /** Rozsah platnosti ze sloupce „Platí pro“ (null = sloupec chybí → beze změny). `companies` = názvy / IČO z tabulky, `companyIds` doplní API. */
+  scope: { mode: "own" | "group" | "selected"; companies: string[]; companyIds: string[] } | null;
+  /** Okruh ze sloupce „Okruh dotčených osob“ (null = sloupec chybí). `names` = útvary / funkční místa, id doplní API. */
+  audience: { all: boolean; names: string[]; unitIds: string[]; positionIds: string[] } | null;
   errors: string[];
   warnings: string[];
+}
+
+/** „Platí pro“: skupina / celá skupina / dceřiné → celá skupina; prázdné / jen vlastník → vlastní; jinak výčet společností (;). */
+export function scopeFrom(text: string): NonNullable<DocImportRow["scope"]> {
+  const l = normName(text);
+  if (!l || l === "jen vlastnik" || l === "vlastnik" || l === "vlastni" || l === "jen vlastni" || l === "jen vlastni spolecnost") return { mode: "own", companies: [], companyIds: [] };
+  if (["skupina", "cela skupina", "dcerine", "dcerine spolecnosti", "vsechny dcerine", "group", "whole group"].includes(l)) return { mode: "group", companies: [], companyIds: [] };
+  return { mode: "selected", companies: [...new Set(text.split(";").map((x) => x.trim()).filter(Boolean))], companyIds: [] };
+}
+
+/** „Okruh dotčených osob“: Všichni → všichni zaměstnanci; jinak útvary / funkční místa (;). */
+export function audienceFrom(text: string): NonNullable<DocImportRow["audience"]> {
+  const l = normName(text);
+  if (["vsichni", "vsichni zamestnanci", "all", "everyone"].includes(l)) return { all: true, names: [], unitIds: [], positionIds: [] };
+  return { all: false, names: [...new Set(text.split(";").map((x) => x.trim()).filter((x) => x && !/^[—–-]+$/.test(x)))], unitIds: [], positionIds: [] };
 }
 
 /** Řádek tabulky → záznam importu (bez kontroly souborů a existence – to doplní API). */
@@ -202,6 +225,8 @@ export function parseDocImportRow(cols: Partial<Record<DocImportColumn, number>>
     file: null,
     exists: false,
     replaces: [...new Set(get("replaces").split(/[;,\s]+/).map((x) => x.trim()).filter((x) => x && x !== code && x !== "—"))],
+    scope: cols.scope != null ? scopeFrom(get("scope")) : null,
+    audience: cols.audience != null ? audienceFrom(get("audience")) : null,
     errors,
     warnings,
   };

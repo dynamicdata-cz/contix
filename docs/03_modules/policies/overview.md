@@ -139,5 +139,11 @@ Ve společnostech rozsahu je dokument jen pro čtení: seznam (příznak `shared
 sdíleného dokumentu z cílové společnosti vrací 403. Úprava dokumentu ve vlastní společnosti mění jen vazby na její
 záznamy (a záznamy nadřazených společností), vazby cílových společností zachová.
 
-Zatím se nemění seznámení (okruh dotčených osob je okruh vlastní společnosti) ani pokrytí požadavků cílové společnosti –
-viz fáze v ADR-283.
+**Seznámení (v1.201):** okruh dokumentu = okruh vlastní společnosti („Všichni“ = jen její zaměstnanci) + v každé
+společnosti rozsahu její okruh (`policy_companies.audience`, výchozí všichni její zaměstnanci; nastavuje cílová
+společnost přes `PUT /api/policies/:id/companies/:companyId/audience`). Moje povinnosti, portál, potvrzení seznámení
+a monitor opatření počítají s celým okruhem; přehled seznámení v detailu je po společnostech. Kvalita dat: kontrola
+„Dokumenty s okruhem Všichni, které dřív platily i pro dceřiné společnosti“ s hromadnou opravou „Celá skupina“.
+Import dokumentace: sloupce **Platí pro** a **Okruh dotčených osob**.
+
+Pokrytí požadavků cílové společnosti zatím sdílený dokument nezapočítává – viz fáze v ADR-283.

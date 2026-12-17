@@ -1,6 +1,6 @@
 # ADR-283: Rozsah platnosti dokumentů ve skupině společností
 
-Stav: **přijato – fáze 1** (v1.200.0). Navazuje na [ADR-085](ADR-085-shared-assets-scenarios.md) (sdílená aktiva holdingu)
+Stav: **přijato – fáze 1** (v1.200.0), **fáze 2** (v1.201.0). Navazuje na [ADR-085](ADR-085-shared-assets-scenarios.md) (sdílená aktiva holdingu)
 a [ADR-208](ADR-208-import-dokumentace-nova-verze.md) (import dokumentace).
 
 ## Kontext
@@ -36,8 +36,7 @@ společnosti by rozdělily verze, schvalování i přezkumy.
 6. **Klasifikace „Přísně důvěrné“**: rozšíření rozsahu vyžaduje potvrzení (`confirmRestricted`, jinak 409). Každá změna
    rozsahu se zapíše do auditu (`policy.shared`: před/po, přidané a odebrané společnosti, klasifikace).
 7. **Přesun dokumentu do jiné společnosti**: rozsah se zachová, nová vlastní společnost z výčtu vypadne.
-8. **Okruh „Všichni“ a seznámení**: ve fázi 1 beze změny. Migrace nic automaticky nesdílí. Sjednocení okruhu po
-   společnostech, portál a seznámení ve společnostech rozsahu jsou fáze 2.
+8. **Okruh „Všichni“ a seznámení**: ve fázi 1 beze změny; fáze 2 viz níže.
 
 ### Místa, která čtou dokumenty podle společnosti (rozhodnutí fáze 1)
 
@@ -52,19 +51,43 @@ společnosti by rozdělily verze, schvalování i přezkumy.
 | `policies/dms.ts` – skartační lhůty | vlastní (workflow vlastníka) |
 | `notifications/obligations.ts` – přezkum, oběh, skartace | vlastní (workflow vlastníka) |
 | `coverage/routes.ts`, `legislation/service.ts`, `policies/routes.ts /coverage` – pokrytí požadavků | zatím vlastní; fáze 3 s převodem § 409 → § 410 (jinak by dokument 409 pokrýval nesprávné paragrafy 410) |
-| `controls/monitors.ts` – seznámení | zatím vlastní; fáze 2 |
+| `controls/monitors.ts` – seznámení | od fáze 2 `policyInCompanies` + seznámení osob dané společnosti |
 | `guides/routes.ts:201, 380` – podklady průvodců | zatím vlastní; fáze 4 |
 | `ai/usecases.ts`, `policies/qa.ts` (index „Zeptej se dokumentace“), MCP | zatím vlastní; fáze 4 |
 | `aiact/routes.ts` – generování dokumentů | vlastní (zápis) |
 | `trust/center.ts` – trust center | vlastní; sdílené dokumenty se nenabízejí |
 | `ai/routes.ts:212`, `legislation/routes.ts:193`, `actions/service.ts` – zjištění společnosti záznamu | beze změny |
 
+## Fáze 2 – seznámení po společnostech (v1.201.0)
+
+1. **Sjednocení okruhu „Všichni“** (dokumenty): „Všichni“ ve vlastní společnosti = jen její uživatelé. Okruh vlastní
+   společnosti se vyhodnocuje jen z jejích uživatelů a funkčních míst (`audienceResolver(..., { companyOnly: true })`;
+   dříve bezpečnostní role a vedení nebyly omezené na společnost). Školení (`awareness`) se nemění.
+2. **Okruh dokumentu** = okruh vlastní společnosti + v každé společnosti rozsahu platnosti `policy_companies.audience`
+   (null = všichni zaměstnanci té společnosti). Každá osoba jednou, se společností, za kterou je v okruhu
+   (`policyAudienceMembers`). Platí pro seznam, detail, Moje povinnosti, souhrn povinností, portál, potvrzení seznámení
+   i monitor opatření (seznámení jen osob dané společnosti).
+3. **Okruh cílové společnosti** nastavuje sama cílová společnost: `PUT /policies/:id/companies/:companyId/audience`
+   (`policies:write` v cílové společnosti; útvary a funkční místa jen této společnosti; audit `policy.scope_audience`).
+   Při „celé skupině“ se pro okruh založí řádek `policy_companies`; opětovné uložení „celé skupiny“ ho zachová.
+   Zrušení zařazení společnosti její okruh smaže (odchylka od zadání – řádek nese i samotné zařazení).
+4. **Přehled plnění po společnostech**: osoby v detailu nesou `companyId` (filtr v UI); čtenář sdíleného dokumentu
+   vidí okruh a seznámení jen za své společnosti, seznam mu počítá seznámení také jen za ně.
+5. **Portál**: dokument je vidět, platí-li v některé ze společností uživatele (vlastní nebo rozsah).
+6. **Přechod**: migrace nic nesdílí. Kvalita dat – kontrola `policies_all_subsidiaries` (platné dokumenty s okruhem
+   „Všichni“ a povinným seznámením, vlastní společnost má aktivní dceřiné společnosti, bez rozsahu) s hromadnou opravou
+   „Celá skupina“ (audit `quality.bulk_fix`).
+7. **Import dokumentace**: sloupec **Platí pro** (`skupina` / `celá skupina` / `dceřiné` → celá skupina; prázdné /
+   `jen vlastník` → vlastní; výčet IČO nebo názvů oddělených `;` → vybrané) a **Okruh dotčených osob** (`Všichni`
+   nebo útvary / funkční místa vlastní společnosti oddělené `;`). Neznámé společnosti a útvary = varování v náhledu.
+   Chybějící sloupec = beze změny (i u aktualizace existujících dokumentů).
+
 ## Fáze
 
 | Fáze | Verze | Obsah |
 |---|---|---|
 | 1 | 1.200.0 | datový model, `policyInCompanies`, `PUT /policies/:id/companies`, karta Rozsah platnosti, virtuální složka, 403, oprava vazeb |
-| 2 | 1.201.0 | seznámení po společnostech, sjednocení „Všichni“, portál, Kvalita dat, import sloupců „Platí pro“ a „Okruh dotčených osob“ |
+| 2 | 1.201.0 | seznámení po společnostech, sjednocení „Všichni“, portál, Kvalita dat, import sloupců „Platí pro“ a „Okruh dotčených osob“ – **hotovo** |
 | 3 | 1.202.0 | vazby z cílových záznamů, `parent_id` přes sdílení, pokrytí s převodem § 409 → § 410, požadavky cílové společnosti, SoA |
 | 4 | 1.203.0 | notifikace, AI/MCP, evidence přijetí, výchozí rozsah složky |
 
