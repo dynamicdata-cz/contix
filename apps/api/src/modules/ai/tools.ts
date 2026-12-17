@@ -112,6 +112,7 @@ const OBLIGATION_NEED: Record<ObligationKind, Permission> = {
   policy_ack: "policies:read",
   doc_approval: "policies:read",
   doc_retention: "policies:write",
+  policy_adoption: "policies:write",
   access_review: "identity:read",
   access_approval: "access:manage",
   access_certification: "access:manage",

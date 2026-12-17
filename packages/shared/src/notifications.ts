@@ -66,12 +66,15 @@ export const OBLIGATION_KINDS = [
   "awareness_topics",
   // v1.175 (ADR-262): měření ukazatele rizika (KRI) je neaktuální
   "kri_measure",
+  // v1.203 (ADR-283): dokumenty skupiny platné ve společnosti čekají na přijetí (rozhodnutí statutárního orgánu)
+  "policy_adoption",
 ] as const;
 export type ObligationKind = (typeof OBLIGATION_KINDS)[number];
 
 export const OBLIGATION_LABELS: Record<ObligationKind, string> = {
   doc_approval: "Kontrola / schválení dokumentu",
   doc_retention: "Skartace / archivace dokumentu",
+  policy_adoption: "Přijetí dokumentů skupiny",
   access_review: "Přezkum přístupů",
   access_approval: "Schválení žádosti o přístup",
   access_certification: "Recertifikace oprávnění",

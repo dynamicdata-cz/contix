@@ -647,6 +647,7 @@ import type {
   PolicyShareInput,
   Audience,
   PolicyTargetLinkKind,
+  PolicyAdoptionInput,
 } from "@contix/shared";
 import { tt } from "./i18n";
 
@@ -1924,6 +1925,9 @@ export const api = {
     /** Vazba sdíleného dokumentu skupiny ze záznamu (ADR-283, fáze 3). */
     linkTarget: (policyId: string, kind: PolicyTargetLinkKind, targetId: string) => post<PolicyRef[]>(`/policies/${policyId}/links`, { kind, targetId }),
     unlinkTarget: (policyId: string, kind: PolicyTargetLinkKind, targetId: string) => del<PolicyRef[]>(`/policies/${policyId}/links/${kind}/${targetId}`),
+    /** Přijetí dokumentu skupiny ve společnosti (ADR-283, fáze 4). */
+    adopt: (policyId: string, companyId: string, body: PolicyAdoptionInput) => put<PolicyDetail>(`/policies/${policyId}/companies/${companyId}/adoption`, body),
+    unadopt: (policyId: string, companyId: string) => del<PolicyDetail>(`/policies/${policyId}/companies/${companyId}/adoption`),
     scopeRequirements: (policyId: string, companyId: string, requirementIds: string[]) => put<PolicyDetail>(`/policies/${policyId}/companies/${companyId}/requirements`, { requirementIds }),
     create: (data: PolicyInput) => post<PolicyDetail>("/policies", data),
     update: (id: string, data: Partial<PolicyInput>) => patch<PolicyDetail>(`/policies/${id}`, data),

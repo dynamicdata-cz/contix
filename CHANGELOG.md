@@ -2,6 +2,15 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.203.0
+
+Rozsah platnosti dokumentů – fáze 4: přijetí dokumentace a upozornění ([ADR-283](docs/05_decisions/ADR-283-rozsah-platnosti-dokumentu.md)).
+
+- **Evidence přijetí:** v kartě rozsahu společnost zaeviduje přijetí dokumentu skupiny – datum, rozhodnutí statutárního orgánu (vlastní dokument, např. 00.14) a přijetí „v platném znění“ nebo konkrétní verze. Při novější platné verzi ukáže „přijato ve verzi X, platná Y“.
+- **Upozornění:** manažer kybernetické bezpečnosti společnosti má v Mých povinnostech a v souhrnu e-mailem položku *Přijetí dokumentů skupiny* s počtem a označením dokumentů, které ve společnosti platí a nejsou přijaté (nebo byly přijaté ve starší verzi).
+- **Výchozí rozsah složky:** volba *Nové dokumenty ve složce platí pro celou skupinu* – nový dokument ve složce (i importem bez sloupce Platí pro) dostane rozsah Celá skupina.
+- **Zeptej se dokumentace:** hledá i v dokumentech skupiny, které ve společnosti platí.
+
 ## 1.202.0
 
 Rozsah platnosti dokumentů – fáze 3: vazby a pokrytí požadavků ([ADR-283](docs/05_decisions/ADR-283-rozsah-platnosti-dokumentu.md)).

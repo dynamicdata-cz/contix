@@ -6,7 +6,7 @@ import { projectGateItems } from "../projects/routes";
 import { projectWorkItems } from "../projects/team";
 import { certExpiryItems } from "../assets/certificates";
 import { auditRequestItems } from "../audits/requests";
-import { daysOverdue, mapProblems, PHYSICAL_CONTROL_LABELS, ROOT_COMPANY_ID, EXCEPTION_LABELS, EXCEPTION_LEAD_DAYS, OBLIGATION_LABELS, type ExceptionDto, type Translate, POLICY_WORKFLOW_ACTIONS, urgencyOf, type ObligationItem, type ObligationKind, triggerDue, RISK_TRIGGER_LABELS, RISK_KRI_FREQ_DAYS, exerciseCode, requestCode } from "@contix/shared";
+import { policyEffectiveCompanies, daysOverdue, mapProblems, PHYSICAL_CONTROL_LABELS, ROOT_COMPANY_ID, EXCEPTION_LABELS, EXCEPTION_LEAD_DAYS, OBLIGATION_LABELS, type ExceptionDto, type Translate, POLICY_WORKFLOW_ACTIONS, urgencyOf, type ObligationItem, type ObligationKind, triggerDue, RISK_TRIGGER_LABELS, RISK_KRI_FREQ_DAYS, exerciseCode, requestCode } from "@contix/shared";
 import { locationsOf } from "../premises/service";
 import { qualificationOf, suppliersWithRequirements } from "../suppliers/qualification";
 import { vulnRemediationItems } from "../vulnerabilities/remediation";
@@ -19,7 +19,7 @@ import { aiNextReview } from "../aiact/routes";
 import { reportDto } from "../cra/routes";
 import { getSettings } from "../../auth/service";
 import type { Db } from "../../db/client";
-import { infoFeedItems, infoItemReviews, accessReviewItems, accessReviews, legalActs, legalChanges, legalReviews, legalTasks, legalVersions, assessmentCycles, policies, policyEvents, policyVersions, trainingCourses, auditFindings, audits, changes, continuityPlans, incidents, planTests, positionHolders, positions, risks, riskKris, riskTreatmentActions, supplierContracts, suppliers, controlTests, controls, evidence, processingActivities, dpias, aiSystems, craProducts, craReports, supplierQuestionnaires, supplierReports, tasks, exercises, users, secTestFindings, assets, personCertificates } from "../../db/schema";
+import { infoFeedItems, infoItemReviews, accessReviewItems, accessReviews, legalActs, legalChanges, legalReviews, legalTasks, legalVersions, assessmentCycles, policies, policyEvents, policyVersions, policyCompanies, policyCompanyAdoptions, orgUnits, trainingCourses, auditFindings, audits, changes, continuityPlans, incidents, planTests, positionHolders, positions, risks, riskKris, riskTreatmentActions, supplierContracts, suppliers, controlTests, controls, evidence, processingActivities, dpias, aiSystems, craProducts, craReports, supplierQuestionnaires, supplierReports, tasks, exercises, users, secTestFindings, assets, personCertificates } from "../../db/schema";
 import { certDtos } from "../awareness/certificates";
 import { loadAudits, loadFindings } from "../audits/routes";
 import { cycleStatus } from "../cycles/routes";
@@ -28,6 +28,7 @@ import { loadCourses } from "../awareness/routes";
 import { loadIncidents } from "../incidents/routes";
 import { loadChanges, reviewStatus } from "../isms/routes";
 import { loadPolicies } from "../policies/routes";
+import { policyInCompanies } from "../policies/sharing";
 import { retentionFor } from "../policies/dms";
 import { loadActions } from "../risks/routes";
 import { riskBaseline, riskTriggers } from "../risks/triggers";
@@ -79,7 +80,7 @@ export function kindsForModules(enabled: string[]): Set<ObligationKind> {
   if (m.has("soc")) k.add("rule_review");
   if (m.has("assets")) k.add("key_rotation");
   if (m.has("identity")) k.add("remote_access");
-  if (m.has("policies")) k.add("policy_review").add("doc_approval").add("doc_retention");
+  if (m.has("policies")) k.add("policy_review").add("doc_approval").add("doc_retention").add("policy_adoption");
   if (m.has("continuity")) k.add("plan_test").add("exercise");
   if (m.has("assets")) k.add("cert_expiry").add("premise_revision");
   if (m.has("suppliers")) k.add("contract").add("supplier_questionnaire").add("supplier_report").add("supplier_qualification").add("supplier_access");
@@ -419,6 +420,51 @@ export async function collectObligations(db: Db, o: CollectOptions): Promise<Obl
         push({ key: `doc_approval:${v.id}:approval`, kind: "doc_approval", title: name, detail: t("srv.obl.docApproval"), companyId: p.companyId, due: sent, urgency: "soon", link: `/policies/${p.id}`, ...owner(p.approverPositionId) });
       else if (lastAction.get(v.id) === "return")
         push({ key: `doc_approval:${v.id}:returned`, kind: "doc_approval", title: name, detail: t("srv.obl.docReturned"), companyId: p.companyId, due: null, urgency: "soon", link: `/policies/${p.id}`, ...owner(p.ownerPositionId) });
+    }
+  }
+
+  // dokumenty skupiny platné ve společnosti bez zaevidovaného přijetí nebo s přijetím starší verze (ADR-283, fáze 4)
+  // jedna položka za společnost pro manažera kybernetické bezpečnosti té společnosti
+  if (want("policy_adoption")) {
+    const cos = await getCompanies(db);
+    const shared = await db.select().from(policies).where(and(await policyInCompanies(db, ids), eq(policies.status, "active"), isNull(policies.disposedAt)));
+    const foreign = shared.filter((p) => !ids.includes(p.companyId) || ids.length > 1);
+    if (foreign.length) {
+      const pids = foreign.map((p) => p.id);
+      const [rows, adopted, current] = await Promise.all([
+        db.select({ p: policyCompanies.policyId, c: policyCompanies.companyId }).from(policyCompanies).where(inArray(policyCompanies.policyId, pids)),
+        db.select().from(policyCompanyAdoptions).where(inArray(policyCompanyAdoptions.policyId, pids)),
+        db.select({ id: policyVersions.id, policyId: policyVersions.policyId }).from(policyVersions).where(and(inArray(policyVersions.policyId, pids), eq(policyVersions.status, "approved"))),
+      ]);
+      const mgr = await db
+        .select({ id: positions.id, companyId: orgUnits.companyId })
+        .from(positions)
+        .innerJoin(orgUnits, eq(orgUnits.id, positions.orgUnitId))
+        .where(sql`${positions.securityRoles} && array['Manažer kybernetické bezpečnosti']::text[]`)
+        .orderBy(positions.name);
+      const pending = new Map<string, string[]>();
+      for (const p of foreign) {
+        const eff = policyEffectiveCompanies(cos, p, rows.filter((r) => r.p === p.id).map((r) => r.c));
+        const cur = current.find((v) => v.policyId === p.id)?.id;
+        for (const x of eff) {
+          if (!ids.includes(x)) continue;
+          const a = adopted.find((r) => r.policyId === p.id && r.companyId === x);
+          if (a && (!a.adoptedVersionId || a.adoptedVersionId === cur)) continue;
+          pending.set(x, [...(pending.get(x) ?? []), p.code ?? p.title]);
+        }
+      }
+      for (const [x, codes] of pending)
+        push({
+          key: `policy_adoption:${x}`,
+          kind: "policy_adoption",
+          title: t("srv.obl.adoptionTitle", { n: codes.length }),
+          detail: codes.slice(0, 6).join(", ") + (codes.length > 6 ? "…" : ""),
+          companyId: x,
+          due: null,
+          urgency: "soon",
+          link: "/policies",
+          ...owner(mgr.find((m) => m.companyId === x)?.id),
+        });
     }
   }
 

@@ -1,6 +1,6 @@
 # ADR-283: Rozsah platnosti dokumentů ve skupině společností
 
-Stav: **přijato – fáze 1** (v1.200.0), **fáze 2** (v1.201.0), **fáze 3** (v1.202.0). Navazuje na [ADR-085](ADR-085-shared-assets-scenarios.md) (sdílená aktiva holdingu)
+Stav: **přijato** – fáze 1 (v1.200.0), 2 (v1.201.0), 3 (v1.202.0), 4 (v1.203.0). Navazuje na [ADR-085](ADR-085-shared-assets-scenarios.md) (sdílená aktiva holdingu)
 a [ADR-208](ADR-208-import-dokumentace-nova-verze.md) (import dokumentace).
 
 ## Kontext
@@ -105,6 +105,27 @@ společnosti by rozdělily verze, schvalování i přezkumy.
    hromadné hodnocení sdílené dokumenty zatím vynechává (hodnocení proti požadavkům cílové společnosti je fáze 4).
 6. Mimo rozsah fáze 3: dopady změn legislativy (`legislation/service.ts`) a výstupy AI dál pracují s vlastními dokumenty.
 
+## Fáze 4 – přijetí, upozornění, AI a výchozí rozsah složky (v1.203.0)
+
+1. **Evidence přijetí**: `policy_company_adoptions (policy_id, company_id, adopted_by_policy_id, adopted_at,
+   adopted_version_id, note)`; `PUT/DELETE /policies/:id/companies/:companyId/adoption` (`policies:write` v cílové
+   společnosti). Rozhodnutí o přijetí musí být dokument cílové společnosti (např. 00.14). `adopted_version_id = null`
+   = „v platném znění“ (nová verze se znovu nepřijímá); jinak konkrétní platná / nahrazená verze a detail ukáže
+   „přijato ve verzi X, platná Y“. Audit `policy.adopted` / `policy.adoption_removed`.
+2. **Upozornění** přes souhrn povinností (žádný nový kanál): druh `policy_adoption` – jedna položka za společnost
+   („N dokumentů skupiny čeká na přijetí“) pro funkční místo s rolí *Manažer kybernetické bezpečnosti* té společnosti.
+   Vzniká při zařazení do rozsahu i po nové platné verzi dokumentu přijatého v konkrétní verzi. Seznámení zaměstnanců
+   s novou verzí řeší fáze 2 (úkoly k seznámení). Garant dokumentu ve vlastní společnosti zvláštní upozornění nedostává –
+   rozsah vidí v kartě dokumentu a v auditu.
+3. **AI / „Zeptej se dokumentace“**: vyhledávání v indexu dokumentů zahrnuje dokumenty skupiny s rozsahem platnosti
+   zahrnujícím společnosti uživatele; přístup ke zdroji ověřuje i čtení sdíleného dokumentu (`policyReadAccess`). Index
+   zůstává u vlastní společnosti dokumentu (žádná kopie).
+4. **Výchozí rozsah složky**: `policy_folders.share_with_subsidiaries` – nový dokument ve složce (ručně i importem bez
+   sloupce „Platí pro“) dostane rozsah „Celá skupina“. Použije se při založení, ne dynamicky; existující dokumenty se
+   nemění.
+5. Zbývá mimo rozsah ADR: hodnocení AI sdíleného dokumentu proti požadavkům cílové společnosti a dopady změn legislativy
+   na sdílené dokumenty.
+
 ## Fáze
 
 | Fáze | Verze | Obsah |
@@ -112,7 +133,7 @@ společnosti by rozdělily verze, schvalování i přezkumy.
 | 1 | 1.200.0 | datový model, `policyInCompanies`, `PUT /policies/:id/companies`, karta Rozsah platnosti, virtuální složka, 403, oprava vazeb |
 | 2 | 1.201.0 | seznámení po společnostech, sjednocení „Všichni“, portál, Kvalita dat, import sloupců „Platí pro“ a „Okruh dotčených osob“ – **hotovo** |
 | 3 | 1.202.0 | vazby z cílových záznamů, `parent_id` přes sdílení, pokrytí s převodem § 409 → § 410, požadavky cílové společnosti, SoA – **hotovo** |
-| 4 | 1.203.0 | notifikace, AI/MCP, evidence přijetí, výchozí rozsah složky |
+| 4 | 1.203.0 | notifikace (souhrn povinností), AI „Zeptej se dokumentace“, evidence přijetí, výchozí rozsah složky – **hotovo** |
 
 ## Důsledky
 

@@ -78,7 +78,7 @@ export function dmsRoutes(db: Db) {
           .groupBy(policies.folderId)
       ).map((r) => [r.f, Number(r.n)]),
     );
-    return folderTree(list).map((f) => ({ id: f.id, companyId: f.companyId, parentId: f.parentId, name: f.name, codePrefix: f.codePrefix, position: f.position, path: f.path, depth: f.depth, documents: counts.get(f.id) ?? 0 }));
+    return folderTree(list).map((f) => ({ id: f.id, companyId: f.companyId, parentId: f.parentId, name: f.name, codePrefix: f.codePrefix, position: f.position, path: f.path, depth: f.depth, shareWithSubsidiaries: f.shareWithSubsidiaries, documents: counts.get(f.id) ?? 0 }));
   }
 
   async function templates(companyIds: string[]): Promise<PolicyTemplateDto[]> {

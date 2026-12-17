@@ -150,3 +150,9 @@ Import dokumentace: sloupce **Platí pro** a **Okruh dotčených osob**.
 záznam měnit (`POST/DELETE /api/policies/:id/links`). Nadřazeným dokumentem může být dokument s rozsahem platnosti.
 Pokrytí požadavků započítá sdílené dokumenty: oddíly 409 → 410 přes `CROSSWALK_409` (orientačně), přednost mají
 požadavky cílové společnosti (`policy_company_requirements`, `PUT /api/policies/:id/companies/:companyId/requirements`).
+
+**Přijetí a výchozí rozsah (v1.203):** přijetí dokumentu ve společnosti (`policy_company_adoptions`,
+`PUT/DELETE /api/policies/:id/companies/:companyId/adoption`) – datum, rozhodnutí o přijetí, „v platném znění“ nebo
+verze; povinnost `policy_adoption` v souhrnu povinností pro manažera KB společnosti. Složka s výchozím rozsahem
+„Celá skupina“ (`policy_folders.share_with_subsidiaries`) ho dá novým dokumentům. „Zeptej se dokumentace“ hledá i ve
+sdílených dokumentech.

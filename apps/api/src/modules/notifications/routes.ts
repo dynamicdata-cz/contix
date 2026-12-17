@@ -49,6 +49,7 @@ export function notificationRoutes(deps: { db: Db; config: Config; mailer?: Mail
           cra_support: "cra:read",
           doc_approval: "policies:read",
           doc_retention: "policies:write",
+          policy_adoption: "policies:write",
           access_review: "identity:read",
           legal_review: "legislation:read",
           exception_expiry: "assets:read",

@@ -3263,4 +3263,8 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Dokument v této společnosti neplatí.": "The document does not apply in this company.",
   "lbl:Dokumenty skupiny na kartách: směrnici holdingu navážete přímo na proces, aktivum nebo riziko své společnosti a započítá se do pokrytí požadavků (převod § 409 → § 410).": "Group documents on record cards: link a holding directive directly to your company's process, asset or risk and it counts towards requirement coverage (Decree 409 → 410 mapping).",
   "lbl:Z karty záznamu lze navázat jen dokument jiné společnosti, který ve společnosti záznamu platí.": "From a record card you can only link another company's document that applies in the record's company.",
+  "lbl:Přijetí dokumentů skupiny": "Adoption of group documents",
+  "lbl:Rozhodnutí o přijetí musí být dokument společnosti, která dokument přijímá.": "The adoption decision must be a document of the company adopting the document.",
+  "lbl:Přijmout lze jen platnou nebo dřívější schválenou verzi dokumentu.": "Only the valid or an earlier approved version of the document can be adopted.",
+  "lbl:Přijetí dokumentace skupiny: zaevidujte, kdy a kterým rozhodnutím vaše společnost dokument holdingu přijala – Moje povinnosti upozorní na nepřijaté dokumenty a nové verze.": "Adoption of group documentation: record when and by which decision your company adopted a holding document – My obligations flags documents not yet adopted and new versions.",
 };

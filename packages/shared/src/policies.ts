@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { PolicyAdoptionDto } from "./policySharing";
 import { patchOf } from "./zutil";
 
 /* ============================================================
@@ -364,7 +365,14 @@ export interface PolicyDetail extends PolicyListItem {
   /** Společnosti, do kterých smí uživatel dokument zařadit (jen u `canShare`). */
   shareTargets: string[];
   /** Okruh dotčených osob ve společnostech rozsahu platnosti (null = všichni zaměstnanci); čtenář sdíleného dokumentu vidí jen své společnosti. */
-  scopeAudiences: { companyId: string; audience: Audience | null; canEdit: boolean; requirements: { id: string; framework: string; ref: string; text: string }[] }[];
+  scopeAudiences: {
+    companyId: string;
+    audience: Audience | null;
+    canEdit: boolean;
+    requirements: { id: string; framework: string; ref: string; text: string }[];
+    /** Přijetí dokumentu ve společnosti (rozhodnutí statutárního orgánu, v1.203). */
+    adoption: PolicyAdoptionDto | null;
+  }[];
   description: string | null;
   reviewMonths: number;
   location: string | null;
@@ -537,6 +545,8 @@ export const PolicyFolderInput = z.object({
     .nullable()
     .optional(),
   position: z.number().int().min(0).max(1000).default(0),
+  /** Výchozí rozsah platnosti nových dokumentů ve složce: celá skupina (v1.203, ADR-283). */
+  shareWithSubsidiaries: z.boolean().optional(),
 });
 export type PolicyFolderInput = z.input<typeof PolicyFolderInput>;
 export const PolicyFolderPatch = patchOf(PolicyFolderInput.omit({ companyId: true }));
@@ -552,6 +562,8 @@ export interface PolicyFolderDto {
   path: string;
   depth: number;
   documents: number;
+  /** Nové dokumenty ve složce platí pro celou skupinu (ADR-283). */
+  shareWithSubsidiaries: boolean;
 }
 
 /** Strom složek → seřazený plochý seznam s hloubkou (pro výběr a navigaci). */

@@ -1184,6 +1184,13 @@
       "when": 1797541823393,
       "tag": "0168_policy_company_requirements",
       "breakpoints": true
+    },
+    {
+      "idx": 169,
+      "version": "7",
+      "when": 1797544904775,
+      "tag": "0169_policy_adoptions",
+      "breakpoints": true
     }
   ]
 }

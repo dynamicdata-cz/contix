@@ -2934,7 +2934,7 @@ describe.skipIf(!url)("API (integrace)", () => {
     const emptyAud = { all: false, unitIds: [], positionIds: [], securityRoles: [], management: false };
     const na = await ua.json(`/api/policies/${p.body.id}/companies/${a.body.id}/audience`, { method: "PUT", json: { audience: emptyAud } });
     expect(na.status).toBe(200);
-    expect(na.body.scopeAudiences).toEqual([{ companyId: a.body.id, audience: emptyAud, canEdit: true, requirements: [] }]);
+    expect(na.body.scopeAudiences).toEqual([{ companyId: a.body.id, audience: emptyAud, canEdit: true, requirements: [], adoption: null }]);
     expect(((await ua.json("/api/policies/mine")).body as any[]).some((x) => x.policyId === p.body.id)).toBe(false);
     // holding okruh A měnit nesmí přes cizí společnost (admin v rozsahu A může – má zápis v A)
     expect((await ua.json(`/api/policies/${p.body.id}/companies/${root.id}/audience`, { method: "PUT", json: { audience: null } })).status).toBe(403);
@@ -3041,6 +3041,50 @@ describe.skipIf(!url)("API (integrace)", () => {
     await admin.req(`/api/policies/${own.body.id}`, { method: "DELETE", headers: HA });
     await admin.json(`/api/policies/${p.body.id}`, { method: "PATCH", headers: HR, json: { status: "retired" } });
     for (const pr of [procA, procB, procR]) await admin.req(`/api/processes/${pr.body.id}`, { method: "DELETE" });
+  });
+
+  test("rozsah platnosti – fáze 4: přijetí dokumentu, povinnost přijetí, výchozí rozsah složky (ADR-283)", async () => {
+    const root = ((await admin.json("/api/companies")).body as any[]).find((x) => !x.parentId);
+    const a = await admin.json("/api/companies", { method: "POST", json: { name: "Přijetí A", regime: "lower" } });
+    const HA = { "x-contix-company": a.body.id };
+    const HR = { "x-contix-company": root.id };
+    // výchozí rozsah složky: nový dokument ve složce platí pro celou skupinu
+    const fl = await admin.json("/api/policies/folders", { method: "POST", headers: HR, json: { name: "Skupinová dokumentace", shareWithSubsidiaries: true } });
+    expect(fl.status).toBe(201);
+    const folder = (fl.body as any[]).find((x) => x.name === "Skupinová dokumentace");
+    expect(folder.shareWithSubsidiaries).toBe(true);
+    const p = await admin.json("/api/policies", { method: "POST", headers: HR, json: { code: "SK-41", title: "Směrnice k přijetí", docType: "directive", folderId: folder.id } });
+    expect(p.body.shareWithSubsidiaries).toBe(true);
+    const v1 = await admin.json(`/api/policies/${p.body.id}/versions`, { method: "POST", headers: HR, json: { version: "1.0", content: "# Verze 1" } });
+    const v1id = v1.body.versions[0].id;
+    await admin.json(`/api/policies/${p.body.id}/versions/${v1id}/approve`, { method: "POST", headers: HR });
+    // povinnost přijetí ve společnosti A (souhrn povinností)
+    const { collectObligations } = await import("../src/modules/notifications/obligations");
+    const coll = async () => (await collectObligations(db, { companyIds: [a.body.id], leadDays: 30, now: new Date(), includeLater: true })).filter((x) => x.kind === "policy_adoption");
+    expect((await coll())[0]).toMatchObject({ companyId: a.body.id, detail: expect.stringContaining("SK-41") });
+    // rozhodnutí o přijetí = dokument A; dokument holdingu jako rozhodnutí odmítnut
+    const dec = await admin.json("/api/policies", { method: "POST", headers: HA, json: { code: "00.14", title: "Rozhodnutí o přijetí dokumentace skupiny", docType: "decision" } });
+    expect((await admin.json(`/api/policies/${p.body.id}/companies/${a.body.id}/adoption`, { method: "PUT", headers: HA, json: { adoptedAt: "2026-12-01", adoptedByPolicyId: p.body.id } })).status).toBe(400);
+    const ad = await admin.json(`/api/policies/${p.body.id}/companies/${a.body.id}/adoption`, { method: "PUT", headers: HA, json: { adoptedAt: "2026-12-01", adoptedByPolicyId: dec.body.id, versionId: v1id } });
+    expect(ad.status).toBe(200);
+    expect(ad.body.scopeAudiences.find((x: any) => x.companyId === a.body.id).adoption).toMatchObject({ adoptedAt: "2026-12-01", adoptedBy: { id: dec.body.id }, version: "1.0", outdated: false });
+    expect(await coll()).toEqual([]);
+    // nová platná verze → přijato ve verzi 1.0, platná 1.1 → znovu povinnost
+    const v2 = await admin.json(`/api/policies/${p.body.id}/versions`, { method: "POST", headers: HR, json: { version: "1.1", content: "# Verze 1.1" } });
+    await admin.json(`/api/policies/${p.body.id}/versions/${v2.body.versions.find((x: any) => x.version === "1.1").id}/approve`, { method: "POST", headers: HR });
+    const d = (await admin.json(`/api/policies/${p.body.id}`, { headers: HA })).body;
+    expect(d.scopeAudiences[0].adoption).toMatchObject({ version: "1.0", outdated: true, currentVersion: "1.1" });
+    expect((await coll()).length).toBe(1);
+    // „v platném znění“ – nová verze se znovu nepřijímá
+    await admin.json(`/api/policies/${p.body.id}/companies/${a.body.id}/adoption`, { method: "PUT", headers: HA, json: { adoptedAt: "2026-12-10", adoptedByPolicyId: dec.body.id, versionId: null } });
+    expect(await coll()).toEqual([]);
+    // z holdingu přijetí za A nezaeviduje (nemá rozsah A) – správce ve skupinovém pohledu ano; audit
+    const log = (await admin.json("/api/admin/audit-log?limit=30")).body as any[];
+    expect(log.some((x) => x.action === "policy.adopted" && x.entityId === p.body.id)).toBe(true);
+    expect((await admin.req(`/api/policies/${p.body.id}/companies/${a.body.id}/adoption`, { method: "DELETE", headers: HA })).status).toBe(200);
+    expect((await coll()).length).toBe(1);
+    await admin.json(`/api/policies/${p.body.id}`, { method: "PATCH", headers: HR, json: { status: "retired" } });
+    expect(await coll()).toEqual([]);
   });
 
   test("sdílené aktivum holdingu a scénář s více hrozbami a zranitelnostmi (ADR-085)", async () => {

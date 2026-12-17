@@ -1,4 +1,4 @@
-import { withLegalRefs, czDecreeOf, profileOf, sharedDocSections, PolicyCompanyRequirementsInput, PolicyTargetLinkInput, POLICY_TARGET_LINK_KINDS, type PolicyTargetLinkKind, ancestorsOf, descendantsOf, EMPTY_AUDIENCE, type Audience, type DocImportRow, PolicyShareInput, PolicyScopeAudienceInput, policyShareTargets,
+import { withLegalRefs, czDecreeOf, profileOf, sharedDocSections, PolicyAdoptionInput, type PolicyAdoptionDto, PolicyCompanyRequirementsInput, PolicyTargetLinkInput, POLICY_TARGET_LINK_KINDS, type PolicyTargetLinkKind, ancestorsOf, descendantsOf, EMPTY_AUDIENCE, type Audience, type DocImportRow, PolicyShareInput, PolicyScopeAudienceInput, policyShareTargets,
   CheckinInput,
   DisposeInput,
   DOC_CODE_PREFIX,
@@ -74,6 +74,7 @@ import {
   policies,
   policyCompanies,
   policyCompanyRequirements,
+  policyCompanyAdoptions,
   policyAcknowledgements,
   policyComments,
   policyControls,
@@ -331,7 +332,7 @@ async function portalVisible(db: Db, c: Ctx, p: PolicyRow, members?: AudienceMem
 export function docVisibility(db: Db, c: Ctx) {
   return async (pid: string) => {
     const [p] = await db.select().from(policies).where(eq(policies.id, pid));
-    return !!p && (hasPermIn(c, "policies:read", p.companyId) || (await portalVisible(db, c, p)).visible);
+    return !!p && (hasPermIn(c, "policies:read", p.companyId) || !!(await policyReadAccess(db, c, p)).sharedIn || (await portalVisible(db, c, p)).visible);
   };
 }
 
@@ -697,6 +698,7 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
     const eff = await effectiveCompaniesOf(db, p);
     const ids = scopeOf(c).ids;
     const reqs = eff.length ? await db.select().from(policyCompanyRequirements).where(and(eq(policyCompanyRequirements.policyId, p.id), inArray(policyCompanyRequirements.companyId, eff))) : [];
+    const adoptions = await adoptionsOf(p.id, eff);
     return eff
       .filter((id) => !sharedView || ids.includes(id))
       .map((companyId) => ({
@@ -709,7 +711,32 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
           .map((r) => requirementById(r.requirementId))
           .filter((r): r is NonNullable<typeof r> => !!r)
           .map((r) => ({ id: r.id, framework: r.framework, ref: r.ref, text: r.text })),
+        adoption: adoptions.get(companyId) ?? null,
       }));
+  }
+
+  /** Přijetí dokumentu ve společnostech (rozhodnutí o přijetí, verze vs. platná verze). */
+  async function adoptionsOf(policyId: string, companyIds: string[]): Promise<Map<string, PolicyAdoptionDto>> {
+    const out = new Map<string, PolicyAdoptionDto>();
+    if (!companyIds.length) return out;
+    const rows = await db.select().from(policyCompanyAdoptions).where(and(eq(policyCompanyAdoptions.policyId, policyId), inArray(policyCompanyAdoptions.companyId, companyIds)));
+    if (!rows.length) return out;
+    const vs = await db.select({ id: policyVersions.id, version: policyVersions.version, status: policyVersions.status, approvedAt: policyVersions.approvedAt }).from(policyVersions).where(eq(policyVersions.policyId, policyId));
+    const cur = vs.find((v) => v.status === "approved") ?? null;
+    const byIds = [...new Set(rows.map((r) => r.adoptedByPolicyId).filter((x): x is string => !!x))];
+    const docs = byIds.length ? await db.select({ id: policies.id, code: policies.code, title: policies.title }).from(policies).where(inArray(policies.id, byIds)) : [];
+    for (const r of rows) {
+      const ver = r.adoptedVersionId ? (vs.find((v) => v.id === r.adoptedVersionId) ?? null) : null;
+      out.set(r.companyId, {
+        adoptedAt: r.adoptedAt,
+        adoptedBy: docs.find((d) => d.id === r.adoptedByPolicyId) ?? null,
+        version: ver?.version ?? null,
+        outdated: !!r.adoptedVersionId && !!cur && cur.id !== r.adoptedVersionId,
+        currentVersion: cur?.version ?? null,
+        note: r.note,
+      });
+    }
+    return out;
   }
 
   /** Cílová společnost rozsahu platnosti, kde má uživatel `perm` (jinak 403 / 404). */
@@ -903,9 +930,11 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
     return { existing: new Set(codes.filter((x) => x.code).map((x) => x.code!.toLowerCase())), positions: pos, ref: { companies, units, ownPositions: own } };
   }
 
-  /** Rozsah platnosti a okruh z importu (ADR-283); chybějící sloupec = beze změny. */
-  async function applyImportScope(c: Ctx, policyId: string, r: DocImportRow) {
+  /** Rozsah platnosti a okruh z importu (ADR-283); chybějící sloupec = beze změny (nový dokument ve složce s výchozím rozsahem → celá skupina). */
+  async function applyImportScope(c: Ctx, policyId: string, r: DocImportRow, folderId?: string | null) {
     const me = currentUser(c);
+    if (!r.scope && folderId && (await db.select({ s: policyFolders.shareWithSubsidiaries }).from(policyFolders).where(eq(policyFolders.id, folderId)))[0]?.s)
+      await db.update(policies).set({ shareWithSubsidiaries: true }).where(eq(policies.id, policyId));
     if (r.audience) {
       const a: Audience = { ...EMPTY_AUDIENCE, all: r.audience.all, unitIds: r.audience.unitIds, positionIds: r.audience.positionIds };
       await db.update(policies).set({ audience: a, updatedAt: new Date() }).where(eq(policies.id, policyId));
@@ -1382,7 +1411,7 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
           const [v] = await db.insert(policyVersions).values({ policyId: p!.id, version: r.version, changeSummary: "Import dokumentace", createdById: user.id }).returning();
           if (r.requirementIds.length) await db.insert(policyRequirements).values(r.requirementIds.map((requirementId) => ({ policyId: p!.id, requirementId })));
           await putFile(r, code, v!);
-          await applyImportScope(c, p!.id, r);
+          await applyImportScope(c, p!.id, r, folderId);
           idByCode.set(code.toLowerCase(), p!.id);
           result.created.push({ id: p!.id, code, title: p!.title });
           await audit(db, { c, user, action: "policy.imported", entityType: "policy", entityId: p!.id, details: { code, title: p!.title, file: r.file, source: preview.metadataFile } });
@@ -1581,7 +1610,9 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
         if (!input.ownerUnitId && input.ownerPositionId)
           input.ownerUnitId = (await db.select({ u: positions.orgUnitId }).from(positions).where(eq(positions.id, input.ownerPositionId)))[0]?.u ?? null;
         const code = input.code?.trim() || (await autoCode(companyId, input.docType ?? "directive", input.folderId));
-        const [p] = await db.insert(policies).values({ ...input, code, companyId, retiredAt: input.status === "retired" ? today() : null }).returning();
+        // výchozí rozsah platnosti složky (ADR-283, fáze 4) – použije se při založení
+        const folderShare = input.folderId ? ((await db.select({ s: policyFolders.shareWithSubsidiaries }).from(policyFolders).where(eq(policyFolders.id, input.folderId)))[0]?.s ?? false) : false;
+        const [p] = await db.insert(policies).values({ ...input, code, companyId, shareWithSubsidiaries: folderShare, retiredAt: input.status === "retired" ? today() : null }).returning();
         await setControls(p!.id, controlIds, companyId);
         await setLinks(p!.id, companyId, { parentId, relatedIds, requirementIds, processIds, assetIds, riskIds, supplierIds });
         await audit(db, { c, user: currentUser(c), action: "policy.created", entityType: "policy", entityId: p!.id, details: { title: p!.title } });
@@ -1662,6 +1693,34 @@ export function policyRoutes(db: Db, config: Config = globalConfig) {
           .values({ policyId: id, companyId, audience: a, createdById: currentUser(c).id })
           .onConflictDoUpdate({ target: [policyCompanies.policyId, policyCompanies.companyId], set: { audience: a } });
         await audit(db, { c, user: currentUser(c), action: "policy.scope_audience", entityType: "policy", entityId: id, details: { title: r.p.title, companyId, audience: a } });
+        return c.json(await detail(c, id));
+      })
+      /** Přijetí dokumentu ve společnosti rozsahu – rozhodnutí statutárního orgánu (ADR-283, fáze 4). */
+      .put("/:id/companies/:companyId/adoption", requirePerm("policies:write"), zValidator("json", PolicyAdoptionInput), async (c) => {
+        const { id, companyId } = c.req.param();
+        const p = await targetOf(c, id, companyId);
+        const v = c.req.valid("json");
+        if (v.adoptedByPolicyId) {
+          const [d] = await db.select({ companyId: policies.companyId }).from(policies).where(eq(policies.id, v.adoptedByPolicyId));
+          if (!d || d.companyId !== companyId) throw new HTTPException(400, { message: "Rozhodnutí o přijetí musí být dokument společnosti, která dokument přijímá." });
+        }
+        if (v.versionId) {
+          const [x] = await db.select({ status: policyVersions.status }).from(policyVersions).where(and(eq(policyVersions.id, v.versionId), eq(policyVersions.policyId, id)));
+          if (!x || !SHARED_VERSION_STATUSES.has(x.status)) throw new HTTPException(400, { message: "Přijmout lze jen platnou nebo dřívější schválenou verzi dokumentu." });
+        }
+        const values = { adoptedAt: v.adoptedAt, adoptedByPolicyId: v.adoptedByPolicyId ?? null, adoptedVersionId: v.versionId ?? null, note: v.note ?? null };
+        await db
+          .insert(policyCompanyAdoptions)
+          .values({ policyId: id, companyId, ...values, createdById: currentUser(c).id })
+          .onConflictDoUpdate({ target: [policyCompanyAdoptions.policyId, policyCompanyAdoptions.companyId], set: values });
+        await audit(db, { c, user: currentUser(c), action: "policy.adopted", entityType: "policy", entityId: id, details: { title: p.title, companyId, ...values } });
+        return c.json(await detail(c, id));
+      })
+      .delete("/:id/companies/:companyId/adoption", requirePerm("policies:write"), async (c) => {
+        const { id, companyId } = c.req.param();
+        const p = await targetOf(c, id, companyId);
+        await db.delete(policyCompanyAdoptions).where(and(eq(policyCompanyAdoptions.policyId, id), eq(policyCompanyAdoptions.companyId, companyId)));
+        await audit(db, { c, user: currentUser(c), action: "policy.adoption_removed", entityType: "policy", entityId: id, details: { title: p.title, companyId } });
         return c.json(await detail(c, id));
       })
       /** Požadavky rámce cílové společnosti ke sdílenému dokumentu (ADR-283, fáze 3). */

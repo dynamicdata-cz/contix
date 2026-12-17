@@ -1,13 +1,14 @@
 /** Rozsah platnosti dokumentu ve skupině (v1.200, ADR-283): jen vlastní společnost / celá skupina / vybrané společnosti. */
 import { AudienceEditor, audienceSummary } from "@/components/audience";
-import { Button, Checkbox, ErrorBox, Modal } from "@/components/ui";
+import { Button, Checkbox, ErrorBox, Field, Input, Modal, Select } from "@/components/ui";
+import { fmtDay } from "@/lib/utils";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { EMPTY_AUDIENCE, policyScopeOf, requirementsOf, type Audience, type PolicyDetail, type PolicyScope } from "@contix/shared";
 import { IdMultiSelect } from "@/components/pickers";
 import { useDecree } from "@/lib/regime";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building, Layers, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 
@@ -125,6 +126,21 @@ function ScopeAudiences({ p, name }: { p: PolicyDetail; name: (id: string) => st
   const qc = useQueryClient();
   const [edit, setEdit] = useState<{ companyId: string; audience: Audience; all: boolean } | null>(null);
   const [reqEdit, setReqEdit] = useState<{ companyId: string; ids: string[] } | null>(null);
+  const [adopt, setAdopt] = useState<{ companyId: string; adoptedAt: string; adoptedByPolicyId: string; versionId: string; note: string } | null>(null);
+  const ownDocs = useQuery({ queryKey: ["policies"], queryFn: () => api.policies.list(), enabled: !!adopt });
+  const saveAdopt = useMutation({
+    mutationFn: () => api.policies.adopt(p.id, adopt!.companyId, { adoptedAt: adopt!.adoptedAt, adoptedByPolicyId: adopt!.adoptedByPolicyId || null, versionId: adopt!.versionId || null, note: adopt!.note.trim() || null }),
+    onSuccess: (d) => {
+      qc.invalidateQueries({ queryKey: ["policies"] });
+      qc.setQueryData(["policies", "detail", d.id], d);
+      setAdopt(null);
+    },
+  });
+  const removeAdopt = useMutation({
+    mutationFn: (companyId: string) => api.policies.unadopt(p.id, companyId),
+    onSuccess: (d) => qc.setQueryData(["policies", "detail", d.id], d),
+  });
+  const adoptable = p.versions.filter((v) => v.status === "approved" || v.status === "superseded");
   const decree = useDecree(me.activeCompanyId);
   const reqOptions = useMemo(() => requirementsOf(decree).map((r) => ({ id: r.id, label: `${r.ref} ${r.text.slice(0, 90)}` })), [decree]);
   const saveReq = useMutation({
@@ -161,6 +177,41 @@ function ScopeAudiences({ p, name }: { p: PolicyDetail; name: (id: string) => st
               ) : (
                 <span className="ml-auto text-xs text-slate-400">{t("psc.switchToEdit")}</span>
               ))}
+            <div className="flex w-full flex-wrap items-center gap-2 pl-4 text-xs" data-testid="scope-adoption">
+              <span className="text-slate-500">{t("psc.adoption")}:</span>
+              {x.adoption ? (
+                <span className={x.adoption.outdated ? "text-amber-700" : "text-slate-700"}>
+                  {t("psc.adoptedOn", { date: fmtDay(x.adoption.adoptedAt) })}
+                  {x.adoption.adoptedBy && ` – ${x.adoption.adoptedBy.code ? `${x.adoption.adoptedBy.code} ` : ""}${x.adoption.adoptedBy.title}`}
+                  {" · "}
+                  {x.adoption.version
+                    ? x.adoption.outdated
+                      ? t("psc.adoptedOutdated", { version: x.adoption.version, current: x.adoption.currentVersion ?? "?" })
+                      : t("psc.adoptedVersion", { version: x.adoption.version })
+                    : t("psc.adoptedCurrent")}
+                </span>
+              ) : (
+                <span className="text-amber-700">{t("psc.notAdopted")}</span>
+              )}
+              {x.canEdit && me.activeCompanyId === x.companyId && (
+                <span className="ml-auto flex gap-1">
+                  <Button
+                    variant="ghost"
+                    className="px-2 py-1 text-xs"
+                    onClick={() =>
+                      setAdopt({ companyId: x.companyId, adoptedAt: x.adoption?.adoptedAt ?? new Date().toISOString().slice(0, 10), adoptedByPolicyId: x.adoption?.adoptedBy?.id ?? "", versionId: "", note: x.adoption?.note ?? "" })
+                    }
+                  >
+                    {t("psc.recordAdoption")}
+                  </Button>
+                  {x.adoption && (
+                    <Button variant="ghost" className="px-2 py-1 text-xs text-red-700" onClick={() => removeAdopt.mutate(x.companyId)}>
+                      {t("psc.removeAdoption")}
+                    </Button>
+                  )}
+                </span>
+              )}
+            </div>
             {me.activeCompanyId === x.companyId && (
               <div className="flex w-full flex-wrap items-center gap-2 pl-4 text-xs" data-testid="scope-requirements">
                 <span className="text-slate-500">{t("psc.requirements")}:</span>
@@ -175,6 +226,57 @@ function ScopeAudiences({ p, name }: { p: PolicyDetail; name: (id: string) => st
           </li>
         ))}
       </ul>
+      {adopt && (
+        <Modal
+          open
+          onClose={() => setAdopt(null)}
+          title={t("psc.adoptionTitle", { company: name(adopt.companyId) })}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setAdopt(null)}>
+                {t("common.cancelAction")}
+              </Button>
+              <Button disabled={saveAdopt.isPending || !adopt.adoptedAt} onClick={() => saveAdopt.mutate()}>
+                {t("usr.ulozit")}
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-3">
+            <p className="text-sm text-slate-500">{t("psc.adoptionHint")}</p>
+            <Field label={t("psc.adoptedAt")}>
+              <Input type="date" value={adopt.adoptedAt} onChange={(e) => setAdopt({ ...adopt, adoptedAt: e.target.value })} />
+            </Field>
+            <Field label={t("psc.adoptedBy")}>
+              <Select value={adopt.adoptedByPolicyId} onChange={(e) => setAdopt({ ...adopt, adoptedByPolicyId: e.target.value })}>
+                <option value="">—</option>
+                {(ownDocs.data ?? [])
+                  .filter((d) => d.companyId === adopt.companyId)
+                  .map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.code ? `${d.code} ` : ""}
+                      {d.title}
+                    </option>
+                  ))}
+              </Select>
+            </Field>
+            <Field label={t("psc.adoptedWhich")}>
+              <Select value={adopt.versionId} onChange={(e) => setAdopt({ ...adopt, versionId: e.target.value })}>
+                <option value="">{t("psc.adoptedCurrent")}</option>
+                {adoptable.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {t("psc.adoptedVersion", { version: v.version })}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label={t("psc.note")}>
+              <Input value={adopt.note} maxLength={1000} onChange={(e) => setAdopt({ ...adopt, note: e.target.value })} />
+            </Field>
+          </div>
+          <ErrorBox error={saveAdopt.error} />
+        </Modal>
+      )}
       {reqEdit && (
         <Modal
           open

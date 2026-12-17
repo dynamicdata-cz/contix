@@ -1,7 +1,7 @@
 import { askConfirm } from "@/components/ui/overlay";
 import { useT } from "@/lib/i18n";
 import { CompanyCell, useGroupView } from "@/components/company";
-import { Badge, Button, Card, CardHeader, EmptyState, ErrorBox, Field, Input, Modal, Select, Textarea, type Tone } from "@/components/ui";
+import { Badge, Button, Card, CardHeader, Checkbox, EmptyState, ErrorBox, Field, Input, Modal, Select, Textarea, type Tone } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { cn, fmtDay } from "@/lib/utils";
@@ -124,13 +124,13 @@ export function FolderTree({ value, onChange, counts, shared = [] }: { value: st
 function FolderModal({ folder, parentId, folders, onClose, onDeleted }: { folder: PolicyFolderDto | null; parentId: string | null; folders: (PolicyFolderDto & { depth?: number })[]; onClose: () => void; onDeleted: () => void }) {
   const t = useT();
   const qc = useQueryClient();
-  const [f, setF] = useState({ name: folder?.name ?? "", parentId: folder?.parentId ?? parentId, codePrefix: folder?.codePrefix ?? "", position: folder?.position ?? 0 });
+  const [f, setF] = useState({ name: folder?.name ?? "", parentId: folder?.parentId ?? parentId, codePrefix: folder?.codePrefix ?? "", position: folder?.position ?? 0, shareWithSubsidiaries: folder?.shareWithSubsidiaries ?? false });
   const done = (list: PolicyFolderDto[]) => {
     qc.setQueryData(["policies", "folders"], list);
     qc.invalidateQueries({ queryKey: ["policies"] });
     onClose();
   };
-  const body = { name: f.name, parentId: f.parentId, codePrefix: f.codePrefix.trim().toUpperCase() || null, position: f.position };
+  const body = { name: f.name, parentId: f.parentId, codePrefix: f.codePrefix.trim().toUpperCase() || null, position: f.position, shareWithSubsidiaries: f.shareWithSubsidiaries };
   const save = useMutation({ mutationFn: () => (folder ? api.policies.updateFolder(folder.id, body) : api.policies.createFolder(body)), onSuccess: done });
   const del = useMutation({
     mutationFn: () => api.policies.deleteFolder(folder!.id),
@@ -198,6 +198,7 @@ function FolderModal({ folder, parentId, folders, onClose, onDeleted }: { folder
             <Input type="number" min={0} max={1000} value={f.position} onChange={(e) => setF({ ...f, position: Number(e.target.value) || 0 })} />
           </Field>
         </div>
+        <Checkbox checked={f.shareWithSubsidiaries} onChange={(v) => setF({ ...f, shareWithSubsidiaries: v })} label={t("psc.folderGroup")} hint={t("psc.folderGroupHint")} />
         <ErrorBox error={save.error ?? del.error} />
       </div>
     </Modal>

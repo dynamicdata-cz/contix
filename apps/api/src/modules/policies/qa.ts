@@ -1,3 +1,4 @@
+import { policyInCompanies } from "./sharing";
 import { cosine } from "../../lib/vector";
 import type { DocIndexStatusDto, DocQaAnswerDto, DocQaSource } from "@contix/shared";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
@@ -232,6 +233,8 @@ export async function retrieveDocChunks(
   const topK = input.topK ?? TOP_K;
   if (!input.companyIds.length) return { picked: [], mode: "keyword" };
   const client = clientFor(s, config, fetchImpl);
+  // dokumenty vlastních společností + dokumenty skupiny s rozsahem platnosti zahrnujícím je (ADR-283, fáze 4)
+  const inCos = sql`(company_id in (${sql.join(input.companyIds.map((x) => sql`${x}::uuid`), sql`, `)}) or policy_id in (select ${policies.id} from ${policies} where ${await policyInCompanies(db, input.companyIds)}))`;
   let mode: DocQaAnswerDto["mode"] = "semantic";
   let hits: Hit[] = [];
   try {
@@ -240,7 +243,7 @@ export async function retrieveDocChunks(
     const rows = await db.execute<{ id: string; policy_id: string; text: string; heading: string | null; source: string; dist: number }>(sql`
       select id, policy_id, text, heading, source, ${cs.dist} as dist
       from doc_chunks
-      where model = ${s.embeddingModel} and embedding is not null and company_id in (${sql.join(input.companyIds.map((x) => sql`${x}::uuid`), sql`, `)})
+      where model = ${s.embeddingModel} and embedding is not null and ${inCos}
         and ${cs.dims}
       order by dist asc limit 40`);
     hits = [...rows].map((r) => ({ id: r.id, policyId: r.policy_id, text: r.text, heading: r.heading, source: r.source, score: 1 - Number(r.dist) }));
@@ -254,7 +257,7 @@ export async function retrieveDocChunks(
     const kw = await db
       .select({ id: docChunks.id, policyId: docChunks.policyId, text: docChunks.text, heading: docChunks.heading, source: docChunks.source, search: docChunks.searchText })
       .from(docChunks)
-      .where(and(inArray(docChunks.companyId, input.companyIds), sql`(${sql.join(words.map((w) => sql`${docChunks.searchText} like ${`%${w.replace(/[\\%_]/g, (m) => `\\${m}`)}%`}`), sql` or `)})`))
+      .where(and(inCos, sql`(${sql.join(words.map((w) => sql`${docChunks.searchText} like ${`%${w.replace(/[\\%_]/g, (m) => `\\${m}`)}%`}`), sql` or `)})`))
       .limit(200);
     for (const k of kw) {
       const matched = words.filter((w) => k.search.includes(w)).length / words.length;

@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.203.0",
+    items: [{ text: "Přijetí dokumentace skupiny: zaevidujte, kdy a kterým rozhodnutím vaše společnost dokument holdingu přijala – Moje povinnosti upozorní na nepřijaté dokumenty a nové verze.", link: "/policies" }],
+  },
+  {
     version: "1.202.0",
     items: [{ text: "Dokumenty skupiny na kartách: směrnici holdingu navážete přímo na proces, aktivum nebo riziko své společnosti a započítá se do pokrytí požadavků (převod § 409 → § 410).", link: "/policies" }],
   },

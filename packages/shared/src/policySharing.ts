@@ -62,6 +62,28 @@ export function sharedDocSections(sections: string[], ownerDecree: string, targe
   return null;
 }
 
+/** Přijetí dokumentu skupiny ve společnosti rozsahu (rozhodnutí o přijetí, ADR-283 fáze 4). */
+export const PolicyAdoptionInput = z.object({
+  adoptedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  /** Rozhodnutí o přijetí – dokument cílové společnosti (např. 00.14). */
+  adoptedByPolicyId: z.string().uuid().nullable().optional(),
+  /** null = „v platném znění“ (nová verze se znovu nepřijímá); jinak konkrétní verze. */
+  versionId: z.string().uuid().nullable().optional(),
+  note: z.string().trim().max(1000).nullable().optional(),
+});
+export type PolicyAdoptionInput = z.input<typeof PolicyAdoptionInput>;
+
+export interface PolicyAdoptionDto {
+  adoptedAt: string;
+  adoptedBy: { id: string; code: string | null; title: string } | null;
+  /** Přijatá verze; null = v platném znění. */
+  version: string | null;
+  /** Platná verze je novější než přijatá – dokument je třeba přijmout znovu. */
+  outdated: boolean;
+  currentVersion: string | null;
+  note: string | null;
+}
+
 export const PolicyCompanyRequirementsInput = z.object({ requirementIds: z.array(z.string().min(1).max(100)).max(500) });
 export type PolicyCompanyRequirementsInput = z.infer<typeof PolicyCompanyRequirementsInput>;
 

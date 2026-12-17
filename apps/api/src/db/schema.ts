@@ -2899,6 +2899,28 @@ export const policyCompanies = pgTable(
   (t) => [primaryKey({ columns: [t.policyId, t.companyId] }), index("policy_companies_company_idx").on(t.companyId)],
 );
 
+/** Přijetí dokumentu skupiny ve společnosti rozsahu platnosti (v1.203, ADR-283): rozhodnutí statutárního orgánu (např. 00.14). */
+export const policyCompanyAdoptions = pgTable(
+  "policy_company_adoptions",
+  {
+    policyId: uuid("policy_id")
+      .notNull()
+      .references(() => policies.id, { onDelete: "cascade" }),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+    /** Dokument cílové společnosti, kterým byl dokument přijat (rozhodnutí o přijetí). */
+    adoptedByPolicyId: uuid("adopted_by_policy_id").references((): AnyPgColumn => policies.id, { onDelete: "set null" }),
+    adoptedAt: date("adopted_at").notNull(),
+    /** null = přijato „v platném znění“ (nová verze se znovu nepřijímá); jinak konkrétní verze. */
+    adoptedVersionId: uuid("adopted_version_id").references(() => policyVersions.id, { onDelete: "set null" }),
+    note: text("note"),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.policyId, t.companyId] }), index("policy_company_adoptions_company_idx").on(t.companyId)],
+);
+
 /** Požadavky rámce cílové společnosti přiřazené sdílenému dokumentu (v1.202, ADR-283) – mají přednost před převodem oddílů. */
 export const policyCompanyRequirements = pgTable(
   "policy_company_requirements",
@@ -4675,6 +4697,8 @@ export const policyFolders = pgTable(
     name: varchar("name", { length: 200 }).notNull(),
     codePrefix: varchar("code_prefix", { length: 15 }),
     position: smallint("position").notNull().default(0),
+    /** Výchozí rozsah platnosti nových dokumentů ve složce: celá skupina (v1.203, ADR-283) – použije se při založení, ne dynamicky. */
+    shareWithSubsidiaries: boolean("share_with_subsidiaries").notNull().default(false),
     ...timestamps,
   },
   (t) => [index("policy_folders_company_idx").on(t.companyId)],
