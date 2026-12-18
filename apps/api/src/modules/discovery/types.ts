@@ -23,6 +23,8 @@ export interface DiscoveredAsset {
    * Samo nepáruje – jen dovolí shodu podle sériového čísla nebo MAC s aktivem, které má tento hostname.
    */
   altHostnames?: string[];
+  /** Hlavní IP zařízení (Wazuh: IP agenta) – s altHostnames páruje se stejným zařízením z jiného zdroje i bez MAC, v1.203.3. */
+  primaryIp?: string;
   fqdn?: string | null;
   ipAddresses?: string[];
   macAddresses?: string[];

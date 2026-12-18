@@ -56,6 +56,7 @@ export async function ingestDiscovered(db: Db, item: DiscoveredAsset, companyId?
         serial ? eq(assets.serialNumber, serial) : undefined,
         idMacs.length ? sql`${assets.macAddresses} && ${arr(idMacs)}` : undefined,
         host ? sql`split_part(lower(${assets.hostname}), '.', 1) = ${host}` : undefined,
+        ...(item.altHostnames ?? []).map(shortHost).filter((h): h is string => !!h && h !== host).map((h) => sql`split_part(lower(${assets.hostname}), '.', 1) = ${h}`),
         ips.length ? sql`${assets.ipAddresses} && ${arr(ips)}` : undefined,
       ].filter((c) => c !== undefined);
 

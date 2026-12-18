@@ -190,7 +190,10 @@ export function nameSimilarity(a: string, b: string): number {
   return 1 - prev[n]! / Math.max(m, n);
 }
 
-type DupInput = Pick<DuplicateAsset, "id" | "name" | "hostname" | "assetType" | "serialNumber" | "ipAddresses" | "macAddresses">;
+type DupInput = Pick<DuplicateAsset, "id" | "name" | "hostname" | "assetType" | "serialNumber" | "ipAddresses" | "macAddresses"> & {
+  /** Hostname z inventáře OS, když se liší od identity aktiva (agent Wazuhu registrovaný pod jiným jménem), v1.203.3. */
+  osHostname?: string | null;
+};
 
 /** Heuristika duplicity dvojice aktiv; null = nejde o kandidáta. */
 export function duplicateReasons(a: DupInput, b: DupInput): { reasons: string[]; score: number } | null {
@@ -209,6 +212,9 @@ export function duplicateReasons(a: DupInput, b: DupInput): { reasons: string[];
   const hn = (v: string | null) => (v ? normalizeAssetName(v) : "");
   if (hn(a.hostname) && hn(a.hostname) === hn(b.hostname)) {
     reasons.push("stejný hostname");
+    score += 40;
+  } else if ((hn(a.osHostname ?? null) && hn(a.osHostname ?? null) === hn(b.hostname)) || (hn(b.osHostname ?? null) && hn(b.osHostname ?? null) === hn(a.hostname))) {
+    reasons.push("hostname OS odpovídá");
     score += 40;
   }
   const ipsA = new Set(a.ipAddresses);

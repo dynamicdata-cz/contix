@@ -2,11 +2,23 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.203.4
+
+Oprava vydání 1.203.3: testy párování používaly adresy a jména z interní sítě – nahrazeny dokumentačními (192.0.2.0/24, `web01`).
+
+## 1.203.3
+
+Oprava 1.203.2: sběrač ani agent CONTIX MAC adresy nehlásí, takže párování s Wazuhem přes MAC nemohlo zabrat.
+
+- **Agent Wazuhu pod jiným jménem** se spáruje s aktivem ze sběrače CONTIX, když hostname z inventáře OS odpovídá hostname aktiva **a** aktivum má IP, pod kterou je agent registrovaný ve Wazuhu. Klon se zastaralým hostname a jinou IP zůstává samostatný.
+- Takto spárované aktivum si ponechá svůj hostname – synchronizace Wazuhu ho nepřepisuje na jméno agenta.
+- **Duplicity aktiv** nabídnou dvojici, kde hostname OS z Wazuhu odpovídá hostname druhého aktiva (důvod „hostname OS odpovídá“), např. `agent_web01` a `web01`.
+
 ## 1.203.2
 
 Oprava: agent Wazuhu a agent CONTIX na stejném serveru jako dvě aktiva.
 
-- **Párování agenta Wazuhu registrovaného pod jiným jménem** (např. agent `wm02_testweb` na serveru `testweb`): když inventář OS hlásí hostname existujícího aktiva a shoduje se fyzická MAC adresa nebo sériové číslo, Wazuh se připojí k tomuto aktivu. Samotné jméno z inventáře bez MAC dál nestačí – zastaralé jméno klonovaných agentů slévalo různé servery (v1.187.2).
+- **Párování agenta Wazuhu registrovaného pod jiným jménem** (např. agent `agent_web01` na serveru `web01`): když inventář OS hlásí hostname existujícího aktiva a shoduje se fyzická MAC adresa nebo sériové číslo, Wazuh se připojí k tomuto aktivu. Samotné jméno z inventáře bez MAC dál nestačí – zastaralé jméno klonovaných agentů slévalo různé servery (v1.187.2).
 - **MAC adresy virtuálních strojů QEMU/KVM** (`52:54:00:…`, libvirt, Proxmox) se berou jako identita zařízení. Dřív je CONTIX kvůli příznaku „lokálně spravovaná“ vyřadil spolu s MAC Dockeru a VPN klientů, takže se VM ze sběrače a z Wazuhu nespárovaly ani nenabídly v Duplicitách. MAC bridgů a veth rozhraní Dockeru dál identitou nejsou.
 - Už vzniklou dvojici sloučíte v **Aktiva → Duplicity** (ponechte aktivum s vlastníkem; zdroj Wazuh i zranitelnosti se přesunou).
 

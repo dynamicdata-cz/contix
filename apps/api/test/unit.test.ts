@@ -136,7 +136,7 @@ import { describe, expect, test } from "bun:test";
 import { csvToAssets, parseCsv } from "../src/modules/discovery/connectors/csv";
 import { assertTargetsAllowed, parseNmapXml } from "../src/modules/discovery/connectors/nmap";
 import { createWazuhConnector, guessAssetType } from "../src/modules/discovery/connectors/wazuh";
-import { isIdentityIp, isSharedMac, normalizeMac, pickMatch } from "../src/modules/discovery/reconcile";
+import { isIdentityIp, isSharedMac, mergeTechnical, normalizeMac, pickMatch } from "../src/modules/discovery/reconcile";
 import type { DiscoveredAsset } from "../src/modules/discovery/types";
 
 const item = (p: Partial<DiscoveredAsset>): DiscoveredAsset => ({
@@ -188,15 +188,27 @@ describe("reconcile", () => {
   });
 
   test("agent Wazuhu pod jiným jménem: hostname OS + fyzická MAC = stejné zařízení (v1.203.2)", () => {
-    const web = [{ id: "testweb", serialNumber: null, macAddresses: ["bc:24:11:5a:6b:7c"], hostname: "testweb" }];
-    // agent „wm02_testweb“, inventář OS hlásí hostname „testweb“ a stejnou MAC → spárovat
-    expect(pickMatch(item({ hostname: "wm02_testweb", altHostnames: ["testweb"], macAddresses: ["BC:24:11:5A:6B:7C"] }), web)).toEqual({ id: "testweb", reason: "mac" });
+    const web = [{ id: "web01", serialNumber: null, macAddresses: ["bc:24:11:5a:6b:7c"], hostname: "web01" }];
+    // agent „agent_web01“, inventář OS hlásí hostname „web01“ a stejnou MAC → spárovat
+    expect(pickMatch(item({ hostname: "agent_web01", altHostnames: ["web01"], macAddresses: ["BC:24:11:5A:6B:7C"] }), web)).toEqual({ id: "web01", reason: "mac" });
     // jen jméno z inventáře bez MAC nestačí (zastaralý hostname klonů, v1.187.2)
-    expect(pickMatch(item({ hostname: "wm02_testweb", altHostnames: ["testweb"] }), web)).toBeNull();
+    expect(pickMatch(item({ hostname: "agent_web01", altHostnames: ["web01"] }), web)).toBeNull();
     // jiná MAC → jiné zařízení
-    expect(pickMatch(item({ hostname: "wm02_testweb", altHostnames: ["testweb"], macAddresses: ["bc:24:11:00:00:01"] }), web)).toBeNull();
+    expect(pickMatch(item({ hostname: "agent_web01", altHostnames: ["web01"], macAddresses: ["bc:24:11:00:00:01"] }), web)).toBeNull();
     // MAC sedí, ale hostname OS je jiný → jiné zařízení
-    expect(pickMatch(item({ hostname: "wm02_testweb", altHostnames: ["jiny"], macAddresses: ["bc:24:11:5a:6b:7c"] }), web)).toBeNull();
+    expect(pickMatch(item({ hostname: "agent_web01", altHostnames: ["jiny"], macAddresses: ["bc:24:11:5a:6b:7c"] }), web)).toBeNull();
+  });
+
+  test("sběrač bez MAC: hostname OS + IP agentu Wazuhu = stejné zařízení, hostname se nepřepíše (v1.203.3)", () => {
+    const web = [{ id: "web01", serialNumber: null, macAddresses: [], hostname: "web01", ipAddresses: ["192.0.2.26", "172.17.0.1"] }];
+    expect(pickMatch(item({ hostname: "agent_web01", altHostnames: ["web01"], primaryIp: "192.0.2.26" }), web)).toEqual({ id: "web01", reason: "hostname" });
+    // jiná IP agenta (klon se zastaralým hostname) → jiné zařízení
+    expect(pickMatch(item({ hostname: "agent_web01", altHostnames: ["web01"], primaryIp: "192.0.2.200" }), web)).toBeNull();
+    // IP sedí, ale hostname OS jiný → jiné zařízení
+    expect(pickMatch(item({ hostname: "agent_web01", altHostnames: ["jiny"], primaryIp: "192.0.2.26" }), web)).toBeNull();
+    const merged = mergeTechnical({ hostname: "web01", ipAddresses: [], macAddresses: [], attributes: {} } as any, item({ hostname: "agent_web01", altHostnames: ["web01"] }));
+    expect(merged.hostname).toBe("web01");
+    expect(mergeTechnical({ hostname: "stary", ipAddresses: [], macAddresses: [], attributes: {} } as any, item({ hostname: "novy" })).hostname).toBe("novy");
   });
 
   test("IP adresa jen u skenu sítě a ne link-local (v1.103.1)", () => {
@@ -1011,6 +1023,8 @@ describe("AI II (v0.20)", () => {
     // stejný název u různých typů (server „Mail“ × aplikace „Mail“) není duplicita
     expect(duplicateReasons({ ...base, name: "Mail" }, { ...base, id: "2", name: "mail", assetType: "application" })).toBeNull();
     expect(duplicateReasons({ ...base, name: "Mail" }, { ...base, id: "2", name: "mail" })).toEqual({ reasons: ["stejný název"], score: 35 });
+    // agent Wazuhu pod jiným jménem: hostname OS + shodná IP (v1.203.3)
+    expect(duplicateReasons({ ...base, name: "web01", hostname: "web01", ipAddresses: ["192.0.2.26"] }, { ...base, id: "2", name: "agent_web01", hostname: "agent_web01", osHostname: "web01", ipAddresses: ["192.0.2.26"] })).toEqual({ reasons: ["hostname OS odpovídá", "shodná IP adresa"], score: 60 });
   });
 
   test("MCP: povolené IP adresy (IPv4, CIDR, IPv6, IPv4 mapovaná do IPv6)", () => {

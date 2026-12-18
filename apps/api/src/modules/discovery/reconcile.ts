@@ -89,6 +89,12 @@ export function pickMatch(
   const host = shortHost(item.hostname);
   if (host) rules.push(["hostname", (c) => shortHost(c.hostname) === host]);
 
+  // hostname z inventáře OS + hlavní IP zařízení (sběrač CONTIX MAC adresy nehlásí), v1.203.3
+  const alts = new Set((item.altHostnames ?? []).map(shortHost).filter((x): x is string => !!x && x !== host));
+  const pip = item.primaryIp && isIdentityIp(item.primaryIp) ? item.primaryIp : null;
+  const altIp = (c: Candidate) => !!pip && alts.has(shortHost(c.hostname) ?? "") && (c.ipAddresses ?? []).includes(pip);
+  if (alts.size && pip) rules.push(["hostname", altIp]);
+
   const ips = new Set((item.ipAddresses ?? []).filter(isIdentityIp));
   if (item.matchByIp && ips.size) rules.push(["ip", (c) => (c.ipAddresses ?? []).some((x) => ips.has(x))]);
 
@@ -98,7 +104,7 @@ export function pickMatch(
   const compatible = (c: Candidate, reason: MatchReason) =>
     !host || !shortHost(c.hostname) || shortHost(c.hostname) === host || ((reason === "serial" || reason === "mac") && names.has(shortHost(c.hostname)!));
   for (const [reason, test] of rules) {
-    const hits = candidates.filter((c) => test(c) && compatible(c, reason));
+    const hits = candidates.filter((c) => test(c) && (compatible(c, reason) || (test === altIp && altIp(c))));
     if (hits.length === 1) return { id: hits[0]!.id, reason };
     if (hits.length > 1) return { ambiguous: hits.map((h) => h.id) };
   }
@@ -115,7 +121,8 @@ const union = (a: string[] = [], b: string[] = []) => [...new Set([...a, ...b])]
 export function mergeTechnical(existing: AssetRow, item: DiscoveredAsset): Partial<AssetRow> {
   const pick = <T>(incoming: T | null | undefined, current: T | null) => (incoming ?? current) as T | null;
   return {
-    hostname: pick(item.hostname, existing.hostname),
+    // aktivum spárované přes hostname OS si ponechá svůj hostname (jinak by se přepínal mezi zdroji), v1.203.3
+    hostname: existing.hostname && (item.altHostnames ?? []).some((h) => shortHost(h) === shortHost(existing.hostname)) ? existing.hostname : pick(item.hostname, existing.hostname),
     fqdn: pick(item.fqdn, existing.fqdn),
     ipAddresses: union(existing.ipAddresses, item.ipAddresses),
     macAddresses: union(existing.macAddresses, (item.macAddresses ?? []).map((m) => normalizeMac(m) ?? m)),

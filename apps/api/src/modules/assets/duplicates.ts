@@ -27,6 +27,7 @@ export async function findDuplicates(db: Db, companyIds: string[]): Promise<Asse
       serialNumber: assets.serialNumber,
       ipAddresses: assets.ipAddresses,
       macAddresses: assets.macAddresses,
+      osHostname: sql<string | null>`${assets.attributes}->'wazuh'->>'osHostname'`,
       updatedAt: assets.updatedAt,
     })
     .from(assets)
@@ -46,6 +47,7 @@ export async function findDuplicates(db: Db, companyIds: string[]): Promise<Asse
     // sdílené virtuální MAC (FortiClient, AnyConnect…) a link-local IP nejsou znakem duplicity (v1.103.1)
     for (const m of r.macAddresses) if (normalizeMac(m).length === 12 && !isSharedMac(m)) put(`${co}|mac|${normalizeMac(m)}`, i);
     if (r.hostname) put(`${co}|hn|${normalizeAssetName(r.hostname)}`, i);
+    if (r.osHostname) put(`${co}|hn|${normalizeAssetName(r.osHostname)}`, i);
     for (const ip of r.ipAddresses) if (isIdentityIp(ip)) put(`${co}|ip|${ip}`, i);
     const n = normalizeAssetName(r.name);
     if (n.length >= 3) put(`${co}|nm|${n.slice(0, 4)}`, i);

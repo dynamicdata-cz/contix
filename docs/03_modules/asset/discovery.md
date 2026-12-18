@@ -41,7 +41,8 @@ Alternativně `.env`: `WAZUH_API_URL`, `WAZUH_API_USER`, `WAZUH_API_PASSWORD`, `
 - Agenti ve stavu `never_connected` se přeskakují.
 - **Jméno agenta vs. hostname OS** (v1.203.2): identita aktiva z Wazuhu je jméno agenta; hostname z inventáře OS se
   předává jako `altHostnames` a dovolí shodu s aktivem jiného zdroje (agent CONTIX) jen při shodě fyzické MAC nebo
-  sériového čísla. MAC adresy QEMU/KVM (`52:54:00:…`) jsou identitou, i když mají příznak lokálně spravované adresy.
+  sériového čísla, nebo – když druhý zdroj MAC nehlásí (sběrač CONTIX) – IP agentu (v1.203.3). Takto spárované aktivum
+  si ponechá svůj hostname; Duplicity aktiv berou hostname OS v úvahu. MAC adresy QEMU/KVM (`52:54:00:…`) jsou identitou, i když mají příznak lokálně spravované adresy.
 - **Wazuh 5.x** (v1.199.0, [ADR-282](../../05_decisions/ADR-282-podpora-vice-verzi-wazuhu.md)): API už nemá `/syscollector`;
   agenti se čtou z `GET /agents`, inventář hromadně z indexeru (`wazuh-states-inventory-system|hardware|interfaces|networks|packages-*`,
   vazba přes `wazuh.agent.id`). Indexer je proto u 5.x povinný. Agent, pro kterého inventář ještě není, se založí jen s údaji
