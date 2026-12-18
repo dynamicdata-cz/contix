@@ -18,6 +18,11 @@ export interface DiscoveredAsset {
   name: string;
   assetType: AssetType;
   hostname?: string | null;
+  /**
+   * Další jména téhož zařízení (Wazuh: hostname z inventáře OS, když se agent registroval pod jiným jménem), v1.203.2.
+   * Samo nepáruje – jen dovolí shodu podle sériového čísla nebo MAC s aktivem, které má tento hostname.
+   */
+  altHostnames?: string[];
   fqdn?: string | null;
   ipAddresses?: string[];
   macAddresses?: string[];

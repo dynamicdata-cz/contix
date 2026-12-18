@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.203.2
+
+Oprava: agent Wazuhu a agent CONTIX na stejném serveru jako dvě aktiva.
+
+- **Párování agenta Wazuhu registrovaného pod jiným jménem** (např. agent `wm02_testweb` na serveru `testweb`): když inventář OS hlásí hostname existujícího aktiva a shoduje se fyzická MAC adresa nebo sériové číslo, Wazuh se připojí k tomuto aktivu. Samotné jméno z inventáře bez MAC dál nestačí – zastaralé jméno klonovaných agentů slévalo různé servery (v1.187.2).
+- **MAC adresy virtuálních strojů QEMU/KVM** (`52:54:00:…`, libvirt, Proxmox) se berou jako identita zařízení. Dřív je CONTIX kvůli příznaku „lokálně spravovaná“ vyřadil spolu s MAC Dockeru a VPN klientů, takže se VM ze sběrače a z Wazuhu nespárovaly ani nenabídly v Duplicitách. MAC bridgů a veth rozhraní Dockeru dál identitou nejsou.
+- Už vzniklou dvojici sloučíte v **Aktiva → Duplicity** (ponechte aktivum s vlastníkem; zdroj Wazuh i zranitelnosti se přesunou).
+
 ## 1.203.1
 
 Oprava: agenti dvou různých Wazuhů v jednom aktivu.

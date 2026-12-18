@@ -183,6 +183,20 @@ describe("reconcile", () => {
     expect(pickMatch(item({ macAddresses: ["02:00:4c:4f:4f:50"] }), [{ ...pcs[0]!, macAddresses: ["02:00:4c:4f:4f:50"] }])).toBeNull();
     expect(isSharedMac("00:09:0f:aa:00:01")).toBe(true);
     expect(isSharedMac("f4:f1:9e:03:b5:bd")).toBe(false);
+    expect(isSharedMac("52:54:00:75:6e:db")).toBe(false); // QEMU/KVM VM (v1.203.2)
+    expect(isSharedMac("52:9a:0d:32:36:e6")).toBe(true); // veth Dockeru
+  });
+
+  test("agent Wazuhu pod jiným jménem: hostname OS + fyzická MAC = stejné zařízení (v1.203.2)", () => {
+    const web = [{ id: "testweb", serialNumber: null, macAddresses: ["bc:24:11:5a:6b:7c"], hostname: "testweb" }];
+    // agent „wm02_testweb“, inventář OS hlásí hostname „testweb“ a stejnou MAC → spárovat
+    expect(pickMatch(item({ hostname: "wm02_testweb", altHostnames: ["testweb"], macAddresses: ["BC:24:11:5A:6B:7C"] }), web)).toEqual({ id: "testweb", reason: "mac" });
+    // jen jméno z inventáře bez MAC nestačí (zastaralý hostname klonů, v1.187.2)
+    expect(pickMatch(item({ hostname: "wm02_testweb", altHostnames: ["testweb"] }), web)).toBeNull();
+    // jiná MAC → jiné zařízení
+    expect(pickMatch(item({ hostname: "wm02_testweb", altHostnames: ["testweb"], macAddresses: ["bc:24:11:00:00:01"] }), web)).toBeNull();
+    // MAC sedí, ale hostname OS je jiný → jiné zařízení
+    expect(pickMatch(item({ hostname: "wm02_testweb", altHostnames: ["jiny"], macAddresses: ["bc:24:11:5a:6b:7c"] }), web)).toBeNull();
   });
 
   test("IP adresa jen u skenu sítě a ne link-local (v1.103.1)", () => {

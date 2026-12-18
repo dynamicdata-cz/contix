@@ -34,6 +34,9 @@ const SHARED_MACS = new Set([
 export function isSharedMac(mac: string): boolean {
   const m = normalizeMac(mac);
   if (!m) return true;
+  // QEMU/KVM (libvirt, Proxmox) přiděluje virtuálním strojům 52:54:00:xx:xx:xx – formálně lokálně spravované,
+  // ale unikátní pro každý VM, takže je to identita zařízení (v1.203.2)
+  if (m.startsWith("52:54:00")) return false;
   const first = parseInt(m.slice(0, 2), 16);
   return (first & 0x02) !== 0 || (first & 0x01) !== 0 || SHARED_MACS.has(m);
 }
@@ -90,9 +93,12 @@ export function pickMatch(
   if (item.matchByIp && ips.size) rules.push(["ip", (c) => (c.ipAddresses ?? []).some((x) => ips.has(x))]);
 
   // jiný hostname = jiné zařízení, i když se shoduje sériové číslo, MAC nebo IP
-  const compatible = (c: Candidate) => !host || !shortHost(c.hostname) || shortHost(c.hostname) === host;
+  // výjimka (v1.203.2): hostname z inventáře OS (agent Wazuhu registrovaný pod jiným jménem) – jen se shodou sériového čísla / MAC
+  const names = new Set([host, ...(item.altHostnames ?? []).map(shortHost)].filter((x): x is string => !!x));
+  const compatible = (c: Candidate, reason: MatchReason) =>
+    !host || !shortHost(c.hostname) || shortHost(c.hostname) === host || ((reason === "serial" || reason === "mac") && names.has(shortHost(c.hostname)!));
   for (const [reason, test] of rules) {
-    const hits = candidates.filter((c) => test(c) && compatible(c));
+    const hits = candidates.filter((c) => test(c) && compatible(c, reason));
     if (hits.length === 1) return { id: hits[0]!.id, reason };
     if (hits.length > 1) return { ambiguous: hits.map((h) => h.id) };
   }

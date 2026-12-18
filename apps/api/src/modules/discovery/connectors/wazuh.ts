@@ -174,6 +174,8 @@ export function createWazuhConnector(fetchImpl: FetchLike = fetch as FetchLike):
             name: agent.name,
             assetType: guessAssetType(osName, os?.os?.platform ?? agent.os?.platform),
             hostname: agent.name,
+            // hostname z inventáře OS: párování se stejným zařízením z jiného zdroje (agent CONTIX), jen se shodou MAC / sériového čísla
+            ...(osHostname && osHostname.split(".")[0]!.toLowerCase() !== String(agent.name).split(".")[0]!.toLowerCase() ? { altHostnames: [osHostname] } : {}),
             ipAddresses: ips,
             macAddresses: macs,
             osName: osName ?? null,
