@@ -3908,6 +3908,20 @@ test("hardening zařízení jako záložka Aktiv a uspořádání menu podle rol
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("záložky modulu se šipkami, když se nevejdou (v1.203.6)", async () => {
+  const vp = page.viewportSize();
+  await page.setViewportSize({ width: 900, height: 800 });
+  await page.goto("/assets");
+  const nav = page.getByTestId("subnav");
+  await expect(page.getByTestId("subnav-right")).toBeVisible();
+  await expect(page.getByTestId("subnav-left")).toBeHidden();
+  await page.getByTestId("subnav-right").click();
+  await expect.poll(() => nav.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  await expect(page.getByTestId("subnav-left")).toBeVisible();
+  if (vp) await page.setViewportSize(vp);
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("odhlášení", async () => {
   await page.getByRole("button", { name: "Uživatelská nabídka" }).click();
   await page.getByRole("menuitem", { name: "Odhlásit" }).click();

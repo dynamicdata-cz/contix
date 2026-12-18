@@ -624,6 +624,34 @@ h3 {
 .scroll-row[data-fade-left][data-fade-right] {
   mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
 }
+/* šipky záložek modulu, když se nevejdou (v1.203.6) */
+.subnav-arrow {
+  position: absolute;
+  top: 0;
+  bottom: 1px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  border-radius: 6px;
+  color: var(--color-slate-600);
+  background: var(--color-slate-100);
+  cursor: pointer;
+}
+.subnav-arrow:hover {
+  color: var(--color-slate-900);
+  background: var(--color-slate-200);
+}
+.subnav-left {
+  left: 0;
+}
+.subnav-right {
+  right: 0;
+}
+.subnav-wrap > nav[data-fade-left] ~ .subnav-left,
+.subnav-wrap > nav[data-fade-right] ~ .subnav-right {
+  display: flex;
+}
 /* aktivní položka menu – svislá značka vlevo */
 .nav-active {
   box-shadow: inset 3px 0 0 var(--color-brand-600);

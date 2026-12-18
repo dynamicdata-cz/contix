@@ -12937,4 +12937,6 @@ export const EN: Record<keyof typeof CS, string> = {
   "wz5.repairHint": "Drops the links of this Wazuh's agents to assets; the next synchronization pairs them again. Assets, vulnerabilities and alerts remain.",
   "wz5.repairConfirm": "Drop the links of the agents of “{name}” to assets? Assets, vulnerabilities and alerts remain; agents are paired again on synchronization.",
   "wz5.repaired": "{n, plural, one {# agent link removed} other {# agent links removed}} – run a synchronization in Discovery & import.",
+  "ui.scrollLeft": "Scroll tabs left",
+  "ui.scrollRight": "Scroll tabs right",
 };

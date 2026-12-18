@@ -2,6 +2,16 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.203.6
+
+Úprava: záložky modulu (např. Aktiva – Evidence aktiv … Duplicity), které se nevejdou na šířku okna.
+
+- Po stranách řady záložek se objeví **šipky ‹ ›**, když jsou vlevo nebo vpravo další záložky; kliknutím se řada posune. Dřív šlo jen posouvat kolečkem nebo touchpadem a poslední záložky (Duplicity) byly napůl schované.
+
+## 1.203.5
+
+Oprava 1.203.3: **Duplicity aktiv** nabízely aktivum samo se sebou (např. `web01` × `web01`), když se jeho hostname shodoval s hostname OS uloženým z Wazuhu – typicky hned po sloučení agenta Wazuhu se serverem ze sběrače. Takovou dvojici nešlo vyřešit, sloučení aktiva se sebou samým CONTIX odmítá.
+
 ## 1.203.4
 
 Oprava vydání 1.203.3: testy párování používaly adresy a jména z interní sítě – nahrazeny dokumentačními (192.0.2.0/24, `web01`).

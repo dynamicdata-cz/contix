@@ -8,7 +8,7 @@ import { setPageTitle } from "@/lib/pageTitle";
 import { useEffect, useRef } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useScrollRow } from "./scrollRow";
-import { MoreHorizontal } from "lucide-react";
+import { ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
 import { DropdownMenu, type MenuItem } from "./menu";
 import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 
@@ -281,8 +281,11 @@ export function SubNav({ items }: { items: SubNavItem[] }) {
   const ref = useRef<HTMLElement>(null);
   const path = useRouterState({ select: (s) => s.location.pathname });
   useScrollRow(ref, '[aria-current="page"]', path);
+  // šipky po stranách, když se záložky nevejdou (v1.203.6) – zobrazuje je CSS podle data-fade-* na <nav>
+  const step = (dir: 1 | -1) => ref.current?.scrollBy({ left: dir * Math.max(160, ref.current.clientWidth * 0.6), behavior: "smooth" });
   return (
-    <nav ref={ref} aria-label={t("ui.sections")} className="scroll-row mt-4 flex gap-1 overflow-x-auto border-b border-slate-200" data-testid="subnav">
+    <div className="subnav-wrap relative mt-4">
+    <nav ref={ref} aria-label={t("ui.sections")} className="scroll-row flex gap-1 overflow-x-auto border-b border-slate-200" data-testid="subnav">
       {items.map((x) => (
         <Link
           key={x.to}
@@ -296,6 +299,13 @@ export function SubNav({ items }: { items: SubNavItem[] }) {
         </Link>
       ))}
     </nav>
+      <button type="button" tabIndex={-1} aria-label={t("ui.scrollLeft")} onClick={() => step(-1)} className="subnav-arrow subnav-left" data-testid="subnav-left">
+        <ChevronLeft size={16} />
+      </button>
+      <button type="button" tabIndex={-1} aria-label={t("ui.scrollRight")} onClick={() => step(1)} className="subnav-arrow subnav-right" data-testid="subnav-right">
+        <ChevronRight size={16} />
+      </button>
+    </div>
   );
 }
 

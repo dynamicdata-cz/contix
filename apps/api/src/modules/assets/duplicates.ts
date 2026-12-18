@@ -38,8 +38,9 @@ export async function findDuplicates(db: Db, companyIds: string[]): Promise<Asse
   const buckets = new Map<string, number[]>();
   const put = (k: string, i: number) => {
     const b = buckets.get(k);
-    if (b) b.push(i);
-    else buckets.set(k, [i]);
+    // stejné aktivum dvakrát v jednom klíči (hostname = hostname OS) by dalo dvojici aktiva se sebou samým (v1.203.5)
+    if (!b) buckets.set(k, [i]);
+    else if (!b.includes(i)) b.push(i);
   };
   rows.forEach((r, i) => {
     const co = r.companyId;
@@ -47,7 +48,7 @@ export async function findDuplicates(db: Db, companyIds: string[]): Promise<Asse
     // sdílené virtuální MAC (FortiClient, AnyConnect…) a link-local IP nejsou znakem duplicity (v1.103.1)
     for (const m of r.macAddresses) if (normalizeMac(m).length === 12 && !isSharedMac(m)) put(`${co}|mac|${normalizeMac(m)}`, i);
     if (r.hostname) put(`${co}|hn|${normalizeAssetName(r.hostname)}`, i);
-    if (r.osHostname) put(`${co}|hn|${normalizeAssetName(r.osHostname)}`, i);
+    if (r.osHostname && normalizeAssetName(r.osHostname) !== normalizeAssetName(r.hostname ?? "")) put(`${co}|hn|${normalizeAssetName(r.osHostname)}`, i);
     for (const ip of r.ipAddresses) if (isIdentityIp(ip)) put(`${co}|ip|${ip}`, i);
     const n = normalizeAssetName(r.name);
     if (n.length >= 3) put(`${co}|nm|${n.slice(0, 4)}`, i);

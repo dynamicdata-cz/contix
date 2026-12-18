@@ -5522,6 +5522,16 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(pairCD((await admin.json("/api/assets/duplicates")).body)?.reasons).toEqual(["stejný název"]);
     expect((await admin.json("/api/assets/duplicates/dismiss", { method: "POST", json: { a: d.id, b: c.id } })).status).toBe(204);
     expect(pairCD((await admin.json("/api/assets/duplicates")).body)).toBeUndefined();
+    // hostname OS z Wazuhu: s jiným aktivem dvojice (v1.203.3), se sebou samým nikdy (v1.203.5)
+    const e = await mk({ name: "web-dup-07", assetType: "server", hostname: "web-dup-07", ipAddresses: ["10.9.7.7"] });
+    const f = await mk({ name: "agent-w7", assetType: "server", hostname: "agent-w7", ipAddresses: ["10.9.7.7"] });
+    await db.update(schema.assets).set({ attributes: { wazuh: { osHostname: "web-dup-07" } } } as any).where(eq(schema.assets.id, f.id));
+    const pairEF = (list: any[]) => list.find((x) => [x.a.id, x.b.id].sort().join() === [e.id, f.id].sort().join());
+    expect(pairEF((await admin.json("/api/assets/duplicates")).body)?.reasons).toEqual(["hostname OS odpovídá", "shodná IP adresa"]);
+    expect((await admin.json("/api/assets/merge", { method: "POST", json: { keepId: e.id, removeId: f.id } })).status).toBe(200);
+    await db.update(schema.assets).set({ attributes: { wazuh: { osHostname: "WEB-DUP-07" } } } as any).where(eq(schema.assets.id, e.id));
+    const after = (await admin.json("/api/assets/duplicates")).body as any[];
+    expect(after.some((x) => x.a.id === x.b.id)).toBe(false);
   });
 
   /* ============ Import reálných dat (v0.21) ============ */

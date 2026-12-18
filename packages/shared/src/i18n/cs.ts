@@ -12936,4 +12936,6 @@ export const CS = {
   "wz5.repairHint": "Zahodí vazby agentů tohoto Wazuhu na aktiva; další synchronizace je spáruje znovu. Aktiva, zranitelnosti a alerty zůstanou.",
   "wz5.repairConfirm": "Zahodit vazby agentů připojení „{name}“ na aktiva? Aktiva, zranitelnosti a alerty zůstanou; po synchronizaci se agenti spárují znovu.",
   "wz5.repaired": "{n, plural, one {Zrušena # vazba agenta} few {Zrušeny # vazby agentů} other {Zrušeno # vazeb agentů}} – spusťte synchronizaci v Zjišťování a import.",
+  "ui.scrollLeft": "Posunout záložky doleva",
+  "ui.scrollRight": "Posunout záložky doprava",
 } as const;
