@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.203.1
+
+Oprava: agenti dvou různých Wazuhů v jednom aktivu.
+
+- **Změna adresy Wazuh API u připojení** zahodí vazby jeho agentů na aktiva. ID agenta (001, 002…) je jedinečné jen v jednom Wazuhu – po přepnutí připojení na jiný manažer se agenti nového Wazuhu zapisovali do aktiv původních agentů se stejným ID a slévali různé servery do jednoho aktiva. Aktiva, zranitelnosti a alerty zůstanou, další synchronizace agenty spáruje znovu (jméno, MAC, sériové číslo).
+- **Znovu spárovat agenty:** nové tlačítko u připojení Wazuhu (Administrace → Konektory) pro ruční opravu již slitých aktiv; zapisuje se do auditu.
+- **Manažer Wazuhu (agent 000)** už v kartě aktiva neukazuje poslední spojení „01.01.10000“, ale čas synchronizace.
+
 ## 1.203.0
 
 Rozsah platnosti dokumentů – fáze 4: přijetí dokumentace a upozornění ([ADR-283](docs/05_decisions/ADR-283-rozsah-platnosti-dokumentu.md)).

@@ -112,7 +112,9 @@ export async function buildAssetStatus(db: Db, c: Context<AppEnv>, a: AssetRow, 
     seenConn.add(key);
     feeds.push({ kind: "collector", connection: h.connection, detail: null, at: iso(h.collectedAt), ok: ago(h.collectedAt, FEED_FRESH_MS), hostId: h.id });
   }
-  if (wazuh) feeds.push({ kind: "wazuh", connection: null, detail: [wazuh.status, wazuh.version].filter(Boolean).join(" · ") || null, at: wazuh.lastKeepAlive ?? iso(wazuhSrc?.lastSyncedAt), ok: wazuh.status == null ? null : wazuh.status === "active", hostId: null });
+  // manažer Wazuhu (agent 000) hlásí poslední spojení 9999-12-31 – místo něj čas synchronizace (v1.203.1)
+  const ka = wazuh?.lastKeepAlive && !wazuh.lastKeepAlive.startsWith("9999") ? wazuh.lastKeepAlive : null;
+  if (wazuh) feeds.push({ kind: "wazuh", connection: null, detail: [wazuh.status, wazuh.version].filter(Boolean).join(" · ") || null, at: ka ?? iso(wazuhSrc?.lastSyncedAt), ok: wazuh.status == null ? null : wazuh.status === "active", hostId: null });
   // ruční zadání a import nejsou zdrojem průběžných dat; sběrač je výše z inventáře
   const KNOWN = new Set(["action1", "network_scan", "ad", "netbox"]);
   for (const x of sources.filter((s) => !["wazuh", "manual", "import", "collector", "agent"].includes(s.sourceType)))

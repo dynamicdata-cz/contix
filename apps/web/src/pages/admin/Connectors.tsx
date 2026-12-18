@@ -554,6 +554,15 @@ function WazuhCard({ w, companies, companyName, onClose }: { w: WazuhConnectionD
       if (!w) onClose?.();
     },
   });
+  // znovu spárovat agenty (v1.203.1): zahodí vazby agentů na aktiva, další synchronizace je vytvoří znovu
+  const repair = useMutation({
+    mutationFn: async () => {
+      if (!w || !(await askConfirm(t("wz5.repairConfirm", { name: w.name }), { danger: true }))) return null;
+      const r = await api.admin.repairConnection(w.id);
+      refresh();
+      return r.detached;
+    },
+  });
   const remove = useMutation({
     mutationFn: async () => {
       if (!w || !(await askConfirm(t("cn.deleteConfirm", { name: w.name }), { danger: true }))) return;
@@ -772,7 +781,8 @@ function WazuhCard({ w, companies, companyName, onClose }: { w: WazuhConnectionD
           </details>
         </div>
 
-        <ErrorBox error={test.error ?? testIdx.error ?? save.error ?? remove.error} />
+        <ErrorBox error={test.error ?? testIdx.error ?? save.error ?? remove.error ?? repair.error} />
+        {repair.data != null && <SuccessBox>{t("wz5.repaired", { n: repair.data })}</SuccessBox>}
         {save.isSuccess && <SuccessBox>{t("con.ulozenoSynchronizaciSpustiteVDiscovery")}</SuccessBox>}
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" disabled={test.isPending || !f.url || !f.user} onClick={() => test.mutate()}>
@@ -785,6 +795,9 @@ function WazuhCard({ w, companies, companyName, onClose }: { w: WazuhConnectionD
             <>
               <Button variant="ghost" onClick={() => setOpen(false)}>
                 {t("cn.collapse")}
+              </Button>
+              <Button variant="ghost" disabled={repair.isPending} onClick={() => repair.mutate()} title={t("wz5.repairHint")} data-testid="wazuh-repair">
+                {t("wz5.repair")}
               </Button>
               <Button variant="ghost" className="ml-auto text-red-700" disabled={remove.isPending} onClick={() => remove.mutate()}>
                 <Trash2 size={14} /> {t("cn.delete")}

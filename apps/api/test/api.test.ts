@@ -11237,6 +11237,21 @@ describe.skipIf(!url)("API (integrace)", () => {
       const refs = await db.select().from(schema.assetSources).where(eq(schema.assetSources.sourceRef, "001"));
       expect(new Set(refs.map((r) => r.connectionId)).size).toBe(2);
       expect(new Set(refs.map((r) => r.assetId)).size).toBe(2);
+      // v1.203.1: změna adresy manažera / znovu spárovat → vazby agentů připojení se zahodí, aktiva zůstanou
+      const linksB = async () => (await db.select().from(schema.assetSources).where(eq(schema.assetSources.connectionId, idB))).length;
+      expect(await linksB()).toBe(2);
+      const keepUrl = await admin.json(`/api/admin/connections/wazuh/${idB}`, { method: "PUT", json: { ...form, url: `${form.url}/`, password: "" } });
+      expect(keepUrl.status).toBe(200);
+      expect(await linksB()).toBe(2);
+      const rp = await admin.json(`/api/admin/connections/wazuh/${idB}/repair`, { method: "POST", json: {} });
+      expect(rp.body.detached).toBe(2);
+      expect(await linksB()).toBe(0);
+      const resync = await waitRun((await admin.json("/api/discovery/wazuh", { method: "POST", json: { connectionId: idB } })).body.runId);
+      expect(resync.stats).toMatchObject({ discovered: 2, created: 0, updated: 2 });
+      expect(await linksB()).toBe(2);
+      await admin.json(`/api/admin/connections/wazuh/${idB}`, { method: "PUT", json: { ...form, url: "http://127.0.0.1:1", password: "" } });
+      expect(await linksB()).toBe(0);
+      await admin.json(`/api/admin/connections/wazuh/${idB}`, { method: "PUT", json: { ...form, password: "" } });
       const web = (await admin.json("/api/assets?q=web-b1")).body.items[0];
       expect(web.companyId).toBe(coB.id);
       // opakovaná synchronizace páruje podle připojení + agenta

@@ -2495,6 +2495,8 @@ export const api = {
     },
     createConnection: (data: WazuhConnectionInput) => post<{ id: string; wazuh: WazuhConnectionDto[] }>("/admin/connections/wazuh", data),
     updateConnection: (id: string, data: WazuhConnectionInput) => request<{ id: string; wazuh: WazuhConnectionDto[] }>(`/admin/connections/wazuh/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+    /** Znovu spárovat agenty Wazuhu s aktivy (v1.203.1). */
+    repairConnection: (id: string) => post<{ detached: number; wazuh: WazuhConnectionDto[] }>(`/admin/connections/wazuh/${id}/repair`, {}),
     deleteConnection: (id: string) => request<{ wazuh: WazuhConnectionDto[] }>(`/admin/connections/wazuh/${id}`, { method: "DELETE" }),
     testConnection: (data: WazuhConnectionInput & { id?: string }) => post<ConnectorTestResult>("/admin/connections/wazuh/test", data),
     testConnectionIndexer: (data: WazuhConnectionInput & { id?: string }) => post<ConnectorTestResult>("/admin/connections/wazuh/indexer-test", data),

@@ -296,6 +296,11 @@ curl -sk -u 'contix-indexer:HESLO' "https://<wazuh>:9200/wazuh-states-inventory-
 
 **Smíšené prostředí:** agenti 4.x připojení k manageru 5.x jsou v přehledu agentů označeni *čeká na upgrade*.
 
+**Druhý Wazuh přidejte jako nové připojení.** ID agentů (001, 002…) platí jen v jednom Wazuhu. Změna URL API u
+existujícího připojení proto zahodí vazby jeho agentů na aktiva (v1.203.1); ručně totéž udělá **Znovu spárovat agenty**
+u připojení. Aktiva slitá dřívější verzí (jedno aktivum s adresami dvou serverů): upravte aktivum (hostname, IP, MAC
+původního serveru), u obou připojení *Znovu spárovat agenty* a spusťte synchronizaci.
+
 ## 8a. Převodní služba dokumentů (PDF, vyhledávání, porovnání)
 
 Kontejner `converter` (LibreOffice) převádí Word/Excel/PowerPoint do PDF pro čtení v portálu, čte text z PDF

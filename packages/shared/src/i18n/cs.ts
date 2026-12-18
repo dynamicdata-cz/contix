@@ -12932,4 +12932,8 @@ export const CS = {
   "psc.note": "Poznámka",
   "psc.folderGroup": "Nové dokumenty ve složce platí pro celou skupinu",
   "psc.folderGroupHint": "Výchozí rozsah platnosti při založení dokumentu (i importem); u existujících dokumentů se nic nemění.",
+  "wz5.repair": "Znovu spárovat agenty",
+  "wz5.repairHint": "Zahodí vazby agentů tohoto Wazuhu na aktiva; další synchronizace je spáruje znovu. Aktiva, zranitelnosti a alerty zůstanou.",
+  "wz5.repairConfirm": "Zahodit vazby agentů připojení „{name}“ na aktiva? Aktiva, zranitelnosti a alerty zůstanou; po synchronizaci se agenti spárují znovu.",
+  "wz5.repaired": "{n, plural, one {Zrušena # vazba agenta} few {Zrušeny # vazby agentů} other {Zrušeno # vazeb agentů}} – spusťte synchronizaci v Zjišťování a import.",
 } as const;

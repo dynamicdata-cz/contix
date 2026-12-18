@@ -12933,4 +12933,8 @@ export const EN: Record<keyof typeof CS, string> = {
   "psc.note": "Note",
   "psc.folderGroup": "New documents in the folder apply to the whole group",
   "psc.folderGroupHint": "Default scope of validity when a document is created (also by import); existing documents are not changed.",
+  "wz5.repair": "Re-pair agents",
+  "wz5.repairHint": "Drops the links of this Wazuh's agents to assets; the next synchronization pairs them again. Assets, vulnerabilities and alerts remain.",
+  "wz5.repairConfirm": "Drop the links of the agents of “{name}” to assets? Assets, vulnerabilities and alerts remain; agents are paired again on synchronization.",
+  "wz5.repaired": "{n, plural, one {# agent link removed} other {# agent links removed}} – run a synchronization in Discovery & import.",
 };

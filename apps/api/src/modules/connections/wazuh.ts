@@ -143,6 +143,20 @@ export async function assetForAgent(db: Db, connectionId: string | null, agentId
 }
 
 /** Uloží připojení (nové / úprava). Prázdné heslo = ponechat uložené. Vrací id. */
+/**
+ * Zahodí vazby agentů tohoto připojení na aktiva (v1.203.1). ID agenta (001, 002…) je jedinečné jen v jednom Wazuhu –
+ * po změně adresy manažera by se agenti jiného Wazuhu zapsali do aktiv původních agentů se stejným ID.
+ * Aktiva, zranitelnosti a alerty zůstanou; další synchronizace agenty spáruje znovu (jméno, MAC, sériové číslo).
+ */
+export async function detachWazuhAgents(db: Db, id: string): Promise<number> {
+  const rows = await db.delete(assetSources).where(and(eq(assetSources.connectionId, id), eq(assetSources.sourceType, "wazuh"))).returning({ id: assetSources.assetId });
+  await db.update(connections).set({ state: sql`(${connections.state} - 'apiVersion' - 'apiVersionAt')` }).where(eq(connections.id, id));
+  return rows.length;
+}
+
+/** Jiná adresa Wazuh API = jiný manažer (porovnává se hostitel a port, ne lomítka). */
+export const wazuhUrlChanged = (a: string | undefined, b: string) => (a ?? "").replace(/\/+$/, "").toLowerCase() !== b.replace(/\/+$/, "").toLowerCase();
+
 export async function saveWazuh(db: Db, config: Config, id: string | null, i: WazuhConnectionInput): Promise<string> {
   const prev = id ? (await db.select().from(connections).where(eq(connections.id, id)))[0] : undefined;
   const enc = (v: string | undefined, key: string) => (v ? encrypt(v, appSecret(config)) : (prev?.secrets[key] ?? undefined));
@@ -169,7 +183,10 @@ export async function saveWazuh(db: Db, config: Config, id: string | null, i: Wa
   };
   const values = { kind: "wazuh", name: i.name, enabled: i.enabled ?? true, companyId: i.companyId ?? null, config: cfg as unknown as Record<string, unknown>, secrets, groupMap: i.companyId ? [] : (i.groupMap ?? []), updatedAt: new Date() };
   if (prev) {
+    const urlChanged = wazuhUrlChanged((prev.config as Partial<StoredConfig>).url, cfg.url);
     await db.update(connections).set(values).where(eq(connections.id, prev.id));
+    // jiný manažer → vazby agentů na aktiva už neplatí (v1.203.1)
+    if (urlChanged) await detachWazuhAgents(db, prev.id);
     return prev.id;
   }
   const [r] = await db.insert(connections).values(values).returning({ id: connections.id });

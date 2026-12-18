@@ -1867,6 +1867,7 @@ Každé připojení ověřte tlačítkem **Otestovat**.
 ## Wazuh 4 a Wazuh 5
 CONTIX pracuje s Wazuhem 4.x (od 4.8) i 5.x a obě verze mohou běžet vedle sebe jako různá připojení. **Verze Wazuhu** u připojení je ve výchozím stavu **Zjistit automaticky** – CONTIX ji přečte z Wazuh API při testu a při synchronizaci; ručně lze zvolit 4.x nebo 5.x. Zjištěná verze je vidět u připojení.
 U **Wazuhu 5** je **indexer povinný**: API už nemá inventář agentů, SCA ani katalog pravidel a alerty se ukládají jako *findings* (\`wazuh-findings-v5-*\`, včetně převedených alertů ze 4.x). Role účtu indexeru musí číst \`wazuh-findings-v5-*\`, \`wazuh-states-*\` a \`wazuh-threatintel-rules*\`. Závažnost pravidla je u Wazuhu 5 slovo; CONTIX ji převádí na úroveň: informační 3, nízká 5, střední 8, vysoká 11, kritická 14. Agent starší hlavní verze než manager (4.x u Wazuhu 5) je v přehledu agentů označen **čeká na upgrade**.
+Změna adresy Wazuh API u připojení zahodí vazby jeho agentů na aktiva (ID agentů platí jen v jednom Wazuhu); tlačítko **Znovu spárovat agenty** totéž udělá ručně – další synchronizace agenty spáruje znovu, aktiva a jejich data zůstanou. Pro další Wazuh raději přidejte nové připojení než přepisovat adresu stávajícího.
 Omezení u Wazuhu 5: **blokace IP** z CONTIXu není k dispozici (Wazuh 5 nemá příkaz active response v API – automatickou reakci nastavte ve Wazuhu); **ladění pravidel** – návrhy a simulace fungují, ale soubor XML pro Wazuh 5 neplatí a výjimky se nastavují ve Wazuh Dashboardu.
 
 ## Mapa propojení

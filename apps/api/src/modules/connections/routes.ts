@@ -15,7 +15,7 @@ import type { Db } from "../../db/client";
 import { connections } from "../../db/schema";
 import { testWazuh } from "../discovery/connectors/wazuh";
 import { testIndexer } from "../vulnerabilities/sources";
-import { getWazuh, saveWazuh, setWazuhState, wazuhDtos } from "./wazuh";
+import { detachWazuhAgents, getWazuh, saveWazuh, setWazuhState, wazuhDtos, wazuhUrlChanged } from "./wazuh";
 import { effectiveWazuhMajor, wazuhIndexPattern, WAZUH5_INDEXES } from "@contix/shared";
 import { buildCollectorInstaller, collectorDtos, collectorToken, rotateCollectorToken, saveCollector } from "../collector/service";
 import { buildProbeInstaller, probeDtos, probeToken, rotateProbeToken, saveProbe } from "../sectests/service";
@@ -306,12 +306,24 @@ export function connectionAdminRoutes(deps: { db: Db; config: Config }) {
 
     .put("/wazuh/:id", requirePerm("admin:settings"), zValidator("json", WazuhConnectionInput), async (c) => {
       const id = c.req.param("id");
-      if (!(await getWazuh(db, config, id))) throw new HTTPException(404, { message: "Připojení nenalezeno" });
+      const before = await getWazuh(db, config, id);
+      if (!before) throw new HTTPException(404, { message: "Připojení nenalezeno" });
       const input = c.req.valid("json");
       await checkScope(input);
       await saveWazuh(db, config, id, input);
-      await audit(db, { c, user: currentUser(c), action: "connection.updated", entityType: "connection", entityId: id, details: details(input) });
+      // jiná adresa manažera → vazby agentů se zahodily (v1.203.1)
+      const urlChanged = wazuhUrlChanged(before.url, input.url);
+      await audit(db, { c, user: currentUser(c), action: "connection.updated", entityType: "connection", entityId: id, details: { ...details(input), ...(urlChanged ? { agentsDetached: true, previousUrl: before.url } : {}) } });
       return c.json({ id, wazuh: await wazuhDtos(db, config) });
+    })
+
+    /** Znovu spárovat agenty (v1.203.1): zahodí vazby agentů připojení na aktiva; další synchronizace je spáruje znovu. */
+    .post("/wazuh/:id/repair", requirePerm("admin:settings"), async (c) => {
+      const w = await getWazuh(db, config, c.req.param("id"));
+      if (!w) throw new HTTPException(404, { message: "Připojení nenalezeno" });
+      const n = await detachWazuhAgents(db, w.id);
+      await audit(db, { c, user: currentUser(c), action: "connection.agents_detached", entityType: "connection", entityId: w.id, details: { name: w.name, url: w.url, links: n } });
+      return c.json({ detached: n, wazuh: await wazuhDtos(db, config) });
     })
 
     /** Smazání: vazby agentů na aktiva zaniknou (aktiva, zranitelnosti a alerty zůstanou). */
