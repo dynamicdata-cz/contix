@@ -2,6 +2,17 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.204.0
+
+Koncentrátory a bezpečnostní zóny (ADR-284).
+
+- **Koncentrátor má bezpečnostní zónu.** V Administrace → Konektory → Koncentrátory a agenti se u nového i stávajícího koncentrátoru vybírá zóna z katalogu bezpečnostních zón společnosti (např. Servery · důvěra 3). Bez volby ji CONTIX odvodí ze zóny aktiva serveru, na kterém koncentrátor běží. Dosavadní textová „zóna“ zůstává jako popisek.
+- **Mapa propojení podle zón:** pruhy koncentrátorů jsou bezpečnostní zóny s úrovní důvěry a barvou zóny, seřazené od nejméně důvěryhodné. Koncentrátor bez zóny má v detailu informaci, kde ji nastavit.
+- **Přechod zón:** agent v jiné zóně než jeho koncentrátor má v detailu důvod „posílá data přes koncentrátor v zóně …“. Upozornění (oranžově) jen u toku do méně důvěryhodné zóny nebo přes rizikovou hranici (do správy, OT); jinak informace.
+- **Mapa bezpečnostních zón** ukazuje koncentrátory ve svých zónách s počtem agentů a u serveru s agentem v nápovědě koncentrátor, přes který hlásí; agent hlášený přes jinou zónu je označený ⇄.
+- Oprava: po rozbalení „+ N dalších“ na mapě propojení zasahoval řádek „sbalit“ do další zóny.
+- Instalační příkaz koncentrátoru v CONTIXu používá název programu z vydání (`--binary ./contix-agent-linux-amd64`).
+
 ## 1.203.6
 
 Úprava: záložky modulu (např. Aktiva – Evidence aktiv … Duplicity), které se nevejdou na šířku okna.

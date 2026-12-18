@@ -3267,4 +3267,5 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Rozhodnutí o přijetí musí být dokument společnosti, která dokument přijímá.": "The adoption decision must be a document of the company adopting the document.",
   "lbl:Přijmout lze jen platnou nebo dřívější schválenou verzi dokumentu.": "Only the valid or an earlier approved version of the document can be adopted.",
   "lbl:Přijetí dokumentace skupiny: zaevidujte, kdy a kterým rozhodnutím vaše společnost dokument holdingu přijala – Moje povinnosti upozorní na nepřijaté dokumenty a nové verze.": "Adoption of group documentation: record when and by which decision your company adopted a holding document – My obligations flags documents not yet adopted and new versions.",
+  "lbl:Bezpečnostní zóna nepatří společnosti koncentrátoru.": "The security zone does not belong to the concentrator company.",
 };

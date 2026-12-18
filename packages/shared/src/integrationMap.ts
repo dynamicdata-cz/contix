@@ -1,4 +1,5 @@
-import type { AgentDto, ConcentratorConnectionDto } from "./agentProtocol";
+import type { AgentDto, ConcentratorConnectionDto, MapZoneRef } from "./agentProtocol";
+import { zoneFlowLevel, type ZoneKind } from "./zones";
 import type { Action1ConnectionDto, CollectorConnectionDto, JiraConnectionDto, NetboxConnectionDto, WazuhConnectionDto } from "./connections";
 import type { HostSummaryDto } from "./hostInventory";
 import type { OpsCheck } from "./ops";
@@ -73,6 +74,8 @@ export interface MapGroupDto {
   /** U zóny její název, jinak prázdné (název z překladu `imap.g.<kind>`). */
   title: string;
   counts: Record<MapStatus, number>;
+  /** Bezpečnostní zóna pruhu koncentrátorů (v1.204, ADR-284); bez ní je název jen štítek koncentrátoru. */
+  zone?: MapZoneRef | null;
 }
 export interface MapCoverage {
   servers: number;
@@ -180,6 +183,17 @@ function freshness(iso: string | null | undefined, now: Date, warnMin: number, e
 const SERVICE_KEYS = ["ai", "vuln_intel", "legislation", "notifications", "converter", "backup", "alerts"] as const;
 const SERVICE_LABEL: Record<string, string> = { ai: "AI", vuln_intel: "CISA KEV · EPSS", legislation: "e-Sbírka · EUR-Lex", notifications: "E-mail · Teams", converter: "LibreOffice", backup: "Zálohy", alerts: "Wazuh alerty" };
 
+/**
+ * Agent posílá data přes koncentrátor jiné bezpečnostní zóny (v1.204, ADR-284). „warn“ = data ze zóny s vyšší důvěrou
+ * do méně důvěryhodné, nebo riziková hranice podle pravidel mapy zón (`zoneFlowLevel` = high); jinak „info“.
+ * null = stejná zóna nebo některá zóna není známa.
+ */
+export function zoneCrossing(agent: MapZoneRef | null | undefined, konc: MapZoneRef | null | undefined): "warn" | "info" | null {
+  if (!agent || !konc || agent.id === konc.id) return null;
+  const level = zoneFlowLevel({ kind: agent.kind as ZoneKind, trust: agent.trust }, { kind: konc.kind as ZoneKind, trust: konc.trust });
+  return agent.trust > konc.trust || level === "high" ? "warn" : "info";
+}
+
 /* ---------- výpočet mapy ---------- */
 
 export function buildIntegrationMap(i: IntegrationMapInput): IntegrationMapDto {
@@ -200,14 +214,16 @@ export function buildIntegrationMap(i: IntegrationMapInput): IntegrationMapDto {
   const collectorIds = new Set(i.collectors.map((c) => c.id));
 
   /* ----- zóny: koncentrátory a jejich agenti (vazba podle concentratorId) ----- */
+  // pruh = bezpečnostní zóna koncentrátoru (v1.204, ADR-284), bez ní štítek zóny koncentrátoru; pořadí podle důvěry
   const zoneIds = new Map<string, string>();
-  for (const k of i.concentrators) {
-    const zkey = (k.zone || "—").trim().toLowerCase();
+  const konc = [...i.concentrators].sort((a, b) => (a.securityZone?.trust ?? 99) - (b.securityZone?.trust ?? 99));
+  for (const k of konc) {
+    const zkey = k.securityZone ? `sz:${k.securityZone.id}` : `lbl:${(k.zone || "—").trim().toLowerCase()}`;
     let gid = zoneIds.get(zkey);
     if (!gid) {
       gid = `zone-${zoneIds.size + 1}`;
       zoneIds.set(zkey, gid);
-      groups.push({ id: gid, kind: "zone", side: "left", title: k.zone || "—", counts: { ok: 0, warn: 0, error: 0, off: 0 } });
+      groups.push({ id: gid, kind: "zone", side: "left", title: k.securityZone?.name ?? (k.zone || "—"), counts: { ok: 0, warn: 0, error: 0, off: 0 }, zone: k.securityZone ?? null });
     }
     const reasons: MapReason[] = [];
     const seen = k.status?.receivedAt ?? k.lastSeenAt;
@@ -221,6 +237,7 @@ export function buildIntegrationMap(i: IntegrationMapInput): IntegrationMapDto {
       if (k.agents.pending) reasons.push({ code: "pending_agents", level: "warn", params: { n: k.agents.pending } });
       if (k.registered && !mine.length) reasons.push({ code: "no_agents", level: "warn" });
       if (k.version && versionLess(k.version, AGENT_LATEST_VERSION)) reasons.push({ code: "outdated", level: "warn", params: { v: k.version, latest: AGENT_LATEST_VERSION } });
+      if (!k.securityZone) reasons.push({ code: "no_security_zone", level: "info" });
     } else reasons.push({ code: "disabled", level: "off" });
     const msgs = mine.reduce((s, a) => s + (i.agentMsgs24h[a.id] ?? 0), 0);
     const kn = node({
@@ -234,6 +251,7 @@ export function buildIntegrationMap(i: IntegrationMapInput): IntegrationMapDto {
       off: !k.enabled,
       facts: [
         { key: "zone", value: k.zone },
+        { key: "secZone", value: k.securityZone ? `${k.securityZone.name} (${k.securityZone.trust})` : "—" },
         { key: "host", value: k.hostname ?? "—" },
         { key: "version", value: k.version ?? "—" },
         { key: "seen", value: seen ?? "" },
@@ -261,6 +279,8 @@ export function buildIntegrationMap(i: IntegrationMapInput): IntegrationMapDto {
         // zabezpečení serveru je informace – barva uzlu ukazuje stav spojení
         if (h?.high) r.push({ code: "high_findings", level: "info", params: { n: h.high } });
         if (h?.hardening != null && h.hardening < 65) r.push({ code: "hardening_low", level: "info", params: { score: h.hardening } });
+        const cross = zoneCrossing(a.securityZone, k.securityZone);
+        if (cross) r.push({ code: "zone_cross", level: cross, params: { agent: a.securityZone!.name, konc: k.securityZone!.name } });
       }
       if (!k.enabled) r.push({ code: "parent_disabled", level: "off" });
       const an = node({
@@ -274,6 +294,7 @@ export function buildIntegrationMap(i: IntegrationMapInput): IntegrationMapDto {
         status: a.status === "blocked" || !k.enabled ? "off" : undefined,
         facts: [
           { key: "os", value: a.os || "—" },
+          { key: "secZone", value: a.securityZone ? `${a.securityZone.name} (${a.securityZone.trust})` : "—" },
           { key: "version", value: a.version || "—" },
           { key: "seen", value: a.lastSeenAt ?? "" },
           { key: "msgs24h", value: String(i.agentMsgs24h[a.id] ?? 0) },

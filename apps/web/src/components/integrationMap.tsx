@@ -84,11 +84,13 @@ function layoutMap(m: IntegrationMapDto, onlyProblems: boolean, expanded: Set<st
       const shown = expanded.has(mid.id) ? vis : vis.slice(0, MAX_LEAVES);
       const extra = vis.length - shown.length;
       const okHidden = all.length - vis.length;
-      const rows = shown.length + (extra > 0 || okHidden > 0 ? 1 : 0) + (expanded.has(mid.id) && vis.length > MAX_LEAVES ? 0 : 0);
+      // řádek „+ N dalších“ / „sbalit“ patří do bloku – po rozbalení nesmí zasahovat do dalšího pruhu (v1.204)
+      const toggleRow = extra > 0 || okHidden > 0 || (expanded.has(mid.id) && vis.length > MAX_LEAVES);
+      const rows = shown.length + (toggleRow ? 1 : 0);
       const block = Math.max(MID.h + 12, rows * (LEAF.h + GAP) - GAP);
       boxes.push({ n: mid, x: MID.x, y: y + (block - MID.h) / 2, w: MID.w, h: MID.h });
       shown.forEach((l, i) => boxes.push({ n: l, x: LEAF.x, y: y + i * (LEAF.h + GAP), w: LEAF.w, h: LEAF.h, leaf: true }));
-      if (extra > 0 || okHidden > 0 || (expanded.has(mid.id) && vis.length > MAX_LEAVES)) more.push({ parent: mid.id, x: LEAF.x, y: y + shown.length * (LEAF.h + GAP), hidden: extra, okHidden });
+      if (toggleRow) more.push({ parent: mid.id, x: LEAF.x, y: y + shown.length * (LEAF.h + GAP), hidden: extra, okHidden });
       y += block + GAP * 2 + 6;
     }
     lanes.push({ g, x: LANE_L.x, y: top, w: LANE_L.w, h: y - top - GAP });
@@ -219,7 +221,8 @@ function MapSvg({
   const linked = (e: MapEdgeDto) => !focus || e.from === focus || e.to === focus;
   const near = (id: string) => !focus || id === focus || m.edges.some((e) => (e.from === focus && e.to === id) || (e.to === focus && e.from === id));
   const firstLeafEdge = new Set<string>();
-  const groupTitle = (g: MapGroupDto) => (g.kind === "zone" ? t("imap.g.zone", { zone: g.title }) : t(`imap.g.${g.kind}`));
+  // pruh koncentrátorů: bezpečnostní zóna s důvěrou (v1.204, ADR-284), jinak štítek zóny koncentrátoru
+  const groupTitle = (g: MapGroupDto) => (g.kind === "zone" ? (g.zone ? t("imap.g.secZone", { zone: g.zone.name, trust: g.zone.trust }) : t("imap.g.zone", { zone: g.title })) : t(`imap.g.${g.kind}`));
   const titleOf = (n: MapNodeDto) => (n.kind === "service" ? tk(t, `imap.svc.${n.id.slice(4)}`) : n.title);
 
   return (
@@ -237,6 +240,7 @@ function MapSvg({
         return (
           <g key={l.g.id} data-testid={`map-lane-${l.g.id}`}>
             <rect x={l.x} y={l.y} width={l.w} height={l.h} rx={12} className="fill-slate-50 stroke-slate-200" strokeWidth={1} />
+            {l.g.zone && <rect x={l.x} y={l.y + 10} width={4} height={Math.max(0, l.h - 20)} rx={2} fill={l.g.zone.color} data-testid={`map-lane-zone-${l.g.zone.id}`} />}
             <circle cx={l.x + 14} cy={l.y + 15} r={4} className={STATUS_CLS[worst].dot} />
             <text x={l.x + 24} y={l.y + 19} className="fill-slate-700 text-[12px] font-semibold">
               {clip(groupTitle(l.g), 34)}

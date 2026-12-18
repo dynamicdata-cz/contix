@@ -1,10 +1,11 @@
-import { MONITORING_INFO, DEFAULT_ZONES, cidrCovered, cidrRangeAny, matchZone, parseIp, subnetOf, suggestZoneKind, zoneFlowLevel, type SecurityZoneDto, type ZoneKind, type ZoneMapDto, type ZoneSuggestionDto } from "@contix/shared";
+import { zoneCrossing, MONITORING_INFO, DEFAULT_ZONES, cidrCovered, cidrRangeAny, matchZone, parseIp, subnetOf, suggestZoneKind, zoneFlowLevel, type SecurityZoneDto, type ZoneKind, type ZoneMapDto, type ZoneSuggestionDto } from "@contix/shared";
 import { and, asc, eq, inArray, ne, notInArray, sql } from "drizzle-orm";
 import type { Db } from "../../db/client";
 import { assetDependencies, assets, monitoringFindings, netSegments, securityZones, zoneFlowControls } from "../../db/schema";
 import { monitoringOf } from "../identity/computers";
 import { locationsOf, subtreeOf } from "../premises/service";
 import { applyMonitoringFindings, type MonitoringDesired } from "../integrations/monitoringFindings";
+import { agentDtos, concentratorDtos } from "../agents/service";
 
 /* ============================================================
  * Bezpečnostní zóny (v1.97, ADR-191): katalog zón společnosti, zařazení aktiv podle IP, vrstvená mapa s vazbami
@@ -124,12 +125,28 @@ export async function zoneMap(db: Db, companyId: string, locationId?: string | n
     if (!za || !zb) continue;
     flows.push({ fromId: a.id, toId: b.id, fromZone: za.id, toZone: zb.id, level: zoneFlowLevel(za, zb), control: ctrlOf.get(`${a.id}:${b.id}`) ?? null });
   }
+  // koncentrátory v zónách společnosti a přes který koncentrátor hlásí servery s agentem (v1.204, ADR-284)
+  const [konc, ags] = await Promise.all([concentratorDtos(db), agentDtos(db)]);
+  const kById = new Map(konc.map((k) => [k.id, k]));
+  const agentOf: NonNullable<ZoneMapDto["collection"]>["agentOf"] = {};
+  for (const a of ags) {
+    if (a.status !== "approved" || !a.assetId || !am.has(a.assetId)) continue;
+    const k = kById.get(a.concentratorId);
+    if (k) agentOf[a.assetId] = { concentratorId: k.id, concentratorName: k.name, cross: zoneCrossing(a.securityZone, k.securityZone) };
+  }
+  const concentrators = konc
+    .filter((k) => k.securityZone && zoneIds.has(k.securityZone.id))
+    .map((k) => {
+      const mine = ags.filter((a) => a.concentratorId === k.id && a.status === "approved");
+      return { id: k.id, name: k.name, zoneId: k.securityZone!.id, agents: mine.length, crossing: mine.filter((a) => zoneCrossing(a.securityZone, k.securityZone)).length };
+    });
   return {
     zones,
     assets: list.map((a) => ({ id: a.id, name: a.name, assetType: a.assetType, zoneId: a.zoneId, manual: a.manual, health: a.health, monitored: a.monitored, internetFacing: a.internetFacing, criticality: a.criticality })),
     flows,
     unassigned: within ? 0 : list.filter((a) => !a.zoneId && (a.ips ?? []).length > 0).length,
     locationId: locationId ?? null,
+    collection: { concentrators, agentOf },
   };
 }
 

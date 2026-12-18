@@ -133,6 +133,26 @@ echo '17 */6 * * * root /usr/local/sbin/contix-collect.py >/dev/null' | sudo tee
 }
 
 /** Koncentrátory a agenti (ADR-177): registrační kód jen jednou, schvalování agentů (karanténa do schválení). */
+/** Bezpečnostní zóna koncentrátoru (v1.204, ADR-284): ručně, nebo odvozená ze zóny aktiva serveru koncentrátoru. */
+function ConcentratorZoneSelect({ c, busy, onChange }: { c: ConcentratorConnectionDto; busy: boolean; onChange: (id: string | null) => void }) {
+  const t = useT();
+  const zones = useQuery({ queryKey: ["admin", "concentrator-zones", c.companyId], queryFn: () => api.admin.concentratorZones(c.companyId) });
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+      <span>{t("konc.secZone")}:</span>
+      <Select value={c.securityZoneId ?? ""} disabled={busy} onChange={(e) => onChange(e.target.value || null)} className="h-8 w-56 text-xs" data-testid={`concentrator-zone-${c.name}`}>
+        <option value="">{c.securityZone && c.securityZoneSource === "host" ? t("konc.secZoneAutoIs", { zone: c.securityZone.name }) : t("konc.secZoneAuto")}</option>
+        {(zones.data ?? []).map((z) => (
+          <option key={z.id} value={z.id}>
+            {t("konc.secZoneOpt", { zone: z.name, trust: z.trust })}
+          </option>
+        ))}
+      </Select>
+      {!c.securityZone && <span className="text-amber-700">{t("konc.secZoneNone")}</span>}
+    </div>
+  );
+}
+
 function Concentrators() {
   const t = useT();
   const qc = useQueryClient();
@@ -145,17 +165,21 @@ function Concentrators() {
   const [zone, setZone] = useState("");
   const [companyId, setCompanyId] = useState("");
   const [autoApprove, setAutoApprove] = useState(false);
+  const [secZone, setSecZone] = useState("");
+  // bezpečnostní zóny společnosti nového koncentrátoru (v1.204, ADR-284)
+  const zonesNew = useQuery({ queryKey: ["admin", "concentrator-zones", companyId || null], queryFn: () => api.admin.concentratorZones(companyId || null) });
   const used = !!code && (q.data?.concentrators ?? []).some((c) => c.id === code.id && c.registered && !c.codeExpiresAt);
   useEffect(() => {
     if (used) setCode(null);
   }, [used]);
   const done = () => (qc.invalidateQueries({ queryKey: ["admin", "connections"] }), qc.invalidateQueries({ queryKey: ["admin", "agents"] }));
   const create = useMutation({
-    mutationFn: () => api.admin.createConcentrator({ name, zone, companyId: companyId || null, autoApprove }),
+    mutationFn: () => api.admin.createConcentrator({ name, zone, companyId: companyId || null, autoApprove, securityZoneId: secZone || null }),
     onSuccess: (r) => {
       setCode({ id: r.id, code: r.code, codeExpiresAt: r.codeExpiresAt });
       setName("");
       setZone("");
+      setSecZone("");
       setAutoApprove(false);
       done();
     },
@@ -164,6 +188,10 @@ function Concentrators() {
   const toggle = useMutation({
     mutationFn: (c: ConcentratorConnectionDto) => api.admin.updateConcentrator(c.id, { name: c.name, zone: c.zone, companyId: c.companyId, autoApprove: c.autoApprove, enabled: !c.enabled }),
     onSuccess: done,
+  });
+  const setKoncZone = useMutation({
+    mutationFn: ({ c, securityZoneId }: { c: ConcentratorConnectionDto; securityZoneId: string | null }) => api.admin.updateConcentrator(c.id, { name: c.name, zone: c.zone, companyId: c.companyId, autoApprove: c.autoApprove, enabled: c.enabled, securityZoneId }),
+    onSuccess: () => (done(), qc.invalidateQueries({ queryKey: ["integrations", "map"] }), qc.invalidateQueries({ queryKey: ["zones"] })),
   });
   const remove = useMutation({
     mutationFn: async (c: ConcentratorConnectionDto) => {
@@ -209,6 +237,7 @@ function Concentrators() {
                 {c.version ? ` · ${c.version}` : ""}
               </div>
               {c.status?.lastError && <div className="text-xs text-red-700">{t("konc.lastError", { error: c.status.lastError })}</div>}
+              <ConcentratorZoneSelect c={c} busy={setKoncZone.isPending} onChange={(securityZoneId) => setKoncZone.mutate({ c, securityZoneId })} />
             </div>
             <Button variant="secondary" onClick={() => toggle.mutate(c)}>
               {c.enabled ? t("col.disable") : t("col.enable")}
@@ -226,7 +255,7 @@ function Concentrators() {
             <p className="font-semibold">{t("konc.codeOnce", { date: fmtDate(code.codeExpiresAt) })}</p>
             <code className="block break-all rounded bg-white px-2 py-1 text-slate-900">{code.code}</code>
             <p>{t("konc.install")}</p>
-            <pre className="overflow-x-auto rounded bg-white p-2 text-xs text-slate-800">{`sudo sh packaging/install-concentrator.sh --url ${url} --code ${code.code} --binary ./contix-agent`}</pre>
+            <pre className="overflow-x-auto rounded bg-white p-2 text-xs text-slate-800">{`sudo sh packaging/install-concentrator.sh --url ${url} --code ${code.code} --binary ./contix-agent-linux-amd64`}</pre>
             <Button variant="ghost" onClick={() => setCode(null)}>
               {t("konc.hideCode")}
             </Button>
@@ -239,8 +268,18 @@ function Concentrators() {
           <Field label={t("konc.zone")} className="w-40">
             <Input value={zone} onChange={(e) => setZone(e.target.value)} placeholder={t("konc.zonePh")} />
           </Field>
+          <Field label={t("konc.secZone")} className="w-56">
+            <Select value={secZone} onChange={(e) => setSecZone(e.target.value)} data-testid="concentrator-new-zone">
+              <option value="">{t("konc.secZoneAuto")}</option>
+              {(zonesNew.data ?? []).map((z) => (
+                <option key={z.id} value={z.id}>
+                  {t("konc.secZoneOpt", { zone: z.name, trust: z.trust })}
+                </option>
+              ))}
+            </Select>
+          </Field>
           <Field label={t("cn.scope")} className="w-64">
-            <Select value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+            <Select value={companyId} onChange={(e) => (setCompanyId(e.target.value), setSecZone(""))}>
               <option value="">{t("cn.scope.group")}</option>
               {(companies.data ?? []).map((c) => (
                 <option key={c.id} value={c.id}>

@@ -94,8 +94,19 @@ export const ConcentratorConnectionInput = z.object({
   zone: text(60).min(1),
   /** Nový agent rovnou schválený (jen v důvěryhodné zóně). */
   autoApprove: z.boolean().default(false),
+  /** Bezpečnostní zóna koncentrátoru (v1.204, ADR-284); null = odvodit ze zóny serveru koncentrátoru, chybí = beze změny. */
+  securityZoneId: z.string().uuid().nullable().optional(),
 });
 export type ConcentratorConnectionInput = z.input<typeof ConcentratorConnectionInput>;
+
+/** Bezpečnostní zóna u koncentrátoru a agenta (v1.204, ADR-284). */
+export interface MapZoneRef {
+  id: string;
+  name: string;
+  kind: string;
+  trust: number;
+  color: string;
+}
 
 export interface ConcentratorConnectionDto {
   id: string;
@@ -116,6 +127,11 @@ export interface ConcentratorConnectionDto {
   agents: { pending: number; approved: number; blocked: number };
   /** Poslední hlášení stavu koncentrátoru (`/hello`, každých 15 min); null = ještě nehlásil. */
   status: ConcentratorHello | null;
+  /** Ručně zvolená bezpečnostní zóna (null = odvodit). */
+  securityZoneId: string | null;
+  /** Platná bezpečnostní zóna: zvolená, nebo zóna aktiva serveru koncentrátoru (`securityZoneSource` = host). */
+  securityZone: MapZoneRef | null;
+  securityZoneSource: "manual" | "host" | null;
 }
 
 export const AGENT_STATUSES = ["pending", "approved", "blocked"] as const;
@@ -143,6 +159,8 @@ export interface AgentDto {
   inventoryId: string | null;
   /** Spárované aktivum; null = server čeká na založení / spárování správcem. */
   assetId: string | null;
+  /** Bezpečnostní zóna aktiva agenta (v1.204). */
+  securityZone: MapZoneRef | null;
 }
 
 export const AgentStatusInput = z.object({ status: z.enum(["approved", "blocked"]) });

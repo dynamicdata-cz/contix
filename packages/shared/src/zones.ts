@@ -104,6 +104,12 @@ export interface ZoneMapDto {
   unassigned: number;
   /** Filtr lokality (budova) – mapa obsahuje jen zóny v ní (v1.104). */
   locationId?: string | null;
+  /** Sběr dat přes koncentrátory (v1.204, ADR-284): koncentrátory v zónách a přes který hlásí server s agentem. */
+  collection?: {
+    concentrators: { id: string; name: string; zoneId: string; agents: number; crossing: number }[];
+    /** ID aktiva → koncentrátor, přes který jeho agent hlásí; `cross` = jiná zóna než koncentrátor. */
+    agentOf: Record<string, { concentratorId: string; concentratorName: string; cross: "warn" | "info" | null }>;
+  };
 }
 export type ZoneFlowLevel = "ok" | "warn" | "high";
 

@@ -94,6 +94,9 @@ vzorové zprávy vygenerované agentem.
   případné ztráty.
 - Koncentrátor patří **společnosti** (nebo skupině s mapováním na společnosti jako u Wazuhu). Zóna je jeho vlastnost
   a zobrazuje se u aktiv.
+- **Bezpečnostní zóna koncentrátoru** (v1.204, [ADR-284](../05_decisions/ADR-284-koncentrator-v-bezpecnostni-zone.md)):
+  ručně zvolená zóna z katalogu bezpečnostních zón společnosti, jinak odvozená ze zóny aktiva serveru koncentrátoru.
+  Agent v jiné zóně než jeho koncentrátor je na mapě propojení i mapě zón označený jako přechod zón.
 
 ## 4. Identita a důvěra
 

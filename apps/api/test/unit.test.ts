@@ -4321,6 +4321,31 @@ describe("mapa propojení: zóny, stavy a vazby (v1.86, ADR-181)", () => {
     expect(m.totals).toEqual({ ok: 6, warn: 0, error: 0, off: 0 });
   });
 
+  test("pruhy podle bezpečnostní zóny koncentrátoru a přechod zón u agenta (v1.204, ADR-284)", () => {
+    const { zoneCrossing } = require("@contix/shared") as typeof import("@contix/shared");
+    const srv = { id: "z-srv", name: "Servery", kind: "server", trust: 3, color: "#16a34a" };
+    const usr = { id: "z-usr", name: "Uživatelé", kind: "user", trust: 2, color: "#0ea5e9" };
+    const mgmt = { id: "z-mgmt", name: "Správa", kind: "management", trust: 4, color: "#dc2626" };
+    expect(zoneCrossing(srv, srv)).toBeNull();
+    expect(zoneCrossing(null, srv)).toBeNull();
+    expect(zoneCrossing(mgmt, usr)).toBe("warn"); // ze Správy do méně důvěryhodné zóny
+    expect(zoneCrossing(usr, mgmt)).toBe("warn"); // riziková hranice do správy
+    expect(zoneCrossing(usr, srv)).toBe("info"); // o úroveň výš k serverům
+    const m = buildIntegrationMap(base({
+      concentrators: [konc("k1", "Kancelář", "kancelář", { securityZone: srv }), konc("k2", "Kancelář 2", "pobočka", { securityZone: srv }), konc("k3", "Bez zóny", "dmz")],
+      agents: [agent("a1", "k1", { securityZone: srv }), agent("a2", "k2", { securityZone: mgmt }), agent("a3", "k3")],
+      hosts: [host("inv-a1", "k1"), host("inv-a2", "k2"), host("inv-a3", "k3")],
+    }));
+    const zones = m.groups.filter((g) => g.kind === "zone");
+    expect(zones.map((g) => [g.title, g.zone?.id ?? null])).toEqual([["Servery", "z-srv"], ["dmz", null]]); // jeden pruh pro zónu, jiný štítek nevadí
+    expect(m.nodes.find((n) => n.id === "konc-k2")!.group).toBe(zones[0]!.id);
+    expect(m.nodes.find((n) => n.id === "agent-a2")!.reasons).toContainEqual({ code: "zone_cross", level: "warn", params: { agent: "Správa", konc: "Servery" } });
+    expect(m.nodes.find((n) => n.id === "agent-a2")!.status).toBe("warn");
+    expect(m.nodes.find((n) => n.id === "agent-a1")!.reasons.map((r) => r.code)).not.toContain("zone_cross");
+    expect(m.nodes.find((n) => n.id === "konc-k3")!.reasons).toContainEqual({ code: "no_security_zone", level: "info" });
+    expect(m.nodes.find((n) => n.id === "konc-k3")!.status).toBe("ok");
+  });
+
   test("servery sběrače podle connectionId (dva sběrače se stejným jménem), duplicitní zdroj a sirotci", () => {
     const m = buildIntegrationMap(base({
       concentrators: [konc("k1", "K", "z")],
@@ -4342,7 +4367,7 @@ describe("mapa propojení: zóny, stavy a vazby (v1.86, ADR-181)", () => {
     }));
     const st = (id: string) => m.nodes.find((n) => n.id === id)!;
     expect(st("konc-k1").status).toBe("warn");
-    expect(st("konc-k1").reasons.map((r) => r.code).sort()).toEqual(["outdated", "pending_agents", "queue", "stale"]);
+    expect(st("konc-k1").reasons.map((r) => r.code).sort()).toEqual(["no_security_zone", "outdated", "pending_agents", "queue", "stale"]); // bez zóny jen informace (v1.204)
     expect(st("agent-silent")).toMatchObject({ status: "error", reasons: [{ code: "silent" }] });
     expect(st("agent-old").reasons[0]).toMatchObject({ code: "outdated", params: { v: "0.2.0-dev+1", latest: "0.5.0" } });
     expect(st("agent-pend").reasons[0]!.code).toBe("pending");

@@ -181,7 +181,9 @@ function LayeredMap({ d }: { d: ZoneMapDto }) {
       const list = d.assets.filter((a) => a.zoneId === z.id);
       const shown = list.slice(0, MAX_CHIPS);
       const rows = Math.max(1, Math.ceil(shown.length / cols));
-      const h = rows * (CHIP_H + GAP) + 28;
+      // koncentrátory sběru dat v levém sloupci pod počty (v1.204, ADR-284)
+      const konc = (d.collection?.concentrators ?? []).filter((k) => k.zoneId === z.id).length;
+      const h = Math.max(rows * (CHIP_H + GAP) + 28, konc ? 70 + konc * 18 : 0);
       shown.forEach((a, i) => pos.set(a.id, { x: LABEL + 12 + (i % cols) * (CHIP_W + GAP), y: y + 16 + Math.floor(i / cols) * (CHIP_H + GAP) }));
       bands.push({ z, y, h, more: list.length - shown.length });
       y += h + 6;
@@ -225,6 +227,14 @@ function LayeredMap({ d }: { d: ZoneMapDto }) {
               <text x={16} y={y + 56} className={cn("text-[11px]", z.assets && z.monitored < z.assets ? "fill-amber-700" : "fill-slate-500")}>
                 {t("zn.counts", { n: z.assets, mon: z.monitored })}
               </text>
+              {(d.collection?.concentrators ?? [])
+                .filter((k) => k.zoneId === z.id)
+                .map((k, i) => (
+                  <text key={k.id} x={16} y={y + 76 + i * 18} className={cn("text-[11px]", k.crossing ? "fill-amber-700" : "fill-brand-700")} data-testid="zn-konc">
+                    <title>{t("zn.koncTitle")}</title>⇄ {k.name.length > 18 ? `${k.name.slice(0, 17)}…` : k.name} · {t("zn.koncAgents", { n: k.agents })}
+                    {k.crossing ? ` · ${t("zn.koncCross", { n: k.crossing })}` : ""}
+                  </text>
+                ))}
               {more > 0 && (
                 <text x={W - 16} y={y + h - 8} textAnchor="end" className="fill-slate-500 text-[11px]">
                   {t("zn.more", { n: more })}
@@ -286,6 +296,11 @@ function LayeredMap({ d }: { d: ZoneMapDto }) {
                 <text x={21} y={CHIP_H / 2 + 4} className="fill-slate-800 text-[11px]">
                   {a.name.length > 20 ? `${a.name.slice(0, 19)}…` : a.name}
                 </text>
+                {d.collection?.agentOf[a.id]?.cross === "warn" && (
+                  <text x={CHIP_W - (a.internetFacing ? 20 : 8)} y={CHIP_H / 2 + 4} textAnchor="end" className="fill-amber-600 text-[10px] font-semibold" data-testid="zn-chip-cross">
+                    ⇄
+                  </text>
+                )}
                 {a.internetFacing && (
                   <text x={CHIP_W - 8} y={CHIP_H / 2 + 4} textAnchor="end" className="fill-red-600 text-[10px] font-semibold">
                     ⇡
@@ -294,6 +309,7 @@ function LayeredMap({ d }: { d: ZoneMapDto }) {
                 <title>
                   {a.name}
                   {a.manual ? ` · ${t("zn.manual")}` : ""}
+                  {d.collection?.agentOf[a.id] ? ` · ${t(d.collection.agentOf[a.id]!.cross ? "zn.viaKoncCross" : "zn.viaKonc", { name: d.collection.agentOf[a.id]!.concentratorName })}` : ""}
                 </title>
               </g>
             );
@@ -307,6 +323,8 @@ function LayeredMap({ d }: { d: ZoneMapDto }) {
             <span className="mr-1 inline-block h-2.5 w-2.5 rounded-full border border-slate-400 bg-slate-200 align-middle" /> {t("zn.notMonitored")}
           </span>
           <span className="text-red-600">⇡ {t("zn.internetFacing")}</span>
+          {!!d.collection?.concentrators.length && <span className="text-brand-700">⇄ {t("zn.koncTitle")}</span>}
+          {Object.values(d.collection?.agentOf ?? {}).some((x) => x.cross === "warn") && <span className="text-amber-600">⇄ {t("zn.legCross")}</span>}
           {(["high", "warn", "controlled", "ok"] as const).map((l) => (
             <span key={l}>
               <span className="mr-1 inline-block h-0.5 w-5 align-middle" style={{ background: FLOW_COLOR[l] }} /> {t(`zn.flow.${l}`)}

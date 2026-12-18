@@ -12922,6 +12922,51 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(audits.map((a) => a.action)).toEqual(expect.arrayContaining(["concentrator.registered", "agent.registered", "agent.approved", "agent.blocked"]));
   });
 
+  test("koncentrátor a bezpečnostní zóna: ruční volba, odvození ze serveru, mapa zón (v1.204, ADR-284)", async () => {
+    const { generateKeyPairSync } = await import("node:crypto");
+    const rawPub = (k: import("node:crypto").KeyObject) => k.export({ format: "der", type: "spki" }).subarray(12).toString("base64");
+    await admin.json("/api/zones/defaults", { method: "POST", json: {} });
+    const zones = (await admin.json("/api/admin/connections/concentrator/zones")).body as any[];
+    const srv = zones.find((z) => z.kind === "server");
+    const mgmt = zones.find((z) => z.kind === "management");
+    expect(srv && mgmt).toBeTruthy();
+    // zóna musí patřit společnosti koncentrátoru
+    expect((await admin.json("/api/admin/connections/concentrator", { method: "POST", json: { name: "ZN-bad", zone: "x", companyId: null, securityZoneId: "00000000-0000-4000-8000-0000000000ff" } })).status).toBe(400);
+    const manual = await admin.json("/api/admin/connections/concentrator", { method: "POST", json: { name: "ZN-ruční", zone: "kancelar", companyId: null, securityZoneId: srv.id } });
+    expect(manual.status).toBe(201);
+    let dto = manual.body.concentrators.find((k: any) => k.name === "ZN-ruční");
+    expect(dto).toMatchObject({ securityZoneId: srv.id, securityZoneSource: "manual", securityZone: { id: srv.id, name: srv.name, trust: srv.trust } });
+    // přepnutí zapnutí bez securityZoneId zónu nemění; null = odvodit
+    let put = await admin.json(`/api/admin/connections/concentrator/${dto.id}`, { method: "PUT", json: { name: "ZN-ruční", zone: "kancelar", companyId: null, enabled: false } });
+    expect(put.body.concentrators.find((k: any) => k.id === dto.id).securityZoneId).toBe(srv.id);
+    put = await admin.json(`/api/admin/connections/concentrator/${dto.id}`, { method: "PUT", json: { name: "ZN-ruční", zone: "kancelar", companyId: null, enabled: true, securityZoneId: mgmt.id } });
+    expect(put.body.concentrators.find((k: any) => k.id === dto.id).securityZone.id).toBe(mgmt.id);
+    // bez volby: zóna aktiva serveru koncentrátoru (stejný hostname)
+    const auto = await admin.json("/api/admin/connections/concentrator", { method: "POST", json: { name: "ZN-auto", zone: "pobocka", companyId: null } });
+    await admin.req("/api/public/agent/v1/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: auto.body.code, publicKey: rawPub(generateKeyPairSync("ed25519").publicKey), hostname: "zn-konc-07.lab.test", version: "0.5.0" }) });
+    dto = (await admin.json("/api/admin/connections")).body.concentrators.find((k: any) => k.id === auto.body.id);
+    expect(dto).toMatchObject({ securityZoneId: null, securityZone: null, securityZoneSource: null });
+    const srvAsset = await admin.json("/api/assets", { method: "POST", json: { name: "zn-konc-07", assetType: "server", hostname: "zn-konc-07" } });
+    expect((await admin.json(`/api/zones/assets/${srvAsset.body.id}`, { method: "PUT", json: { zoneId: srv.id } })).status).toBe(200);
+    dto = (await admin.json("/api/admin/connections")).body.concentrators.find((k: any) => k.id === auto.body.id);
+    expect(dto).toMatchObject({ securityZoneId: null, securityZoneSource: "host", securityZone: { id: srv.id } });
+    // mapa zón: koncentrátory ve svých zónách
+    const map = (await admin.json("/api/zones/map")).body;
+    const names = (zoneId: string) => map.collection.concentrators.filter((k: any) => k.zoneId === zoneId).map((k: any) => k.name);
+    expect(names(srv.id)).toContain("ZN-auto");
+    expect(names(mgmt.id)).toContain("ZN-ruční");
+    // mapa propojení: pruh podle bezpečnostní zóny
+    const imap = (await admin.json("/api/integrations/map")).body;
+    const lane = imap.groups.find((g: any) => g.zone?.id === srv.id);
+    expect(lane).toBeTruthy();
+    expect(imap.nodes.find((n: any) => n.id === `konc-${auto.body.id}`).group).toBe(lane.id);
+    for (const id of [manual.body.id, auto.body.id]) await admin.json(`/api/admin/connections/concentrator/${id}`, { method: "DELETE" });
+    // úklid: test katalogu zón později začíná bez zón
+    await db.delete(schema.monitoringFindings).where(eq(schema.monitoringFindings.assetId, srvAsset.body.id));
+    await db.delete(schema.assets).where(eq(schema.assets.id, srvAsset.body.id));
+    await db.delete(schema.securityZones).where(eq(schema.securityZones.companyId, "00000000-0000-4000-8000-000000000001"));
+  });
+
   test("agent → inventář serveru: snímek a změny, automatické spárování podle jména, ruční založení a spárování aktiva", async () => {
     const { generateKeyPairSync, sign, createHash } = await import("node:crypto");
     const { canonicalJson, concentratorSigningString } = await import("@contix/shared");

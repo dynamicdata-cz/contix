@@ -15,10 +15,11 @@ import {
   type ConcentratorConnectionInput,
   type ConcentratorHello,
   type ConcentratorRegisterInput,
+  type MapZoneRef,
 } from "@contix/shared";
 import { and, count, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import type { Db } from "../../db/client";
-import { agentEvents, agents, connections, hostInventories } from "../../db/schema";
+import { agentEvents, agents, assets, connections, hostInventories, securityZones } from "../../db/schema";
 import { agentPublicKey, verifyAgentMessage } from "./verify";
 
 /* ============================================================
@@ -36,6 +37,8 @@ type AgentRow = typeof agents.$inferSelect;
 interface ConcentratorConfig {
   zone: string;
   autoApprove: boolean;
+  /** Bezpečnostní zóna (v1.204, ADR-284); chybí = odvodit ze zóny aktiva serveru koncentrátoru. */
+  securityZoneId?: string | null;
   codeHash?: string;
   codeExpiresAt?: string;
   publicKey?: string;
@@ -71,12 +74,12 @@ export async function saveConcentrator(db: Db, id: string | null, i: Concentrato
     if (!row) throw new Error("not found");
     await db
       .update(connections)
-      .set({ ...base, config: { ...cfgOf(row), zone: i.zone, autoApprove: i.autoApprove ?? false } })
+      .set({ ...base, config: { ...cfgOf(row), zone: i.zone, autoApprove: i.autoApprove ?? false, securityZoneId: i.securityZoneId === undefined ? (cfgOf(row).securityZoneId ?? null) : i.securityZoneId } })
       .where(eq(connections.id, id));
     return { id, code: null, codeExpiresAt: null };
   }
   const c = newConcentratorCode();
-  const config: ConcentratorConfig = { zone: i.zone, autoApprove: i.autoApprove ?? false, codeHash: c.hash, codeExpiresAt: c.expiresAt };
+  const config: ConcentratorConfig = { zone: i.zone, autoApprove: i.autoApprove ?? false, securityZoneId: i.securityZoneId ?? null, codeHash: c.hash, codeExpiresAt: c.expiresAt };
   const [r] = await db.insert(connections).values({ ...base, config: config as unknown as Record<string, unknown> }).returning({ id: connections.id });
   return { id: r!.id, code: c.code, codeExpiresAt: c.expiresAt };
 }
@@ -93,9 +96,63 @@ export async function renewConcentratorCode(db: Db, id: string): Promise<{ code:
   return { code: c.code, codeExpiresAt: c.expiresAt };
 }
 
+const zoneRef = (z: typeof securityZones.$inferSelect): MapZoneRef => ({ id: z.id, name: z.name, kind: z.kind, trust: z.trust, color: z.color });
+const shortHost = (h: string | null | undefined) => (h ?? "").trim().toLowerCase().split(".")[0] ?? "";
+
+/** Zóna aktiva podle ID aktiv (agent → inventář → aktivum → zóna). */
+async function assetZones(db: Db, assetIds: string[]) {
+  const m = new Map<string, MapZoneRef>();
+  if (!assetIds.length) return m;
+  const rows = await db.select({ id: assets.id, z: securityZones }).from(assets).innerJoin(securityZones, eq(securityZones.id, assets.zoneId)).where(inArray(assets.id, assetIds));
+  for (const r of rows) m.set(r.id, zoneRef(r.z));
+  return m;
+}
+
+/**
+ * Platná bezpečnostní zóna koncentrátorů (v1.204, ADR-284): ručně zvolená, jinak zóna aktiva serveru koncentrátoru –
+ * agent na stejném serveru (stejné jméno hostitele), nebo aktivum s tímto hostname v rozsahu koncentrátoru.
+ */
+async function concentratorZones(db: Db, rows: ConnRow[]) {
+  const out = new Map<string, { zone: MapZoneRef | null; source: "manual" | "host" | null }>();
+  const manualIds = [...new Set(rows.map((r) => cfgOf(r).securityZoneId).filter((x): x is string => !!x))];
+  const manual = new Map((manualIds.length ? await db.select().from(securityZones).where(inArray(securityZones.id, manualIds)) : []).map((z) => [z.id, zoneRef(z)]));
+  for (const r of rows) {
+    const cfg = cfgOf(r);
+    const z = cfg.securityZoneId ? manual.get(cfg.securityZoneId) : undefined;
+    if (z) {
+      out.set(r.id, { zone: z, source: "manual" });
+      continue;
+    }
+    const host = shortHost(cfg.hostname);
+    let found: MapZoneRef | null = null;
+    if (host) {
+      const [own] = await db
+        .select({ z: securityZones })
+        .from(agents)
+        .innerJoin(hostInventories, eq(hostInventories.id, agents.inventoryId))
+        .innerJoin(assets, eq(assets.id, hostInventories.assetId))
+        .innerJoin(securityZones, eq(securityZones.id, assets.zoneId))
+        .where(and(eq(agents.connectionId, r.id), isNull(agents.retiredAt), sql`split_part(lower(${agents.hostname}), '.', 1) = ${host}`))
+        .limit(1);
+      const [byName] = own
+        ? [own]
+        : await db
+            .select({ z: securityZones })
+            .from(assets)
+            .innerJoin(securityZones, eq(securityZones.id, assets.zoneId))
+            .where(and(sql`split_part(lower(${assets.hostname}), '.', 1) = ${host}`, eq(assets.companyId, r.companyId ?? ROOT_COMPANY_ID)))
+            .limit(1);
+      if (byName) found = zoneRef(byName.z);
+    }
+    out.set(r.id, { zone: found, source: found ? "host" : null });
+  }
+  return out;
+}
+
 export async function concentratorDtos(db: Db): Promise<ConcentratorConnectionDto[]> {
   const rows = await db.select().from(connections).where(eq(connections.kind, KIND)).orderBy(connections.createdAt);
   if (!rows.length) return [];
+  const zones = await concentratorZones(db, rows);
   const stats = await db
     .select({ id: agents.connectionId, status: agents.status, n: count() })
     .from(agents)
@@ -122,6 +179,9 @@ export async function concentratorDtos(db: Db): Promise<ConcentratorConnectionDt
       lastSeenAt: cfg.lastSeenAt ?? null,
       agents: { pending: n("pending"), approved: n("approved"), blocked: n("blocked") },
       status: cfg.status ?? null,
+      securityZoneId: cfg.securityZoneId ?? null,
+      securityZone: zones.get(r.id)?.zone ?? null,
+      securityZoneSource: zones.get(r.id)?.source ?? null,
     };
   });
 }
@@ -140,6 +200,7 @@ export async function agentDtos(db: Db): Promise<AgentDto[]> {
     .from(agentEvents)
     .where(inArray(agentEvents.agentId, rows.map((r) => r.a.id)))
     .groupBy(agentEvents.agentId);
+  const az = await assetZones(db, rows.map((r) => r.assetId).filter((x): x is string => !!x));
   return rows.map(({ a, conn, assetId }) => {
     const e = ev.find((x) => x.id === a.id);
     return {
@@ -161,6 +222,7 @@ export async function agentDtos(db: Db): Promise<AgentDto[]> {
       approvedAt: a.approvedAt?.toISOString() ?? null,
       inventoryId: a.inventoryId,
       assetId: assetId ?? null,
+      securityZone: assetId ? (az.get(assetId) ?? null) : null,
     };
   });
 }

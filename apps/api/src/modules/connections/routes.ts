@@ -1,4 +1,4 @@
-import { Action1ConnectionInput, AgentStatusInput, CollectorConnectionInput, CollectorInstallerInput, ConcentratorConnectionInput, ProbeConnectionInput, JiraConnectionInput, NetboxConnectionInput, WazuhConnectionInput, type ConnectorTestResult } from "@contix/shared";
+import { ROOT_COMPANY_ID, Action1ConnectionInput, AgentStatusInput, CollectorConnectionInput, CollectorInstallerInput, ConcentratorConnectionInput, ProbeConnectionInput, JiraConnectionInput, NetboxConnectionInput, WazuhConnectionInput, type ConnectorTestResult } from "@contix/shared";
 import { listNetbox, netboxDtos, saveNetbox, testNetbox } from "./netbox";
 import { action1Dtos, listAction1, saveAction1, testAction1 } from "./action1";
 import { jiraDtos, listJira, saveJira, testJira } from "./jira";
@@ -12,7 +12,7 @@ import { getCompanies } from "../../auth/scope";
 import { audit, type AppEnv } from "../../auth/service";
 import type { Config } from "../../config";
 import type { Db } from "../../db/client";
-import { connections } from "../../db/schema";
+import { connections, securityZones } from "../../db/schema";
 import { testWazuh } from "../discovery/connectors/wazuh";
 import { testIndexer } from "../vulnerabilities/sources";
 import { detachWazuhAgents, getWazuh, saveWazuh, setWazuhState, wazuhDtos, wazuhUrlChanged } from "./wazuh";
@@ -38,6 +38,12 @@ export function connectionAdminRoutes(deps: { db: Db; config: Config }) {
     const ids = new Set((await getCompanies(db)).map((c) => c.id));
     if (i.companyId && !ids.has(i.companyId)) throw new HTTPException(400, { message: "Neznámá společnost připojení." });
     for (const m of i.groupMap ?? []) if (!ids.has(m.companyId)) throw new HTTPException(400, { message: "Mapování skupin odkazuje na neznámou společnost." });
+  }
+  /** Bezpečnostní zóna koncentrátoru musí patřit jeho společnosti (bez společnosti = kořenová), v1.204. */
+  async function checkConcentratorZone(i: { companyId?: string | null; securityZoneId?: string | null }) {
+    if (!i.securityZoneId) return;
+    const [zr] = await db.select({ companyId: securityZones.companyId }).from(securityZones).where(eq(securityZones.id, i.securityZoneId));
+    if (!zr || zr.companyId !== (i.companyId ?? ROOT_COMPANY_ID)) throw new HTTPException(400, { message: "Bezpečnostní zóna nepatří společnosti koncentrátoru." });
   }
   const details = (i: z.infer<typeof WazuhConnectionInput>) => ({
     name: i.name,
@@ -208,8 +214,9 @@ export function connectionAdminRoutes(deps: { db: Db; config: Config }) {
     .post("/concentrator", requirePerm("admin:settings"), zValidator("json", ConcentratorConnectionInput), async (c) => {
       const input = c.req.valid("json");
       await checkScope(input);
+      await checkConcentratorZone(input);
       const r = await saveConcentrator(db, null, input);
-      await audit(db, { c, user: currentUser(c), action: "connection.created", entityType: "connection", entityId: r.id, details: { kind: "concentrator", name: input.name, zone: input.zone, companyId: input.companyId, autoApprove: input.autoApprove } });
+      await audit(db, { c, user: currentUser(c), action: "connection.created", entityType: "connection", entityId: r.id, details: { kind: "concentrator", name: input.name, zone: input.zone, companyId: input.companyId, autoApprove: input.autoApprove, securityZoneId: input.securityZoneId ?? null } });
       return c.json({ id: r.id, code: r.code, codeExpiresAt: r.codeExpiresAt, concentrators: await concentratorDtos(db) }, 201);
     })
     .put("/concentrator/:id", requirePerm("admin:settings"), zValidator("json", ConcentratorConnectionInput), async (c) => {
@@ -217,9 +224,16 @@ export function connectionAdminRoutes(deps: { db: Db; config: Config }) {
       if (!(await concentratorDtos(db)).some((x) => x.id === id)) throw new HTTPException(404, { message: "Připojení nenalezeno" });
       const input = c.req.valid("json");
       await checkScope(input);
+      await checkConcentratorZone(input);
       await saveConcentrator(db, id, input);
-      await audit(db, { c, user: currentUser(c), action: "connection.updated", entityType: "connection", entityId: id, details: { kind: "concentrator", name: input.name, zone: input.zone, enabled: input.enabled, companyId: input.companyId, autoApprove: input.autoApprove } });
+      await audit(db, { c, user: currentUser(c), action: "connection.updated", entityType: "connection", entityId: id, details: { kind: "concentrator", name: input.name, zone: input.zone, enabled: input.enabled, companyId: input.companyId, autoApprove: input.autoApprove, securityZoneId: input.securityZoneId } });
       return c.json({ concentrators: await concentratorDtos(db) });
+    })
+    /** Bezpečnostní zóny pro výběr u koncentrátoru – zóny dané společnosti (prázdné = kořenová), v1.204. */
+    .get("/concentrator/zones", requirePerm("admin:settings"), async (c) => {
+      const company = c.req.query("company") || ROOT_COMPANY_ID;
+      const rows = await db.select().from(securityZones).where(eq(securityZones.companyId, company)).orderBy(securityZones.trust, securityZones.sortOrder, securityZones.name);
+      return c.json(rows.map((z) => ({ id: z.id, name: z.name, kind: z.kind, trust: z.trust, color: z.color })));
     })
     .post("/concentrator/:id/code", requirePerm("admin:settings"), async (c) => {
       const id = c.req.param("id");
