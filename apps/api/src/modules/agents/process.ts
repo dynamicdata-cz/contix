@@ -204,6 +204,7 @@ export function agentStateToInventory(st: AgentHostState, agent: { hostId: strin
       os: str(h.os, 200) || null,
       kernel: str(h.kernel, 200) || null,
       ips: (Array.isArray(h.ips) ? h.ips : []).map((v) => str(v, 64)).filter(Boolean).slice(0, 64),
+      macs: (Array.isArray(h.macs) ? h.macs : []).map((v) => str(v, 32).toLowerCase()).filter(Boolean).slice(0, 32),
     },
     // jako sběrač: jen účty s přihlášením, správci a UID 0 – systémové účty bez shellu inventář jen zahlcují
     users: items(st, "accounts")

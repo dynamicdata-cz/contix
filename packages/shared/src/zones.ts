@@ -226,6 +226,23 @@ export function suggestZoneKind(types: Record<string, number>, internetFacing: n
   return score[0]![1] > 0 ? score[0]![0] : "server";
 }
 
+/** Návrh zařazení aktiva podle role serveru (v1.207): řadič domény a monitoring / SIEM patří do zóny správy (Tier 0). */
+export interface ZoneRoleSuggestionDto {
+  assetId: string;
+  name: string;
+  currentZoneId: string | null;
+  currentZoneName: string | null;
+  /** Aktivum má zónu nastavenou ručně. */
+  manual: boolean;
+  suggestedZoneId: string;
+  suggestedZoneName: string;
+  /** Role serveru z inventáře (agent / sběrač), které návrh zdůvodňují. */
+  roles: ("directory" | "monitoring")[];
+}
+
+export const ZoneRoleApply = z.object({ items: z.array(z.object({ assetId: z.string().uuid(), zoneId: z.string().uuid() })).min(1).max(500) });
+export type ZoneRoleApply = z.infer<typeof ZoneRoleApply>;
+
 export interface ZoneSuggestionDto {
   cidr: string;
   /** Odkud návrh je: síťový segment skenu (název) nebo podsíť z IP adres aktiv. */

@@ -32,3 +32,13 @@ v komerčním produktu pod AGPL-3.0.
 - Nová kontrola: doplnit vazbu jen z originálních dat (ComplianceAsCode, SCAP DISA); bez vazby je v pořádku.
 - Při nové verzi STIG / ANSSI obnovit vazby a verze v `HARDENING_SOURCE_INFO`.
 - Uvedení zdroje ANSSI je v nápovědě (název dokumentu, verze, licence).
+
+## Doplnění v1.208: Ubuntu 24.04
+
+- Vazby na **Canonical Ubuntu 24.04 LTS STIG V1R6** (`ubuntu2404`) jsou odvozené bez ručního přiřazování: ID UBTU-22 kontroly
+  → pravidla ComplianceAsCode v `controls/stig_ubuntu2204.yml` → ID UBTU-24, jejichž pravidla se s nimi překrývají
+  v `controls/stig_ubuntu2404.yml` (stav 2026-12-18). Kontrola bez vazby na 22.04 nemá ani vazbu na 24.04.
+- Výběr verze: Ubuntu 24 a novější → 24.04; ostatní Ubuntu a Debian → 22.04.
+- RHEL 8/10 a Windows Server 2019/2025 zatím nejsou: pro RHEL je potřeba vazba z pravidel produktů ComplianceAsCode,
+  pro Windows benchmark SCAP od DISA dané verze.
+

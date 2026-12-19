@@ -2,7 +2,7 @@ import { duplicateReasons, normalizeAssetName, normalizeMac, type AssetDuplicate
 import { and, count, eq, inArray, ne, or, sql } from "drizzle-orm";
 import type { Db } from "../../db/client";
 import { isIdentityIp, isSharedMac } from "../discovery/reconcile";
-import { assetDependencies, assetDuplicateDismissals, assetLinks, assetSources, assets, controlAssets, processAssets, riskAssets, type AssetRow } from "../../db/schema";
+import { assetDependencies, assetDuplicateDismissals, assetLinks, assetSources, assets, connections, controlAssets, processAssets, riskAssets, type AssetRow } from "../../db/schema";
 
 /* ============================================================
  * Duplicity aktiv (ADR-021): heuristika kandidátů (sériové číslo, MAC, hostname, IP, podobný název)
@@ -79,7 +79,17 @@ export async function findDuplicates(db: Db, companyIds: string[]): Promise<Asse
   const ids = [...new Set(top.flatMap((p) => [rows[p.i]!.id, rows[p.j]!.id]))];
   const links = await linkCounts(db, ids);
   const sources = new Map<string, string>();
-  if (ids.length) for (const s of await db.select({ assetId: assetSources.assetId, src: assetSources.sourceType }).from(assetSources).where(inArray(assetSources.assetId, ids))) sources.set(s.assetId, sources.has(s.assetId) && !sources.get(s.assetId)!.includes(s.src) ? `${sources.get(s.assetId)}, ${s.src}` : s.src);
+  const srcList = new Map<string, NonNullable<DuplicateAsset["sources"]>>();
+  if (ids.length)
+    for (const s of await db
+      .select({ assetId: assetSources.assetId, src: assetSources.sourceType, ref: assetSources.sourceRef, conn: connections.name })
+      .from(assetSources)
+      .leftJoin(connections, eq(connections.id, assetSources.connectionId))
+      .where(inArray(assetSources.assetId, ids))
+      .orderBy(assetSources.sourceType)) {
+      sources.set(s.assetId, sources.has(s.assetId) && !sources.get(s.assetId)!.includes(s.src) ? `${sources.get(s.assetId)}, ${s.src}` : s.src);
+      srcList.set(s.assetId, [...(srcList.get(s.assetId) ?? []), { type: s.src, connection: s.conn ?? null, ref: s.ref }]);
+    }
   const dto = (i: number): DuplicateAsset => {
     const r = rows[i]!;
     return {
@@ -91,6 +101,7 @@ export async function findDuplicates(db: Db, companyIds: string[]): Promise<Asse
       ipAddresses: r.ipAddresses,
       macAddresses: r.macAddresses,
       source: sources.get(r.id) ?? null,
+      sources: srcList.get(r.id) ?? [],
       updatedAt: r.updatedAt.toISOString(),
       links: links.get(r.id) ?? 0,
     };

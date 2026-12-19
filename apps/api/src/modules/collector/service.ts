@@ -100,6 +100,7 @@ function discoveredFromInventory(conn: typeof connections.$inferSelect, inv: Hos
     hostname: inv.host.hostname,
     fqdn: inv.host.fqdn,
     ipAddresses: inv.host.ips,
+    macAddresses: inv.host.macs,
     osName: inv.host.os,
     attributes: { [source]: { users: inv.users.length, sshKeys: inv.sshKeys.length, containers: inv.containers.length, packages: inv.packages.length, firewall: inv.firewall.tool, kernel: inv.host.kernel } },
     raw: { host: inv.host, collectorVersion: inv.collectorVersion },

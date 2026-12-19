@@ -303,6 +303,8 @@ export class EsbirkaOpenDataClient {
         const wf = await wc.fragments(versionKey);
         if (wf.length) {
           this.lastSource = "web";
+          // proč otevřená data nedala text – uloží se k předpisu a ukáže v Provozu (v1.208)
+          this.lastDiagnostic = webOnly ? null : await this.diagnose(z, sc, rowsAll, "");
           return wf;
         }
         web = `; web e-Sbírky: ${wc.lastDiagnostic ?? "bez textu"}`;
@@ -311,14 +313,18 @@ export class EsbirkaOpenDataClient {
       }
     }
     this.lastSource = out.length ? "opendata" : null;
-    if (!out.length) {
-      // diagnostika: názvy vlastností označení a fragmentu ve zdroji (bez hodnot) – podle nich se upraví P
-      const preds = (await this.select(`SELECT ?p (COUNT(*) AS ?n) WHERE { ${z} ?p ?o } GROUP BY ?p ORDER BY DESC(?n) LIMIT 12`).catch(() => []))
-        .map((r) => `${localName(r.p?.value ?? "")}×${r.n?.value ?? "?"}`)
-        .join(", ");
-      this.lastDiagnostic = !sc ? `znění ${versionKey}${web || "; web e-Sbírky: bez textu"}` : `znění ${versionKey}: řádků ${rowsAll.length}; vlastnosti znění: ${preds || "žádné"}; označení: ${sc.dPreds.join(", ") || "žádné"}${sc.graph ? " (v pojmenovaném grafu)" : ""}${sc.literal ? " (hodnota jako text)" : ""}; fragment: ${sc.fPreds.join(", ") || "nenalezen"}${sc.sample ? `; vzor označení: ${sc.sample}` : ""}${sc.reverse.length ? `; odkazují: ${sc.reverse.join(", ")}` : ""}${web}`;
-    }
+    if (!out.length) this.lastDiagnostic = !sc ? `znění ${versionKey}${web || "; web e-Sbírky: bez textu"}` : await this.diagnose(z, sc, rowsAll, web);
     return out;
+  }
+
+  /** Diagnostika: názvy vlastností označení a fragmentu ve zdroji (bez hodnot) – podle nich se upraví P. */
+  private async diagnose(z: string, sc: FragSchema | null, rowsAll: Binding[], web: string): Promise<string> {
+    const versionKey = z.slice(RES.length + 1, -1);
+    if (!sc) return `znění ${versionKey}: otevřená data neodpověděla (SPARQL)${web}`;
+    const preds = (await this.select(`SELECT ?p (COUNT(*) AS ?n) WHERE { ${z} ?p ?o } GROUP BY ?p ORDER BY DESC(?n) LIMIT 12`).catch((e) => [{ p: { value: `chyba: ${(e as Error).message.slice(0, 120)}` } } as Binding]))
+      .map((r) => `${localName(r.p?.value ?? "")}×${r.n?.value ?? "?"}`)
+      .join(", ");
+    return `znění ${versionKey}: řádků ${rowsAll.length}; vlastnosti znění: ${preds || "žádné"}; označení: ${sc.dPreds.join(", ") || "žádné"}${sc.graph ? " (v pojmenovaném grafu)" : ""}${sc.literal ? " (hodnota jako text)" : ""}; fragment: ${sc.fPreds.join(", ") || "nenalezen"}${sc.sample ? `; vzor označení: ${sc.sample}` : ""}${sc.reverse.length ? `; odkazují: ${sc.reverse.join(", ")}` : ""}${web}`;
   }
 }
 

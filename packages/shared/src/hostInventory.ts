@@ -21,6 +21,8 @@ export const HostInventoryInput = z.object({
     os: s(200).nullable().default(null),
     kernel: s(200).nullable().default(null),
     ips: list(s(64), 64),
+    /** MAC adresy fyzických síťových rozhraní (sběrač 1.3, agent 0.6) – párování se stejným zařízením z jiných zdrojů (v1.205). */
+    macs: list(s(32), 32),
   }),
   users: list(
     z.object({

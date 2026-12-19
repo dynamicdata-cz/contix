@@ -5528,6 +5528,10 @@ describe.skipIf(!url)("API (integrace)", () => {
     await db.update(schema.assets).set({ attributes: { wazuh: { osHostname: "web-dup-07" } } } as any).where(eq(schema.assets.id, f.id));
     const pairEF = (list: any[]) => list.find((x) => [x.a.id, x.b.id].sort().join() === [e.id, f.id].sort().join());
     expect(pairEF((await admin.json("/api/assets/duplicates")).body)?.reasons).toEqual(["hostname OS odpovídá", "shodná IP adresa"]);
+    // zdroje s připojením a ID na kartě (v1.204.1)
+    await db.insert(schema.assetSources).values({ assetId: f.id, sourceType: "wazuh", sourceRef: "007", connectionId: null });
+    const pf = pairEF((await admin.json("/api/assets/duplicates")).body)!;
+    expect([pf.a, pf.b].find((x: any) => x.id === f.id).sources).toContainEqual({ type: "wazuh", connection: null, ref: "007" });
     expect((await admin.json("/api/assets/merge", { method: "POST", json: { keepId: e.id, removeId: f.id } })).status).toBe(200);
     await db.update(schema.assets).set({ attributes: { wazuh: { osHostname: "WEB-DUP-07" } } } as any).where(eq(schema.assets.id, e.id));
     const after = (await admin.json("/api/assets/duplicates")).body as any[];
@@ -11428,6 +11432,21 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(n2.inventoryId).not.toBe(n1.inventoryId);
   });
 
+  test("sběrač posílá MAC adresy fyzických rozhraní: uloží se k aktivu a spárují server s existujícím aktivem (v1.205)", async () => {
+    const col = await admin.json("/api/admin/connections/collector", { method: "POST", json: { name: "Sběrač MAC", companyId: null } });
+    const post = (body: unknown) => admin.req("/api/public/hosts/inventory", { method: "POST", headers: { authorization: `Bearer ${col.body.token}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+    // aktivum z jiného zdroje (např. sken sítě) se stejnou MAC, bez hostname
+    const known = (await admin.json("/api/assets", { method: "POST", json: { name: "Server 05", assetType: "server", macAddresses: ["52:54:00:aa:bb:05"] } })).body;
+    const inv = { collectorVersion: "1.3", collectedAt: new Date().toISOString(), host: { hostname: "mac-srv-05", machineId: "e".repeat(32), os: "Ubuntu 24.04 LTS", ips: ["192.0.2.105"], macs: ["52:54:00:AA:BB:05", "ec:8e:b5:00:00:05"] } };
+    const r = (await (await post(inv)).json()) as any;
+    expect(r.assetId).toBe(known.id);
+    const a = (await admin.json(`/api/assets/${known.id}`)).body;
+    expect(a.macAddresses).toEqual(expect.arrayContaining(["52:54:00:aa:bb:05", "ec:8e:b5:00:00:05"]));
+    // starší sběrač bez MAC dál funguje
+    const old = (await (await post({ ...inv, host: { hostname: "mac-srv-06", machineId: "f".repeat(32) } })).json()) as any;
+    expect(old.inventoryId).toBeTruthy();
+  });
+
   test("bezpečnostní testy (v1.56): rozsah se schválením, úloha pro sondu, výsledek nmap, nálezy, import, AI", async () => {
     const probe = await admin.json("/api/admin/connections/probe", { method: "POST", json: { name: "Kali", companyId: null } });
     expect(probe.status).toBe(201);
@@ -13031,6 +13050,16 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(host.findings.map((f: any) => f.code).sort()).toEqual(["service_failed", "ssh_key_root", "uid0_user"]);
     const src = await db.select().from(schema.assetSources).where(eq(schema.assetSources.assetId, asset.body.id));
     expect(src.map((x) => x.sourceType)).toContain("agent");
+    // nálezy agentů CONTIX (v1.206): starší verze → nízká závažnost; spojení je čerstvé → bez nálezu „bez spojení“
+    const { syncAgentFindings } = await import("../src/modules/integrations/monitoringFindings");
+    await syncAgentFindings(db);
+    const mf = await db.select().from(schema.monitoringFindings).where(and(eq(schema.monitoringFindings.assetId, asset.body.id), sql`${schema.monitoringFindings.code} like 'contix\\_agent\\_%'`));
+    expect(mf.filter((f) => f.status === "open").map((f) => [f.code, f.severity])).toEqual([["contix_agent_outdated", "low"]]);
+    // agent 8 dní bez zprávy → nález „bez spojení“ (server = vysoká závažnost)
+    await syncAgentFindings(db, new Date(Date.now() + 8 * 86_400_000));
+    const mf2 = await db.select().from(schema.monitoringFindings).where(and(eq(schema.monitoringFindings.assetId, asset.body.id), eq(schema.monitoringFindings.status, "open")));
+    expect(mf2.map((f) => f.code).sort()).toEqual(["contix_agent_outdated", "contix_agent_stale"]);
+    await syncAgentFindings(db);
 
     // změna: nový port, odebraný účet → stav i časová osa změn
     await signed("/batches", {
@@ -13253,6 +13282,18 @@ describe.skipIf(!url)("API (integrace)", () => {
     await admin.json(`/api/zones/assets/${admpc.id}`, { method: "PUT", headers: H, json: { zoneId: zid("user") } });
     const f2 = (await admin.json("/api/findings?source=monitoring&status=open", { headers: H })).body.items as any[];
     expect(f2.some((x) => x.assetId === admpc.id && x.title.startsWith("Pracovní stanice"))).toBe(false);
+    // návrh podle role serveru (v1.207): řadič domény z inventáře → zóna správy
+    const rsConn = (await db.insert(schema.connections).values({ kind: "collector", name: "Role zón", companyId: "00000000-0000-4000-8000-000000000001" }).returning())[0]!;
+    const dcAsset = (await admin.json("/api/assets", { method: "POST", headers: H, json: { name: "dc-role-01", assetType: "server", ipAddresses: ["192.0.2.201"] } })).body;
+    await db.insert(schema.hostInventories).values({ connectionId: rsConn.id, companyId: "00000000-0000-4000-8000-000000000001", assetId: dcAsset.id, hostKey: "dc-role-01", hostname: "dc-role-01", collectedAt: new Date(), data: { host: { hostname: "dc-role-01", ips: [] }, listening: [{ proto: "tcp", address: "0.0.0.0", port: 389, process: "lsass" }], hardening: { "os.family": "windows", "os.role": "domain_controller" } } as any });
+    const rs = (await admin.json("/api/zones/role-suggestions", { headers: H })).body as any[];
+    const dcS = rs.find((x) => x.assetId === dcAsset.id);
+    expect(dcS).toMatchObject({ suggestedZoneId: zid("management"), roles: ["directory"], manual: false });
+    expect((await admin.json("/api/zones/role-suggestions/apply", { method: "POST", headers: H, json: { items: [{ assetId: dcAsset.id, zoneId: "00000000-0000-4000-8000-0000000000ff" }] } })).status).toBe(400);
+    expect((await admin.json("/api/zones/role-suggestions/apply", { method: "POST", headers: H, json: { items: [{ assetId: dcAsset.id, zoneId: dcS.suggestedZoneId }] } })).body.moved).toBe(1);
+    expect(await zoneOf(dcAsset.id)).toBe(zid("management"));
+    expect(((await admin.json("/api/zones/role-suggestions", { headers: H })).body as any[]).some((x) => x.assetId === dcAsset.id)).toBe(false);
+    await db.delete(schema.connections).where(eq(schema.connections.id, rsConn.id));
     // smazání zóny vrátí aktiva do automatiky
     expect((await admin.json(`/api/zones/${zid("management")}`, { method: "DELETE", headers: H })).status).toBe(200);
     expect(await zoneOf(hv.id)).toBeNull();

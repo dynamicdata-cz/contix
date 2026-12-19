@@ -116,12 +116,21 @@ export async function systemStatus(db: Db, config: Config, t: Translate = CS_T):
       ? t(sched.lastError ? "srv.ops.sched.lastError" : "srv.ops.sched.last", { at: new Date(sched.lastRunAt).toLocaleString(t.locale), holder: sched.holder ?? "?", error: sched.lastError ?? "" })
       : t("srv.ops.sched.never"),
   });
-  checks.push({
-    key: "notifications",
-    label: t("srv.ops.notif.label"),
-    level: !notif.emailEnabled && !notif.teamsEnabled ? "off" : notif.lastResult?.includes("chyb") ? "warning" : "ok",
-    detail: !notif.emailEnabled && !notif.teamsEnabled ? t("srv.ops.off") : (notif.lastResult ?? t("srv.ops.notif.notSent")),
-  });
+  {
+    // vypnutá upozornění a povinnosti po termínu = nikdo se o nich nedozví (v1.208)
+    const off = !notif.emailEnabled && !notif.teamsEnabled;
+    let overdue = 0;
+    if (off && config.NODE_ENV !== "test") {
+      const { collectObligations } = await import("../notifications/obligations");
+      overdue = (await collectObligations(db, { companyIds: (await getCompanies(db)).map((c) => c.id), leadDays: 0, now, t }).catch(() => [])).filter((o) => o.urgency === "overdue").length;
+    }
+    checks.push({
+      key: "notifications",
+      label: t("srv.ops.notif.label"),
+      level: off ? (overdue ? "warning" : "off") : notif.lastResult?.includes("chyb") ? "warning" : "ok",
+      detail: off ? (overdue ? t("srv.ops.notif.offOverdue", { n: overdue }) : t("srv.ops.off")) : (notif.lastResult ?? t("srv.ops.notif.notSent")),
+    });
+  }
   {
     // alerty z každého Wazuhu se zapnutými alerty (ADR-146)
     const on = alerts.filter((w) => w.alertsEnabled);
@@ -203,7 +212,8 @@ export async function systemStatus(db: Db, config: Config, t: Translate = CS_T):
               : st.stale.length
                 ? t("srv.ops.leg.stale", { codes: st.stale.map((a) => a.code).join(", ") })
                 : st.fallback.length
-                  ? t("srv.ops.leg.fallback", { codes: st.fallback.map((a) => a.code).join(", ") })
+                  ? t("srv.ops.leg.fallback", { codes: st.fallback.map((a) => a.code).join(", ") }) +
+                    ((d) => (d ? ` ${t("srv.ops.leg.fallbackWhy", { diag: d })}` : ""))(st.fallback.map((a) => (a.meta as { opendataDiagnostic?: string | null } | null)?.opendataDiagnostic).find(Boolean))
                 : t("srv.ops.leg.ok", { source: st.source === "api" ? "REST API" : t("srv.ops.leg.sourceOpenData"), n: st.acts.length, at: String(st.acts.map((a) => a.last?.toISOString().slice(0, 16).replace("T", " ") ?? "–").sort().at(0)) }),
     });
   }

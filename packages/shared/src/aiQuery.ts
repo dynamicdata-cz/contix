@@ -138,6 +138,8 @@ export interface DuplicateAsset {
   ipAddresses: string[];
   macAddresses: string[];
   source: string | null;
+  /** Zdroje discovery s názvem připojení a ID v cizím systému – odliší např. sběrač od Wazuhu (v1.204.1). */
+  sources?: { type: string; connection: string | null; ref: string }[];
   updatedAt: string;
   links: number;
 }

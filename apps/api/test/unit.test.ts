@@ -1374,6 +1374,8 @@ describe("legislativa – otevřená data e-Sbírky (SPARQL) a RSS", () => {
     const fr = await c.fragments(ver);
     expect(fr.map((f) => [f.key, f.text])).toEqual([["par_1", "Předmět úpravy"]]);
     expect(c.lastSource).toBe("web");
+    // i při úspěšné záloze zůstane diagnostika, proč otevřená data text nedala (v1.208)
+    expect(c.lastDiagnostic).toContain(`znění ${ver}`);
     const w = calls.find((x) => x.url.startsWith("https://web.test/"))!;
     expect(w.url).toBe(`https://web.test/sbr-cache/dokumenty-sbirky/${encodeURIComponent(ver)}/fragmenty?cisloStranky=0`);
     expect(w.headers.get("esel-api-access-key")).toBeNull();
@@ -4116,6 +4118,8 @@ describe("kontejnery a hardening serveru (v1.85, ADR-180)", () => {
       if (win) expect(s.anssi ?? s.ubuntu2204 ?? s.rhel9).toBeUndefined();
       for (const x of s.ws2022 ?? []) expect(x).toMatch(/^WN22-[A-Z0-9]{2}-\d{6}$/);
       for (const x of s.ubuntu2204 ?? []) expect(x).toMatch(/^UBTU-22-\d{6}$/);
+      for (const x of s.ubuntu2404 ?? []) expect(x).toMatch(/^UBTU-24-\d{6}$/);
+      if (s.ubuntu2404) expect(s.ubuntu2204?.length).toBeGreaterThan(0); // odvozeno z vazby na 22.04
       for (const x of s.rhel9 ?? []) expect(x).toMatch(/^RHEL-09-\d{6}$/);
       for (const a of anssiRefs(id)) {
         expect(a.id).toMatch(/^R\d+$/);
@@ -4127,7 +4131,9 @@ describe("kontejnery a hardening serveru (v1.85, ADR-180)", () => {
     expect(HARDENING_SOURCES["ssh.root_login"]).toEqual({ anssi: ["R33:intermediary"], rhel9: ["RHEL-09-255045"] });
     expect(HARDENING_SOURCES["win.lm_hash"]!.ws2022).toEqual(["WN22-SO-000300"]);
     expect(anssiRefs("acc.password_policy").map((a) => a.id)).toEqual(["R31", "R68"]);
-    expect(stigKeysFor("linux", "Ubuntu 24.04.1 LTS")).toEqual(["ubuntu2204"]);
+    expect(stigKeysFor("linux", "Ubuntu 24.04.1 LTS")).toEqual(["ubuntu2404"]); // v1.208
+    expect(stigKeysFor("linux", "Ubuntu 22.04.5 LTS")).toEqual(["ubuntu2204"]);
+    expect(stigKeysFor("linux", "Debian GNU/Linux 12 (bookworm)")).toEqual(["ubuntu2204"]);
     expect(stigKeysFor("linux", "Rocky Linux 9.4")).toEqual(["rhel9"]);
     expect(stigKeysFor("linux", "Arch Linux")).toEqual(["ubuntu2204", "rhel9"]);
     expect(stigKeysFor("windows", "Windows Server 2022")).toEqual(["ws2022"]);
@@ -4285,9 +4291,9 @@ describe("mapa propojení: zóny, stavy a vazby (v1.86, ADR-181)", () => {
   const now = new Date("2026-11-18T10:00:00Z");
   const ago = (min: number) => new Date(now.getTime() - min * 60_000).toISOString();
   const konc = (id: string, name: string, zone: string, extra: Record<string, unknown> = {}) =>
-    ({ id, kind: "concentrator", name, enabled: true, companyId: null, zone, autoApprove: false, registered: true, keyFingerprint: "SHA256:k", hostname: `${id}.example`, version: "0.5.0", codeExpiresAt: null, lastSeenAt: ago(5), agents: { pending: 0, approved: 1, blocked: 0 }, status: { version: "0.5.0", hostname: "", uptimeSeconds: 1, agents: 1, queueFiles: 0, queueBytes: 0, receivedAt: ago(5) }, ...extra }) as unknown as In["concentrators"][number];
+    ({ id, kind: "concentrator", name, enabled: true, companyId: null, zone, autoApprove: false, registered: true, keyFingerprint: "SHA256:k", hostname: `${id}.example`, version: "0.6.0", codeExpiresAt: null, lastSeenAt: ago(5), agents: { pending: 0, approved: 1, blocked: 0 }, status: { version: "0.6.0", hostname: "", uptimeSeconds: 1, agents: 1, queueFiles: 0, queueBytes: 0, receivedAt: ago(5) }, ...extra }) as unknown as In["concentrators"][number];
   const agent = (id: string, concentratorId: string, extra: Record<string, unknown> = {}) =>
-    ({ id, concentratorId, concentratorName: "x", zone: "x", companyId: "c", hostname: id, hostId: id, os: "Ubuntu", version: "0.5.0", keyFingerprint: "SHA256:a", status: "approved", ackSeq: 1, lastSeenAt: ago(5), events: 1, quarantined: 0, approvedAt: ago(100), inventoryId: `inv-${id}`, assetId: `asset-${id}`, ...extra }) as unknown as In["agents"][number];
+    ({ id, concentratorId, concentratorName: "x", zone: "x", companyId: "c", hostname: id, hostId: id, os: "Ubuntu", version: "0.6.0", keyFingerprint: "SHA256:a", status: "approved", ackSeq: 1, lastSeenAt: ago(5), events: 1, quarantined: 0, approvedAt: ago(100), inventoryId: `inv-${id}`, assetId: `asset-${id}`, ...extra }) as unknown as In["agents"][number];
   const host = (id: string, connectionId: string, extra: Record<string, unknown> = {}) =>
     ({ id, connectionId, assetId: `asset-${id}`, hardening: 80, hostname: id, os: "Debian", collectorVersion: "1.2", securityUpdates: 0, connectionName: "stejné jméno", collectedAt: ago(60), users: 1, sshKeys: 0, containers: 0, high: 0, medium: 0, low: 0, ...extra }) as unknown as In["hosts"][number];
   const col = (id: string) => ({ id, kind: "collector", name: "stejné jméno", enabled: true, companyId: null, tokenPrefix: "ctxc_", hosts: 1, lastReportAt: ago(60), installerReady: true, hostsIp: "", caPem: "" }) as unknown as In["collectors"][number];
@@ -4369,7 +4375,7 @@ describe("mapa propojení: zóny, stavy a vazby (v1.86, ADR-181)", () => {
     expect(st("konc-k1").status).toBe("warn");
     expect(st("konc-k1").reasons.map((r) => r.code).sort()).toEqual(["no_security_zone", "outdated", "pending_agents", "queue", "stale"]); // bez zóny jen informace (v1.204)
     expect(st("agent-silent")).toMatchObject({ status: "error", reasons: [{ code: "silent" }] });
-    expect(st("agent-old").reasons[0]).toMatchObject({ code: "outdated", params: { v: "0.2.0-dev+1", latest: "0.5.0" } });
+    expect(st("agent-old").reasons[0]).toMatchObject({ code: "outdated", params: { v: "0.2.0-dev+1", latest: "0.6.0" } });
     expect(st("agent-pend").reasons[0]!.code).toBe("pending");
     expect(st("agent-unp").reasons[0]!.code).toBe("unpaired");
     expect(st("agent-noinv").reasons[0]!.code).toBe("not_processed");

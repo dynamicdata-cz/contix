@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { ZONE_KIND_LABELS, ZONE_KINDS, ZONE_TRUST_LABELS, ZONE_TRUST_LEVELS, type SecurityZoneDto, type SecurityZoneInput, type ZoneKind, type ZoneMapDto, type ZoneSuggestionDto } from "@contix/shared";
+import { ZONE_KIND_LABELS, ZONE_KINDS, ZONE_TRUST_LABELS, ZONE_TRUST_LEVELS, type SecurityZoneDto, type SecurityZoneInput, type ZoneKind, type ZoneMapDto, type ZoneSuggestionDto, type ZoneRoleSuggestionDto } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Layers, Pencil, Plus, RefreshCw, ShieldCheck, Trash2, Wand2 } from "lucide-react";
@@ -29,6 +29,7 @@ export function ZonesPage() {
   const locs = useQuery({ queryKey: ["premises"], queryFn: api.premises.list });
   const [edit, setEdit] = useState<SecurityZoneDto | "new" | null>(null);
   const [suggest, setSuggest] = useState(false);
+  const [roleSuggest, setRoleSuggest] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const write = can("assets:write");
   const done = (r: { moved: number }) => {
@@ -55,6 +56,9 @@ export function ZonesPage() {
             <>
               <Button variant="secondary" onClick={() => setSuggest(true)} data-testid="zn-suggest">
                 <Wand2 size={15} /> {t("zn.sg.open")}
+              </Button>
+              <Button variant="secondary" onClick={() => setRoleSuggest(true)} data-testid="zn-role-suggest">
+                {t("zn.rs.open")}
               </Button>
               <Button variant="secondary" onClick={() => assign.mutate()} disabled={assign.isPending} data-testid="zn-assign">
                 <RefreshCw size={15} /> {t("zn.assign")}
@@ -151,6 +155,7 @@ export function ZonesPage() {
         </>
       )}
       {suggest && d && <SuggestModal zones={d.zones} onClose={() => setSuggest(false)} onDone={(r) => (setSuggest(false), done(r))} />}
+      {roleSuggest && <RoleSuggestModal onClose={() => setRoleSuggest(false)} onDone={(r) => (setRoleSuggest(false), done(r))} />}
       {edit && <ZoneModal zone={edit === "new" ? null : edit} onClose={() => setEdit(null)} onDone={done} />}
     </div>
   );
@@ -484,6 +489,54 @@ function SuggestModal({ zones, onClose, onDone }: { zones: SecurityZoneDto[]; on
                 </option>
               ))}
             </Select>
+          </li>
+        ))}
+      </ul>
+    </Modal>
+  );
+}
+
+/* ---------- návrh podle role serveru (v1.207) ---------- */
+
+function RoleSuggestModal({ onClose, onDone }: { onClose: () => void; onDone: (r: { moved: number }) => void }) {
+  const t = useT();
+  const q = useQuery({ queryKey: ["zones", "role-suggestions"], queryFn: api.zones.roleSuggestions });
+  const [off, setOff] = useState<Record<string, boolean>>({});
+  // ručně zařazená aktiva nejsou předvybraná – správce je zařadil záměrně
+  const isOn = (s: ZoneRoleSuggestionDto) => off[s.assetId] === undefined ? !s.manual : !off[s.assetId];
+  const chosen = (q.data ?? []).filter(isOn);
+  const apply = useMutation({ mutationFn: () => api.zones.applyRoleSuggestions(chosen.map((s) => ({ assetId: s.assetId, zoneId: s.suggestedZoneId }))), onSuccess: onDone });
+  return (
+    <Modal
+      open
+      wide
+      title={t("zn.rs.title")}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            {t("common.cancelAction")}
+          </Button>
+          <Button onClick={() => apply.mutate()} disabled={apply.isPending || !chosen.length} data-testid="zn-rs-apply">
+            {t("zn.rs.apply", { n: chosen.length })}
+          </Button>
+        </>
+      }
+    >
+      <p className="mb-3 text-sm text-slate-600">{t("zn.rs.hint")}</p>
+      <ErrorBox error={q.error ?? apply.error} />
+      {q.data && !q.data.length && <p className="text-sm text-slate-600" data-testid="zn-rs-empty">{t("zn.rs.empty")}</p>}
+      <ul className="divide-y divide-slate-100">
+        {(q.data ?? []).map((s) => (
+          <li key={s.assetId} className="flex flex-wrap items-center gap-3 py-2 text-sm" data-testid="zn-rs-item">
+            <input type="checkbox" checked={isOn(s)} onChange={(e) => setOff({ ...off, [s.assetId]: !e.target.checked })} aria-label={s.name} />
+            <div className="min-w-0 flex-1">
+              <div className="font-medium text-slate-900">{s.name}</div>
+              <div className="text-xs text-slate-500">
+                {s.roles.map((r) => t(`zn.rs.role.${r}`)).join(", ")} · {s.currentZoneName ?? t("zn.rs.noZone")} → {s.suggestedZoneName}
+                {s.manual ? ` · ${t("zn.rs.manual")}` : ""}
+              </div>
+            </div>
           </li>
         ))}
       </ul>

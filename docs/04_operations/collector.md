@@ -1,5 +1,7 @@
 # Sběrač ze serverů (contix-collect.py)
 
+> Instalace a aktualizace agentů a koncentrátorů a přechod ze sběrače na agenta: [agenti-instalace.md](agenti-instalace.md).
+
 Skript pro linuxové servery, který do CONTIXu posílá inventář pro kontrolu přístupů a hygieny serveru (ADR-148).
 **Jen čte**, nic na serveru nemění. Vyžaduje Python 3.6+ (standardní knihovna), spouští se jako root.
 
@@ -16,6 +18,7 @@ Skript pro linuxové servery, který do CONTIXu posílá inventář pro kontrolu
 | SSH server (1.1) | `sshd -T` | PermitRootLogin, přihlášení heslem, prázdná hesla, porty, AllowUsers |
 | Systém (1.1) | apt / dnf, /proc/uptime, reboot-required | čekající a bezpečnostní aktualizace (max. 50 balíčků), automatické aktualizace, restart, doba běhu |
 | Poslední přihlášení (1.1) | `lastlog` | jen datum, u účtů s přihlašovacím shellem |
+| Síťová rozhraní (1.3) | `/sys/class/net/*/address` | jen MAC adresy fyzických rozhraní (se zařízením) – bez bridgů, veth a sítí Dockeru; slouží k párování se stejným serverem z Wazuhu nebo skenu |
 
 Detail serveru (nálezy s nápravou, účty s klíči, kontejnery, porty, služby, historie změn) je v
 **Discovery & import → Servery ze sběrače → název serveru**.

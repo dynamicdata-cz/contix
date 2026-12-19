@@ -1,4 +1,4 @@
-import { MONITORING_INFO, WAZUH_STALE_DAYS, type MonitoringCode } from "@contix/shared";
+import { AGENT_LATEST_VERSION, MONITORING_INFO, WAZUH_STALE_DAYS, versionLess, type MonitoringCode } from "@contix/shared";
 import { and, eq, inArray, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import type { Db } from "../../db/client";
 import { assets, connections, monitoringFindings } from "../../db/schema";
@@ -23,7 +23,10 @@ export async function syncMonitoringFindings(db: Db, now = new Date()) {
     .where(and(eq(monitoringFindings.status, "open"), sql`${monitoringFindings.code} like 'wazuh\\_%'`, ids.length ? sql`(${monitoringFindings.connectionId} is null or ${monitoringFindings.connectionId} not in (${sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `)}))` : undefined))
     .returning({ id: monitoringFindings.id });
   res.fixed += offClose.length;
-  if (!ids.length) return res;
+  if (!ids.length) {
+    const ra = await syncAgentFindings(db, now);
+    return { opened: ra.opened, fixed: res.fixed + ra.fixed, reopened: ra.reopened };
+  }
   const agents = await wazuhAgents(db, ids, undefined, now);
   const assetIds = [...new Set([...agents.values()].flatMap((a) => a.items.map((i) => i.asset?.id)).filter((x): x is string => !!x))];
   const meta = assetIds.length ? await db.select({ id: assets.id, companyId: assets.companyId, assetType: assets.assetType }).from(assets).where(inArray(assets.id, assetIds)) : [];
@@ -45,7 +48,31 @@ export async function syncMonitoringFindings(db: Db, now = new Date()) {
         desired.push({ ...base, code: "wazuh_agent_outdated", severity: "low", detail: `${a.name}: agent ${a.version ?? "?"}, manager ${r.managerVersion}.` });
     }
   const r = await applyMonitoringFindings(db, desired, and(sql`${monitoringFindings.code} like 'wazuh\\_%'`, or(inArray(monitoringFindings.connectionId, ids), sql`${monitoringFindings.connectionId} is null`))!, now);
-  return { opened: res.opened + r.opened, fixed: res.fixed + r.fixed, reopened: r.reopened };
+  const ra = await syncAgentFindings(db, now);
+  return { opened: res.opened + r.opened + ra.opened, fixed: res.fixed + r.fixed + ra.fixed, reopened: r.reopened + ra.reopened };
+}
+
+/**
+ * Nálezy agentů CONTIX (v1.206): schválený agent bez spojení déle než 7 dní (server = vysoká, jinak střední)
+ * a agent se starší verzí, než je poslední vydání (nízká). Jen agenti spárovaní s aktivem; zablokovaný agent nálezy nemá.
+ */
+export async function syncAgentFindings(db: Db, now = new Date()) {
+  const { agentDtos } = await import("../agents/service");
+  const ags = (await agentDtos(db)).filter((a) => a.status === "approved" && a.assetId);
+  const meta = ags.length ? await db.select({ id: assets.id, companyId: assets.companyId, assetType: assets.assetType }).from(assets).where(inArray(assets.id, ags.map((a) => a.assetId!))) : [];
+  const am = new Map(meta.map((m) => [m.id, m]));
+  const desired: MonitoringDesired[] = [];
+  for (const a of ags) {
+    const m = am.get(a.assetId!);
+    if (!m) continue;
+    const base = { companyId: m.companyId, connectionId: a.concentratorId, assetId: m.id, key: `agent:${a.id}`, subject: a.hostname.slice(0, 500) };
+    const days = a.lastSeenAt ? Math.floor((now.getTime() - new Date(a.lastSeenAt).getTime()) / 86_400_000) : null;
+    if (days === null || days >= WAZUH_STALE_DAYS)
+      desired.push({ ...base, code: "contix_agent_stale", severity: m.assetType === "server" ? "high" : "medium", detail: `${MONITORING_INFO.contix_agent_stale.title}: ${a.hostname} – poslední zpráva ${a.lastSeenAt?.slice(0, 10) ?? "nikdy"}${days !== null ? `, ${days} dní` : ""} (koncentrátor ${a.concentratorName}).` });
+    if (a.version && versionLess(a.version, AGENT_LATEST_VERSION))
+      desired.push({ ...base, code: "contix_agent_outdated", severity: "low", detail: `${a.hostname}: agent ${a.version}, poslední vydání ${AGENT_LATEST_VERSION}.` });
+  }
+  return applyMonitoringFindings(db, desired, sql`${monitoringFindings.code} like 'contix\_agent\_%'`, now);
 }
 
 export interface MonitoringDesired {

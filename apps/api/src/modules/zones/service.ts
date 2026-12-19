@@ -1,7 +1,7 @@
-import { zoneCrossing, MONITORING_INFO, DEFAULT_ZONES, cidrCovered, cidrRangeAny, matchZone, parseIp, subnetOf, suggestZoneKind, zoneFlowLevel, type SecurityZoneDto, type ZoneKind, type ZoneMapDto, type ZoneSuggestionDto } from "@contix/shared";
+import { hostServiceRoles, type HostInventory, type ZoneRoleSuggestionDto, zoneCrossing, MONITORING_INFO, DEFAULT_ZONES, cidrCovered, cidrRangeAny, matchZone, parseIp, subnetOf, suggestZoneKind, zoneFlowLevel, type SecurityZoneDto, type ZoneKind, type ZoneMapDto, type ZoneSuggestionDto } from "@contix/shared";
 import { and, asc, eq, inArray, ne, notInArray, sql } from "drizzle-orm";
 import type { Db } from "../../db/client";
-import { assetDependencies, assets, monitoringFindings, netSegments, securityZones, zoneFlowControls } from "../../db/schema";
+import { assetDependencies, assets, hostInventories, monitoringFindings, netSegments, securityZones, zoneFlowControls } from "../../db/schema";
 import { monitoringOf } from "../identity/computers";
 import { locationsOf, subtreeOf } from "../premises/service";
 import { applyMonitoringFindings, type MonitoringDesired } from "../integrations/monitoringFindings";
@@ -173,6 +173,12 @@ export async function syncZoneFindings(db: Db, companyIds?: string[], now = new 
       const b = am.get(f.toId)!;
       desired.push({ ...base, assetId: b.id, key: `flow:${a.id}:${b.id}`, code: "zone_boundary_flow", severity: "high", subject: `${a.name} → ${b.name}`.slice(0, 500), detail: `${a.name} (${zm.get(f.fromZone)?.name}) používá ${b.name} (${zm.get(f.toZone)?.name}).` });
     }
+    // agent posílá data přes koncentrátor v méně důvěryhodné zóně nebo přes rizikovou hranici (v1.206, ADR-284)
+    for (const [assetId, via] of Object.entries(m.collection?.agentOf ?? {}))
+      if (via.cross === "warn" && am.has(assetId)) {
+        const a = am.get(assetId)!;
+        desired.push({ ...base, assetId, key: `kcross:${assetId}`, code: "zone_agent_crossing", severity: "medium", subject: a.name, detail: `${a.name} (zóna ${a.zoneId ? (zm.get(a.zoneId)?.name ?? "?") : "?"}) posílá data přes koncentrátor ${via.concentratorName}.` });
+      }
     for (const z of m.zones)
       if (z.assets > 0 && z.monitored === 0 && z.kind !== "internet" && z.kind !== "guest")
         desired.push({ ...base, assetId: null, key: `zonez:${z.id}`, code: "zone_unmonitored", severity: "low", subject: z.name, detail: `Zóna ${z.name}: ${z.assets} aktiv, žádné se sběrem dat.` });
@@ -200,6 +206,41 @@ export type { ZoneRow };
  * Návrhy rozsahů pro zóny: síťové segmenty skenů a podsítě (IPv4 /24, IPv6 /64) z IP adres aktiv, které zatím
  * nepokrývá žádná zóna. U každého návrhu druh zóny podle typů aktiv v rozsahu a existující zóna toho druhu.
  */
+/**
+ * Návrh zařazení podle role serveru (v1.207): server, který inventář (agent CONTIX / sběrač) ukazuje jako řadič domény
+ * nebo monitoring / SIEM, patří do zóny správy – jeho kompromitace ovládne celou síť (Tier 0). Jen když zóna správy
+ * existuje a aktivum v ní ještě není; rozhoduje správce (ruční zóna aktiva).
+ */
+export async function zoneRoleSuggestions(db: Db, companyId: string): Promise<ZoneRoleSuggestionDto[]> {
+  const zones = await zonesOf(db, companyId);
+  const mgmt = zones.find((z) => z.kind === "management");
+  if (!mgmt) return [];
+  const rows = await db
+    .select({ id: assets.id, name: assets.name, zoneId: assets.zoneId, manual: assets.zoneManual, data: hostInventories.data })
+    .from(hostInventories)
+    .innerJoin(assets, eq(assets.id, hostInventories.assetId))
+    .where(and(eq(assets.companyId, companyId), inArray(assets.lifecycleStatus, [...ACTIVE])));
+  const zn = new Map(zones.map((z) => [z.id, z.name]));
+  const out = new Map<string, ZoneRoleSuggestionDto>();
+  for (const r of rows) {
+    if (r.zoneId === mgmt.id) continue;
+    const roles = hostServiceRoles(r.data as unknown as HostInventory).filter((x): x is "directory" | "monitoring" => x === "directory" || x === "monitoring");
+    if (!roles.length) continue;
+    const prev = out.get(r.id);
+    out.set(r.id, {
+      assetId: r.id,
+      name: r.name,
+      currentZoneId: r.zoneId,
+      currentZoneName: r.zoneId ? (zn.get(r.zoneId) ?? null) : null,
+      manual: r.manual,
+      suggestedZoneId: mgmt.id,
+      suggestedZoneName: mgmt.name,
+      roles: [...new Set([...(prev?.roles ?? []), ...roles])],
+    });
+  }
+  return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export async function zoneSuggestions(db: Db, companyId: string): Promise<ZoneSuggestionDto[]> {
   const [zones, segs, list] = await Promise.all([
     zonesOf(db, companyId),

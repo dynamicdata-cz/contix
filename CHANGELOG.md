@@ -2,6 +2,47 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.208.0
+
+STIG pro Ubuntu 24.04, diagnostika e-Sbírky a vypnutá upozornění.
+
+- **Hardening – DISA STIG Ubuntu 24.04 LTS V1R6:** servery s Ubuntu 24.04 a novějším se v profilu STIG hodnotí podle čísel pravidel `UBTU-24-…` (24 kontrol). Vazby jsou odvozené bez ručního přiřazování: ID z Ubuntu 22.04 → pravidla ComplianceAsCode → ID z Ubuntu 24.04. Debian a starší Ubuntu dál podle Ubuntu 22.04. RHEL 8/10 a Windows Server 2019/2025 zatím nejsou (ADR-280).
+- **Legislativa (e-Sbírka):** když se text předpisu čte ze zálohy (web e-Sbírky), CONTIX si zapamatuje, proč otevřená data text nedala (odpověď SPARQL, vlastnosti znění a fragmentů), a ukáže to v Provozu u upozornění „otevřená data nefungují“. Podle diagnostiky půjde upravit napojení na změněnou strukturu dat.
+- **Provoz – upozornění:** vypnutá upozornění (e-mail ani Teams) jsou upozorněním, když existují povinnosti po termínu – s počtem a odkazem, kde upozornění zapnout. Dřív jen „Vypnuto“.
+
+## 1.207.0
+
+Zařazení serverů podle role a návod k agentům.
+
+- **Bezpečnostní zóny → Návrh podle role serverů:** server, který inventář agenta CONTIX nebo sběrače ukazuje jako řadič domény nebo monitoring / SIEM, CONTIX navrhne přesunout do zóny Správa – kdo ho ovládne, ovládne celou síť (Tier 0). Ve ploché síti, kde podle IP padne vše do jedné zóny, tak analýza segmentace dává smysl. Vybraná aktiva dostanou zónu ručně; ručně zařazená nejsou předvybraná.
+- **Dokumentace:** nový návod *Agenti, koncentrátory a sběrače ze serverů* (`docs/04_operations/agenti-instalace.md`) – stažení a ověření vydání, první instalace koncentrátoru a agenta (Linux, Windows), schválení, aktualizace, sběrač pro menší infrastrukturu, úklid a odinstalace, přechod ze sběrače na agenta, hardening podle ANSSI a STIG a řešení chybových hlášek. Odkaz je v nápovědě Koncentrátorů a v návodu ke sběrači.
+
+## 1.206.0
+
+Nálezy pro agenty CONTIX a přechod zón; poslední vydání agenta 0.6.0.
+
+- **Agent CONTIX bez spojení** (nález monitoringu): schválený agent spárovaný s aktivem, který neposlal zprávu 7 a více dní – u serveru vysoká, jinak střední závažnost. **Agent CONTIX má starší verzi** (nízká): verze pod posledním vydáním agenta. Nálezy mají garanta, lhůtu, úkol a výjimku jako nálezy Wazuhu a po nápravě se samy uzavřou.
+- **Agent posílá data přes koncentrátor v méně důvěryhodné zóně** (nález zón, střední): přechod zón, který mapa propojení označuje oranžově (ADR-284), je nově i v registru nálezů a v auditu segmentace.
+- **Koncentrátory a agenti:** seznam zastaralých agentů s hotovým příkazem pro aktualizaci na Linuxu i Windows. Agent příkazy nepřijímá – aktualizaci spouští správce na serveru.
+- Poslední vydání agenta je **0.6.0** (MAC adresy fyzických rozhraní, název programu ve výpisu tokenu). Mapa propojení podle něj hlásí zastaralé agenty a koncentrátory.
+
+## 1.205.0
+
+MAC adresy ze sběrače a agenta.
+
+- **Sběrač ze serverů 1.3** posílá MAC adresy fyzických síťových rozhraní (rozhraní se zařízením v `/sys/class/net` – síťová karta, i virtio ve VM; bez bridgů, veth, tunelů a sítí Dockeru). **Agent CONTIX 0.6** posílá totéž (Linux i Windows).
+- CONTIX je uloží k aktivu serveru a páruje podle nich server se stejným zařízením z jiných zdrojů – Wazuh, sken sítě, ručně evidované aktivum s MAC adresou. Dřív sběrač a agent MAC adresy neposílaly, takže se server ze sběrače se stejným serverem z Wazuhu pod jiným jménem nespároval.
+- Starší sběrač a agent bez MAC adres fungují dál. Nový sběrač nainstalujete stažením instalátoru znovu (Administrace → Konektory → Sběrač ze serverů → Instalátor).
+
+## 1.204.2
+
+Oprava vydání 1.204.1: skript `infra/scripts/publish.sh` ztratil v repozitáři příznak spustitelnosti, takže by ho skript vydání odmítl. Příznak je zpět.
+
+## 1.204.1
+
+- **Duplicity aktiv:** u každého aktiva jsou zdroje discovery s názvem připojení a ID v cizím systému (např. „wazuh · Wazuh 5.0.0 · 001“, „collector · Linux-LAB“), takže je hned vidět, které aktivum je ze sběrače a které z Wazuhu.
+- **Vydání:** `infra/scripts/publish.sh --scan-only` jen zkontroluje tajemství a interní údaje vydání (nic nezapíše). Skript vydání ji může spustit hned na začátku, takže nález zastaví vydání dřív, než se verze dostane do GitLabu a na server.
+
 ## 1.204.0
 
 Koncentrátory a bezpečnostní zóny (ADR-284).

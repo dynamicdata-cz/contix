@@ -88,6 +88,7 @@ GitLab je hlavní repozitář, GitHub dostává jen vydání (čistá historie, 
 git clone git@github.com:dynamicdata-cz/contix.git ~/contix-public        # jednou
 mkdir -p ~/.config/contix && $EDITOR ~/.config/contix/publish-deny.txt  # interní IP, servery, zákazníci – jeden na řádek
 infra/scripts/publish.sh ~/contix-public --ref v1.83.0 --require-deny     # export → kontrola → commit + tag
+infra/scripts/publish.sh --scan-only --ref v1.204.1 --require-deny        # jen kontrola, nic nezapíše (v1.204.1)
 git -C ~/contix-public show --stat                                        # kontrola
 git -C ~/contix-public push origin HEAD --follow-tags
 ```

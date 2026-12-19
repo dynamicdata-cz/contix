@@ -1,4 +1,4 @@
-import { SecurityZoneInput, ZoneFlowControlInput, ZoneSuggestionsApply, cidrCovered } from "@contix/shared";
+import { SecurityZoneInput, ZoneFlowControlInput, ZoneRoleApply, ZoneSuggestionsApply, cidrCovered } from "@contix/shared";
 import { zValidator } from "@hono/zod-validator";
 import { and, eq, inArray } from "drizzle-orm";
 import { Hono, type Context } from "hono";
@@ -9,7 +9,7 @@ import { hasPermIn, targetCompany } from "../../auth/scope";
 import { audit, type AppEnv } from "../../auth/service";
 import type { Db } from "../../db/client";
 import { assetDependencies, assets, securityZones, zoneFlowControls } from "../../db/schema";
-import { assignZones, seedDefaultZones, syncZoneFindings, zoneDtos, zoneMap, zoneSuggestions } from "./service";
+import { assignZones, seedDefaultZones, syncZoneFindings, zoneDtos, zoneMap, zoneRoleSuggestions, zoneSuggestions } from "./service";
 
 /* Bezpečnostní zóny – /api/zones (v1.97, ADR-191). Vše v aktivní společnosti. */
 
@@ -43,6 +43,23 @@ export function zoneRoutes(db: Db) {
     .get("/map", requirePerm("assets:read"), zValidator("query", z.object({ location: z.string().uuid().optional() })), async (c) => c.json(await zoneMap(db, co(c), c.req.valid("query").location ?? null)))
     /** Návrhy rozsahů ze síťových segmentů a podsítí aktiv (v1.101). */
     .get("/suggestions", requirePerm("assets:read"), async (c) => c.json(await zoneSuggestions(db, co(c))))
+    /** Návrh zařazení serverů podle role – řadič domény, monitoring / SIEM do zóny správy (v1.207). */
+    .get("/role-suggestions", requirePerm("assets:read"), async (c) => c.json(await zoneRoleSuggestions(db, co(c))))
+    .post("/role-suggestions/apply", requirePerm("assets:write"), zValidator("json", ZoneRoleApply), async (c) => {
+      const id = co(c, true);
+      const { items } = c.req.valid("json");
+      const okZones = new Set((await db.select({ id: securityZones.id }).from(securityZones).where(eq(securityZones.companyId, id))).map((z) => z.id));
+      const okAssets = new Set((await db.select({ id: assets.id }).from(assets).where(and(eq(assets.companyId, id), inArray(assets.id, items.map((x) => x.assetId))))).map((a) => a.id));
+      let moved = 0;
+      for (const it of items) {
+        if (!okZones.has(it.zoneId) || !okAssets.has(it.assetId)) throw new HTTPException(400, { message: "Zóna nebo aktivum nepatří do společnosti" });
+        await db.update(assets).set({ zoneId: it.zoneId, zoneManual: true }).where(eq(assets.id, it.assetId));
+        moved++;
+      }
+      await refresh(id);
+      await audit(db, { c, user: currentUser(c), action: "zones.role_suggestions_applied", entityType: "company", entityId: id, details: { moved, assets: items.map((x) => x.assetId) } });
+      return c.json({ moved, zones: await zoneDtos(db, id) });
+    })
     .post("/suggestions/apply", requirePerm("assets:write"), zValidator("json", ZoneSuggestionsApply), async (c) => {
       const id = co(c, true);
       const items = c.req.valid("json").items;

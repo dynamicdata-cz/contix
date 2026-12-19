@@ -133,6 +133,7 @@ export async function syncAct(db: Db, config: Config, actId: string, opts: { for
     let result: { versionId: string | null; changeId: string | null } = { versionId: null, changeId: null };
     let pending: string | null = null;
     let textSource: string | null = null;
+    let odDiag: string | null = null;
     // čekáme na text novějšího znění → kontrolovat při každém běhu (ne jednou týdně)
     const waiting = !!(act.lastStatus === "ok" && act.lastError);
     if (!cur || cur.versionKey !== meta.versionKey || opts.force || !recent || waiting) {
@@ -161,6 +162,7 @@ export async function syncAct(db: Db, config: Config, actId: string, opts: { for
       const generic = fragments.filter((f) => f.key.startsWith("frag_")).length;
       if (generic > fragments.length * 0.5) throw new Error(`Nepodařilo se určit citace fragmentů (změna struktury dat zdroje ${src}?) – znění nebylo uloženo.`);
       textSource = textSourceOf(act, client);
+      if (textSource === "web") odDiag = diag?.slice(0, 600) ?? null;
       // jiný zdroj textu než u uloženého znění: rozdíl počítat proti staršímu znění ze stejného zdroje (bez šumu formátování)
       let baseline: SourceFragment[] | undefined;
       if (cur && versionSource(act, cur.meta) !== textSource && cur.versionKey !== meta.versionKey && !cur.versionKey.endsWith("/0000-00-00")) {
@@ -171,7 +173,7 @@ export async function syncAct(db: Db, config: Config, actId: string, opts: { for
     }
     await db
       .update(legalActs)
-      .set({ code: meta.code?.slice(0, 100) ?? act.code, title: keepTitle(act) ? act.title : (meta.title?.slice(0, 500) ?? act.title), meta: { ...meta.meta, rss: (act.meta as { rss?: unknown } | null)?.rss ?? null, ...textSourceMeta(act, textSource, now) }, lastCheckedAt: now, lastStatus: "ok", lastError: pending, updatedAt: now })
+      .set({ code: meta.code?.slice(0, 100) ?? act.code, title: keepTitle(act) ? act.title : (meta.title?.slice(0, 500) ?? act.title), meta: { ...meta.meta, rss: (act.meta as { rss?: unknown } | null)?.rss ?? null, ...textSourceMeta(act, textSource, now, odDiag) }, lastCheckedAt: now, lastStatus: "ok", lastError: pending, updatedAt: now })
       .where(eq(legalActs.id, act.id));
     return result;
   } catch (e) {
@@ -198,10 +200,15 @@ export function versionSource(act: Pick<ActRow, "source">, meta: unknown): strin
   return m.textSource ?? (m.source === "opendata" ? "opendata" : act.source === "eurlex" ? "eurlex" : "api");
 }
 /** Zdroj textu u předpisu a od kdy se čte ze zálohy (web) – pro upozornění v Provozu. */
-function textSourceMeta(act: ActRow, textSource: string | null, now: Date) {
-  const prev = (act.meta ?? {}) as { textSource?: string; webSince?: string };
+function textSourceMeta(act: ActRow, textSource: string | null, now: Date, opendataDiagnostic?: string | null) {
+  const prev = (act.meta ?? {}) as { textSource?: string; webSince?: string; opendataDiagnostic?: string | null };
   const src = textSource ?? prev.textSource ?? null;
-  return { textSource: src, webSince: src === "web" ? (prev.textSource === "web" && prev.webSince ? prev.webSince : now.toISOString()) : null };
+  return {
+    textSource: src,
+    webSince: src === "web" ? (prev.textSource === "web" && prev.webSince ? prev.webSince : now.toISOString()) : null,
+    // proč otevřená data nedala text, když se čte ze zálohy (v1.208)
+    opendataDiagnostic: src === "web" ? (opendataDiagnostic ?? prev.opendataDiagnostic ?? null) : null,
+  };
 }
 
 /** Doporučený předpis EU v češtině si ponechá krátký srozumitelný název (úřední název bývá velmi dlouhý). */

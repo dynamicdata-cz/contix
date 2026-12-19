@@ -3418,8 +3418,8 @@ test("agent CONTIX: server bez aktiva, založení aktiva, balíčky a plánovan�
   await hard.getByTestId("hardening-ssh.weak_ciphers").locator("summary").click();
   await expect(hard.getByTestId("hardening-ssh.weak_ciphers")).toContainText("aes128-cbc");
   await expect(hard.getByTestId("hardening-ssh.weak_ciphers")).toContainText("Náprava:");
-  // metodiky (v1.193): STIG pro Ubuntu podle OS serveru, profil zúží kontroly
-  await expect(hard.getByTestId("hardening-sources-ssh.weak_ciphers")).toContainText("UBTU-22-255050");
+  // metodiky (v1.193): STIG podle OS serveru (Ubuntu 24.04 → UBTU-24 od v1.208), profil zúží kontroly
+  await expect(hard.getByTestId("hardening-sources-ssh.weak_ciphers")).toContainText("UBTU-24-100820");
   await hard.getByTestId("hardening-filter-pass").click();
   await expect(hard.getByTestId("hardening-kernel.aslr")).toBeVisible();
   await hard.getByTestId("hardening-profile").selectOption("anssi_minimal");

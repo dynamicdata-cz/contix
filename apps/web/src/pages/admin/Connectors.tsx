@@ -6,7 +6,7 @@ import { useT } from "@/lib/i18n";
 import { Badge, Button, Card, CardHeader, Checkbox, ErrorBox, Field, Input, Select, SuccessBox, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { AgentDto, CollectorConnectionDto, CompanyDto, ConcentratorConnectionDto, ProbeConnectionDto, ConnectorSettingsDto, ConnectorTestResult, WazuhConnectionDto, WazuhVersionMode } from "@contix/shared";
-import { effectiveWazuhMajor, WAZUH5_LEVEL_ORDER, WAZUH5_LEVELS, wazuh5LevelFor } from "@contix/shared";
+import { AGENT_LATEST_VERSION, effectiveWazuhMajor, versionLess, WAZUH5_LEVEL_ORDER, WAZUH5_LEVELS, wazuh5LevelFor } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Crosshair, Network, Plus, Radar, Server, ShieldCheck, Trash2, XCircle } from "lucide-react";
 import { askConfirm } from "@/components/ui/overlay";
@@ -133,6 +133,24 @@ echo '17 */6 * * * root /usr/local/sbin/contix-collect.py >/dev/null' | sudo tee
 }
 
 /** Koncentrátory a agenti (ADR-177): registrační kód jen jednou, schvalování agentů (karanténa do schválení). */
+/** Zastaralí agenti s příkazem pro aktualizaci (v1.206). Agent příkazy nepřijímá – aktualizaci spouští správce na serveru. */
+function OutdatedAgents({ agents }: { agents: AgentDto[] }) {
+  const t = useT();
+  const old = agents.filter((a) => a.status !== "blocked" && a.version && versionLess(a.version, AGENT_LATEST_VERSION));
+  if (!old.length) return null;
+  const win = old.some((a) => /windows/i.test(a.os));
+  const lin = old.some((a) => !/windows/i.test(a.os));
+  return (
+    <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm" data-testid="agents-outdated">
+      <div className="font-medium text-amber-900">{t("konc.outdatedTitle", { n: old.length, latest: AGENT_LATEST_VERSION })}</div>
+      <div className="mt-1 text-xs text-amber-900">{old.map((a) => `${a.hostname} (${a.version})`).join(", ")}</div>
+      <p className="mt-2 text-xs text-slate-700">{t("konc.outdatedHint", { latest: AGENT_LATEST_VERSION })}</p>
+      {lin && <pre className="mt-1 overflow-x-auto rounded bg-white p-2 text-xs">{"sudo sh packaging/install-agent.sh --binary ./contix-agent-linux-amd64"}</pre>}
+      {win && <pre className="mt-1 overflow-x-auto rounded bg-white p-2 text-xs">{"powershell -ExecutionPolicy Bypass -File packaging\\install-agent.ps1 -Binary .\\contix-agent-windows-amd64.exe"}</pre>}
+    </div>
+  );
+}
+
 /** Bezpečnostní zóna koncentrátoru (v1.204, ADR-284): ručně, nebo odvozená ze zóny aktiva serveru koncentrátoru. */
 function ConcentratorZoneSelect({ c, busy, onChange }: { c: ConcentratorConnectionDto; busy: boolean; onChange: (id: string | null) => void }) {
   const t = useT();
@@ -296,6 +314,7 @@ function Concentrators() {
         <div className="border-t border-slate-100 pt-4" data-testid="agents">
           <h3 className="mb-2 text-sm font-semibold text-slate-900">{t("konc.agentsTitle")}</h3>
           {!agents.length && <p className="text-sm text-slate-500">{t("konc.noAgents")}</p>}
+          <OutdatedAgents agents={agents} />
           <div className="space-y-2">
             {agents.map((a) => (
               <div key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-slate-200 px-3 py-2 text-sm" data-testid={`agent-${a.hostname}`}>

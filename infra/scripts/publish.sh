@@ -2,6 +2,7 @@
 # CONTIX – zveřejnění vydání do veřejného repozitáře (GitHub) jako čistá historie (v1.15, ADR-112, ADR-178).
 #
 #   infra/scripts/publish.sh <klon veřejného repozitáře> [--ref v1.83.0] [--source <repozitář>] [--require-deny] [--push]
+#   infra/scripts/publish.sh --scan-only [--ref v1.83.0] [--source <repozitář>] [--require-deny]   (jen kontrola, nic nezapíše; v1.204.1)
 #
 # Hlavní vývoj zůstává v interním GitLabu. Do veřejného repozitáře se přenese jen obsah vydání
 # (git archive – bez historie, bez souborů s export-ignore v .gitattributes) jako jeden commit s tagem v<verze>.
@@ -17,27 +18,30 @@ info() { printf '\033[1;34m▶\033[0m %s\n' "$*"; }
 ok() { printf '\033[1;32m✔\033[0m %s\n' "$*"; }
 die() { printf '\033[1;31m✖\033[0m %s\n' "$*" >&2; exit 1; }
 
-TARGET="" REF="HEAD" PUSH=0 SRC="" REQUIRE_DENY=0
+TARGET="" REF="HEAD" PUSH=0 SRC="" REQUIRE_DENY=0 SCAN_ONLY=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --ref) REF="${2:?--ref potřebuje hodnotu}"; shift ;;
     --source) SRC="${2:?--source potřebuje hodnotu}"; shift ;;
     --require-deny) REQUIRE_DENY=1 ;;
     --push) PUSH=1 ;;
+    --scan-only) SCAN_ONLY=1 ;;
     -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
     *) TARGET="$1" ;;
   esac
   shift
 done
-[ -n "$TARGET" ] || die "Zadejte cestu ke klonu veřejného repozitáře (git clone git@github.com:dynamicdata-cz/contix.git)."
+[ -n "$TARGET" ] || [ "$SCAN_ONLY" = 1 ] || die "Zadejte cestu ke klonu veřejného repozitáře (git clone git@github.com:dynamicdata-cz/contix.git)."
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SRC="$(cd "${SRC:-$ROOT}" 2>/dev/null && pwd)" || die "Zdrojový repozitář ${SRC} neexistuje."
-TARGET="$(cd "$TARGET" 2>/dev/null && pwd)" || die "Adresář $TARGET neexistuje."
-[ -d "$TARGET/.git" ] || die "$TARGET není git repozitář."
-[ "$TARGET" != "$SRC" ] && [ "$TARGET" != "$ROOT" ] || die "Cílem nesmí být interní repozitář."
+if [ "$SCAN_ONLY" = 0 ]; then
+  TARGET="$(cd "$TARGET" 2>/dev/null && pwd)" || die "Adresář $TARGET neexistuje."
+  [ -d "$TARGET/.git" ] || die "$TARGET není git repozitář."
+  [ "$TARGET" != "$SRC" ] && [ "$TARGET" != "$ROOT" ] || die "Cílem nesmí být interní repozitář."
+fi
 command -v bun >/dev/null || die "Chybí bun (kontrola exportu)."
-command -v rsync >/dev/null || die "Chybí rsync."
+[ "$SCAN_ONLY" = 1 ] || command -v rsync >/dev/null || die "Chybí rsync."
 
 DENY="${CONTIX_PUBLISH_DENY:-$HOME/.config/contix/publish-deny.txt}"
 if [ "$REQUIRE_DENY" = 1 ] && ! grep -qv '^[[:space:]]*\(#\|$\)' "$DENY" 2>/dev/null; then
@@ -60,6 +64,17 @@ if git cat-file -e "$REF:packages/shared/src/ops.ts" 2>/dev/null; then
   [ "$CODE_VERSION" = "$VERSION" ] || die "Tag v$VERSION neodpovídá verzi $CODE_VERSION v ops.ts."  # tag a kód se musí shodovat
 fi
 TAG="v$VERSION"
+
+# jen kontrola tajemství a interních údajů – vydani.sh ji spouští před GitLabem a ciso, aby nevznikla napůl vydaná verze (v1.204.1)
+if [ "$SCAN_ONLY" = 1 ]; then
+  TMP="$(mktemp -d)"
+  trap 'rm -rf "$TMP"' EXIT
+  info "Kontrola tajemství a interních údajů $REF z $(basename "$SRC") (verze $VERSION)…"
+  git archive --format=tar "$REF" | tar -x -C "$TMP"
+  bun "$ROOT/apps/api/src/scripts/publish-scan.ts" "$TMP" "$DENY" || die "Kontrola selhala – opravte nálezy a vydejte novou verzi."
+  ok "Kontrola prošla – nic nebrání zveřejnění."
+  exit 0
+fi
 
 if [ -n "$(git -C "$TARGET" status --porcelain)" ]; then die "Veřejný klon má neuložené změny."; fi
 if git -C "$TARGET" rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then die "Tag $TAG ve veřejném repozitáři už existuje."; fi

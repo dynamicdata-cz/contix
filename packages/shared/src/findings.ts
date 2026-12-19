@@ -238,7 +238,19 @@ export interface FindingEscalationDto {
 }
 
 /* ---------- nálezy monitoringu (v1.96, ADR-190) ---------- */
-export const MONITORING_CODES = ["wazuh_agent_stale", "wazuh_agent_outdated", "zone_exposed_unmonitored", "zone_workstation_in_server", "zone_boundary_flow", "zone_unmonitored", "premise_physical_gap", "premise_revision_overdue"] as const;
+export const MONITORING_CODES = [
+  "wazuh_agent_stale",
+  "wazuh_agent_outdated",
+  "zone_exposed_unmonitored",
+  "zone_workstation_in_server",
+  "zone_boundary_flow",
+  "zone_unmonitored",
+  "zone_agent_crossing",
+  "premise_physical_gap",
+  "premise_revision_overdue",
+  "contix_agent_stale",
+  "contix_agent_outdated",
+] as const;
 export type MonitoringCode = (typeof MONITORING_CODES)[number];
 export const MONITORING_INFO: Record<MonitoringCode, { title: string; fix: string }> = {
   wazuh_agent_stale: {
@@ -266,10 +278,24 @@ export const MONITORING_INFO: Record<MonitoringCode, { title: string; fix: strin
     title: "Zóna bez jediného sledovaného aktiva",
     fix: "Zapojte do sběru dat (Wazuh, agent CONTIX, sběrač) aspoň klíčová aktiva zóny.",
   },
+  // agent CONTIX posílá data přes koncentrátor jiné zóny (v1.206, ADR-284)
+  zone_agent_crossing: {
+    title: "Agent posílá data přes koncentrátor v méně důvěryhodné zóně",
+    fix: "Napojte agenta na koncentrátor jeho zóny (nebo koncentrátor přesuňte), případně zapište výjimku, proč tok přes hranici zón připouštíte; pravidlo firewallu omezte na port 8443 ke koncentrátoru.",
+  },
   // lokality (v1.109, ADR-198)
   premise_physical_gap: {
     title: "Lokalita bez doporučené fyzické bezpečnosti",
     fix: "Doplňte chybějící prvky (přístupový systém, EZS, EPS, klimatizace, UPS…) nebo zapište, proč nejsou potřeba (výjimka); stav upravte v Aktiva → Lokality.",
+  },
+  // agenti CONTIX (v1.206)
+  contix_agent_stale: {
+    title: "Agent CONTIX bez spojení",
+    fix: "Ověřte, že server běží a služba contix-agent je spuštěná (systemctl status contix-agent, na Windows Get-Service contix-agent) a dosáhne na koncentrátor (port 8443). Vyřazený server agenta zablokujte v Administrace → Konektory → Koncentrátory a agenti.",
+  },
+  contix_agent_outdated: {
+    title: "Agent CONTIX má starší verzi",
+    fix: "Aktualizujte agenta: v adresáři s novým vydáním spusťte sudo sh packaging/install-agent.sh --binary ./contix-agent-linux-amd64 (Windows: install-agent.ps1 -Binary .\\contix-agent-windows-amd64.exe). Přihlášení agenta zůstane.",
   },
   premise_revision_overdue: {
     title: "Revize prvku fyzické bezpečnosti po termínu",

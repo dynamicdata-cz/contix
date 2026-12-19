@@ -84,7 +84,17 @@ function AssetBox({ a }: { a: DuplicateAsset }) {
         <dt>{t("ast.ipMac")}</dt>
         <dd className="break-all">{[...a.ipAddresses, ...a.macAddresses].join(", ") || "—"}</dd>
         <dt>{t("ast.zdroj")}</dt>
-        <dd>{a.source ?? t("ast.rucne")}</dd>
+        <dd data-testid="dup-sources">
+          {a.sources?.length
+            ? a.sources.map((s, i) => (
+                <div key={i}>
+                  {s.type}
+                  {s.connection ? ` · ${s.connection}` : ""}
+                  <span className="text-slate-500"> · {s.ref.length > 24 ? `${s.ref.slice(0, 23)}…` : s.ref}</span>
+                </div>
+              ))
+            : (a.source ?? t("ast.rucne"))}
+        </dd>
         <dt>{t("ast.vazby")}</dt>
         <dd>{a.links}</dd>
         <dt>{t("ast.zmeneno")}</dt>

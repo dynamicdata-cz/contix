@@ -28,7 +28,7 @@ import subprocess
 import sys
 import urllib.request
 
-VERSION = "1.2"
+VERSION = "1.3"
 NOLOGIN = ("nologin", "false", "sync", "halt", "shutdown")
 KEY_TYPES = re.compile(r"^(ssh-(rsa|dss|ed25519)|ecdsa-sha2-\S+|sk-\S+@openssh\.com|ssh-ed448)$")
 
@@ -67,6 +67,23 @@ def sha(text):
 
 
 # ---------- hostitel ----------
+def physical_macs(root="/sys/class/net"):
+    """MAC adresy fyzických rozhraní: rozhraní se zařízením (síťová karta, i virtio ve VM) – bez bridgů,
+    veth, tunelů a sítí Dockeru. CONTIX podle nich páruje server s Wazuhem a sítí (1.3)."""
+    out = []
+    try:
+        names = sorted(os.listdir(root))
+    except Exception:
+        return out
+    for name in names:
+        if not os.path.exists(os.path.join(root, name, "device")):
+            continue
+        mac = (read(os.path.join(root, name, "address")) or "").strip().lower()
+        if re.fullmatch(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}", mac) and mac != "00:00:00:00:00:00" and mac not in out:
+            out.append(mac)
+    return out[:32]
+
+
 def host_info():
     osr = read("/etc/os-release") or ""
     pretty = re.search(r'^PRETTY_NAME="?([^"\n]*)"?', osr, re.M)
@@ -77,6 +94,7 @@ def host_info():
         if m and not m.group(1).startswith(("127.", "::1", "fe80")):
             ips.append(m.group(1))
     return {
+        "macs": physical_macs(),
         "hostname": socket.gethostname(),
         "fqdn": socket.getfqdn() or None,
         "machineId": (read("/etc/machine-id") or "").strip() or None,
