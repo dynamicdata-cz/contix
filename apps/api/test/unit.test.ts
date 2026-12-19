@@ -129,7 +129,13 @@ import {
   incidentDeadlines,
   isReportable,
   coverageState,
+  evaluateFirmware,
+  firmwareInputOf,
+  compareFirmware,
+  evaluateDeviceChecklist,
+  deviceChecksFor,
 } from "@contix/shared";
+import { syslogSourceIp } from "../src/modules/connections/wazuh";
 import { action1AssetType, action1Date } from "../src/modules/connections/action1";
 import { suggestImpact } from "../src/modules/risks/routes";
 import { describe, expect, test } from "bun:test";
@@ -5815,5 +5821,57 @@ describe("Rozsah platnosti dokumentů (ADR-283)", () => {
     expect(sections409to410(["§ 13", "§ 6"]).sort()).toEqual(["§ 3", "§ 7"]);
     expect(sections409to410(["§ 14"]).sort()).toEqual(["§ 10", "§ 14"]);
     expect(sections409to410(["§ 11", "§ 99", "bez oddílu"])).toEqual([]);
+  });
+});
+
+describe("firmware a kontrolní seznam zařízení (v1.209)", () => {
+  const now = new Date("2026-12-19T12:00:00Z");
+  test("porovnání verzí s buildem", () => {
+    expect(compareFirmware("2.1.1 Build 20240110 Rel.42816", "2.2.2 Build 20250724")).toBe(-1);
+    expect(compareFirmware("2.2.2 Build 20250724 Rel.11109", "2.2.2 Build 20250724")).toBe(0);
+    expect(compareFirmware("2.3.11 Build 20261123", "2.3.5 Build 20260625")).toBe(1);
+  });
+  test("router se starým firmwarem: zranitelnosti a cesta aktualizace přes minimální verze", () => {
+    const r = evaluateFirmware(firmwareInputOf({ manufacturer: "TP-Link", model: "ER7206 v2.0", osVersion: "2.1.1 Build 20240110" }), now)!;
+    expect(r.family).toBe("tplink-er7206-v2");
+    expect(r.open.length).toBe(2);
+    expect(r.path).toEqual(["2.1.2 Build 20240324", "2.2.2 Build 20250724", "2.3.11 Build 20261123"]);
+    expect(r.upToDate).toBe(false);
+  });
+  test("aktuální firmware bez nálezu; jiná revize HW mimo katalog", () => {
+    const r = evaluateFirmware(firmwareInputOf({ manufacturer: "TP-Link", model: "ER7206 v2.0", osVersion: "2.3.11 Build 20261123" }), now)!;
+    expect(r.open).toEqual([]);
+    expect(r.upToDate).toBe(true);
+    expect(evaluateFirmware(firmwareInputOf({ manufacturer: "TP-Link", model: "ER7206 v1.0", osVersion: "1.4.1" }), now)).toBeNull();
+  });
+  test("NAS s DSM 6.2 je po konci podpory, DSM 7 ne", () => {
+    expect(evaluateFirmware(firmwareInputOf({ manufacturer: "Synology", model: "DS413", osVersion: "6.2.4-25556 Update 9" }), now)?.eol).toEqual({ date: "2024-10-01", passed: true });
+    expect(evaluateFirmware(firmwareInputOf({ manufacturer: "Synology", model: "DS920+", osVersion: "7.2.2" }), now)).toBeNull();
+  });
+  test("semafor: zranitelný firmware je červený", () => {
+    const fw = evaluateFirmware(firmwareInputOf({ manufacturer: "TP-Link", model: "ER7206 v2", osVersion: "2.1.1 Build 20240110" }), now);
+    const h = computeHealth({ counts: { critical: 0, high: 0, medium: 0, low: 0 }, hasVulnData: false, policy: HealthPolicySchema.parse({}), now, firmware: fw });
+    expect(h.status).toBe("red");
+    expect(h.reasons.map((r) => r.code)).toContain("fw_vulnerable");
+  });
+  test("kontrolní seznam: nesplněné a prošlé položky", () => {
+    const ids = deviceChecksFor("router").map((c) => c.id);
+    const items: Record<string, { state: "ok" | "fail" | "na"; at: string }> = {};
+    for (const id of ids) items[id] = { state: "ok", at: "2026-12-01T00:00:00Z" };
+    items.upnp_off = { state: "fail", at: "2026-12-01T00:00:00Z" };
+    items.syslog = { state: "ok", at: "2025-06-01T00:00:00Z" };
+    const s = evaluateDeviceChecklist({ profile: "router", items }, now)!;
+    expect(s.fail).toEqual([{ id: "upnp_off", sev: "medium" }]);
+    expect(s.expired).toBe(1);
+    expect(s.missing).toBe(0);
+    expect(evaluateDeviceChecklist({ profile: "printer" }, now)).toBeNull();
+    const h = computeHealth({ counts: { critical: 0, high: 0, medium: 0, low: 0 }, hasVulnData: false, policy: HealthPolicySchema.parse({}), now, deviceChecks: s });
+    expect(h.status).toBe("orange");
+  });
+  test("syslog alert: agent 000 + IP odesílatele", () => {
+    expect(syslogSourceIp("000", "192.0.2.1")).toBe("192.0.2.1");
+    expect(syslogSourceIp("001", "192.0.2.1")).toBeNull();
+    expect(syslogSourceIp("000", "/var/log/syslog")).toBeNull();
+    expect(syslogSourceIp("000", "999.1.1.1")).toBeNull();
   });
 });

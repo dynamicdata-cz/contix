@@ -1,4 +1,6 @@
 import { z } from "zod";
+import type { DeviceChecklistSummary } from "./deviceChecks";
+import type { FirmwareResult } from "./firmware";
 import { VULN_PRIORITIES, type VulnIntelStatusDto, type VulnFixPlanSummary, type VulnPriority, type VulnPriorityReason } from "./vulnIntel";
 import { compareVersions } from "./craVuln";
 
@@ -59,7 +61,7 @@ export type HealthPolicy = z.infer<typeof HealthPolicySchema>;
 
 export interface HealthReason {
   level: "red" | "orange";
-  code: "critical_cve" | "high_cve" | "medium_cve" | "p1_cve" | "eol" | "eol_soon" | "stale" | "supporting" | "test_finding" | "host_finding";
+  code: "critical_cve" | "high_cve" | "medium_cve" | "p1_cve" | "eol" | "eol_soon" | "stale" | "supporting" | "test_finding" | "host_finding" | "fw_vulnerable" | "fw_eol" | "device_check" | "device_check_expired";
   text: string;
 }
 
@@ -281,6 +283,10 @@ export function computeHealth(input: {
   now?: Date;
   /** Otevřené nálezy bezpečnostních testů a sběrače (v1.65): kritický test = červená, vysoký = oranžová. */
   findings?: { testCritical: number; testHigh: number; hostHigh: number };
+  /** Firmware síťového zařízení podle katalogu výrobce (v1.209, ADR-285). */
+  firmware?: FirmwareResult | null;
+  /** Ruční kontrolní seznam zařízení bez agenta (v1.209). */
+  deviceChecks?: DeviceChecklistSummary | null;
 }): { status: HealthStatus; reasons: HealthReason[]; support: ReturnType<typeof osSupport> } {
   const p = input.policy;
   const now = input.now ?? new Date();
@@ -299,6 +305,20 @@ export function computeHealth(input: {
   else if (fx?.testHigh) reasons.push({ level: "orange", code: "test_finding", text: `${fx.testHigh}× vysoký nález bezpečnostního testu` });
   if (fx?.hostHigh) reasons.push({ level: "orange", code: "host_finding", text: `${fx.hostHigh}× vysoký nález konfigurace serveru (sběrač)` });
 
+  const fw = input.firmware;
+  if (fw?.open.length) {
+    const crit = fw.open.some((a) => a.severity === "critical");
+    const ids = fw.open.flatMap((a) => a.ids).slice(0, 4).join(", ");
+    reasons.push({ level: crit ? "red" : "orange", code: "fw_vulnerable", text: `Firmware ${fw.version} se známými zranitelnostmi (${ids}) – aktualizovat${fw.path.length ? ` přes ${fw.path.join(" → ")}` : ""}` });
+  }
+  const dc = input.deviceChecks;
+  if (dc?.fail.length) {
+    const high = dc.fail.filter((f) => f.sev === "high").length;
+    reasons.push({ level: "orange", code: "device_check", text: `${dc.fail.length}× nesplněná položka kontrolního seznamu zařízení${high ? ` (${high}× vysoká závažnost)` : ""}` });
+  }
+  if (dc?.expired) reasons.push({ level: "orange", code: "device_check_expired", text: `${dc.expired}× potvrzení kontrolního seznamu starší než rok – ověřit znovu` });
+  if (fw?.eol?.passed) reasons.push({ level: p.redOnEol ? "red" : "orange", code: "fw_eol", text: `${fw.product} bez podpory výrobce od ${fw.eol.date}` });
+
   if (support.status === "eol")
     reasons.push({ level: p.redOnEol ? "red" : "orange", code: "eol", text: `${support.product} bez podpory od ${support.eolDate}` });
   else if (support.status === "ending")
@@ -313,7 +333,7 @@ export function computeHealth(input: {
     ? "red"
     : reasons.some((r) => r.level === "orange")
       ? "orange"
-      : input.hasVulnData || support.status === "supported" || !!fx
+      : input.hasVulnData || support.status === "supported" || !!fx || !!fw || !!dc
         ? "green"
         : "unknown";
   return { status, reasons, support };

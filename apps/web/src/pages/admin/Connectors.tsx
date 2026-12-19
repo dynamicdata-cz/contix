@@ -825,6 +825,10 @@ function WazuhCard({ w, companies, companyName, onClose }: { w: WazuhConnectionD
               <Input value={f.alertsIndexPattern} onChange={(e) => setF({ ...f, alertsIndexPattern: e.target.value })} className="font-mono" />
             </Field>
           </div>
+          <p className="text-xs text-slate-500" data-testid="wazuh-syslog-rules">
+            {t("cn.syslogRules")}{" "}
+            <a href={api.admin.wazuhTplinkRulesUrl} className="text-brand-700 hover:underline">{t("cn.syslogRulesTplink")}</a>
+          </p>
           <details className="text-xs text-slate-500">
             <summary className="cursor-pointer">{t("cn.ar")}</summary>
             <p className="mt-2">{t("cn.arHint")}</p>

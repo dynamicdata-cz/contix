@@ -20,7 +20,7 @@ import { audit, getSettings, type AppEnv } from "../../auth/service";
 import type { Config } from "../../config";
 import type { Db } from "../../db/client";
 import { alertSuggestions, assets, assetSources, connections, incidentAssets, incidents } from "../../db/schema";
-import { assetForAgent, listWazuh, setWazuhState, wazuhIndexerReady, type WazuhConn } from "../connections/wazuh";
+import { assetForAgent, assetForSyslogIp, listWazuh, syslogSourceIp, setWazuhState, wazuhIndexerReady, type WazuhConn } from "../connections/wazuh";
 import type { FetchLike } from "../discovery/connectors/wazuh";
 import { alertsSearch, detectWazuhVersion } from "../connections/wazuhAdapter";
 import { activeSuppressions, correlateAlerts, suppressGroup } from "../soc/service";
@@ -125,8 +125,10 @@ async function syncConnectionAlerts(db: Db, w: WazuhConn, fetchImpl: FetchLike, 
     const ts = new Date(a.timestamp ?? now);
     if (a.timestamp && a.timestamp > maxTs) maxTs = a.timestamp;
     const agentId = a.agent?.id != null ? String(a.agent.id) : null;
+    // syslog síťového zařízení (agent 000 + IP odesílatele): každé zařízení má vlastní skupinu (v1.209)
+    const sysIp = syslogSourceIp(agentId, a.location);
     // klíč nese připojení: stejné pravidlo a ID agenta v jiném Wazuhu je jiný alert
-    const key = `${w.id}:${ruleId}:${agentId ?? "-"}`.slice(0, 200);
+    const key = `${w.id}:${ruleId}:${agentId ?? "-"}${sysIp ? `@${sysIp}` : ""}`.slice(0, 200);
     const g = groups.get(key);
     if (!g)
       groups.set(key, {
@@ -155,7 +157,10 @@ async function syncConnectionAlerts(db: Db, w: WazuhConn, fetchImpl: FetchLike, 
   const suppressions = await activeSuppressions(db, now);
   for (const [key, g] of groups) {
     // aktivum podle agenta Wazuh (discovery)
-    const asset = g.agentId ? await assetForAgent(db, w.id, g.agentId) : null;
+    const sysIp = syslogSourceIp(g.agentId, g.sample.location);
+    const sysAsset = sysIp ? await assetForSyslogIp(db, w.companyId, sysIp) : null;
+    const asset = sysIp ? sysAsset : g.agentId ? await assetForAgent(db, w.id, g.agentId) : null;
+    if (sysIp) g.agentName = sysAsset?.name ?? `syslog ${sysIp}`;
     // bez aktiva: společnost připojení (Wazuh omezený na společnost), jinak výchozí
     const companyId = asset?.companyId ?? w.companyId ?? undefined;
     // potlačení opakovaných falešných poplachů (SOC, ADR-047) – alert se nezaloží, jen se připíše zásah

@@ -1,0 +1,28 @@
+<!-- TP-Link Omada gateways (ER7206 etc.) in standalone mode, remote syslog -->
+<decoder name="tplink-omada-gw">
+  <program_name type="pcre2">^ER\d+$</program_name>
+</decoder>
+
+<decoder name="tplink-omada-gw-fields">
+  <parent>tplink-omada-gw</parent>
+  <regex type="pcre2">^\S+ \S+ (\w+)\D(\d)\D: (?:(\d+\.\d+\.\d+\.\d+) )?</regex>
+  <order>tplink.module, tplink.level, srcip</order>
+</decoder>
+
+<decoder name="tplink-omada-gw-fields">
+  <parent>tplink-omada-gw</parent>
+  <regex type="pcre2">\[OMADA\](\S+): .*Peers=(\d+\.\d+\.\d+\.\d+)\D-\D(\d+\.\d+\.\d+\.\d+)</regex>
+  <order>tplink.interface, dstip, srcip</order>
+</decoder>
+
+<decoder name="tplink-omada-gw-fields">
+  <parent>tplink-omada-gw</parent>
+  <regex type="pcre2">\[(WAN\d+)\] was (\w+)</regex>
+  <order>tplink.interface, tplink.state</order>
+</decoder>
+
+<decoder name="tplink-omada-gw-fields">
+  <parent>tplink-omada-gw</parent>
+  <regex type="pcre2">allocated IP address (\d+\.\d+\.\d+\.\d+) for the \[client:([0-9a-fA-F:]+)\]</regex>
+  <order>tplink.dhcp_ip, tplink.mac</order>
+</decoder>

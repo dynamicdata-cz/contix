@@ -2,6 +2,15 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.209.0
+
+Zabezpečení zařízení bez agenta: router, modem, NAS a Wi-Fi AP.
+
+- **Firmware podle oznámení výrobce:** u síťových zařízení a úložišť CONTIX porovná verzi firmwaru (pole Verze OS) s katalogem oznámení výrobce a koncem podpory. Zranitelný firmware je v semaforu aktiva červeně i s **postupem aktualizace** přes povinné mezikroky výrobce (např. TP-Link ER7206 v2: 2.1.2 → 2.2.2 → 2.3.11), zařízení po konci podpory podle nastavení semaforu (např. Synology DSM 6.2 od 1. 10. 2024). Revizi HW lze uvést v modelu („ER7206 v2.0“). Zařízení mimo katalog se nehodnotí (ADR-285).
+- **Kontrolní seznam zařízení** (karta aktiva → Bezpečnost): router, modem, NAS, AP – správa z internetu, hesla, přesměrování portů, UPnP, VPN, nepoužívané služby, syslog, zálohy, Wi-Fi. U položky se potvrdí splněno / nesplněno / neplatí s datem a autorem; nesplněná položka nebo potvrzení starší než rok je oranžově v semaforu.
+- **Alerty ze syslogu k zařízení:** alerty, které Wazuh přijal syslogem (agent 000), CONTIX přiřadí k aktivu podle IP odesílatele – dřív patřily serveru Wazuhu. Každé zařízení má v SOC frontě vlastní návrhy.
+- **Pravidla Wazuhu pro TP-Link Omada ke stažení** (Konektory → Wazuh): přihlášení do správy, hádání hesla, IPsec z internetu a skenování VPN, výpadky WAN; instalační skript pro manager. Návod `docs/04_operations/sitova-zarizeni-wazuh.md`.
+
 ## 1.208.0
 
 STIG pro Ubuntu 24.04, diagnostika e-Sbírky a vypnutá upozornění.

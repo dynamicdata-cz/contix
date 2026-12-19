@@ -1,4 +1,4 @@
-import { computeHealth, healthRank, VULN_LABELS, type HealthPolicy, type HealthReason, type HealthStatus, type VulnCounts } from "@contix/shared";
+import { computeHealth, evaluateDeviceChecklist, evaluateFirmware, firmwareInputOf, healthRank, VULN_LABELS, type HealthPolicy, type HealthReason, type HealthStatus, type VulnCounts } from "@contix/shared";
 import { and, eq, inArray, lt, ne, sql } from "drizzle-orm";
 import { getSettings } from "../../auth/service";
 import type { Db } from "../../db/client";
@@ -178,6 +178,9 @@ export async function recomputeHealth(db: Db, now = new Date()): Promise<Record<
         assetClass: assets.assetClass,
         osName: assets.osName,
         osVersion: assets.osVersion,
+        manufacturer: assets.manufacturer,
+        model: assets.model,
+        attributes: assets.attributes,
         lastSeenAt: assets.lastSeenAt,
         healthStatus: assets.healthStatus,
         healthReasons: assets.healthReasons,
@@ -245,6 +248,8 @@ export async function recomputeHealth(db: Db, now = new Date()): Promise<Record<
       policy,
       now,
       findings: fnd.get(a.id),
+      firmware: evaluateFirmware(firmwareInputOf(a), now),
+      deviceChecks: evaluateDeviceChecklist((a.attributes as Record<string, unknown> | null)?.deviceChecklist, now),
     });
     results.set(a.id, { status: h.status, reasons: h.reasons, support: h.support.status, eol: h.support.eolDate, c });
   }

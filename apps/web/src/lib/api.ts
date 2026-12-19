@@ -881,6 +881,8 @@ export const api = {
     update: (id: string, data: AssetPatch) => patch<AssetDto>(`/assets/${id}`, data),
     remove: (id: string) => del(`/assets/${id}`),
     share: (id: string, companyIds: string[]) => put<{ sharedWith: string[] }>(`/assets/${id}/companies`, { companyIds }),
+    deviceChecklist: (id: string, data: import("@contix/shared").DeviceChecklistInput) =>
+      put<{ deviceChecklist: import("@contix/shared").DeviceChecklist; summary: import("@contix/shared").DeviceChecklistSummary | null }>(`/assets/${id}/device-checklist`, data),
     link: (data: AssetLinkInput) => post("/assets/links", data),
     unlink: (primaryId: string, supportingId: string) => del(`/assets/links?${qs({ primaryId, supportingId })}`),
     graph: (retired: boolean) => request<AssetGraphDto>(`/assets/graph?retired=${retired ? 1 : 0}`),
@@ -2482,6 +2484,7 @@ export const api = {
     rotateCollector: (id: string) => post<{ token: string; collectors: CollectorConnectionDto[] }>(`/admin/connections/collector/${id}/token`),
     deleteCollector: (id: string) => request<{ collectors: CollectorConnectionDto[] }>(`/admin/connections/collector/${id}`, { method: "DELETE" }),
     collectorScriptUrl: "/api/admin/connections/collector/script",
+    wazuhTplinkRulesUrl: "/api/admin/connections/wazuh/rules/tplink-omada.sh",
     /** Instalátor sběrače (v1.54): POST → soubor install-contix-collect.sh. */
     collectorInstaller: async (id: string, data: CollectorInstallerInput) => {
       const res = await fetch(`/api/admin/connections/collector/${id}/installer`, { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify(data) });

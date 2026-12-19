@@ -1,0 +1,96 @@
+<!-- CONTIX: TP-Link Omada gateways (remote syslog). Rule IDs 100700-100713; levels >= 10 are imported by CONTIX by default. -->
+<group name="tplink,omada,network_device,">
+
+  <rule id="100700" level="2">
+    <decoded_as>tplink-omada-gw</decoded_as>
+    <description>TP-Link Omada gateway: $(tplink.module) event</description>
+  </rule>
+
+  <!-- messages with words like "failed"/"error" are caught first by the generic
+       syslog rule 1002; re-attach them to this ruleset -->
+  <rule id="100713" level="2">
+    <if_sid>1002</if_sid>
+    <decoded_as>tplink-omada-gw</decoded_as>
+    <description>TP-Link Omada gateway: $(tplink.module) event</description>
+  </rule>
+
+  <rule id="100701" level="3">
+    <if_sid>100700, 100713</if_sid>
+    <match>logged into the web interface successfully</match>
+    <description>TP-Link Omada: admin login to web interface from $(srcip)</description>
+    <group>authentication_success,</group>
+  </rule>
+
+  <rule id="100702" level="2">
+    <if_sid>100700, 100713</if_sid>
+    <match>logged out from the web interface</match>
+    <description>TP-Link Omada: admin logout from $(srcip)</description>
+  </rule>
+
+  <rule id="100703" level="5">
+    <if_sid>100700, 100713</if_sid>
+    <match>failed to log into the web interface</match>
+    <description>TP-Link Omada: failed admin login from $(srcip)</description>
+    <group>authentication_failed,</group>
+  </rule>
+
+  <rule id="100704" level="10" frequency="5" timeframe="120">
+    <if_matched_sid>100703</if_matched_sid>
+    <same_srcip />
+    <description>TP-Link Omada: multiple failed admin logins from $(srcip) (possible brute force)</description>
+    <group>authentication_failures,</group>
+  </rule>
+
+  <rule id="100705" level="7">
+    <if_sid>100700, 100713</if_sid>
+    <field name="tplink.level" type="pcre2">^[0-3]$</field>
+    <description>TP-Link Omada: error/critical event ($(tplink.module))</description>
+  </rule>
+
+  <rule id="100706" level="4">
+    <if_sid>100700, 100713</if_sid>
+    <match>IKE negotiation began in responder mode</match>
+    <description>TP-Link Omada: inbound IPsec negotiation from $(srcip) on $(tplink.interface)</description>
+    <group>vpn,</group>
+  </rule>
+
+  <rule id="100707" level="5">
+    <if_sid>100700, 100713</if_sid>
+    <match>Phase 1 of IKE negotiation failed</match>
+    <description>TP-Link Omada: IPsec phase 1 failed from $(srcip) on $(tplink.interface)</description>
+    <group>vpn,</group>
+  </rule>
+
+  <rule id="100708" level="10" frequency="4" timeframe="1800">
+    <if_matched_sid>100707</if_matched_sid>
+    <description>TP-Link Omada: repeated failed IPsec negotiations from the internet (VPN scanning)</description>
+    <group>vpn,recon,</group>
+  </rule>
+
+  <rule id="100709" level="4">
+    <if_sid>100700, 100713</if_sid>
+    <match>physical connection status</match>
+    <field name="tplink.state" type="pcre2">^down$</field>
+    <description>TP-Link Omada: $(tplink.interface) link down</description>
+  </rule>
+
+  <rule id="100710" level="10" frequency="4" timeframe="300">
+    <if_matched_sid>100709</if_matched_sid>
+    <description>TP-Link Omada: WAN link flapping</description>
+  </rule>
+
+  <rule id="100711" level="10">
+    <if_sid>100700, 100713</if_sid>
+    <match>online detection result</match>
+    <field name="tplink.state" type="pcre2">^offline$</field>
+    <description>TP-Link Omada: $(tplink.interface) internet connection offline</description>
+  </rule>
+
+  <rule id="100712" level="3">
+    <if_sid>100700, 100713</if_sid>
+    <match>online detection result</match>
+    <field name="tplink.state" type="pcre2">^online$</field>
+    <description>TP-Link Omada: $(tplink.interface) internet connection restored</description>
+  </rule>
+
+</group>

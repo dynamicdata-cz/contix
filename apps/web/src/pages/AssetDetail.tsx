@@ -13,6 +13,7 @@ import { AiSuggestPanel } from "@/components/ai";
 import { TransferButton } from "@/components/transfer";
 import { AssetSharingCard } from "@/components/assetSharing";
 import { AssetInfoItemsCard } from "@/components/assetInfoItems";
+import { DEVICE_SECURITY_TYPES, DeviceSecurityCard } from "@/components/deviceSecurity";
 import { Badge, Button, Card, CardHeader, criticalityTone, EmptyState, ErrorBox, Field, Input, Modal, PageHeader } from "@/components/ui";
 import { api } from "@/lib/api";
 import { SupportBadge, VulnCounts } from "@/components/health";
@@ -130,6 +131,7 @@ export function AssetDetailPage() {
       )}
       {tab === "security" && (
         <div className="grid gap-6 lg:grid-cols-3">
+          {(DEVICE_SECURITY_TYPES as readonly string[]).includes(a.assetType) && <DeviceSecurityCard asset={a} />}
           <AssetScaCard assetId={a.id} />
           <AssetInfoItemsCard assetId={a.id} />
         </div>

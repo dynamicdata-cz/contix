@@ -11,6 +11,7 @@ import { HELP_EN } from "../../../packages/shared/src/i18n/help.en";
 const INLINE_GUARDED = new Set([
   "modules/assets/routes.ts DELETE /links",
   "modules/assets/routes.ts PATCH /:id",
+  "modules/assets/routes.ts PUT /:id/device-checklist",
   "modules/assets/routes.ts POST /links",
   "modules/companies/routes.ts GET /overview",
   "modules/companies/routes.ts POST /transfer",

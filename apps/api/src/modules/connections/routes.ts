@@ -309,6 +309,16 @@ export function connectionAdminRoutes(deps: { db: Db; config: Config }) {
       return c.body(body, 200, { "content-type": "text/x-python; charset=utf-8", "content-disposition": 'attachment; filename="contix-collect.py"' });
     })
 
+    /** Dekodéry a pravidla Wazuhu pro syslog síťových zařízení (v1.209, ADR-285) – instalační skript s oběma soubory. */
+    .get("/wazuh/rules/tplink-omada.sh", requirePerm("admin:settings"), async (c) => {
+      const dir = "./wazuh-rules/";
+      const [dec, rules] = await Promise.all([
+        Bun.file(new URL(`${dir}tplink_omada_decoders.xml`, import.meta.url)).text(),
+        Bun.file(new URL(`${dir}tplink_omada_rules.xml`, import.meta.url)).text(),
+      ]);
+      return c.body(buildWazuhRulesInstaller(dec, rules), 200, { "content-type": "text/x-shellscript; charset=utf-8", "content-disposition": 'attachment; filename="install-wazuh-tplink-omada.sh"', "cache-control": "no-store" });
+    })
+
     .post("/wazuh", requirePerm("admin:settings"), zValidator("json", WazuhConnectionInput), async (c) => {
       const input = c.req.valid("json");
       if (!input.password) throw new HTTPException(400, { message: "Zadejte heslo k Wazuh API" });
@@ -399,4 +409,31 @@ export function connectionAdminRoutes(deps: { db: Db; config: Config }) {
       await audit(db, { c, user: currentUser(c), action: "connector.tested", entityType: "connection", entityId: input.id ?? "new", details: { ok: result.ok, indexer: true } });
       return c.json(result);
     });
+}
+
+/** Instalační skript pravidel TP-Link Omada pro Wazuh manager (běží na manageru jako root). */
+export function buildWazuhRulesInstaller(decoders: string, rules: string): string {
+  if (decoders.includes("CONTIX_EOF") || rules.includes("CONTIX_EOF")) throw new Error("Neplatný obsah pravidel");
+  return `#!/bin/sh
+# CONTIX – dekodéry a pravidla Wazuhu pro brány TP-Link Omada (vzdálený syslog).
+# Spusťte na Wazuh manageru: sudo sh install-wazuh-tplink-omada.sh
+# Předtím v /var/ossec/etc/ossec.conf povolte příjem syslogu (blok <remote> s <connection>syslog</connection>,
+# <allowed-ips> = IP brány) a na bráně nastavte vzdálený syslog na adresu manageru, UDP 514.
+set -e
+[ "$(id -u)" = 0 ] || { echo "Spusťte jako root (sudo)." >&2; exit 1; }
+D=/var/ossec/etc/decoders/tplink_omada_decoders.xml
+R=/var/ossec/etc/rules/tplink_omada_rules.xml
+cat > "$D" <<'CONTIX_EOF'
+${decoders.trimEnd()}
+CONTIX_EOF
+cat > "$R" <<'CONTIX_EOF'
+${rules.trimEnd()}
+CONTIX_EOF
+chown wazuh:wazuh "$D" "$R"
+chmod 660 "$D" "$R"
+grep -q '<connection>syslog</connection>' /var/ossec/etc/ossec.conf || echo "Upozornění: v ossec.conf chybí příjem syslogu (<remote> se syslogem)." >&2
+systemctl restart wazuh-manager
+systemctl is-active wazuh-manager
+echo "Hotovo. Ověření: sudo /var/ossec/bin/wazuh-logtest"
+`;
 }

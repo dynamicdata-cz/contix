@@ -142,6 +142,23 @@ export async function assetForAgent(db: Db, connectionId: string | null, agentId
   return a ?? null;
 }
 
+/** Zdroj syslogu (v1.209): Wazuh ukládá alerty ze vzdáleného syslogu pod agenta 000 (manažer) a do pole `location`
+ * dává IP odesílatele. Router, modem nebo NAS bez agenta se tak najde podle IP aktiva (v rozsahu společnosti připojení). */
+export const SYSLOG_AGENT_ID = "000";
+const IPV4_RE = /^(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
+export const syslogSourceIp = (agentId: string | null | undefined, location: unknown): string | null =>
+  agentId === SYSLOG_AGENT_ID && typeof location === "string" && IPV4_RE.test(location.trim()) ? location.trim() : null;
+
+export async function assetForSyslogIp(db: Db, companyId: string | null | undefined, ip: string) {
+  const rows = await db
+    .select({ id: assets.id, companyId: assets.companyId, name: assets.name })
+    .from(assets)
+    .where(and(sql`${ip} = ANY(${assets.ipAddresses})`, companyId ? eq(assets.companyId, companyId) : undefined))
+    .limit(2);
+  // stejnou IP mají dvě aktiva (např. různé pobočky bez rozlišení společnosti) – nepřiřazovat naslepo
+  return rows.length === 1 ? rows[0]! : null;
+}
+
 /** Uloží připojení (nové / úprava). Prázdné heslo = ponechat uložené. Vrací id. */
 /**
  * Zahodí vazby agentů tohoto připojení na aktiva (v1.203.1). ID agenta (001, 002…) je jedinečné jen v jednom Wazuhu –

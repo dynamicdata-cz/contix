@@ -10,6 +10,10 @@ import {
   effectiveCia,
   scopeInputProblem,
   type LinkedAssetDto,
+  DEVICE_CHECK_BY_ID,
+  DeviceChecklist,
+  DeviceChecklistInput,
+  evaluateDeviceChecklist,
 } from "@contix/shared";
 import { zValidator } from "@hono/zod-validator";
 import { and, asc, count, desc, eq, exists, getTableColumns, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
@@ -416,6 +420,29 @@ export function assetRoutes(db: Db) {
         await recomputeHealth(db);
         await audit(db, { c, user: me, action: "asset.created", entityType: "asset", entityId: created.id, details: { name: created.name } });
         return c.json(created, 201);
+      })
+
+      /** Kontrolní seznam zařízení bez agenta (v1.209, ADR-285) – ukládá se do atributů, potvrzení nese datum a autora. */
+      .put("/:id/device-checklist", zValidator("json", DeviceChecklistInput), async (c) => {
+        const existing = await scopedAsset(c, c.req.param("id"));
+        assertCanEdit(c, existing);
+        const me = currentUser(c);
+        const input = c.req.valid("json");
+        const unknown = Object.keys(input.items).filter((k) => !DEVICE_CHECK_BY_ID.has(k));
+        if (unknown.length) throw new HTTPException(400, { message: "Neznámá položka kontrolního seznamu" });
+        const attrs = (existing.attributes ?? {}) as Record<string, unknown>;
+        const prev = DeviceChecklist.safeParse(attrs.deviceChecklist);
+        const items = { ...(prev.success && prev.data.profile === input.profile ? prev.data.items : {}) };
+        const at = new Date().toISOString();
+        for (const [k, v] of Object.entries(input.items)) {
+          if (v === null) delete items[k];
+          else items[k] = { state: v.state, at, by: me.displayName || me.email || null, note: v.note ?? null };
+        }
+        const deviceChecklist: DeviceChecklist = { profile: input.profile, items };
+        await db.update(assets).set({ attributes: { ...attrs, deviceChecklist }, updatedAt: new Date() }).where(eq(assets.id, existing.id));
+        await recomputeHealth(db);
+        await audit(db, { c, user: me, action: "asset.device_checklist", entityType: "asset", entityId: existing.id, details: { profile: input.profile, changed: Object.keys(input.items) } });
+        return c.json({ deviceChecklist, summary: evaluateDeviceChecklist(deviceChecklist) });
       })
 
       .patch("/:id", zValidator("json", AssetPatch), async (c) => {

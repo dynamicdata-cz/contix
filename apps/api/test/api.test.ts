@@ -972,6 +972,24 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect((await admin.json(`/api/assets?assetClass=primary`)).body.total).toBe(1);
   });
 
+  test("zařízení bez agenta: firmware a kontrolní seznam v semaforu (v1.209)", async () => {
+    const r = await admin.json("/api/assets", { method: "POST", json: { name: "GW-TEST", assetType: "network_device", manufacturer: "TP-Link", model: "ER7206 v2.0", osVersion: "2.1.1 Build 20240110", ipAddresses: ["192.0.2.1"] } });
+    expect(r.status).toBe(201);
+    let a = (await admin.json(`/api/assets/${r.body.id}`)).body;
+    expect(a.healthStatus).toBe("red");
+    expect(a.healthReasons.map((x: { code: string }) => x.code)).toContain("fw_vulnerable");
+    expect((await admin.json(`/api/assets/${r.body.id}/device-checklist`, { method: "PUT", json: { profile: "router", items: { nonsense: { state: "ok" } } } })).status).toBe(400);
+    const put = await admin.json(`/api/assets/${r.body.id}/device-checklist`, { method: "PUT", json: { profile: "router", items: { upnp_off: { state: "fail" }, admin_password: { state: "ok" } } } });
+    expect(put.status).toBe(200);
+    expect(put.body.summary.fail).toEqual([{ id: "upnp_off", sev: "medium" }]);
+    expect((await admin.json(`/api/assets/${r.body.id}`, { method: "PATCH", json: { osVersion: "2.3.11 Build 20261123" } })).status).toBe(200);
+    a = (await admin.json(`/api/assets/${r.body.id}`)).body;
+    expect(a.healthStatus).toBe("orange");
+    expect(a.healthReasons.map((x: { code: string }) => x.code)).toEqual(["device_check"]);
+    expect(a.attributes.deviceChecklist.items.admin_password.state).toBe("ok");
+    expect((await admin.json(`/api/assets/${r.body.id}`, { method: "DELETE" })).status).toBeLessThan(300);
+  });
+
   test("vlastník aktiva upravuje jen svá aktiva", async () => {
     const b = browser();
     await b.login("owner@test.cz", "Nove-Heslo-2026!!");
