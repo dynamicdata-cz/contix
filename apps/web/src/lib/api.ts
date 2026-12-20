@@ -2248,6 +2248,9 @@ export const api = {
     hosts: () => request<import("@contix/shared").VirtHostDto[]>("/virtualization/hosts"),
     host: (id: string) => request<import("@contix/shared").VirtHostDto>(`/virtualization/hosts/${id}`),
     series: (id: string, days = 7) => request<import("@contix/shared").VirtSeriesPoint[]>(`/virtualization/hosts/${id}/series?days=${days}`),
+    fleet: () => request<import("@contix/shared").VirtFleetDto>("/virtualization/fleet"),
+    placement: (q: { vcpus: number; memoryGiB: number; diskGiB: number }) =>
+      request<import("@contix/shared").VirtPlacementResult[]>(`/virtualization/placement?vcpus=${q.vcpus}&memoryGiB=${q.memoryGiB}&diskGiB=${q.diskGiB}`),
   },
 
   zones: {

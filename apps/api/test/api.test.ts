@@ -13201,10 +13201,30 @@ describe.skipIf(!url)("API (integrace)", () => {
     const series = (await admin.json(`/api/virtualization/hosts/${r.agentId}/series?days=1`)).body;
     expect(series.length).toBeGreaterThanOrEqual(1);
     expect(series[0].storageUsedPct).toBe(50);
+    // v1.211: obrazy disků (agent 0.8) jen u nejnovějšího vzorku, nepřipojený obraz jako nález, přehled, N+1, umístění
+    const vols = [{ pool: "default", path: "/var/lib/libvirt/images/old.img", format: "raw", virtualBytes: 5e9, allocatedBytes: 5e9, modifiedAt: "2026-01-01T00:00:00Z" }];
+    await signed("/batches", { messages: [msg(4, "hello", { version: "0.8.0", kvm: { ...sample(1e12 + 900e9), volumes: vols } }), msg(5, "hello", { version: "0.8.0", kvm: { ...sample(1e12 + 1200e9), volumes: vols } })] });
+    await scheduleAgentProcessing(db, [r.agentId]);
+    const rows = await db.select({ ts: schema.virtSamples.ts, data: schema.virtSamples.data }).from(schema.virtSamples).where(eq(schema.virtSamples.agentId, r.agentId));
+    expect(rows.length).toBe(4);
+    expect(rows.filter((x) => "volumes" in (x.data as object)).map((x) => x.ts.getTime())).toEqual([Math.max(...rows.map((x) => x.ts.getTime()))]);
+    const h3 = (await admin.json(`/api/virtualization/hosts/${r.agentId}`)).body;
+    expect(h3.capacity.volumes.map((v: any) => [v.path, v.usedBy])).toEqual([["/var/lib/libvirt/images/old.img", []]]);
+    expect(h3.findings.map((f: any) => f.code)).toContain("kvm_orphan_disks");
+    const fleet = (await admin.json("/api/virtualization/fleet")).body;
+    expect(fleet.summary.hosts).toBeGreaterThanOrEqual(1);
+    expect(fleet.summary.orphanBytes).toBeGreaterThanOrEqual(5e9);
+    expect(fleet.failover.results.some((x: any) => x.agentId === r.agentId)).toBe(true);
+    const place = (await admin.json("/api/virtualization/placement?vcpus=1&memoryGiB=1&diskGiB=10")).body;
+    const mine = place.find((x: any) => x.agentId === r.agentId);
+    expect(mine.fits).toBe(false); // přiděleno už 200 % RAM
+    expect(mine.reasons.join(" ")).toContain("paměť");
+    expect((await admin.json("/api/virtualization/placement?vcpus=0&memoryGiB=1")).status).toBe(400);
     // vypnutý modul → 404
     const all = (await admin.json("/api/auth/me")).body.enabledModules as string[];
     expect((await admin.json("/api/admin/settings", { method: "PATCH", json: { enabledModules: all.filter((m) => m !== "virtualization") } })).status).toBe(200);
     expect((await admin.json("/api/virtualization/hosts")).status).toBe(404);
+    expect((await admin.json("/api/virtualization/fleet")).status).toBe(404);
     expect((await admin.json("/api/admin/settings", { method: "PATCH", json: { enabledModules: all } })).status).toBe(200);
     // úklid
     await admin.json(`/api/admin/connections/concentrator/${created.body.id}`, { method: "DELETE" });

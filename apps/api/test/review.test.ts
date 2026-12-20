@@ -298,3 +298,35 @@ describe("vykreslování v Safari", () => {
     expect(bad).toEqual([]);
   });
 });
+
+/* v1.211: každá stránka ze záložek modulu (aktiva, opatření, rizika) musí lištu záložek sama zobrazit –
+ * Lokality ji dřív neměly a ze stránky se nedalo přepnout jinam. */
+describe("záložky modulů na všech jejich stránkách", () => {
+  const web = join(import.meta.dir, "../../web/src");
+  const main = readFileSync(join(web, "main.tsx"), "utf8");
+  const pageFile = new Map<string, string>();
+  for (const m of main.matchAll(/const (\w+) = lazyRouteComponent\(\(\) => import\("(?:\.|@)\/pages\/([\w/]+)"\)/g)) pageFile.set(m[1]!, m[2]!);
+  for (const m of main.matchAll(/^import \{([^}]+)\} from "\.\/pages\/([\w/]+)";/gm)) for (const name of m[1]!.split(",").map((x) => x.trim())) if (name) pageFile.set(name, m[2]!);
+  const route = new Map<string, string>();
+  for (const m of main.matchAll(/r\("([^"]+)",\s*(?:\(\) => <)?(\w+)/g)) route.set(m[1]!, m[2]!);
+  // routy se search parametry (createRoute)
+  for (const m of main.matchAll(/path: "([^"]+)",\s*component: (\w+)/g)) route.set(m[1]!, m[2]!);
+  const navs: [string, string, RegExp][] = [
+    ["components/moduleNav.tsx", "assetsNav", /export const assetsNav = [\s\S]*?\n\];/],
+    ["components/moduleNav.tsx", "controlsNav", /export const controlsNav = [\s\S]*?\n\];/],
+    ["components/riskNav.tsx", "useRiskNav", /[\s\S]*/],
+  ];
+  for (const [file, fn, block] of navs)
+    test(fn, () => {
+      const src = readFileSync(join(web, file), "utf8").match(block)![0];
+      const targets = [...src.matchAll(/to: "([^"]+)"/g)].map((m) => m[1]!);
+      expect(targets.length).toBeGreaterThan(3);
+      const missing = targets.filter((to) => {
+        const comp = route.get(to);
+        const f = comp && pageFile.get(comp);
+        if (!f) return true;
+        return !readFileSync(join(web, "pages", `${f}.tsx`), "utf8").includes(`${fn}(`);
+      });
+      expect(missing).toEqual([]);
+    });
+});

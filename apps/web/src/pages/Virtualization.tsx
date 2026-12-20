@@ -1,14 +1,15 @@
 import { assetsNav } from "@/components/moduleNav";
-import { Badge, Card, CardHeader, EmptyState, ErrorBox, PageHeader, Skeleton } from "@/components/ui";
+import { Badge, Button, Card, CardHeader, EmptyState, ErrorBox, Field, Input, PageHeader, Skeleton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { fmtDate } from "@/lib/utils";
-import type { VirtHostDto, VirtSeriesPoint } from "@contix/shared";
+import type { VirtFleetDto, VirtHostDto, VirtPlacementResult, VirtSeriesPoint } from "@contix/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
-/* Virtualizace a kapacita (v1.210, ADR-286): KVM hostitelé z agenta CONTIX – kapacita, VM, trendy, nálezy. */
+/* Virtualizace a kapacita (v1.210, ADR-286): KVM hostitelé z agenta CONTIX – kapacita, VM, trendy, nálezy.
+ * v1.211 (ADR-288): přehled hostitelů, test výpadku N+1, umístění nového VM, snapshoty a obrazy disků. */
 
 const gib = (kib: number | null | undefined) => (kib == null ? "–" : `${(kib / 1048576).toFixed(1)} GiB`);
 const gibB = (b: number | null | undefined) => (b == null ? "–" : `${(b / 1073741824).toFixed(0)} GiB`);
@@ -61,7 +62,10 @@ function MiniChart({ points, keys }: { points: VirtSeriesPoint[]; keys: { k: key
 function HostDetail({ h }: { h: VirtHostDto }) {
   const t = useT();
   const [days, setDays] = useState(7);
-  const series = useQuery({ queryKey: ["virt-series", h.agentId, days], queryFn: () => api.virtualization.series(h.agentId, days) });
+  const series = useQuery({
+    queryKey: ["virt-series", h.agentId, days],
+    queryFn: () => api.virtualization.series(h.agentId, days),
+  });
   const c = h.capacity;
   return (
     <div className="space-y-4 border-t border-slate-100 px-5 py-4 text-sm" data-testid="virt-host-detail">
@@ -89,8 +93,16 @@ function HostDetail({ h }: { h: VirtHostDto }) {
           <MiniChart
             points={series.data}
             keys={[
-              { k: "memAvailablePct", label: t("virt.memAvail"), color: "#2563eb" },
-              { k: "storageUsedPct", label: t("virt.storageUsed"), color: "#d97706" },
+              {
+                k: "memAvailablePct",
+                label: t("virt.memAvail"),
+                color: "#2563eb",
+              },
+              {
+                k: "storageUsedPct",
+                label: t("virt.storageUsed"),
+                color: "#d97706",
+              },
               { k: "swapUsedPct", label: t("virt.swap"), color: "#dc2626" },
             ]}
           />
@@ -106,6 +118,9 @@ function HostDetail({ h }: { h: VirtHostDto }) {
               <span className="font-mono">{s.pools.join(", ")}</span> {s.target && <span className="text-slate-500">({s.target})</span>}: {gibB(s.allocationBytes)} / {gibB(s.capacityBytes)}{" "}
               <Badge tone={tone(s.usedPct, 80, 90)}>{pct(s.usedPct)}</Badge>
               {s.daysToFull != null && <span className="text-slate-600"> · {t("virt.full", { n: Math.ceil(s.daysToFull) })}</span>}
+              {s.provisionedBytes != null && s.provisionedBytes > 0 && (
+                <span className="text-slate-600"> · {s.provisionedBytes > s.capacityBytes ? <Badge tone="amber">{t("virt.provisioned", { v: gibB(s.provisionedBytes) })}</Badge> : t("virt.provisioned", { v: gibB(s.provisionedBytes) })}</span>
+              )}
             </li>
           ))}
         </ul>
@@ -157,13 +172,260 @@ function HostDetail({ h }: { h: VirtHostDto }) {
           </tbody>
         </table>
       </div>
+      {c.snapshots.length > 0 && (
+        <div className="overflow-x-auto" data-testid="virt-snapshots">
+          <h3 className="mb-1 font-medium">{t("virt.snapshots", { n: c.snapshots.length })}</h3>
+          <p className="mb-1 text-xs text-slate-500">{t("virt.snap.note")}</p>
+          <table className="w-full text-left text-sm">
+            <thead className="text-xs text-slate-500">
+              <tr>
+                <th className="py-1 pr-3">{t("virt.vm")}</th>
+                <th className="pr-3">{t("virt.snap.name")}</th>
+                <th className="pr-3">{t("virt.snap.created")}</th>
+                <th className="pr-3">{t("virt.snap.age")}</th>
+                <th>{t("virt.state")}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {c.snapshots.map((x) => (
+                <tr key={x.vm + x.name}>
+                  <td className="py-1 pr-3">{x.vm}</td>
+                  <td className="pr-3 font-mono">{x.name}</td>
+                  <td className="pr-3">{x.createdAt ? fmtDate(x.createdAt) : "–"}</td>
+                  <td className="pr-3">{x.ageDays == null ? "–" : <Badge tone={x.ageDays > 7 ? "amber" : "slate"}>{t("virt.snap.ageDays", { n: x.ageDays })}</Badge>}</td>
+                  <td>{x.state}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="overflow-x-auto" data-testid="virt-volumes">
+        <h3 className="mb-1 font-medium">{t("virt.waste")}</h3>
+        {c.volumes == null ? (
+          <p className="text-slate-500">{t("virt.waste.none")}</p>
+        ) : (
+          <>
+            {c.orphanBytes > 0 && <p className="mb-1 text-sm text-amber-700">{t("virt.waste.total", { v: gibB(c.orphanBytes) })}</p>}
+            <table className="w-full text-left text-sm">
+              <thead className="text-xs text-slate-500">
+                <tr>
+                  <th className="py-1 pr-3">{t("virt.waste.file")}</th>
+                  <th className="pr-3">{t("virt.waste.format")}</th>
+                  <th className="pr-3">{t("virt.waste.size")}</th>
+                  <th className="pr-3">{t("virt.waste.usedBy")}</th>
+                  <th>{t("virt.waste.modified")}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {c.volumes.map((v) => (
+                  <tr key={v.path} data-testid={`virt-volume-${v.path.split("/").pop()}`}>
+                    <td className="py-1 pr-3 font-mono" title={v.backing ? `backing: ${v.backing}` : v.path}>
+                      {v.path.split("/").pop()}
+                    </td>
+                    <td className="pr-3">{v.format}</td>
+                    <td className="pr-3">
+                      {gibB(v.allocatedBytes)} / {gibB(v.virtualBytes)}
+                    </td>
+                    <td className="pr-3">{v.usedBy.length ? v.usedBy.join(", ") : <Badge tone={v.format === "iso" ? "slate" : "amber"}>{v.format === "iso" ? t("virt.waste.iso") : t("virt.waste.orphan")}</Badge>}</td>
+                    <td>{v.modifiedAt ? fmtDate(v.modifiedAt) : "–"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
+      </div>
     </div>
+  );
+}
+
+/** Přehled všech hostitelů + test výpadku N+1 (v1.211). */
+function FleetCard({ f }: { f: VirtFleetDto }) {
+  const t = useT();
+  const s = f.summary;
+  const n1 = f.failover;
+  return (
+    <Card data-testid="virt-fleet">
+      <CardHeader title={t("virt.fleet")} />
+      <div className="grid gap-4 px-5 pb-4 text-sm sm:grid-cols-3 lg:grid-cols-6">
+        <div>
+          <div className="text-xs text-slate-500">{t("virt.fleet.hosts")}</div>
+          <div className="text-lg font-semibold">{s.hosts}</div>
+          {s.hostsStale > 0 && <Badge tone="amber">{t("virt.fleet.stale", { n: s.hostsStale })}</Badge>}
+        </div>
+        <div>
+          <div className="text-xs text-slate-500">{t("virt.vms")}</div>
+          <div className="text-lg font-semibold">
+            {s.vmRunning}/{s.vmCount}
+          </div>
+        </div>
+        <div>
+          <div className="text-xs text-slate-500">vCPU</div>
+          <div className="text-lg font-semibold">
+            {s.vcpusRunning}/{s.cpus}
+          </div>
+          {s.vcpuRatio != null && <Badge tone={tone(s.vcpuRatio, 3, 4.01)}>{s.vcpuRatio}:1</Badge>}
+        </div>
+        <div>
+          <div className="text-xs text-slate-500">{t("virt.fleet.mem")}</div>
+          <div className="text-lg font-semibold">
+            {gib(s.memAssignedKiB)} / {gib(s.memTotalKiB)}
+          </div>
+          <Badge tone={tone(s.memCommitPct, 90, 100.01)}>{pct(s.memCommitPct)}</Badge>
+        </div>
+        <div>
+          <div className="text-xs text-slate-500">{t("virt.fleet.storage")}</div>
+          <div className="text-lg font-semibold">{gibB(s.storageCapacityBytes)}</div>
+          <Badge tone={tone(s.storageUsedPct, 80, 90)}>{pct(s.storageUsedPct)}</Badge> <span className="text-xs text-slate-500">{t("virt.fleet.free", { v: gibB(s.storageFreeBytes) })}</span>
+        </div>
+        <div>
+          <div className="text-xs text-slate-500">
+            {t("virt.fleet.waste")} · {t("virt.fleet.snapshots")}
+          </div>
+          <div className="text-lg font-semibold">
+            {gibB(s.orphanBytes)} · {s.snapshots}
+          </div>
+        </div>
+      </div>
+      <div className="border-t border-slate-100 px-5 py-4 text-sm" data-testid="virt-n1">
+        <h3 className="mb-1 font-medium">{t("virt.n1")}</h3>
+        {n1.singleHost ? (
+          <p className="text-amber-700">{t("virt.n1.single")}</p>
+        ) : (
+          <>
+            <p className={n1.ok ? "text-green-700" : "text-amber-700"}>{n1.ok ? t("virt.n1.ok") : t("virt.n1.fail")}</p>
+            <ul className="mt-2 space-y-2">
+              {n1.results.map((r) => (
+                <li key={r.agentId}>
+                  <Badge tone={r.ok ? "green" : "red"}>{r.ok ? "OK" : t("virt.n1.unplaced")}</Badge>{" "}
+                  {t("virt.n1.host", {
+                    name: r.name,
+                    n: r.vmRunning,
+                    mem: gib(r.memRunningKiB),
+                  })}
+                  {r.placed.length > 0 && (
+                    <div className="text-xs text-slate-600">
+                      {t("virt.n1.placed", {
+                        list: r.placed.map((p) => `${p.vm} → ${p.to}`).join(", "),
+                      })}
+                    </div>
+                  )}
+                  {r.unplaced.map((u) => (
+                    <div key={u.vm} className="text-xs text-red-700">
+                      {u.vm}: {u.reason}
+                    </div>
+                  ))}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <p className="mt-2 text-xs text-slate-500">{t("virt.n1.note")}</p>
+      </div>
+    </Card>
+  );
+}
+
+/** Umístění nového VM (v1.211) – jen výpočet nad posledními daty, nic se nemění. */
+function PlacementCard() {
+  const t = useT();
+  const [form, setForm] = useState({
+    vcpus: "2",
+    memoryGiB: "4",
+    diskGiB: "50",
+  });
+  const [res, setRes] = useState<VirtPlacementResult[] | null>(null);
+  const [err, setErr] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      setRes(
+        await api.virtualization.placement({
+          vcpus: Number(form.vcpus) || 1,
+          memoryGiB: Number(form.memoryGiB) || 1,
+          diskGiB: Number(form.diskGiB) || 0,
+        }),
+      );
+    } catch (e) {
+      setErr(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card data-testid="virt-placement">
+      <CardHeader title={t("virt.place")} />
+      <form
+        className="flex flex-wrap items-end gap-3 px-5 pb-3 text-sm"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run();
+        }}
+      >
+        <Field label={t("virt.place.vcpus")}>
+          <Input type="number" min={1} max={512} value={form.vcpus} onChange={(e) => setForm({ ...form, vcpus: e.target.value })} className="w-24" data-testid="virt-place-vcpus" />
+        </Field>
+        <Field label={t("virt.place.mem")}>
+          <Input type="number" min={0.25} step={0.25} value={form.memoryGiB} onChange={(e) => setForm({ ...form, memoryGiB: e.target.value })} className="w-28" data-testid="virt-place-mem" />
+        </Field>
+        <Field label={t("virt.place.disk")}>
+          <Input type="number" min={0} value={form.diskGiB} onChange={(e) => setForm({ ...form, diskGiB: e.target.value })} className="w-28" data-testid="virt-place-disk" />
+        </Field>
+        <Button type="submit" disabled={busy} data-testid="virt-place-run">
+          {t("virt.place.run")}
+        </Button>
+      </form>
+      <div className="px-5 pb-4 text-sm">
+        <ErrorBox error={err} />
+        {res && (
+          <ul className="space-y-2" data-testid="virt-place-results">
+            {!res.some((r) => r.fits) && <li className="text-amber-700">{t("virt.place.none")}</li>}
+            {res.map((r) => (
+              <li key={r.agentId}>
+                <Badge tone={r.fits ? "green" : "slate"}>{r.fits ? t("virt.place.fits") : t("virt.place.nofit")}</Badge> <span className="font-medium">{r.name}</span>
+                {r.fits ? (
+                  <span className="text-slate-600">
+                    {" "}
+                    ·{" "}
+                    {t("virt.place.after", {
+                      mem: pct(r.after.memCommitPct),
+                      cpu: r.after.vcpuRatio == null ? "–" : `${r.after.vcpuRatio}:1`,
+                      sto: r.storage ? `${pct(r.after.storageUsedPct)} (${r.storage})` : "–",
+                    })}
+                  </span>
+                ) : (
+                  r.reasons.map((x) => (
+                    <div key={x} className="text-xs text-slate-600">
+                      {x}
+                    </div>
+                  ))
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-2 text-xs text-slate-500">{t("virt.place.note")}</p>
+      </div>
+    </Card>
   );
 }
 
 export function VirtualizationPage() {
   const t = useT();
-  const q = useQuery({ queryKey: ["virt-hosts"], queryFn: api.virtualization.hosts, refetchInterval: 5 * 60_000 });
+  const q = useQuery({
+    queryKey: ["virt-hosts"],
+    queryFn: api.virtualization.hosts,
+    refetchInterval: 5 * 60_000,
+  });
+  const fleet = useQuery({
+    queryKey: ["virt-fleet"],
+    queryFn: api.virtualization.fleet,
+    refetchInterval: 5 * 60_000,
+    enabled: !!q.data?.length,
+  });
   const [open, setOpen] = useState<string | null>(null);
   return (
     <>
@@ -174,49 +436,54 @@ export function VirtualizationPage() {
       ) : !q.data?.length ? (
         <EmptyState>{t("virt.empty")}</EmptyState>
       ) : (
-        <Card data-testid="virt-hosts">
-          <CardHeader title={t("virt.hosts", { n: q.data.length })} />
-          <ul className="divide-y divide-slate-100">
-            {q.data.map((h) => {
-              const c = h.capacity;
-              const red = h.findings.filter((f) => f.level === "red").length;
-              return (
-                <li key={h.agentId} data-testid={`virt-host-${h.hostname}`}>
-                  <button type="button" className="flex w-full flex-wrap items-center gap-x-6 gap-y-1 px-5 py-3 text-left text-sm hover:bg-slate-50" aria-expanded={open === h.agentId} onClick={() => setOpen(open === h.agentId ? null : h.agentId)}>
-                    <span className="min-w-40 font-medium">
-                      {h.assetId ? (
-                        <Link to="/assets/$assetId" params={{ assetId: h.assetId }} className="text-brand-700 hover:underline" onClick={(e) => e.stopPropagation()}>
-                          {h.assetName ?? h.hostname}
-                        </Link>
-                      ) : (
-                        h.hostname
-                      )}
-                    </span>
-                    <span>
-                      {t("virt.vms")}: {c.vmRunning}/{c.vmCount}
-                    </span>
-                    <span>
-                      vCPU {c.vcpusRunning}/{c.cpus} {c.vcpuRatio != null && <Badge tone={tone(c.vcpuRatio, 3, 4.01)}>{c.vcpuRatio}:1</Badge>}
-                    </span>
-                    <span>
-                      {t("virt.memCommit")} <Badge tone={tone(c.memCommitPct, 90, 100.01)}>{pct(c.memCommitPct)}</Badge>
-                    </span>
-                    <span>
-                      {t("virt.memAvail")} <Badge tone={tone(c.memAvailablePct, 20, 10, true)}>{pct(c.memAvailablePct)}</Badge>
-                    </span>
-                    <span>
-                      {t("virt.storageUsed")} <Badge tone={tone(Math.max(0, ...c.storage.map((s) => s.usedPct)), 80, 90)}>{pct(c.storage.length ? Math.max(...c.storage.map((s) => s.usedPct)) : null)}</Badge>
-                    </span>
-                    <span className="ml-auto text-xs text-slate-500">
-                      {red ? <Badge tone="red">{t("virt.findings", { n: h.findings.length })}</Badge> : h.findings.length ? <Badge tone="amber">{t("virt.findings", { n: h.findings.length })}</Badge> : null} {c.sampledAt ? fmtDate(c.sampledAt) : t("virt.noSample")}
-                    </span>
-                  </button>
-                  {open === h.agentId && <HostDetail h={h} />}
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
+        <div className="space-y-6">
+          {fleet.data && <FleetCard f={fleet.data} />}
+          <Card data-testid="virt-hosts">
+            <CardHeader title={t("virt.hosts", { n: q.data.length })} />
+            <ul className="divide-y divide-slate-100">
+              {q.data.map((h) => {
+                const c = h.capacity;
+                const red = h.findings.filter((f) => f.level === "red").length;
+                return (
+                  <li key={h.agentId} data-testid={`virt-host-${h.hostname}`}>
+                    <button type="button" className="flex w-full flex-wrap items-center gap-x-6 gap-y-1 px-5 py-3 text-left text-sm hover:bg-slate-50" aria-expanded={open === h.agentId} onClick={() => setOpen(open === h.agentId ? null : h.agentId)}>
+                      <span className="min-w-40 font-medium">
+                        {h.assetId ? (
+                          <Link to="/assets/$assetId" params={{ assetId: h.assetId }} className="text-brand-700 hover:underline" onClick={(e) => e.stopPropagation()}>
+                            {h.assetName ?? h.hostname}
+                          </Link>
+                        ) : (
+                          h.hostname
+                        )}
+                      </span>
+                      <span>
+                        {t("virt.vms")}: {c.vmRunning}/{c.vmCount}
+                      </span>
+                      <span>
+                        vCPU {c.vcpusRunning}/{c.cpus} {c.vcpuRatio != null && <Badge tone={tone(c.vcpuRatio, 3, 4.01)}>{c.vcpuRatio}:1</Badge>}
+                      </span>
+                      <span>
+                        {t("virt.memCommit")} <Badge tone={tone(c.memCommitPct, 90, 100.01)}>{pct(c.memCommitPct)}</Badge>
+                      </span>
+                      <span>
+                        {t("virt.memAvail")} <Badge tone={tone(c.memAvailablePct, 20, 10, true)}>{pct(c.memAvailablePct)}</Badge>
+                      </span>
+                      <span>
+                        {t("virt.storageUsed")} <Badge tone={tone(Math.max(0, ...c.storage.map((s) => s.usedPct)), 80, 90)}>{pct(c.storage.length ? Math.max(...c.storage.map((s) => s.usedPct)) : null)}</Badge>
+                      </span>
+                      <span className="ml-auto text-xs text-slate-500">
+                        {red ? <Badge tone="red">{t("virt.findings", { n: h.findings.length })}</Badge> : h.findings.length ? <Badge tone="amber">{t("virt.findings", { n: h.findings.length })}</Badge> : null}{" "}
+                        {c.sampledAt ? fmtDate(c.sampledAt) : t("virt.noSample")}
+                      </span>
+                    </button>
+                    {open === h.agentId && <HostDetail h={h} />}
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+          <PlacementCard />
+        </div>
       )}
     </>
   );

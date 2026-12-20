@@ -5,6 +5,8 @@ import { z } from "zod";
  * Agent posílá konfiguraci (modul `kvm` stavu agenta – hostitel, VM, pooly) a každých 5 minut kapacitní vzorek
  * ve zprávě hello. Zde je výpočet kapacity, trendu a nálezů – čisté funkce, stejné v API, webu i testech.
  * Datový model je nezávislý na libvirtu (později Proxmox přes API).
+ * v1.211 (ADR-288, agent 0.8): snapshoty VM, obrazy disků v poolech (plýtvání místem, tenké disky), přehled
+ * všech hostitelů, umístění nového VM a test výpadku hostitele (N+1).
  * ============================================================ */
 
 const n = z.coerce.number().finite().catch(0);
@@ -44,13 +46,19 @@ export const VirtSample = z.object({
     .array(z.object({ name: str(200), target: str(500), capacityBytes: n, allocationBytes: n, availableBytes: n }).partial().extend({ name: str(200) }))
     .max(100)
     .catch([]),
+  /** Obrazy disků v adresářích poolů (agent 0.8) – ukládají se jen u nejnovějšího vzorku. */
+  volumes: z
+    .array(z.object({ pool: str(200), path: str(500), format: str(20), virtualBytes: n, allocatedBytes: n, backing: str(500), modifiedAt: str(40) }).partial().extend({ path: str(500) }))
+    .max(1000)
+    .optional()
+    .catch(undefined),
 });
 export type VirtSample = z.infer<typeof VirtSample>;
 
 /** Konfigurace z modulu `kvm` stavu agenta. */
 export interface VirtInventory {
   host: { cpus: number; sockets: number; coresPerSocket: number; threadsPerCore: number; memoryKiB: number; model: string } | null;
-  vms: { key: string; name: string; uuid: string; state: string; autostart: boolean; persistent: boolean; vcpus: number; maxMemoryKiB: number; macs: string[]; disks: { target: string; device: string; source: string }[]; graphics: { type: string; listen: string }[]; guestAgent: boolean; security: string }[];
+  vms: { key: string; name: string; uuid: string; state: string; autostart: boolean; persistent: boolean; vcpus: number; maxMemoryKiB: number; macs: string[]; disks: { target: string; device: string; source: string }[]; graphics: { type: string; listen: string }[]; guestAgent: boolean; security: string; snapshots: { name: string; createdAt: string; state: string }[] }[];
   pools: { name: string; state: string; autostart: boolean; type: string; target: string; capacityBytes: number }[];
 }
 
@@ -85,6 +93,7 @@ export function virtInventoryFromModule(mod: Record<string, unknown> | undefined
         graphics: arr(v.graphics).slice(0, 8).map((g) => ({ type: s(o(g).type, 20), listen: s(o(g).listen, 100) })),
         guestAgent: v.guestAgent === true,
         security: s(v.security, 40),
+        snapshots: arr(v.snapshots).slice(0, 100).map((x) => ({ name: s(o(x).name, 200), createdAt: s(o(x).createdAt, 40), state: s(o(x).state, 20) })),
       });
     else if (k.startsWith("pool:")) inv.pools.push({ name: s(v.name, 200) || k.slice(5), state: s(v.state, 20), autostart: v.autostart === true, type: s(v.type, 20), target: s(v.target, 500), capacityBytes: num(v.capacityBytes) });
   }
@@ -111,6 +120,22 @@ export const VIRT_THRESHOLDS = {
   forecastCrit: 7,
   /** Poměr vCPU běžících VM k logickým CPU. */
   vcpuRatioWarn: 4,
+  /** Stáří snapshotu (dny) a počet snapshotů jednoho VM. */
+  snapshotAgeWarn: 7,
+  snapshotCountWarn: 3,
+  /** Nepřipojené obrazy disků – nález od této velikosti (B). */
+  orphanMinBytes: 1073741824,
+} as const;
+
+/**
+ * Pravidla umístění VM (v1.211). Běžné umístění nechává rezervu; při výpadku hostitele (N+1) se VM rozmisťují
+ * nouzově – paměť do 100 % RAM, vCPU do 6 : 1, úložiště do 95 %.
+ */
+export const VIRT_PLACEMENT = {
+  normal: { memCommitMax: 90, memAvailMinPct: 10, vcpuRatioMax: 4, storageMaxPct: 80 },
+  failover: { memCommitMax: 100, memAvailMinPct: 5, vcpuRatioMax: 6, storageMaxPct: 95 },
+  /** Data hostitele starší než toto (h) se do výpočtu nepoužijí. */
+  staleHours: 2,
 } as const;
 
 /* ---------- výpočet ---------- */
@@ -128,6 +153,29 @@ export interface VirtStorage {
   daysToFull: number | null;
   /** Růst za den (B) z lineárního trendu. */
   growthPerDay: number | null;
+  /** Součet virtuálních velikostí obrazů disků v úložišti (tenké disky mohou narůst až sem; null = agent < 0.8). */
+  provisionedBytes: number | null;
+}
+
+/** Obraz disku v poolu (agent 0.8). */
+export interface VirtVolume {
+  pool: string;
+  path: string;
+  format: string;
+  virtualBytes: number;
+  allocatedBytes: number;
+  backing: string;
+  modifiedAt: string;
+  /** VM, které obraz používají (disk nebo základní obraz jejich disku). */
+  usedBy: string[];
+}
+
+export interface VirtSnapshot {
+  vm: string;
+  name: string;
+  createdAt: string;
+  state: string;
+  ageDays: number | null;
 }
 
 export interface VirtVm {
@@ -166,6 +214,11 @@ export interface VirtCapacity {
   vmRunning: number;
   storage: VirtStorage[];
   vms: VirtVm[];
+  /** Obrazy disků (null = agent bez seznamu obrazů, < 0.8). */
+  volumes: VirtVolume[] | null;
+  /** Obrazy nepřipojené k žádnému VM (bez ISO) a jejich obsazené místo. */
+  orphanBytes: number;
+  snapshots: VirtSnapshot[];
 }
 
 const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : null);
@@ -193,7 +246,13 @@ const isLocalListen = (l: string) => !l || l === "none" || l === "socket" || l.s
  * Kapacita hostitele z konfigurace, posledního vzorku, předchozího vzorku (využití CPU) a historie (trend úložiště).
  * `history` = vzorky seřazené od nejstaršího (stačí pooly).
  */
-export function computeVirtCapacity(inv: VirtInventory | null, last: { ts: string; sample: VirtSample } | null, prev: { ts: string; sample: VirtSample } | null = null, history: { ts: string; sample: VirtSample }[] = []): VirtCapacity {
+export function computeVirtCapacity(
+  inv: VirtInventory | null,
+  last: { ts: string; sample: VirtSample } | null,
+  prev: { ts: string; sample: VirtSample } | null = null,
+  history: { ts: string; sample: VirtSample }[] = [],
+  now: number = Date.now(),
+): VirtCapacity {
   const smp = last?.sample;
   const cpus = inv?.host?.cpus || num(smp?.host.cpus);
   const memTotal = num(smp?.host.memTotalKiB) || inv?.host?.memoryKiB || 0;
@@ -243,7 +302,7 @@ export function computeVirtCapacity(inv: VirtInventory | null, last: { ts: strin
       g.pools.push(p.name);
       continue;
     }
-    groups.set(key, { key, pools: [p.name], target: p.target, capacityBytes: num(m.capacityBytes), allocationBytes: num(m.allocationBytes), availableBytes: num(m.availableBytes), usedPct: pct(num(m.allocationBytes), num(m.capacityBytes)) ?? 0, daysToFull: null, growthPerDay: null });
+    groups.set(key, { key, pools: [p.name], target: p.target, capacityBytes: num(m.capacityBytes), allocationBytes: num(m.allocationBytes), availableBytes: num(m.availableBytes), usedPct: pct(num(m.allocationBytes), num(m.capacityBytes)) ?? 0, daysToFull: null, growthPerDay: null, provisionedBytes: null });
   }
   for (const g of groups.values()) {
     const pts = history
@@ -256,6 +315,37 @@ export function computeVirtCapacity(inv: VirtInventory | null, last: { ts: strin
     g.growthPerDay = slope === null ? null : Math.round(slope);
     g.daysToFull = slope !== null && slope > 0 && g.availableBytes > 0 ? Math.round((g.availableBytes / slope) * 10) / 10 : null;
   }
+
+  // obrazy disků: kdo je používá (disk VM i základní obraz jeho řetězu), tenké disky po úložištích
+  let volumes: VirtVolume[] | null = null;
+  let orphanBytes = 0;
+  if (smp?.volumes) {
+    const byPath = new Map<string, VirtVolume>();
+    for (const v of smp.volumes)
+      if (v.path)
+        byPath.set(v.path, { pool: v.pool ?? "", path: v.path, format: v.format || "raw", virtualBytes: num(v.virtualBytes), allocatedBytes: num(v.allocatedBytes), backing: v.backing ?? "", modifiedAt: v.modifiedAt ?? "", usedBy: [] });
+    for (const vm of inv?.vms ?? [])
+      for (const d of vm.disks) {
+        let cur = byPath.get(d.source);
+        for (let depth = 0; cur && depth < 16; depth++) {
+          if (!cur.usedBy.includes(vm.name)) cur.usedBy.push(vm.name);
+          cur = cur.backing ? byPath.get(cur.backing) : undefined;
+        }
+      }
+    volumes = [...byPath.values()].sort((a, b) => b.allocatedBytes - a.allocatedBytes);
+    orphanBytes = volumes.filter((v) => !v.usedBy.length && v.format !== "iso").reduce((a, v) => a + v.allocatedBytes, 0);
+    for (const g of groups.values()) {
+      if (!g.target) continue;
+      const dir = g.target.endsWith("/") ? g.target : `${g.target}/`;
+      g.provisionedBytes = volumes.filter((v) => v.format !== "iso" && v.path.startsWith(dir) && !v.path.slice(dir.length).includes("/")).reduce((a, v) => a + Math.max(v.virtualBytes, v.allocatedBytes), 0);
+    }
+  }
+  const snapshots: VirtSnapshot[] = (inv?.vms ?? []).flatMap((vm) =>
+    vm.snapshots.map((x) => {
+      const t = Date.parse(x.createdAt);
+      return { vm: vm.name, name: x.name, createdAt: x.createdAt, state: x.state, ageDays: Number.isFinite(t) ? Math.max(0, Math.floor((now - t) / 86_400_000)) : null };
+    }),
+  );
 
   return {
     sampledAt: last?.ts ?? null,
@@ -273,11 +363,28 @@ export function computeVirtCapacity(inv: VirtInventory | null, last: { ts: strin
     vmRunning: running.length,
     storage: [...groups.values()],
     vms,
+    volumes,
+    orphanBytes,
+    snapshots,
   };
 }
 
 export interface VirtFinding {
-  code: "kvm_mem_commit" | "kvm_mem_low" | "kvm_swap" | "kvm_storage" | "kvm_storage_forecast" | "kvm_vcpu_ratio" | "kvm_vm_failed" | "kvm_vm_no_autostart" | "kvm_console_exposed" | "kvm_restore_space";
+  code:
+    | "kvm_mem_commit"
+    | "kvm_mem_low"
+    | "kvm_swap"
+    | "kvm_storage"
+    | "kvm_storage_forecast"
+    | "kvm_vcpu_ratio"
+    | "kvm_vm_failed"
+    | "kvm_vm_no_autostart"
+    | "kvm_console_exposed"
+    | "kvm_restore_space"
+    | "kvm_orphan_disks"
+    | "kvm_storage_overprovision"
+    | "kvm_snapshot_old"
+    | "kvm_snapshot_many";
   level: "red" | "orange";
   text: string;
 }
@@ -306,7 +413,226 @@ export function virtFindings(c: VirtCapacity, t = VIRT_THRESHOLDS): VirtFinding[
   const biggest = c.vms.reduce((m, v) => Math.max(m, v.diskAllocationBytes ?? 0), 0);
   const free = c.storage.reduce((m, g) => Math.max(m, g.availableBytes), 0);
   if (c.storage.length && biggest > 0 && free < biggest) f.push({ level: "orange", code: "kvm_restore_space", text: `Na hostiteli není místo pro obnovu největšího VM ze zálohy (potřeba ${gibB(biggest)}, volno ${gibB(free)})` });
+  // v1.211: plýtvání místem a snapshoty
+  if (c.volumes && c.orphanBytes >= t.orphanMinBytes) {
+    const orphans = c.volumes.filter((v) => !v.usedBy.length && v.format !== "iso");
+    f.push({ level: "orange", code: "kvm_orphan_disks", text: `${orphans.length}× obraz disku nepřipojený k žádnému VM zabírá ${gibB(c.orphanBytes)}: ${orphans.slice(0, 5).map((v) => v.path.split("/").pop()).join(", ")}${orphans.length > 5 ? "…" : ""}` });
+  }
+  for (const g of c.storage)
+    if (g.provisionedBytes !== null && g.capacityBytes > 0 && g.provisionedBytes > g.capacityBytes)
+      f.push({ level: "orange", code: "kvm_storage_overprovision", text: `Disky VM v úložišti ${g.pools.join(", ")} mohou narůst na ${gibB(g.provisionedBytes)}, úložiště má ${gibB(g.capacityBytes)}` });
+  const old = c.snapshots.filter((x) => x.ageDays !== null && x.ageDays > t.snapshotAgeWarn);
+  if (old.length)
+    f.push({ level: "orange", code: "kvm_snapshot_old", text: `Snapshoty starší než ${t.snapshotAgeWarn} dní (zpomalují disk, zabírají místo a nejsou zálohou): ${old.slice(0, 5).map((x) => `${x.vm} „${x.name}“ (${x.ageDays} d)`).join(", ")}${old.length > 5 ? "…" : ""}` });
+  const counts = new Map<string, number>();
+  for (const x of c.snapshots) counts.set(x.vm, (counts.get(x.vm) ?? 0) + 1);
+  const many = [...counts].filter(([, k]) => k > t.snapshotCountWarn);
+  if (many.length) f.push({ level: "orange", code: "kvm_snapshot_many", text: `Víc než ${t.snapshotCountWarn} snapshoty u VM: ${many.map(([vm, k]) => `${vm} (${k})`).join(", ")}` });
   return f;
+}
+
+/* ---------- přehled hostitelů, umístění VM, test výpadku (v1.211) ---------- */
+
+export interface VirtFleetHost {
+  agentId: string;
+  name: string;
+  lastSeenAt: string | null;
+  capacity: VirtCapacity;
+}
+
+export interface VirtFleetSummary {
+  hosts: number;
+  hostsStale: number;
+  vmCount: number;
+  vmRunning: number;
+  cpus: number;
+  vcpusRunning: number;
+  vcpuRatio: number | null;
+  memTotalKiB: number;
+  memAssignedKiB: number;
+  memCommitPct: number | null;
+  memAvailableKiB: number;
+  storageCapacityBytes: number;
+  storageFreeBytes: number;
+  storageUsedPct: number | null;
+  orphanBytes: number;
+  snapshots: number;
+}
+
+/** Hostitel bez dat za posledních `staleHours` hodin. */
+export function virtHostStale(h: VirtFleetHost, now = Date.now()): boolean {
+  const t = Date.parse(h.capacity.sampledAt ?? "");
+  return !Number.isFinite(t) || now - t > VIRT_PLACEMENT.staleHours * 3600_000;
+}
+
+/** Součty přes všechny hostitele (úložiště každého hostitele po skupinách stejného cíle). */
+export function virtFleetSummary(hosts: VirtFleetHost[], now = Date.now()): VirtFleetSummary {
+  const sum = (f: (c: VirtCapacity) => number) => hosts.reduce((a, h) => a + f(h.capacity), 0);
+  const cpus = sum((c) => c.cpus);
+  const vcpus = sum((c) => c.vcpusRunning);
+  const memTotal = sum((c) => c.memTotalKiB);
+  const memAssigned = sum((c) => c.memAssignedKiB);
+  const cap = sum((c) => c.storage.reduce((a, g) => a + g.capacityBytes, 0));
+  const used = sum((c) => c.storage.reduce((a, g) => a + g.allocationBytes, 0));
+  return {
+    hosts: hosts.length,
+    hostsStale: hosts.filter((h) => virtHostStale(h, now)).length,
+    vmCount: sum((c) => c.vmCount),
+    vmRunning: sum((c) => c.vmRunning),
+    cpus,
+    vcpusRunning: vcpus,
+    vcpuRatio: cpus ? Math.round((vcpus / cpus) * 10) / 10 : null,
+    memTotalKiB: memTotal,
+    memAssignedKiB: memAssigned,
+    memCommitPct: pct(memAssigned, memTotal),
+    memAvailableKiB: sum((c) => c.memAvailableKiB ?? 0),
+    storageCapacityBytes: cap,
+    storageFreeBytes: sum((c) => c.storage.reduce((a, g) => a + g.availableBytes, 0)),
+    storageUsedPct: pct(used, cap),
+    orphanBytes: sum((c) => c.orphanBytes),
+    snapshots: sum((c) => c.snapshots.length),
+  };
+}
+
+export interface VirtPlacementRequest {
+  vcpus: number;
+  memoryKiB: number;
+  diskBytes: number;
+}
+
+export interface VirtPlacementResult {
+  agentId: string;
+  name: string;
+  fits: boolean;
+  /** Nejmenší zbývající rezerva po umístění (0–1) přes paměť, vCPU a úložiště – vyšší je lepší. */
+  score: number;
+  /** Proč se nevejde (prázdné = vejde se). */
+  reasons: string[];
+  /** Úložiště, kam by šel disk. */
+  storage: string | null;
+  after: { memCommitPct: number | null; vcpuRatio: number | null; storageUsedPct: number | null };
+}
+
+type Limits = { memCommitMax: number; memAvailMinPct: number; vcpuRatioMax: number; storageMaxPct: number };
+type HostState = { memTotal: number; memAssigned: number; memAvail: number | null; cpus: number; vcpus: number; storage: { key: string; label: string; cap: number; used: number }[] };
+
+const hostState = (c: VirtCapacity): HostState => ({
+  memTotal: c.memTotalKiB,
+  memAssigned: c.memAssignedKiB,
+  memAvail: c.memAvailableKiB,
+  cpus: c.cpus,
+  vcpus: c.vcpusRunning,
+  storage: c.storage.map((g) => ({ key: g.key, label: g.pools.join(", "), cap: g.capacityBytes, used: g.allocationBytes })),
+});
+
+/** Vejde se VM na hostitele v daném stavu? Vrací důvody nevhodnosti, rezervu a zvolené úložiště. */
+function tryPlace(h: HostState, r: VirtPlacementRequest, l: Limits) {
+  const reasons: string[] = [];
+  const memAfter = h.memAssigned + r.memoryKiB;
+  const commitAfter = h.memTotal ? (memAfter / h.memTotal) * 100 : Infinity;
+  if (!h.memTotal) reasons.push("chybí údaje o paměti hostitele");
+  else if (commitAfter > l.memCommitMax) reasons.push(`paměť: přiděleno by bylo ${Math.round(commitAfter)} % RAM (limit ${l.memCommitMax} %)`);
+  if (h.memAvail !== null && h.memTotal && ((h.memAvail - r.memoryKiB) / h.memTotal) * 100 < l.memAvailMinPct)
+    reasons.push(`paměť: hostiteli by zbylo ${gib(Math.max(0, h.memAvail - r.memoryKiB))} dostupné paměti (minimum ${l.memAvailMinPct} %)`);
+  const ratioAfter = h.cpus ? (h.vcpus + r.vcpus) / h.cpus : Infinity;
+  if (!h.cpus) reasons.push("chybí údaje o CPU hostitele");
+  else if (r.vcpus > h.cpus) reasons.push(`CPU: VM má víc vCPU (${r.vcpus}) než hostitel logických CPU (${h.cpus})`);
+  else if (ratioAfter > l.vcpuRatioMax) reasons.push(`CPU: poměr vCPU by byl ${Math.round(ratioAfter * 10) / 10} : 1 (limit ${l.vcpuRatioMax} : 1)`);
+  let best: { key: string; label: string; pctAfter: number } | null = null;
+  if (r.diskBytes > 0) {
+    for (const g of h.storage) {
+      if (!g.cap) continue;
+      const pctAfter = ((g.used + r.diskBytes) / g.cap) * 100;
+      if (pctAfter <= l.storageMaxPct && (!best || pctAfter < best.pctAfter)) best = { key: g.key, label: g.label, pctAfter };
+    }
+    if (!best) {
+      const free = h.storage.reduce((m, g) => Math.max(m, g.cap * (l.storageMaxPct / 100) - g.used), 0);
+      reasons.push(`úložiště: disk ${gibB(r.diskBytes)} se nevejde (do ${l.storageMaxPct} % zbývá nejvýš ${gibB(Math.max(0, free))})`);
+    }
+  }
+  const headroom = Math.min(
+    h.memTotal ? 1 - commitAfter / l.memCommitMax : 0,
+    h.cpus ? 1 - ratioAfter / l.vcpuRatioMax : 0,
+    r.diskBytes > 0 ? (best ? 1 - best.pctAfter / l.storageMaxPct : 0) : 1,
+  );
+  return { reasons, score: Math.max(0, Math.round(headroom * 1000) / 1000), storage: best, commitAfter, ratioAfter };
+}
+
+/** Pořadí hostitelů pro nový VM (vhodní první, podle největší zbývající rezervy). */
+export function virtPlacement(hosts: VirtFleetHost[], r: VirtPlacementRequest, now = Date.now()): VirtPlacementResult[] {
+  return hosts
+    .map((h) => {
+      if (virtHostStale(h, now))
+        return { agentId: h.agentId, name: h.name, fits: false, score: 0, reasons: ["bez aktuálních dat z agenta"], storage: null, after: { memCommitPct: null, vcpuRatio: null, storageUsedPct: null } };
+      const p = tryPlace(hostState(h.capacity), r, VIRT_PLACEMENT.normal);
+      return {
+        agentId: h.agentId,
+        name: h.name,
+        fits: !p.reasons.length,
+        score: p.reasons.length ? 0 : p.score,
+        reasons: p.reasons,
+        storage: p.storage?.label ?? null,
+        after: { memCommitPct: Number.isFinite(p.commitAfter) ? Math.round(p.commitAfter * 10) / 10 : null, vcpuRatio: Number.isFinite(p.ratioAfter) ? Math.round(p.ratioAfter * 10) / 10 : null, storageUsedPct: p.storage ? Math.round(p.storage.pctAfter * 10) / 10 : null },
+      };
+    })
+    .sort((a, b) => Number(b.fits) - Number(a.fits) || b.score - a.score || a.name.localeCompare(b.name));
+}
+
+export interface VirtFailoverResult {
+  agentId: string;
+  name: string;
+  vmRunning: number;
+  memRunningKiB: number;
+  ok: boolean;
+  placed: { vm: string; to: string }[];
+  unplaced: { vm: string; reason: string }[];
+}
+
+export interface VirtFailover {
+  /** Jen jeden použitelný hostitel – výpadek znamená výpadek všech jeho VM. */
+  singleHost: boolean;
+  ok: boolean;
+  results: VirtFailoverResult[];
+}
+
+/**
+ * Test výpadku (N+1): pro každého hostitele se jeho běžící VM (od největší paměti) rozmístí na ostatní hostitele
+ * s nouzovými limity. Disk se počítá celou obsazenou velikostí – u lokálních úložišť jde o obnovu ze zálohy
+ * na jiném hostiteli, ne o živou migraci.
+ */
+export function virtFailover(hosts: VirtFleetHost[], now = Date.now()): VirtFailover {
+  const usable = hosts.filter((h) => !virtHostStale(h, now));
+  const results: VirtFailoverResult[] = usable.map((down) => {
+    const others = usable.filter((h) => h.agentId !== down.agentId).map((h) => ({ h, st: hostState(h.capacity) }));
+    const vms = down.capacity.vms.filter((v) => v.state === "running").sort((a, b) => b.maxMemoryKiB - a.maxMemoryKiB);
+    const placed: { vm: string; to: string }[] = [];
+    const unplaced: { vm: string; reason: string }[] = [];
+    for (const vm of vms) {
+      const req = { vcpus: vm.vcpus, memoryKiB: vm.maxMemoryKiB, diskBytes: vm.diskAllocationBytes ?? 0 };
+      let best: { o: (typeof others)[number]; score: number; storage: string | null } | null = null;
+      let firstReason = "";
+      for (const o of others) {
+        const p = tryPlace(o.st, req, VIRT_PLACEMENT.failover);
+        if (p.reasons.length) {
+          if (!firstReason) firstReason = `${o.h.name}: ${p.reasons[0]}`;
+          continue;
+        }
+        if (!best || p.score > best.score) best = { o, score: p.score, storage: p.storage?.key ?? null };
+      }
+      if (!best) {
+        unplaced.push({ vm: vm.name, reason: others.length ? firstReason : "žádný jiný hostitel" });
+        continue;
+      }
+      best.o.st.memAssigned += req.memoryKiB;
+      if (best.o.st.memAvail !== null) best.o.st.memAvail -= req.memoryKiB;
+      best.o.st.vcpus += req.vcpus;
+      const g = best.o.st.storage.find((x) => x.key === best!.storage);
+      if (g) g.used += req.diskBytes;
+      placed.push({ vm: vm.name, to: best.o.h.name });
+    }
+    return { agentId: down.agentId, name: down.name, vmRunning: vms.length, memRunningKiB: vms.reduce((a, v) => a + v.maxMemoryKiB, 0), ok: !unplaced.length, placed, unplaced };
+  });
+  return { singleHost: usable.length < 2, ok: usable.length >= 2 && results.every((r) => r.ok), results };
 }
 
 /* ---------- DTO ---------- */
@@ -353,3 +679,9 @@ export function virtSeriesPoint(ts: string, smp: VirtSample): VirtSeriesPoint {
 
 /** Retence vzorků (dny). */
 export const VIRT_RETENTION_DAYS = 30;
+
+/** Přehled všech KVM hostitelů aktivní společnosti (v1.211). */
+export interface VirtFleetDto {
+  summary: VirtFleetSummary;
+  failover: VirtFailover;
+}

@@ -2,6 +2,20 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.211.0
+
+Virtualizace – fáze 2 (ADR-288). Snapshoty a obrazy disků vyžadují agenta CONTIX 0.8; ostatní funguje i s 0.7.
+
+- **Přehled hostitelů** (Aktiva → Virtualizace): součty přes všechny KVM hostitele společnosti – VM, vCPU, paměť přidělená VM, úložiště a volné místo, nepřipojené disky a snapshoty; hostitelé bez aktuálních dat zvlášť.
+- **Test výpadku hostitele (N+1):** pro každého hostitele, zda se jeho běžící VM vejdou na ostatní (nouzově paměť do 100 % RAM, vCPU do 6 : 1, úložiště do 95 %, disk celou velikostí jako obnova ze zálohy), co kam přesunout a co se nevejde a proč. U jediného hostitele výslovné upozornění, že náhradní kapacita neexistuje.
+- **Umístění nového VM:** zadáte vCPU, paměť a disk a CONTIX seřadí hostitele podle zbývající rezervy (paměť do 90 % RAM, vCPU do 4 : 1, úložiště do 80 %); u nevhodných napíše proč. Jen výpočet, nic se nemění.
+- **Obrazy disků a plýtvání místem:** u hostitele tabulka obrazů v poolech (formát, obsazená a virtuální velikost, kdo je používá, čas změny). Obrazy nepřipojené k žádnému VM, ISO a tenké disky, které mohou narůst nad kapacitu úložiště.
+- **Snapshoty:** seznam snapshotů VM se stářím.
+- **Nové nálezy v semaforu hostitele:** nepřipojené obrazy od 1 GiB, disky VM mohou přerůst úložiště, snapshot starší než 7 dní, víc než 3 snapshoty u VM.
+- **Přesnější obsazení úložiště:** agent 0.8 čte u poolů typu adresář skutečné obsazení souborového systému – libvirt hodnoty poolu obnovuje až při `pool-refresh`, takže trend a odhad zaplnění mohly být zastaralé.
+- **Lokality** (Aktiva → Lokality) mají lištu záložek aktiv jako ostatní stránky aktiv; nový test hlídá, že ji mají všechny stránky záložek aktiv, opatření a rizik.
+- Nejnovější verze agenta pro upozornění na zastaralé agenty: 0.8.0.
+
 ## 1.210.0
 
 Nový modul **Virtualizace a kapacita** pro KVM/libvirt hostitele (ADR-286). Vyžaduje agenta CONTIX 0.7.

@@ -5,6 +5,13 @@ import {
   virtFindings,
   virtInventoryFromModule,
   virtSeriesPoint,
+  virtFailover,
+  virtFleetSummary,
+  virtPlacement,
+  type VirtFleetDto,
+  type VirtFleetHost,
+  type VirtPlacementRequest,
+  type VirtPlacementResult,
   type VirtFinding,
   type VirtHostDto,
   type VirtSeriesPoint,
@@ -109,7 +116,18 @@ export async function storeVirtSamples(db: Db, a: AgentRow, events: { ts: string
     .map((e) => ({ e, p: VirtSample.safeParse(e.payload.kvm) }))
     .filter((x) => x.p.success)
     .map((x) => ({ agentId: a.id, companyId: a.companyId, assetId, ts: new Date(x.e.ts), data: x.p.data as unknown as Record<string, unknown> }));
+  // obrazy disků (agent 0.8, až 1000 položek) jen u nejnovějšího vzorku – historie je nepotřebuje
+  rows.sort((x, y) => x.ts.getTime() - y.ts.getTime());
+  rows.forEach((r, i) => {
+    if (i < rows.length - 1 && "volumes" in r.data) {
+      const { volumes: _v, ...rest } = r.data;
+      r.data = rest;
+    }
+  });
   for (let i = 0; i < rows.length; i += 200) await db.insert(virtSamples).values(rows.slice(i, i + 200)).onConflictDoNothing();
+  const newest = rows[rows.length - 1];
+  if (newest && "volumes" in newest.data)
+    await db.execute(sql`update ${virtSamples} set data = data - 'volumes' where ${virtSamples.agentId} = ${a.id} and ${virtSamples.ts} < ${newest.ts.toISOString()}::timestamptz and (data -> 'volumes') is not null`);
   if (!assetId) return false;
   const { inv, capacity, findings } = await hostCapacity(db, a);
   if (inv) {
@@ -151,6 +169,19 @@ export async function virtHostDto(db: Db, a: AgentRow): Promise<VirtHostDto> {
     findings,
     vmAssets,
   };
+}
+
+const fleetHost = (h: VirtHostDto): VirtFleetHost => ({ agentId: h.agentId, name: h.assetName ?? h.hostname, lastSeenAt: h.lastSeenAt, capacity: h.capacity });
+
+/** Přehled všech KVM hostitelů společnosti a test výpadku N+1 (v1.211). */
+export async function virtFleet(db: Db, companyId: string): Promise<VirtFleetDto> {
+  const hosts = (await listVirtHosts(db, [companyId])).map(fleetHost);
+  return { summary: virtFleetSummary(hosts), failover: virtFailover(hosts) };
+}
+
+/** Pořadí hostitelů pro nový VM (v1.211). */
+export async function virtPlace(db: Db, companyId: string, req: VirtPlacementRequest): Promise<VirtPlacementResult[]> {
+  return virtPlacement((await listVirtHosts(db, [companyId])).map(fleetHost), req);
 }
 
 /** Časová řada hostitele (hodinové body). */

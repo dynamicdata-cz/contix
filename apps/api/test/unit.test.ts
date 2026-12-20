@@ -136,6 +136,9 @@ import {
   deviceChecksFor,
   computeVirtCapacity,
   virtFindings,
+  virtFleetSummary,
+  virtPlacement,
+  virtFailover,
   virtInventoryFromModule,
   trendPerDay,
   VirtSample,
@@ -4302,9 +4305,9 @@ describe("mapa propojení: zóny, stavy a vazby (v1.86, ADR-181)", () => {
   const now = new Date("2026-11-18T10:00:00Z");
   const ago = (min: number) => new Date(now.getTime() - min * 60_000).toISOString();
   const konc = (id: string, name: string, zone: string, extra: Record<string, unknown> = {}) =>
-    ({ id, kind: "concentrator", name, enabled: true, companyId: null, zone, autoApprove: false, registered: true, keyFingerprint: "SHA256:k", hostname: `${id}.example`, version: "0.7.0", codeExpiresAt: null, lastSeenAt: ago(5), agents: { pending: 0, approved: 1, blocked: 0 }, status: { version: "0.7.0", hostname: "", uptimeSeconds: 1, agents: 1, queueFiles: 0, queueBytes: 0, receivedAt: ago(5) }, ...extra }) as unknown as In["concentrators"][number];
+    ({ id, kind: "concentrator", name, enabled: true, companyId: null, zone, autoApprove: false, registered: true, keyFingerprint: "SHA256:k", hostname: `${id}.example`, version: "0.8.0", codeExpiresAt: null, lastSeenAt: ago(5), agents: { pending: 0, approved: 1, blocked: 0 }, status: { version: "0.8.0", hostname: "", uptimeSeconds: 1, agents: 1, queueFiles: 0, queueBytes: 0, receivedAt: ago(5) }, ...extra }) as unknown as In["concentrators"][number];
   const agent = (id: string, concentratorId: string, extra: Record<string, unknown> = {}) =>
-    ({ id, concentratorId, concentratorName: "x", zone: "x", companyId: "c", hostname: id, hostId: id, os: "Ubuntu", version: "0.7.0", keyFingerprint: "SHA256:a", status: "approved", ackSeq: 1, lastSeenAt: ago(5), events: 1, quarantined: 0, approvedAt: ago(100), inventoryId: `inv-${id}`, assetId: `asset-${id}`, ...extra }) as unknown as In["agents"][number];
+    ({ id, concentratorId, concentratorName: "x", zone: "x", companyId: "c", hostname: id, hostId: id, os: "Ubuntu", version: "0.8.0", keyFingerprint: "SHA256:a", status: "approved", ackSeq: 1, lastSeenAt: ago(5), events: 1, quarantined: 0, approvedAt: ago(100), inventoryId: `inv-${id}`, assetId: `asset-${id}`, ...extra }) as unknown as In["agents"][number];
   const host = (id: string, connectionId: string, extra: Record<string, unknown> = {}) =>
     ({ id, connectionId, assetId: `asset-${id}`, hardening: 80, hostname: id, os: "Debian", collectorVersion: "1.2", securityUpdates: 0, connectionName: "stejné jméno", collectedAt: ago(60), users: 1, sshKeys: 0, containers: 0, high: 0, medium: 0, low: 0, ...extra }) as unknown as In["hosts"][number];
   const col = (id: string) => ({ id, kind: "collector", name: "stejné jméno", enabled: true, companyId: null, tokenPrefix: "ctxc_", hosts: 1, lastReportAt: ago(60), installerReady: true, hostsIp: "", caPem: "" }) as unknown as In["collectors"][number];
@@ -4386,7 +4389,7 @@ describe("mapa propojení: zóny, stavy a vazby (v1.86, ADR-181)", () => {
     expect(st("konc-k1").status).toBe("warn");
     expect(st("konc-k1").reasons.map((r) => r.code).sort()).toEqual(["no_security_zone", "outdated", "pending_agents", "queue", "stale"]); // bez zóny jen informace (v1.204)
     expect(st("agent-silent")).toMatchObject({ status: "error", reasons: [{ code: "silent" }] });
-    expect(st("agent-old").reasons[0]).toMatchObject({ code: "outdated", params: { v: "0.2.0-dev+1", latest: "0.7.0" } });
+    expect(st("agent-old").reasons[0]).toMatchObject({ code: "outdated", params: { v: "0.2.0-dev+1", latest: "0.8.0" } });
     expect(st("agent-pend").reasons[0]!.code).toBe("pending");
     expect(st("agent-unp").reasons[0]!.code).toBe("unpaired");
     expect(st("agent-noinv").reasons[0]!.code).toBe("not_processed");
@@ -5925,5 +5928,77 @@ describe("virtualizace: kapacita KVM hostitele (v1.210)", () => {
   test("semafor: nálezy virtualizace v důvodech", () => {
     const h = computeHealth({ counts: { critical: 0, high: 0, medium: 0, low: 0 }, hasVulnData: false, policy: HealthPolicySchema.parse({}), now: new Date(), virt: [{ code: "kvm_mem_low", level: "red", text: "x" }] });
     expect(h.status).toBe("red");
+  });
+});
+
+describe("virtualizace: obrazy, snapshoty, přehled, umístění a N+1 (v1.211)", () => {
+  const G = 1073741824;
+  const now = Date.parse("2026-12-20T12:00:00Z");
+  const ts = new Date(now - 60_000).toISOString();
+  const mkInv = (vms: Record<string, unknown>[]) =>
+    virtInventoryFromModule({ host: { cpus: 8, memoryKiB: 32 * 1048576 }, ...Object.fromEntries(vms.map((v) => [`vm:${v.name}`, v])), "pool:default": { name: "default", type: "dir", target: "/var/lib/libvirt/images" } })!;
+  const mkSmp = (memAvailG: number, usedB: number, capB: number, volumes?: unknown[]) =>
+    VirtSample.parse({ host: { memTotalKiB: 32 * 1048576, memAvailableKiB: memAvailG * 1048576 }, domains: [], pools: [{ name: "default", target: "/var/lib/libvirt/images", capacityBytes: capB, allocationBytes: usedB, availableBytes: capB - usedB }], volumes });
+  test("obrazy disků: nepřipojené, řetěz qcow2, ISO a tenké disky", () => {
+    const inv = mkInv([
+      { name: "web", state: "running", vcpus: 2, maxMemoryKiB: 4 * 1048576, disks: [{ target: "vda", device: "disk", source: "/var/lib/libvirt/images/web-overlay.qcow2" }], snapshots: [{ name: "pred upgradem", createdAt: "2026-12-01T10:00:00Z", state: "running" }] },
+      { name: "db", state: "shutoff", vcpus: 2, maxMemoryKiB: 4 * 1048576, disks: [{ target: "vda", device: "disk", source: "/var/lib/libvirt/images/db.qcow2" }], snapshots: [1, 2, 3, 4].map((i) => ({ name: `s${i}`, createdAt: "2026-12-19T10:00:00Z", state: "shutoff" })) },
+    ]);
+    const vols = [
+      { pool: "default", path: "/var/lib/libvirt/images/web-overlay.qcow2", format: "qcow2", virtualBytes: 100 * G, allocatedBytes: 2 * G, backing: "/var/lib/libvirt/images/web-base.qcow2" },
+      { pool: "default", path: "/var/lib/libvirt/images/web-base.qcow2", format: "qcow2", virtualBytes: 100 * G, allocatedBytes: 20 * G },
+      { pool: "default", path: "/var/lib/libvirt/images/db.qcow2", format: "qcow2", virtualBytes: 300 * G, allocatedBytes: 50 * G },
+      { pool: "default", path: "/var/lib/libvirt/images/old.img", format: "raw", virtualBytes: 40 * G, allocatedBytes: 40 * G },
+      { pool: "default", path: "/var/lib/libvirt/images/ubuntu.iso", format: "iso", virtualBytes: 3 * G, allocatedBytes: 3 * G },
+    ];
+    const c = computeVirtCapacity(inv, { ts, sample: mkSmp(20, 115 * G, 400 * G, vols) }, null, [], now);
+    const by = Object.fromEntries(c.volumes!.map((v) => [v.path.split("/").pop(), v.usedBy]));
+    expect(by["web-base.qcow2"]).toEqual(["web"]); // základní obraz řetězu je používaný
+    expect(by["db.qcow2"]).toEqual(["db"]); // i vypnutý VM disk používá
+    expect(by["old.img"]).toEqual([]);
+    expect(c.orphanBytes).toBe(40 * G); // ISO se nepočítá
+    expect(c.storage[0]!.provisionedBytes).toBe(540 * G);
+    expect(c.snapshots.find((x) => x.vm === "web")!.ageDays).toBe(19);
+    const codes = virtFindings(c).map((f) => f.code);
+    expect(codes).toEqual(expect.arrayContaining(["kvm_orphan_disks", "kvm_storage_overprovision", "kvm_snapshot_old", "kvm_snapshot_many"]));
+    expect(virtFindings(c).find((f) => f.code === "kvm_orphan_disks")!.text).toContain("old.img");
+    // agent < 0.8 – bez obrazů žádné nálezy plýtvání
+    const c07 = computeVirtCapacity(inv, { ts, sample: mkSmp(20, 115 * G, 400 * G) }, null, [], now);
+    expect(c07.volumes).toBeNull();
+    expect(c07.storage[0]!.provisionedBytes).toBeNull();
+  });
+  const host = (id: string, vms: { name: string; mem: number; vcpus: number; disk: number }[], memAvailG: number, usedG: number, sampledAt = ts) => {
+    const inv = mkInv(vms.map((v) => ({ name: v.name, state: "running", vcpus: v.vcpus, maxMemoryKiB: v.mem * 1048576 })));
+    const sample = VirtSample.parse({ ...mkSmp(memAvailG, usedG * G, 1000 * G), domains: vms.map((v) => ({ name: v.name, state: "running", vcpus: v.vcpus, diskAllocationBytes: v.disk * G })) });
+    return { agentId: id, name: id, lastSeenAt: sampledAt, capacity: computeVirtCapacity(inv, { ts: sampledAt, sample }, null, [], now) };
+  };
+  test("přehled a umístění nového VM", () => {
+    const a = host("kvm-a", [{ name: "x", mem: 24, vcpus: 8, disk: 100 }], 6, 300);
+    const b = host("kvm-b", [{ name: "y", mem: 8, vcpus: 4, disk: 100 }], 22, 200);
+    const stale = host("kvm-c", [], 30, 0, new Date(now - 5 * 3600_000).toISOString());
+    const sum = virtFleetSummary([a, b, stale], now);
+    expect(sum).toMatchObject({ hosts: 3, hostsStale: 1, vmRunning: 2, cpus: 24, vcpusRunning: 12, memCommitPct: 33.3 });
+    const r = virtPlacement([a, b, stale], { vcpus: 4, memoryKiB: 8 * 1048576, diskBytes: 200 * G }, now);
+    expect(r.map((x) => [x.name, x.fits])).toEqual([["kvm-b", true], ["kvm-a", false], ["kvm-c", false]]);
+    expect(r[0]!.after).toEqual({ memCommitPct: 50, vcpuRatio: 1, storageUsedPct: 40 });
+    expect(r[1]!.reasons.join(" ")).toContain("paměť");
+    expect(r[2]!.reasons).toEqual(["bez aktuálních dat z agenta"]);
+    expect(virtPlacement([b], { vcpus: 16, memoryKiB: 1048576, diskBytes: 0 }, now)[0]!.reasons[0]).toContain("víc vCPU");
+  });
+  test("test výpadku N+1", () => {
+    const a = host("kvm-a", [{ name: "x", mem: 12, vcpus: 4, disk: 100 }, { name: "z", mem: 4, vcpus: 2, disk: 50 }], 14, 300);
+    const b = host("kvm-b", [{ name: "y", mem: 20, vcpus: 4, disk: 100 }], 24, 200);
+    const f = virtFailover([a, b], now);
+    expect(f.singleHost).toBe(false);
+    const ra = f.results.find((x) => x.name === "kvm-a")!;
+    expect(ra.placed).toEqual([{ vm: "x", to: "kvm-b" }]); // 20 + 12 = 32 GiB = 100 %; z se už nevejde
+    expect(ra.unplaced.map((u) => u.vm)).toEqual(["z"]);
+    const rb = f.results.find((x) => x.name === "kvm-b")!;
+    expect(rb.ok).toBe(false); // y (20 GiB) na kvm-a: 16 + 20 = 36 GiB > 100 % RAM
+    expect(rb.unplaced[0]!.reason).toContain("kvm-a: paměť");
+    expect(f.ok).toBe(false);
+    const single = virtFailover([a], now);
+    expect(single.singleHost).toBe(true);
+    expect(single.results[0]!.unplaced[0]!.reason).toBe("žádný jiný hostitel");
   });
 });

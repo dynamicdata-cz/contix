@@ -922,7 +922,21 @@ Pro každého hostitele: počet běžících VM, **poměr vCPU k CPU**, **pamě�
 - VM havarovaný (kritické) nebo pozastavený,
 - běžící VM bez autostartu – po restartu hostitele nenaběhne,
 - konzole VNC/SPICE naslouchá na síti, ne jen na localhostu,
-- na hostiteli není místo pro obnovu největšího VM ze zálohy.
+- na hostiteli není místo pro obnovu největšího VM ze zálohy,
+- obrazy disků nepřipojené k žádnému VM zabírají aspoň 1 GiB (agent 0.8),
+- disky VM v úložišti mohou narůst nad jeho kapacitu (tenké disky qcow2),
+- snapshot starší než 7 dní nebo víc než 3 snapshoty u jednoho VM.
+
+## Přehled všech hostitelů a test výpadku (N+1)
+Nahoře je součet přes všechny KVM hostitele společnosti: VM, vCPU, paměť, úložiště, nepřipojené disky a snapshoty. **Test výpadku** pro každého hostitele zkusí jeho běžící VM (od největší paměti) rozmístit na ostatní hostitele s nouzovými limity – paměť do 100 % RAM, vCPU do 6 : 1, úložiště do 95 %. Disk se počítá celou obsazenou velikostí: u lokálních úložišť jde o **obnovu ze zálohy** na jiném hostiteli, ne o živou migraci. Při jediném hostiteli CONTIX řekne na rovinu, že náhradní kapacita neexistuje.
+
+## Umístění nového VM
+Zadejte vCPU, paměť a disk – CONTIX seřadí hostitele podle zbývající rezervy a u nevhodných napíše proč. Běžné limity: paměť přidělená VM do 90 % RAM a hostiteli zbude aspoň 10 % dostupné paměti, vCPU do 4 : 1, úložiště do 80 %. Hostitel bez dat za poslední 2 hodiny se nepoužije. Jde jen o výpočet – nic se nemění.
+
+## Snapshoty a obrazy disků
+Agent 0.8 posílá u každého VM seznam snapshotů (název, čas vytvoření) a u poolů typu adresář soubory obrazů: formát, obsazená a virtuální velikost, čas změny a u qcow2 základní obraz (čte se jen hlavička, nikdy data). Obraz, který je diskem VM nebo základním obrazem jeho disku, je **používaný**; ostatní (bez ISO) jsou **nepřipojené** – kandidáti na úklid. Před smazáním ověřte, že obraz opravdu nikdo nepotřebuje (např. VM na jiném hostiteli se sdíleným úložištěm). Snapshot není záloha – leží na stejném úložišti a dlouhodobě zpomaluje disk.
+
+U poolů typu adresář agent 0.8 čte skutečné obsazení souborového systému; libvirt hodnoty poolu obnovuje až při \`pool-refresh\`, takže starší agent mohl ukazovat zastaralé obsazení.
 
 ## VM a aktiva
 VM se spáruje s aktivem podle MAC adresy (z agenta nebo Wazuhu uvnitř VM). U spárovaného VM vznikne vazba **běží na** hostitele – v grafu aktiv a v analýze dopadů je vidět, které VM a služby výpadek hostitele zasáhne. Po přesunu VM na jiného hostitele se vazba přepíše; ručně zapsané vazby se nemění.

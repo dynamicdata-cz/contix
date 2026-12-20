@@ -1,4 +1,5 @@
-import { Badge, Button, Card, CardHeader, ErrorBox, Field, Input, Modal, Select, Textarea } from "@/components/ui";
+import { assetsNav } from "@/components/moduleNav";
+import { Badge, Button, Card, CardHeader, ErrorBox, Field, Input, Modal, PageHeader, Select, Textarea } from "@/components/ui";
 import { AssetPicker, type PickedAsset } from "@/components/pickers";
 import { HealthIndicator } from "@/components/health";
 import { api } from "@/lib/api";
@@ -30,7 +31,7 @@ import {
 } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, Map as MapIcon, MapPin, Server, Settings, Warehouse, Pencil, Plus, ShieldCheck, X } from "lucide-react";
+import { AlertTriangle, Map as MapIcon, MapPin, Server, Settings, Pencil, Plus, ShieldCheck, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { LocationMap } from "@/components/locationMap";
 
@@ -64,35 +65,37 @@ export function LocationsPage() {
   const points = useMemo(() => located.map((n) => ({ id: n.id, lat: n.physical.lat!, lng: n.physical.lng!, label: [...n.path.map((p) => p.name), n.name].join(" › "), selected: n.id === current })), [located, current]);
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="mr-auto">
-          <h1 className="flex items-center gap-2 text-2xl font-semibold text-slate-900">
-            <Warehouse size={22} className="text-slate-400" /> {t("prem.title")}
-          </h1>
-          <p className="mt-1 max-w-3xl text-sm text-slate-600">{t("prem.sub")}</p>
-        </div>
-        {ms.data?.enabled && located.length > 0 && (
-          <Button variant="secondary" onClick={() => setShowMap(!showMap)} data-testid="loc-map-toggle">
-            <MapIcon size={15} /> {t(showMap ? "prem.map.hide" : "prem.map.show", { n: located.length })}
-          </Button>
-        )}
-        {can("admin:settings") && (
-          <Button variant="secondary" onClick={() => setMapCfg(true)} aria-label={t("prem.map.settings")} title={t("prem.map.settings")} data-testid="loc-map-settings">
-            <Settings size={15} />
-          </Button>
-        )}
-        {write && (
-          <Button
-            onClick={() => {
-              setNewParent(null);
-              setEdit("new");
-            }}
-            data-testid="loc-new"
-          >
-            <Plus size={15} /> {t("prem.new")}
-          </Button>
-        )}
-      </div>
+      {/* společná hlavička se záložkami aktiv (v1.211 – Lokality jako jediné lištu neměly) */}
+      <PageHeader
+        nav={assetsNav(t)}
+        title={t("prem.title")}
+        subtitle={t("prem.sub")}
+        actions={
+          <>
+            {ms.data?.enabled && located.length > 0 && (
+              <Button variant="secondary" onClick={() => setShowMap(!showMap)} data-testid="loc-map-toggle">
+                <MapIcon size={15} /> {t(showMap ? "prem.map.hide" : "prem.map.show", { n: located.length })}
+              </Button>
+            )}
+            {can("admin:settings") && (
+              <Button variant="secondary" onClick={() => setMapCfg(true)} aria-label={t("prem.map.settings")} title={t("prem.map.settings")} data-testid="loc-map-settings">
+                <Settings size={15} />
+              </Button>
+            )}
+            {write && (
+              <Button
+                onClick={() => {
+                  setNewParent(null);
+                  setEdit("new");
+                }}
+                data-testid="loc-new"
+              >
+                <Plus size={15} /> {t("prem.new")}
+              </Button>
+            )}
+          </>
+        }
+      />
       <ErrorBox error={q.error} />
       {showMap && ms.data?.enabled && points.length > 0 && (
         <Card className="p-3">

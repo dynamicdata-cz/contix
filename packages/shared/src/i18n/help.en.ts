@@ -883,7 +883,21 @@ For each host: running VMs, **vCPU to CPU ratio**, **memory assigned to VMs** ag
 - a crashed (critical) or paused VM,
 - a running VM without autostart – it will not start after a host reboot,
 - a VNC/SPICE console listening on the network, not only on localhost,
-- no space on the host to restore the largest VM from backup.
+- no space on the host to restore the largest VM from backup,
+- disk images not attached to any VM take at least 1 GiB (agent 0.8),
+- VM disks in a storage may grow beyond its capacity (thin qcow2 disks),
+- a snapshot older than 7 days or more than 3 snapshots of one VM.
+
+## Overview of all hosts and the failure test (N+1)
+The top shows totals across all KVM hosts of the company: VMs, vCPU, memory, storage, unattached disks and snapshots. The **failure test** tries, for each host, to place its running VMs (largest memory first) on the other hosts with emergency limits – memory up to 100 % of RAM, vCPU up to 6 : 1, storage up to 95 %. The disk counts at its full allocated size: with local storage this means a **restore from backup** on another host, not live migration. With a single host CONTIX says plainly that there is no spare capacity.
+
+## New VM placement
+Enter vCPU, memory and disk – CONTIX ranks the hosts by remaining headroom and explains why the others do not fit. Normal limits: memory assigned to VMs up to 90 % of RAM with at least 10 % available left to the host, vCPU up to 4 : 1, storage up to 80 %. A host without data in the last 2 hours is not used. It is only a calculation – nothing is changed.
+
+## Snapshots and disk images
+Agent 0.8 sends the snapshot list of each VM (name, creation time) and the image files of directory pools: format, allocated and virtual size, modification time and for qcow2 the backing image (only the header is read, never data). An image that is a VM disk or the backing image of one is **in use**; the others (except ISO) are **unattached** – cleanup candidates. Before deleting, make sure nobody needs the image (e.g. a VM on another host with shared storage). A snapshot is not a backup – it sits on the same storage and slows the disk down over time.
+
+For directory pools agent 0.8 reads the real filesystem usage; libvirt refreshes pool values only on \`pool-refresh\`, so an older agent could show stale usage.
 
 ## VMs and assets
 A VM is matched to an asset by MAC address (from the agent or Wazuh inside the VM). A matched VM gets a **runs on** link to the host – the asset graph and impact analysis show which VMs and services a host outage affects. When a VM moves to another host the link is rewritten; manually entered links are not changed.

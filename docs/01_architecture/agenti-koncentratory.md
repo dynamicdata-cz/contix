@@ -159,7 +159,7 @@ Koncentrátor pak agenta odmítne a CONTIX jeho zprávy zahazuje i při přenosu
 
 | `kind` | Kdy | Obsah |
 |---|---|---|
-| `hello` | Start, každých 15 min (od agenta 0.7 každých 5 min) | Verze, OS, uptime, stav modulů, posun hodin; od 0.7 na KVM hostiteli kapacitní vzorek `kvm` (ADR-286) |
+| `hello` | Start, každých 15 min (od agenta 0.7 každých 5 min) | Verze, OS, uptime, stav modulů, posun hodin; od 0.7 na KVM hostiteli kapacitní vzorek `kvm` (ADR-286), od 0.8 včetně obrazů disků v poolech (ADR-288) |
 | `snapshot` | Denně (náhodná minuta) a po startu | Úplný stav: služby, porty, balíčky, účty, klíče, firewall, plánované úlohy |
 | `change` | Při změně (kontrola každých 5 min) | Rozdíl proti poslednímu stavu: co, z čeho na co, kdy zjištěno |
 | `evidence` | Podle konfigurace (typicky denně) | Výsledky kontrol: záloha, certifikáty, EDR, záplaty, šifrování disku, NTP |
