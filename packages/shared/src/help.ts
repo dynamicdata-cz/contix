@@ -1211,6 +1211,17 @@ Typ **Smluvní požadavky zákazníka** slouží pro bezpečnostní přílohy sm
 
 **Načíst náhled** ukáže počet požadavků, oddílů a mapování, chyby a varování. Sloupec **Mapování** obsahuje ID požadavků jiných rámců (např. nis2:21/2/a; iso27001:A.5.1) – mapování platí oboustranně a **Doplnit mapování opatření** podle něj přidá vlastní rámec k opatřením, která už mají namapovaný příbuzný požadavek. Opakovaný import se stejným klíčem rámec aktualizuje: posouzení požadavků se stejným označením zůstanou. Vlastní rámec pak zvolíte ve **sledovaných rámcích** společnosti a posuzujete ho v prohlášení o aplikovatelnosti stejně jako vestavěné rámce. Vlastní rámec lze smazat; má-li posouzení nebo vazby, smažou se jen po potvrzení.
 
+## Balíčky předpisů (Slovensko)
+Nahoře v knihovně jsou **balíčky předpisů dodávané s CONTIXem**. Tlačítko **Nainstalovat** přidá rámec do knihovny stejně jako import souboru. Po vydání nové verze CONTIXu se u balíčku ukáže **Aktualizovat**: náhled ukáže přidané a odebrané požadavky, posouzení u zachovaných požadavků zůstanou.
+
+**SK 227/2025** je vyhláška NBÚ č. 227/2025 Z. z. o bezpečnostných opatreniach (znenie od 1. 9. 2025):
+- **§ 4–7** – obsah bezpečnostnej dokumentácie, riadenie rizík vrátane analýzy funkčného vplyvu (RTO, RPO), evidencia aktív a náležitosti zmluvy s treťou stranou,
+- **príloha č. 1** – 151 bezpečnostných opatrení v oblastiach § 20 ods. 2 písm. a) až q) zákona č. 69/2018 Z. z.
+
+U každé položky přílohy je ve sloupci **Úroveň** relevance podle vyhlášky: pro IKT a OT a pro prevádzkovateľa základnej služby (PZS) a prevádzkovateľa kritickej základnej služby (PKZS). Rozsah opatření se podle § 3 odst. 2 určuje na základě analýzy rizik. Položky jsou namapované na vyhlášky 409 a 410 a na ISO/IEC 27001:2022. Mapování je orientační – u každé položky je ve vodítku uvedeno, zda je obsahově shodné, nebo jen částečné. Oblast § 20 odst. 2 písm. r) (certifikované produkty IKT) příloha č. 1 neobsahuje, v prohlášení o aplikovatelnosti ji doplňte vlastním opatřením.
+
+V regulatorním profilu společnosti zvolte balíček **Slovensko**, úroveň (PKZS podle § 18 nebo PZS podle § 17) a jako **hlavní rámec** SK 227/2025.
+
 ## CIS Controls v8.1
 Rámec **CIS v8.1** obsahuje 18 opatření a 153 dílčích opatření (safeguards) s implementační skupinou **IG1–IG3**. Čísla odpovídají CIS, názvy jsou stručné popisky CONTIX (text CIS je licencovaný – plné znění mějte z cisecurity.org). U sledovaného rámce zvolíte **implementační skupinu**: IG1 (56 dílčích opatření – základní kybernetická hygiena), IG2 (130) nebo IG3 (všechna). Dílčí opatření vyšší skupiny jsou automaticky neaplikovatelná s odůvodněním; výslovné posouzení má přednost. Mapování z vyhlášky 409 na CIS doplníte k opatřením výchozího katalogu tlačítkem **Doplnit mapování opatření** (rámec CIS v8.1) – samo se nepřidává, dokud CIS nesledujete.
 

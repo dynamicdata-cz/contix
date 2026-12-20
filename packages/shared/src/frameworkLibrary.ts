@@ -412,6 +412,28 @@ export interface FrameworkLibraryItem extends FrameworkMeta {
   assessed: number;
 }
 
+/** Balíček předpisu dodávaný s CONTIXem (ADR-290) – instaluje se do knihovny jako vlastní rámec. */
+export interface BundledFrameworkPackInfo {
+  key: string;
+  /** ID rámce po instalaci (`x-<klíč>`). */
+  id: string;
+  /** Balíček regulatorního profilu, pro který je doporučený (sk, pl…). */
+  pack: string;
+  /** Datum znění předpisu. */
+  asOf: string;
+  name: string;
+  shortName: string;
+  description: string;
+  jurisdiction: string;
+  version: string;
+  requirements: number;
+  /** Platná mapování na požadavky jiných rámců. */
+  mappings: number;
+  /** Verze v knihovně (null = nenainstalováno). */
+  installedVersion: string | null;
+  upToDate: boolean;
+}
+
 /** Názvy jurisdikcí (ostatní se zobrazí kódem). */
 export const JURISDICTION_LABELS: Record<string, string> = {
   CZ: "Česko",

@@ -1,0 +1,2414 @@
+{
+ "contix": "framework/1",
+ "key": "sk227",
+ "name": "Vyhláška NBÚ č. 227/2025 Z. z. o bezpečnostných opatreniach (§ 4–7 a príloha č. 1)",
+ "shortName": "SK 227/2025",
+ "description": "Bezpečnostné opatrenia podľa § 20 zákona č. 69/2018 Z. z.: bezpečnostná dokumentácia, riadenie rizík, evidencia aktív, zmluvy s tretími stranami (§ 4–7) a rozsah 151 všeobecných bezpečnostných opatrení podľa prílohy č. 1 s relevanciou pre IKT/OT a PZS/PKZS. Úplné znenie platné od 1. 9. 2025.",
+ "jurisdiction": "SK",
+ "kind": "regulation",
+ "uses": [
+  "gap",
+  "audit",
+  "risk"
+ ],
+ "version": "znenie účinné od 1. 9. 2025",
+ "language": "sk",
+ "source": "https://www.slov-lex.sk/ezbierky/pravne-predpisy/SK/ZZ/2025/227/",
+ "fullText": true,
+ "requirements": [
+  {
+   "ref": "§ 4 ods. 1 písm. a)",
+   "section": "§ 4",
+   "sectionTitle": "Bezpečnostná dokumentácia",
+   "text": "Bezpečnostná dokumentácia obsahuje schválenú stratégiu kybernetickej bezpečnosti určujúcu ciele, ktoré je potrebné v riadení kybernetickej bezpečnosti dosiahnuť, spolu s uvedením základných princípov na ich dosiahnutie a určením právomocí a zodpovedností za systémy manažérstva, riadenie rizík a aktualizáciu bezpečnostnej dokumentácie,",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": [
+    "cz409:3/a",
+    "cz409:4/1/b",
+    "cz410:3/3/a",
+    "iso27001:5.2",
+    "iso27001:6.2"
+   ]
+  },
+  {
+   "ref": "§ 4 ods. 1 písm. b)",
+   "section": "§ 4",
+   "sectionTitle": "Bezpečnostná dokumentácia",
+   "text": "Bezpečnostná dokumentácia obsahuje schválené bezpečnostné politiky pre jednotlivé oblasti riadenia kybernetickej bezpečnosti vrátane opisu súvisiacej organizačnej štruktúry, procesov a väzieb, pracovných rolí, zodpovednosti a delenia právomocí a opisu rámca riadenia bezpečnostných rizík,",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": [
+    "cz409:3/d",
+    "cz409:6/1",
+    "cz410:3/3/a",
+    "iso27001:5.2",
+    "iso27001:A.5.1"
+   ]
+  },
+  {
+   "ref": "§ 4 ods. 1 písm. c)",
+   "section": "§ 4",
+   "sectionTitle": "Bezpečnostná dokumentácia",
+   "text": "Bezpečnostná dokumentácia obsahuje vykonanú klasifikáciu informácií podľa prílohy č. 2; ak prevádzkovateľ základnej služby disponuje vlastnou metodikou pre klasifikáciu informácií, vykoná sa mapovanie na klasifikačné stupne v súlade s prílohou č. 2,",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": [
+    "cz409:7/b",
+    "cz409:7/d",
+    "iso27001:A.5.12"
+   ]
+  },
+  {
+   "ref": "§ 4 ods. 1 písm. d)",
+   "section": "§ 4",
+   "sectionTitle": "Bezpečnostná dokumentácia",
+   "text": "Bezpečnostná dokumentácia obsahuje určenie sietí a informačných systémov a operačných technológií do príslušnej kategórie informačných a komunikačných technológií alebo operačných technológií; v prípade nejednoznačnosti rozhodne o určení kategórie prevádzkovateľ základnej služby,",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": [
+    "cz409:7/f"
+   ]
+  },
+  {
+   "ref": "§ 4 ods. 1 písm. e)",
+   "section": "§ 4",
+   "sectionTitle": "Bezpečnostná dokumentácia",
+   "text": "Bezpečnostná dokumentácia obsahuje vykonanú analýzu rizík a určenie úrovne identifikovaných rizík, akceptovaných rizík a zvyškových rizík pre aktíva spolu so zoznamom aktív,",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": [
+    "cz409:8/1/e",
+    "iso27001:6.1.2",
+    "iso27001:8.2"
+   ]
+  },
+  {
+   "ref": "§ 4 ods. 1 písm. f)",
+   "section": "§ 4",
+   "sectionTitle": "Bezpečnostná dokumentácia",
+   "text": "Bezpečnostná dokumentácia obsahuje zadokumentované určenie rozsahu a spôsobu prijatia, dodržiavania a vykonávania bezpečnostných opatrení vrátane odôvodnenia neprijatia bezpečnostného opatrenia podľa § 5 ods. 1 písm. e),",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": [
+    "cz409:8/1/f",
+    "cz410:3/2/a",
+    "iso27001:6.1.3"
+   ]
+  },
+  {
+   "ref": "§ 4 ods. 1 písm. g)",
+   "section": "§ 4",
+   "sectionTitle": "Bezpečnostná dokumentácia",
+   "text": "Bezpečnostná dokumentácia obsahuje poslednú záverečnú správu o výsledkoch auditu kybernetickej bezpečnosti (ďalej len „audit“) podľa § 29 zákona,",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": [
+    "cz409:16/2/a",
+    "iso27001:9.2"
+   ]
+  },
+  {
+   "ref": "§ 4 ods. 1 písm. h)",
+   "section": "§ 4",
+   "sectionTitle": "Bezpečnostná dokumentácia",
+   "text": "Bezpečnostná dokumentácia obsahuje iné dokumenty, ak to ustanovuje osobitný predpis.1)",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": []
+  },
+  {
+   "ref": "§ 4 ods. 2 písm. a)",
+   "section": "§ 4",
+   "sectionTitle": "Bezpečnostná dokumentácia",
+   "text": "Zadokumentované určenie rozsahu a spôsobu podľa odseku 1 písm. f) obsahuje najmä zoznam prijatých a neprijatých bezpečnostných opatrení a s nimi súvisiace schémy a základné opisy topológie a infraštruktúry operačných technológií,",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": []
+  },
+  {
+   "ref": "§ 4 ods. 2 písm. b)",
+   "section": "§ 4",
+   "sectionTitle": "Bezpečnostná dokumentácia",
+   "text": "Zadokumentované určenie rozsahu a spôsobu podľa odseku 1 písm. f) obsahuje najmä zoznam prijatých a neprijatých bezpečnostných opatrení a s nimi súvisiace schémy a základné opisy topológie a infraštruktúry informačných a komunikačných technológií,",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": []
+  },
+  {
+   "ref": "§ 4 ods. 2 písm. c)",
+   "section": "§ 4",
+   "sectionTitle": "Bezpečnostná dokumentácia",
+   "text": "Zadokumentované určenie rozsahu a spôsobu podľa odseku 1 písm. f) obsahuje najmä zoznam prijatých a neprijatých bezpečnostných opatrení a s nimi súvisiace schémy a základné opisy súvisiacej aplikačnej architektúry,",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": []
+  },
+  {
+   "ref": "§ 4 ods. 2 písm. d)",
+   "section": "§ 4",
+   "sectionTitle": "Bezpečnostná dokumentácia",
+   "text": "Zadokumentované určenie rozsahu a spôsobu podľa odseku 1 písm. f) obsahuje najmä zoznam prijatých a neprijatých bezpečnostných opatrení a s nimi súvisiace schémy a základné opisy súvisiacej bezpečnostnej architektúry.",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": []
+  },
+  {
+   "ref": "§ 5 ods. 1 písm. a)",
+   "section": "§ 5",
+   "sectionTitle": "Riadenie rizík",
+   "text": "Riadenie rizík obsahuje identifikáciu aktív postupmi podľa § 6,",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": [
+    "cz409:7/a",
+    "iso27001:A.5.9"
+   ]
+  },
+  {
+   "ref": "§ 5 ods. 1 písm. b)",
+   "section": "§ 5",
+   "sectionTitle": "Riadenie rizík",
+   "text": "Riadenie rizík obsahuje identifikáciu rizík, ktorej súčasťou je aj opis prijatých a vykonávaných bezpečnostných opatrení,",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": [
+    "cz409:8/1/b",
+    "iso27001:6.1.2"
+   ]
+  },
+  {
+   "ref": "§ 5 ods. 1 písm. c)",
+   "section": "§ 5",
+   "sectionTitle": "Riadenie rizík",
+   "text": "Riadenie rizík obsahuje analýzu rizík; ak prevádzkovateľ základnej služby disponuje vlastnou bezpečnostnou metodikou, vykoná sa mapovanie na úrovne rizika v súlade so štruktúrou uvedenou v bezpečnostnej metodike zverejnenej na webovom sídle úradu,",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": [
+    "cz409:8/1/a",
+    "cz409:8/1/d",
+    "iso27001:6.1.2"
+   ]
+  },
+  {
+   "ref": "§ 5 ods. 1 písm. d)",
+   "section": "§ 5",
+   "sectionTitle": "Riadenie rizík",
+   "text": "Riadenie rizík obsahuje hodnotenie rizík,",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": [
+    "cz409:8/1/c",
+    "iso27001:8.2"
+   ]
+  },
+  {
+   "ref": "§ 5 ods. 1 písm. e)",
+   "section": "§ 5",
+   "sectionTitle": "Riadenie rizík",
+   "text": "Riadenie rizík obsahuje prijatie bezpečnostných opatrení v závislosti od identifikovaných rizík vrátane informácie, ktoré bezpečnostné opatrenia sú prijaté a ktoré bezpečnostné opatrenia nie sú prijaté spolu s odôvodnením,",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": [
+    "cz409:8/1/f",
+    "cz409:8/1/g",
+    "cz410:3/2/a",
+    "iso27001:6.1.3",
+    "iso27001:8.3"
+   ]
+  },
+  {
+   "ref": "§ 5 ods. 1 písm. f)",
+   "section": "§ 5",
+   "sectionTitle": "Riadenie rizík",
+   "text": "Riadenie rizík obsahuje preskúmavanie identifikovaných rizík najmenej raz ročne a v závislosti od výsledkov aj aktualizáciu rizík a revíziu prijatých bezpečnostných opatrení.",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": [
+    "cz409:8/1/c",
+    "cz410:3/2/b",
+    "iso27001:8.2"
+   ]
+  },
+  {
+   "ref": "§ 5 ods. 2",
+   "section": "§ 5",
+   "sectionTitle": "Riadenie rizík",
+   "text": "Súčasťou riadenia rizík je analýza funkčného vplyvu, ktorá pozostáva z hodnotenia vplyvu na činnosť prevádzkovateľa základnej služby spôsobeného krízovým scenárom, ktorý môže zasiahnuť zdroje a aktíva podporujúce procesy prevádzkovateľa základnej služby alebo spôsobiť ohrozenie alebo narušenie kontinuity jeho služieb. Súčasťou analýzy funkčného vplyvu je určenie cieľovej doby obnovy a cieľového bodu obnovy.",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": [
+    "cz409:15/a",
+    "cz409:15/b",
+    "cz409:15/c",
+    "cz410:6/a",
+    "iso27001:A.5.30"
+   ]
+  },
+  {
+   "ref": "§ 5 ods. 3",
+   "section": "§ 5",
+   "sectionTitle": "Riadenie rizík",
+   "text": "Určenie úrovne identifikovaného rizika sa vykoná vopred nastaveným súborom pravidiel, ktoré umožnia určiť vopred definované úrovne rizika pre najhoršie scenáre. Na určenie úrovne identifikovaného rizika podľa prvej vety sa použijú štandardné a rovnaké metodické postupy.",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": [
+    "cz409:8/1/a",
+    "iso27001:6.1.2"
+   ]
+  },
+  {
+   "ref": "§ 5 ods. 4",
+   "section": "§ 5",
+   "sectionTitle": "Riadenie rizík",
+   "text": "Scenáre rizík predstavujú špecifické situácie realizácie rizík v kontexte vybraných aktív, pričom môžu byť kombináciou viacerých aktív, kybernetických hrozieb, zraniteľností a ich následkov ako sled alebo kombinácia udalostí vedúcich od počiatočnej príčiny k nežiaducemu následku kybernetického bezpečnostného incidentu.",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": []
+  },
+  {
+   "ref": "§ 5 ods. 5",
+   "section": "§ 5",
+   "sectionTitle": "Riadenie rizík",
+   "text": "Pre potreby analýzy rizík sa prvky zoznamov aktív, hrozieb, zraniteľností a následkov môžu združiť do jednotlivých skupín; tieto skupiny je možné použiť univerzálne pre identifikované scenáre.",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": []
+  },
+  {
+   "ref": "§ 5 ods. 6",
+   "section": "§ 5",
+   "sectionTitle": "Riadenie rizík",
+   "text": "Analýzou rizík podľa odseku 1 písm. c) sa určuje pravdepodobnosť vzniku škodlivej udalosti, ktorá môže byť spôsobená zneužitím existujúcej zraniteľnosti aktíva potenciálnymi hrozbami v spojitosti s existujúcimi bezpečnostnými opatreniami. V rámci analýzy rizík sú identifikované následky pri narušení dôvernosti, integrity alebo dostupnosti aktíva.",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": []
+  },
+  {
+   "ref": "§ 5 ods. 7",
+   "section": "§ 5",
+   "sectionTitle": "Riadenie rizík",
+   "text": "Výsledky analýzy rizík a návrhy bezpečnostných opatrení v nadväznosti na identifikované riziká preukázateľným spôsobom schvaľuje osoba podľa § 20 ods. 4 písm. h) zákona.",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": [
+    "cz409:4/2/b",
+    "cz409:4/2/c",
+    "iso27001:6.1.3"
+   ]
+  },
+  {
+   "ref": "§ 6 ods. 1",
+   "section": "§ 6",
+   "sectionTitle": "Evidencia aktív",
+   "text": "Aktívum sa identifikuje a vedie v evidencii aktív. Evidencia aktív sa skladá z identifikovateľných primárnych aktív a podporných aktív.",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": [
+    "cz409:7/a",
+    "cz409:7/f",
+    "iso27001:A.5.9"
+   ]
+  },
+  {
+   "ref": "§ 6 ods. 2",
+   "section": "§ 6",
+   "sectionTitle": "Evidencia aktív",
+   "text": "Aktíva sa identifikujú tak, že sú jednoznačne určené hranice jednotlivých sietí a informačných systémov a rozhrania medzi určenými hranicami.",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": []
+  },
+  {
+   "ref": "§ 6 ods. 3",
+   "section": "§ 6",
+   "sectionTitle": "Evidencia aktív",
+   "text": "Evidencia aktív je centralizovane riadená a zodpovedá aktuálnemu stavu.",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": [
+    "cz409:7/f",
+    "iso27001:A.5.9"
+   ]
+  },
+  {
+   "ref": "§ 6 ods. 4",
+   "section": "§ 6",
+   "sectionTitle": "Evidencia aktív",
+   "text": "Evidencia aktív sa môže skladať z textovej časti, tabuľkovej časti alebo grafickej časti a jej súčasťou je aj označenie bezpečnostných funkcií podporných aktív alebo odkazy na príslušnú časť bezpečnostnej dokumentácie týchto funkcií.",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": []
+  },
+  {
+   "ref": "§ 6 ods. 5 písm. a)",
+   "section": "§ 6",
+   "sectionTitle": "Evidencia aktív",
+   "text": "Evidencia aktív obsahuje najmä identifikáciu a evidenciu primárnych aktív,",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": []
+  },
+  {
+   "ref": "§ 6 ods. 5 písm. b)",
+   "section": "§ 6",
+   "sectionTitle": "Evidencia aktív",
+   "text": "Evidencia aktív obsahuje najmä identifikáciu a evidenciu podporných aktív,",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": []
+  },
+  {
+   "ref": "§ 6 ods. 5 písm. c)",
+   "section": "§ 6",
+   "sectionTitle": "Evidencia aktív",
+   "text": "Evidencia aktív obsahuje najmä identifikáciu a evidenciu vlastníkov aktív,",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": [
+    "cz409:7/c",
+    "iso27001:A.5.9"
+   ]
+  },
+  {
+   "ref": "§ 6 ods. 5 písm. d)",
+   "section": "§ 6",
+   "sectionTitle": "Evidencia aktív",
+   "text": "Evidencia aktív obsahuje najmä identifikáciu a evidenciu zodpovedných osôb za identifikáciu a evidenciu aktív.",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": []
+  },
+  {
+   "ref": "§ 6 ods. 6",
+   "section": "§ 6",
+   "sectionTitle": "Evidencia aktív",
+   "text": "Podporné aktívum, ktoré súvisí s viacerými primárnymi aktívami, preberá najvyššiu hodnotu zo súvisiacich aktív.",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": [
+    "cz409:7/g"
+   ]
+  },
+  {
+   "ref": "§ 7 ods. 1",
+   "section": "§ 7",
+   "sectionTitle": "Prijímanie bezpečnostných opatrení a zmluvy s tretími stranami",
+   "text": "Bezpečnostné opatrenia sa navrhujú, prijímajú a vykonávajú tak, aby ošetrili všetky riziká identifikované v rámci vykonanej analýzy rizík, naplnili požiadavky stratégie kybernetickej bezpečnosti, bezpečnostnej politiky a bezpečnostných opatrení podľa § 3 až 6.",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": []
+  },
+  {
+   "ref": "§ 7 ods. 2 písm. a)",
+   "section": "§ 7",
+   "sectionTitle": "Prijímanie bezpečnostných opatrení a zmluvy s tretími stranami",
+   "text": "Zmluva podľa § 19 ods. 2 zákona obsahuje najmä záväzok dodávateľa na výkon činnosti, ktorá priamo súvisí s dostupnosťou, dôvernosťou a integritou prevádzky sietí a informačných systémov prevádzkovateľa základnej služby (ďalej len „tretia strana“) dodržiavať bezpečnostné politiky prevádzkovateľa základnej služby,",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": [
+    "cz409:9/1/b",
+    "cz409:9/1/f",
+    "cz410:3/5",
+    "iso27001:A.5.20"
+   ]
+  },
+  {
+   "ref": "§ 7 ods. 2 písm. b)",
+   "section": "§ 7",
+   "sectionTitle": "Prijímanie bezpečnostných opatrení a zmluvy s tretími stranami",
+   "text": "Zmluva podľa § 19 ods. 2 zákona obsahuje najmä vyjadrenie súhlasu tretej strany s uvedenými bezpečnostnými politikami,",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": [
+    "cz409:9/1/b",
+    "cz410:3/5",
+    "iso27001:A.5.20"
+   ]
+  },
+  {
+   "ref": "§ 7 ods. 2 písm. c)",
+   "section": "§ 7",
+   "sectionTitle": "Prijímanie bezpečnostných opatrení a zmluvy s tretími stranami",
+   "text": "Zmluva podľa § 19 ods. 2 zákona obsahuje najmä ustanovenie o rozsahu, spôsobe a možnosti vykonávania kontrolných činností a auditu prevádzkovateľom základnej služby u tretej strany,",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": [
+    "cz409:9/1/f",
+    "cz410:3/5",
+    "iso27001:A.5.20"
+   ]
+  },
+  {
+   "ref": "§ 7 ods. 2 písm. d)",
+   "section": "§ 7",
+   "sectionTitle": "Prijímanie bezpečnostných opatrení a zmluvy s tretími stranami",
+   "text": "Zmluva podľa § 19 ods. 2 zákona obsahuje najmä ustanovenie o povinnosti informovať prevádzkovateľa základnej služby o kybernetickom bezpečnostnom incidente a o skutočnostiach majúcich vplyv na zabezpečovanie kybernetickej bezpečnosti a poskytnúť súčinnosť pri jeho riešení.",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": [
+    "cz409:9/1/f",
+    "cz410:3/5",
+    "iso27001:A.5.20",
+    "iso27001:A.5.24"
+   ]
+  },
+  {
+   "ref": "§ 7 ods. 3",
+   "section": "§ 7",
+   "sectionTitle": "Prijímanie bezpečnostných opatrení a zmluvy s tretími stranami",
+   "text": "Vzor bezpečnostnej dokumentácie a vzor zmluvy podľa § 19 ods. 2 zákona sa zverejnia na webovom sídle úradu.",
+   "guidance": "",
+   "level": "PZS, PKZS",
+   "mappings": []
+  },
+  {
+   "ref": "Príl. 1 pol. 1",
+   "section": "§ 20 ods. 2 písm. a)",
+   "sectionTitle": "Organizácia a riadenie informačnej bezpečnosti a kybernetickej bezpečnosti",
+   "text": "manažér kybernetickej bezpečnosti predkladá návrhy bezpečnostných opatrení a oznamuje informácie v oblasti kybernetickej bezpečnosti priamo štatutárnemu orgánu prevádzkovateľa základnej služby",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:5/1/b",
+    "cz409:4/1/n",
+    "cz410:4/a",
+    "iso27001:5.3",
+    "iso27001:A.5.4"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 2",
+   "section": "§ 20 ods. 2 písm. a)",
+   "sectionTitle": "Organizácia a riadenie informačnej bezpečnosti a kybernetickej bezpečnosti",
+   "text": "je určená osoba zodpovedná za riadenie prístupu používateľov do siete a k informačnému systému a za prideľovanie a odoberanie prístupových práv používateľom, ich evidenciu a vedenie prevádzkových záznamov o každom prístupe do siete a informačného systému podľa príslušnej bezpečnostnej politiky",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:13/2/g",
+    "cz409:13/2/k",
+    "cz410:7/1/a",
+    "iso27001:A.5.15",
+    "iso27001:A.5.18"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 3",
+   "section": "§ 20 ods. 2 písm. a)",
+   "sectionTitle": "Organizácia a riadenie informačnej bezpečnosti a kybernetickej bezpečnosti",
+   "text": "je definovaná a schválená štruktúra pre zavedenie, prevádzku a riadenie kybernetickej bezpečnosti vrátane pridelenia úloh, rolí ako aj určenie zodpovedností podľa právomocí na schvaľovanie bezpečnostných opatrení, dohľad, kontrolu, audit a vzdelávanie",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:4/4/a",
+    "cz409:4/4/b",
+    "cz409:4/4/c",
+    "cz409:4/4/d",
+    "cz409:4/1/l",
+    "cz409:4/1/n",
+    "cz410:4/a",
+    "iso27001:5.3",
+    "iso27001:A.5.2"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 4",
+   "section": "§ 20 ods. 2 písm. a)",
+   "sectionTitle": "Organizácia a riadenie informačnej bezpečnosti a kybernetickej bezpečnosti",
+   "text": "je zabezpečená primeranosť zdrojov na riadenie kybernetickej bezpečnosti a vzdelávanie v oblasti kybernetickej bezpečnosti",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:4/1/d",
+    "cz410:4/c",
+    "iso27001:7.1"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 5",
+   "section": "§ 20 ods. 2 písm. a)",
+   "sectionTitle": "Organizácia a riadenie informačnej bezpečnosti a kybernetickej bezpečnosti",
+   "text": "je definovaný a zavedený systém vzdelávania a preškoľovania pre všetky roly týkajúce sa kybernetickej bezpečnosti",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:10/3/c",
+    "cz409:10/3/d",
+    "cz409:10/4/b",
+    "cz410:5/1/b",
+    "cz410:5/2/c",
+    "cz410:5/2/d",
+    "iso27001:7.2",
+    "iso27001:7.3",
+    "iso27001:A.6.3"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 6",
+   "section": "§ 20 ods. 2 písm. a)",
+   "sectionTitle": "Organizácia a riadenie informačnej bezpečnosti a kybernetickej bezpečnosti",
+   "text": "je uplatnená zásada najnižších privilégií, podľa ktorej sú každému používateľovi obmedzené privilégiá v najväčšom rozsahu potrebnom na splnenie pridelených úloh",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:13/2/b",
+    "cz410:7/1/a",
+    "iso27001:A.5.15",
+    "iso27001:A.8.2"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 7",
+   "section": "§ 20 ods. 2 písm. a)",
+   "sectionTitle": "Organizácia a riadenie informačnej bezpečnosti a kybernetickej bezpečnosti",
+   "text": "je uplatnená zásada oddeľovania zodpovedností, podľa ktorej žiaden používateľ nemá oprávnenie upravovať alebo používať aktíva prevádzkovateľa základnej služby bez autorizácie alebo overenia identity",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:13/1",
+    "cz409:19/1/a",
+    "cz410:8/2",
+    "iso27001:A.5.3"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 8",
+   "section": "§ 20 ods. 2 písm. a)",
+   "sectionTitle": "Organizácia a riadenie informačnej bezpečnosti a kybernetickej bezpečnosti",
+   "text": "je uplatnená zásada vymedzenia právomoci, povinnosti a zodpovednosti, ktoré sú súčasťou pracovnej náplne alebo obdobného opisu pracovných činností",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:4/1/n",
+    "cz410:4/a",
+    "iso27001:A.5.2",
+    "iso27001:A.6.2"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 9",
+   "section": "§ 20 ods. 2 písm. a)",
+   "sectionTitle": "Organizácia a riadenie informačnej bezpečnosti a kybernetickej bezpečnosti",
+   "text": "je uplatnená zásada sprístupňovania informácií podľa zásady aktuálnej potreby poznať, podľa ktorej prístup k informáciám a ich vlastníctvo je obmedzené len na tie osoby, ktoré",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:13/1",
+    "cz410:7/1/a",
+    "iso27001:A.5.15",
+    "iso27001:A.8.3"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 10",
+   "section": "§ 20 ods. 2 písm. a)",
+   "sectionTitle": "Organizácia a riadenie informačnej bezpečnosti a kybernetickej bezpečnosti",
+   "text": "štatutárny orgán sa preukázateľne zaväzuje dodržiavať povinnosti v oblasti kybernetickej bezpečnosti v súlade so stratégiou kybernetickej bezpečnosti a určenými bezpečnostnými politikami a postupmi",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:4/1/b",
+    "cz409:4/1/f",
+    "cz410:4/c",
+    "cz410:4/e",
+    "iso27001:5.1"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 11",
+   "section": "§ 20 ods. 2 písm. a)",
+   "sectionTitle": "Organizácia a riadenie informačnej bezpečnosti a kybernetickej bezpečnosti",
+   "text": "je definovaný, schválený a zavedený vnútorný kontrolný systém pre oblasť kybernetickej bezpečnosti",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:10/4/d",
+    "cz409:16/1",
+    "cz410:5/1/c",
+    "iso27001:9.1",
+    "iso27001:9.2"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 12",
+   "section": "§ 20 ods. 2 písm. b)",
+   "sectionTitle": "Správa zraniteľností a kybernetických hrozieb",
+   "text": "je zabezpečená informovanosť o identifikovaných kybernetických hrozbách s cieľom prijať primerané bezpečnostné opatrenia vrátane kybernetických hrozieb špecifických pre informačné a komunikačné technológie a operačné technológie",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:8/1/b",
+    "iso27001:A.5.7"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 13",
+   "section": "§ 20 ods. 2 písm. b)",
+   "sectionTitle": "Správa zraniteľností a kybernetických hrozieb",
+   "text": "sú získavané informácie o zraniteľnostiach používaných informačných systémov vrátane hodnotenia, do akej miery sú tieto systémy zraniteľné a prijímania vhodných opatrení na ich mitigáciu",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:24/4/a",
+    "cz409:24/4/b",
+    "cz410:12/c",
+    "iso27001:A.8.8"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 14",
+   "section": "§ 20 ods. 2 písm. b)",
+   "sectionTitle": "Správa zraniteľností a kybernetických hrozieb",
+   "text": "je najmenej raz ročne vykonávané pravidelné posudzovanie zraniteľností",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS – | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS – | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:24/4/a",
+    "cz410:12/c",
+    "iso27001:A.8.8"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 15",
+   "section": "§ 20 ods. 2 písm. b)",
+   "sectionTitle": "Správa zraniteľností a kybernetických hrozieb",
+   "text": "je najmenej raz za 6 mesiacov vykonávané pravidelné posudzovanie zraniteľností",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS áno | OT: PZS –, PKZS –. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS áno | OT: PZS –, PKZS –",
+   "mappings": [
+    "cz409:24/4/a",
+    "cz410:12/c",
+    "iso27001:A.8.8"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 16",
+   "section": "§ 20 ods. 2 písm. b)",
+   "sectionTitle": "Správa zraniteľností a kybernetických hrozieb",
+   "text": "sú určené priority aktualizácií na základe posúdenia rizík a analýzy vplyvov",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:24/4/b",
+    "cz410:12/a",
+    "iso27001:A.8.8"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 17",
+   "section": "§ 20 ods. 2 písm. b)",
+   "sectionTitle": "Správa zraniteľností a kybernetických hrozieb",
+   "text": "na webovom sídle sú zverejnené kontaktné údaje pre nahlasovanie zistených zraniteľností",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS áno | OT: PZS –, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS áno | OT: PZS –, PKZS áno",
+   "mappings": [
+    "iso27001:A.8.8"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 18",
+   "section": "§ 20 ods. 2 písm. c)",
+   "sectionTitle": "Správa aktív a riadenie kybernetických hrozieb a rizík",
+   "text": "sú zdokumentované a prijaté pravidlá používania a postupy nakladania s aktívami",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:7/h",
+    "cz410:3/4",
+    "iso27001:A.5.10"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 19",
+   "section": "§ 20 ods. 2 písm. c)",
+   "sectionTitle": "Správa aktív a riadenie kybernetických hrozieb a rizík",
+   "text": "zamestnanci prevádzkovateľa základnej služby a zamestnanci tretích strán pri zmene alebo pri ukončení pracovného pomeru, zmluvy alebo obdobného zmluvného vzťahu preukázateľným spôsobom vracajú prevádzkovateľovi základnej služby všetky aktíva, ktoré mali zverené",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:13/2/j",
+    "iso27001:A.5.11"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 20",
+   "section": "§ 20 ods. 2 písm. d)",
+   "sectionTitle": "Riadenie udalostí a kybernetických bezpečnostných incidentov",
+   "text": "je zabezpečené plánovanie a testovanie riešenia kybernetických bezpečnostných incidentov aspoň raz za kalendárny rok a sú definované, prijaté a oznámené procesy, úlohy a zodpovednosti v oblasti riešenia kybernetických bezpečnostných incidentov",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:14/1/b",
+    "cz409:14/1/c",
+    "cz410:10/a",
+    "iso27001:A.5.24"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 21",
+   "section": "§ 20 ods. 2 písm. d)",
+   "sectionTitle": "Riadenie udalostí a kybernetických bezpečnostných incidentov",
+   "text": "je zabezpečené posúdenie udalostí kybernetickej bezpečnosti a určenie ich priorít",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:14/1/g",
+    "cz410:10/d",
+    "iso27001:A.5.25"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 22",
+   "section": "§ 20 ods. 2 písm. d)",
+   "sectionTitle": "Riadenie udalostí a kybernetických bezpečnostných incidentov",
+   "text": "je definovaný systém reakcie na kybernetické bezpečnostné incidenty",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:14/1/h",
+    "cz409:14/1/i",
+    "cz410:10/d",
+    "iso27001:A.5.26"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 23",
+   "section": "§ 20 ods. 2 písm. d)",
+   "sectionTitle": "Riadenie udalostí a kybernetických bezpečnostných incidentov",
+   "text": "poznatky získané z riešených kybernetických bezpečnostných incidentov sú preukázateľne zohľadnené v procese riadenia kybernetickej bezpečnosti",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:14/1/n",
+    "iso27001:A.5.27"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 24",
+   "section": "§ 20 ods. 2 písm. d)",
+   "sectionTitle": "Riadenie udalostí a kybernetických bezpečnostných incidentov",
+   "text": "sú zavedené a uplatňované postupy na identifikáciu, zhromažďovanie, získavanie a uchovávanie digitálnych stôp súvisiacich s kybernetickými bezpečnostnými incidentmi",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:14/1/d",
+    "iso27001:A.5.28"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 25",
+   "section": "§ 20 ods. 2 písm. d)",
+   "sectionTitle": "Riadenie udalostí a kybernetických bezpečnostných incidentov",
+   "text": "v prípade kybernetického bezpečnostného incidentu sú dodržiavané všetky stanovené bezpečnostné opatrenia a postupy",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:14/1/h",
+    "cz410:10/d",
+    "iso27001:A.5.26"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 26",
+   "section": "§ 20 ods. 2 písm. d)",
+   "sectionTitle": "Riadenie udalostí a kybernetických bezpečnostných incidentov",
+   "text": "sú definované a pravidelne, aspoň raz ročne testované pravidlá pre izoláciu kritických komponentov sietí, informačných systémov a operačných technológií počas kybernetického bezpečnostného incidentu; o vykonaní testovania sa vyhotovuje záznam, ktorý sa uchováva najmenej na obdobie od ukončenia posledného auditu do ukončenia nasledujúceho auditu alebo samohodnotenia",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:26/5",
+    "iso27001:A.5.26",
+    "iso27001:A.8.22"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 27",
+   "section": "§ 20 ods. 2 písm. e)",
+   "sectionTitle": "Riadenie kontinuity činností, zálohovanie, obnova systémov po havárii a krízové riadenie",
+   "text": "prijíma opatrenia tak, aby bola dostupnosť aktív počas kybernetického bezpečnostného incidentu primerane zabezpečená plánovaním, prijatím, udržiavaním a testovaním na základe cieľov procesu riadenia kontinuity činností a požiadaviek na obnovu prevádzky informačných technológií alebo operačných technológií po kybernetickom bezpečnostnom incidente",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:15/c",
+    "cz409:15/e",
+    "cz409:26/1/a",
+    "cz410:6/a",
+    "iso27001:A.5.29",
+    "iso27001:A.5.30"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 28",
+   "section": "§ 20 ods. 2 písm. e)",
+   "sectionTitle": "Riadenie kontinuity činností, zálohovanie, obnova systémov po havárii a krízové riadenie",
+   "text": "sú udržiavané a pravidelne, aspoň raz ročne testované záložné kópie dát, softvéru a konfigurácie sietí, informačných systémov a operačných technológií, o vykonaní testovania sa vyhotovuje záznam, ktorý sa uchováva najmenej na obdobie od ukončenia posledného auditu do ukončenia nasledujúceho auditu alebo samohodnotenia",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:26/3/a",
+    "cz409:26/3/b",
+    "cz410:6/c",
+    "iso27001:A.8.13"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 29",
+   "section": "§ 20 ods. 2 písm. e)",
+   "sectionTitle": "Riadenie kontinuity činností, zálohovanie, obnova systémov po havárii a krízové riadenie",
+   "text": "infraštruktúra sietí, informačných systémov a operačných technológií je zriadená s dostatočnou redundanciou",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:26/1/c",
+    "iso27001:A.8.14"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 30",
+   "section": "§ 20 ods. 2 písm. e)",
+   "sectionTitle": "Riadenie kontinuity činností, zálohovanie, obnova systémov po havárii a krízové riadenie",
+   "text": "komponenty operačných technológií sú schopné prepínať sa na núdzové napájanie a z núdzového napájania bez vplyvu na aktuálny stav zabezpečenia alebo na vopred definovaný obmedzený režim",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:27/f",
+    "iso27001:A.7.11"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 31",
+   "section": "§ 20 ods. 2 písm. e)",
+   "sectionTitle": "Riadenie kontinuity činností, zálohovanie, obnova systémov po havárii a krízové riadenie",
+   "text": "je zavedený a dodržiavaný princíp ukladania záloh do logicky, fyzicky a geograficky oddelených priestorov",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS – | OT: PZS áno, PKZS –. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS – | OT: PZS áno, PKZS –",
+   "mappings": [
+    "cz409:26/3/c",
+    "cz409:26/3/d",
+    "cz410:6/c",
+    "iso27001:A.8.13"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 32",
+   "section": "§ 20 ods. 2 písm. e)",
+   "sectionTitle": "Riadenie kontinuity činností, zálohovanie, obnova systémov po havárii a krízové riadenie",
+   "text": "je zavedený a dodržiavaný princíp spravovania záložných kópií údajov alebo konfigurácií, ktorý zabezpečuje tri kópie údajov alebo konfigurácií, na dvoch rozličných typoch médií, z ktorých jedna kópia je uložená v logicky, fyzicky a geograficky oddelenom priestore",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS áno | OT: PZS –, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS áno | OT: PZS –, PKZS áno",
+   "mappings": [
+    "cz409:26/3/c",
+    "cz409:26/3/d",
+    "cz410:6/c",
+    "iso27001:A.8.13"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 33",
+   "section": "§ 20 ods. 2 písm. e)",
+   "sectionTitle": "Riadenie kontinuity činností, zálohovanie, obnova systémov po havárii a krízové riadenie",
+   "text": "zálohy týkajúce sa operačných technológií sú oddelené v samostatnom zálohovacom systéme",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS –, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS –, PKZS áno",
+   "mappings": [
+    "cz409:27/f",
+    "iso27001:A.8.13"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 34",
+   "section": "§ 20 ods. 2 písm. e)",
+   "sectionTitle": "Riadenie kontinuity činností, zálohovanie, obnova systémov po havárii a krízové riadenie",
+   "text": "pre zálohy týkajúce sa operačných technológií je minimálne raz ročne vykonávaná kontrola funkčnosti záloh aspoň dvoch rôznych systémov; o kontrole funkčnosti záloh sa vyhotovuje záznam, ktorý sa uchováva najmenej na obdobie od ukončenia posledného auditu do ukončenia nasledujúceho auditu alebo samohodnotenia",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS –, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS –, PKZS áno",
+   "mappings": [
+    "cz409:27/f",
+    "cz409:26/3/a",
+    "iso27001:A.8.13"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 35",
+   "section": "§ 20 ods. 2 písm. f)",
+   "sectionTitle": "Bezpečnosť pri nadobúdaní, vývoji a údržbe siete, informačných systémov, aplikácií a konfigurácií",
+   "text": "je zabezpečené prepojenie procesov riadenia rizík a projektového riadenia počas celého životného cyklu projektov",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:12/1/a",
+    "cz410:3/6",
+    "iso27001:A.5.8"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 36",
+   "section": "§ 20 ods. 2 písm. f)",
+   "sectionTitle": "Bezpečnosť pri nadobúdaní, vývoji a údržbe siete, informačných systémov, aplikácií a konfigurácií",
+   "text": "sú prijaté opatrenia na zabránenie straty, poškodenia, krádeže alebo kompromitácie aktív a prerušeniu prevádzky",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:17/a",
+    "cz410:7/2",
+    "iso27001:A.7.8"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 37",
+   "section": "§ 20 ods. 2 písm. f)",
+   "sectionTitle": "Bezpečnosť pri nadobúdaní, vývoji a údržbe siete, informačných systémov, aplikácií a konfigurácií",
+   "text": "prístup k zdrojovému kódu, vývojovým technológiám a softvérovým knižniciam na čítanie a zápis je riadený",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:13/1",
+    "iso27001:A.8.4"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 38",
+   "section": "§ 20 ods. 2 písm. f)",
+   "sectionTitle": "Bezpečnosť pri nadobúdaní, vývoji a údržbe siete, informačných systémov, aplikácií a konfigurácií",
+   "text": "sú prijaté bezpečnostné opatrenia s požadovanými bezpečnostnými nastaveniami tak, aby konfigurácia technických prostriedkov, programových prostriedkov, služieb a sietí nebola zmenená neoprávnenými osobami",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:13/2/d",
+    "iso27001:A.8.9"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 39",
+   "section": "§ 20 ods. 2 písm. f)",
+   "sectionTitle": "Bezpečnosť pri nadobúdaní, vývoji a údržbe siete, informačných systémov, aplikácií a konfigurácií",
+   "text": "sú odinštalované alebo zakázané služby neslúžiace na vykonávanie činností prevádzkovateľa základnej služby na podporných aktívach",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS áno | OT: PZS –, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS áno | OT: PZS –, PKZS áno",
+   "mappings": [
+    "cz409:18/e",
+    "iso27001:A.8.9"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 40",
+   "section": "§ 20 ods. 2 písm. f)",
+   "sectionTitle": "Bezpečnosť pri nadobúdaní, vývoji a údržbe siete, informačných systémov, aplikácií a konfigurácií",
+   "text": "sú určené a aplikované základné parametre pre bezpečné konfigurácie",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:12/1/c",
+    "iso27001:A.8.9"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 41",
+   "section": "§ 20 ods. 2 písm. f)",
+   "sectionTitle": "Bezpečnosť pri nadobúdaní, vývoji a údržbe siete, informačných systémov, aplikácií a konfigurácií",
+   "text": "komponenty operačných technológií sú konfigurované podľa odporúčaných bezpečnostných nastavení uvedených dodávateľom komponentu operačných technológií",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:27/e",
+    "iso27001:A.8.9"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 42",
+   "section": "§ 20 ods. 2 písm. f)",
+   "sectionTitle": "Bezpečnosť pri nadobúdaní, vývoji a údržbe siete, informačných systémov, aplikácií a konfigurácií",
+   "text": "komponenty operačných technológií poskytujú rozhranie na prístup k aktuálne nasadeným bezpečnostným konfiguračným nastaveniam",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:27/e",
+    "iso27001:A.8.9"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 43",
+   "section": "§ 20 ods. 2 písm. f)",
+   "sectionTitle": "Bezpečnosť pri nadobúdaní, vývoji a údržbe siete, informačných systémov, aplikácií a konfigurácií",
+   "text": "je pravidelne, aspoň raz ročne vykonávaná kontrola a aktualizácia konfigurácie komponentov sietí, informačných systémov a operačných technológií podľa vývoja hrozieb; o kontrole sa vyhotovuje záznam, ktorý sa uchováva najmenej na obdobie od ukončenia posledného auditu do ukončenia nasledujúceho auditu alebo samohodnotenia",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "iso27001:A.8.9"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 44",
+   "section": "§ 20 ods. 2 písm. f)",
+   "sectionTitle": "Bezpečnosť pri nadobúdaní, vývoji a údržbe siete, informačných systémov, aplikácií a konfigurácií",
+   "text": "sú určené a uplatnené pravidlá bezpečného vývoja softvéru a informačných systémov",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:12/1/c",
+    "cz410:3/6",
+    "iso27001:A.8.25"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 45",
+   "section": "§ 20 ods. 2 písm. f)",
+   "sectionTitle": "Bezpečnosť pri nadobúdaní, vývoji a údržbe siete, informačných systémov, aplikácií a konfigurácií",
+   "text": "sú pri vývoji alebo získavaní aplikácií identifikované a naplnené relevantné požiadavky na kybernetickú bezpečnosť",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS –, PKZS –. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS –, PKZS –",
+   "mappings": [
+    "cz409:12/1/c",
+    "cz409:12/1/d",
+    "cz410:3/6",
+    "iso27001:A.8.26"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 46",
+   "section": "§ 20 ods. 2 písm. f)",
+   "sectionTitle": "Bezpečnosť pri nadobúdaní, vývoji a údržbe siete, informačných systémov, aplikácií a konfigurácií",
+   "text": "riadiaci systém umožňuje zabráneniu ďalšieho prístupu spustením uzamknutia relácie po konfigurovateľnom čase nečinnosti alebo manuálnym uzamknutím; blokovanie relácie zostáva v platnosti, ak používateľ, ktorý reláciu vlastní, alebo iný oprávnený používateľ neobnoví prístup pomocou schválených identifikačných a autentifikačných postupov – toto opatrenie je relevantné pre komponenty zaradené do vrstiev* pre operačné technológie 3 a vyššie",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:19/1/d",
+    "cz410:8/1/b",
+    "iso27001:A.8.5"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 47",
+   "section": "§ 20 ods. 2 písm. f)",
+   "sectionTitle": "Bezpečnosť pri nadobúdaní, vývoji a údržbe siete, informačných systémov, aplikácií a konfigurácií",
+   "text": "je zavedená a dodržiavaná schopnosť chrániť integritu relácií",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "iso27001:A.8.26"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 48",
+   "section": "§ 20 ods. 2 písm. f)",
+   "sectionTitle": "Bezpečnosť pri nadobúdaní, vývoji a údržbe siete, informačných systémov, aplikácií a konfigurácií",
+   "text": "je automaticky odmietnuté použitie neplatných identifikátorov relácií",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "iso27001:A.8.26"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 49",
+   "section": "§ 20 ods. 2 písm. f)",
+   "sectionTitle": "Bezpečnosť pri nadobúdaní, vývoji a údržbe siete, informačných systémov, aplikácií a konfigurácií",
+   "text": "je zaručený bezpečný návrh, inštalácia a prevádzka sietí, informačných systémov a operačných technológií v rámci životného cyklu",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:12/1/c",
+    "cz410:3/6",
+    "iso27001:A.8.27"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 50",
+   "section": "§ 20 ods. 2 písm. f)",
+   "sectionTitle": "Bezpečnosť pri nadobúdaní, vývoji a údržbe siete, informačných systémov, aplikácií a konfigurácií",
+   "text": "v rámci životného cyklu vývoja operačných technológií sú návrhy a zmeny vykonané vo vyhradenom vývojovom prostredí",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:12/1/e",
+    "iso27001:A.8.31"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 51",
+   "section": "§ 20 ods. 2 písm. f)",
+   "sectionTitle": "Bezpečnosť pri nadobúdaní, vývoji a údržbe siete, informačných systémov, aplikácií a konfigurácií",
+   "text": "sú definované a vykonávané procesy súvisiace s bezpečným programovaním softvéru s cieľom znížiť počet potenciálnych zraniteľností v softvéri",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:12/1/c",
+    "iso27001:A.8.28"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 52",
+   "section": "§ 20 ods. 2 písm. f)",
+   "sectionTitle": "Bezpečnosť pri nadobúdaní, vývoji a údržbe siete, informačných systémov, aplikácií a konfigurácií",
+   "text": "sú definované a vykonávané procesy testovania bezpečnosti informačných systémov a operačných technológií",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:11/2/e",
+    "iso27001:A.8.29"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 53",
+   "section": "§ 20 ods. 2 písm. f)",
+   "sectionTitle": "Bezpečnosť pri nadobúdaní, vývoji a údržbe siete, informačných systémov, aplikácií a konfigurácií",
+   "text": "testovanie kybernetickej bezpečnosti je začlenené do životného cyklu vývoja a údržby sietí, informačných systémov a operačných technológií",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:11/2/e",
+    "iso27001:A.8.29"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 54",
+   "section": "§ 20 ods. 2 písm. f)",
+   "sectionTitle": "Bezpečnosť pri nadobúdaní, vývoji a údržbe siete, informačných systémov, aplikácií a konfigurácií",
+   "text": "sú riadené, monitorované a kontrolované činnosti súvisiace s vývojom programových prostriedkov a informačných systémov, ktoré sú dodávané treťou stranou",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:9/2/c",
+    "iso27001:A.8.30"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 55",
+   "section": "§ 20 ods. 2 písm. f)",
+   "sectionTitle": "Bezpečnosť pri nadobúdaní, vývoji a údržbe siete, informačných systémov, aplikácií a konfigurácií",
+   "text": "vývojové, testovacie a produkčné prostredia sú vzájomne oddelené a zabezpečené",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:12/1/e",
+    "iso27001:A.8.31"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 56",
+   "section": "§ 20 ods. 2 písm. f)",
+   "sectionTitle": "Bezpečnosť pri nadobúdaní, vývoji a údržbe siete, informačných systémov, aplikácií a konfigurácií",
+   "text": "dáta používané pre testovanie sú vhodne vyberané, chránené a spravované",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "iso27001:A.8.33"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 57",
+   "section": "§ 20 ods. 2 písm. g)",
+   "sectionTitle": "Postupy posudzovania účinnosti opatrení, riadenie súladu a kontrolné činnosti",
+   "text": "je zaručený súlad s požiadavkami vyplývajúcimi zo všeobecne záväzných právnych predpisov, zmluvnými požiadavkami týkajúcimi sa kybernetickej bezpečnosti",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS –, PKZS –. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS –, PKZS –",
+   "mappings": [
+    "cz409:16/2/b",
+    "iso27001:A.5.31"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 58",
+   "section": "§ 20 ods. 2 písm. g)",
+   "sectionTitle": "Postupy posudzovania účinnosti opatrení, riadenie súladu a kontrolné činnosti",
+   "text": "riadenie kybernetickej bezpečnosti je nezávisle prehodnocované v plánovaných intervaloch alebo pri významných zmenách procesov alebo technológií",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:16/2/a",
+    "cz409:16/4/b",
+    "iso27001:A.5.35"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 59",
+   "section": "§ 20 ods. 2 písm. g)",
+   "sectionTitle": "Postupy posudzovania účinnosti opatrení, riadenie súladu a kontrolné činnosti",
+   "text": "súlad so stratégiou kybernetickej bezpečnosti, bezpečnostnými politikami, bezpečnostnými štandardmi a normami je prehodnocovaný najmenej raz za kalendárny rok v plánovaných intervaloch alebo pri významných zmenách procesov alebo technológií",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:16/2/c",
+    "cz409:6/3",
+    "cz410:3/3/b",
+    "iso27001:A.5.36"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 60",
+   "section": "§ 20 ods. 2 písm. g)",
+   "sectionTitle": "Postupy posudzovania účinnosti opatrení, riadenie súladu a kontrolné činnosti",
+   "text": "sú definované pravidlá pre výkon auditných činností a kontrolných činností v oblasti kybernetickej bezpečnosti",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:16/1",
+    "iso27001:9.2"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 61",
+   "section": "§ 20 ods. 2 písm. h)",
+   "sectionTitle": "Kryptografické opatrenia a zásady používania kryptografie",
+   "text": "nastavením pravidiel pre použitie vhodných kryptografických metód je obmedzené potenciálne narušenie dôvernosti informácií vrátane osobných údajov a sú dodržiavané požiadavky vyplývajúce zo všeobecne záväzných právnych predpisov, požiadavky vyplývajúce zo zmlúv alebo v prípade certifikovaného subjektu normatívne požiadavky týkajúce sa kybernetickej bezpečnosti",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:25/1/a",
+    "cz409:25/1/b",
+    "cz410:13/1/a",
+    "cz410:13/1/b",
+    "iso27001:A.8.24"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 62",
+   "section": "§ 20 ods. 2 písm. h)",
+   "sectionTitle": "Kryptografické opatrenia a zásady používania kryptografie",
+   "text": "sú definované a zavedené pravidlá efektívneho používania kryptografických mechanizmov vrátane správy kryptografických kľúčov a postupov",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:25/1/b",
+    "cz409:25/3/b",
+    "cz410:13/1/b",
+    "iso27001:A.8.24"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 63",
+   "section": "§ 20 ods. 2 písm. h)",
+   "sectionTitle": "Kryptografické opatrenia a zásady používania kryptografie",
+   "text": "sú prijaté a aplikované postupy na pravidelné prehodnocovanie odolnosti zavedených kryptografických mechanizmov; prehodnocovanie odolnosti zavedených kryptografických mechanizmov sa vykonáva najmenej raz ročne a vyhotovuje sa o tom záznam, ktorý sa uchováva najmenej na obdobie od ukončenia posledného auditu do ukončenia nasledujúceho auditu alebo samohodnotenia",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:25/1/c",
+    "cz410:13/1/c",
+    "iso27001:A.8.24"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 64",
+   "section": "§ 20 ods. 2 písm. i)",
+   "sectionTitle": "Bezpečnosť a spôsobilosti ľudských zdrojov",
+   "text": "sú určené pravidlá pre zaradenie osôb do jednotlivých pracovných rolí",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:4/1/l",
+    "iso27001:A.6.1"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 65",
+   "section": "§ 20 ods. 2 písm. i)",
+   "sectionTitle": "Bezpečnosť a spôsobilosti ľudských zdrojov",
+   "text": "v pracovných zmluvách, zmluvách v súvislosti s iným obdobným pracovnoprávnym vzťahom alebo iných súvisiacich dokumentoch sú uvedené zodpovednosti za kybernetickú bezpečnosť",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:10/3/b",
+    "iso27001:A.6.2"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 66",
+   "section": "§ 20 ods. 2 písm. i)",
+   "sectionTitle": "Bezpečnosť a spôsobilosti ľudských zdrojov",
+   "text": "pre všetky pracovné roly je poskytované primerané vzdelávanie, aby štatutárny orgán prevádzkovateľa základnej služby, zamestnanci prevádzkovateľa základnej služby a tretie strany mali primerané povedomie o kybernetickej bezpečnosti v oblasti informačných a operačných technológií; súčasťou školení sú aj praktické simulácie a cvičenia reakcie na kybernetické bezpečnostné incidenty",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:10/3/c",
+    "cz409:10/3/d",
+    "cz410:5/2/c",
+    "iso27001:A.6.3"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 67",
+   "section": "§ 20 ods. 2 písm. i)",
+   "sectionTitle": "Bezpečnosť a spôsobilosti ľudských zdrojov",
+   "text": "zamestnanci prevádzkovateľa základnej služby a tretie strany sú preukázateľne oboznámení s bezpečnostnými politikami",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:6/5/b",
+    "cz409:10/3/b",
+    "cz410:5/2/a",
+    "iso27001:A.5.1",
+    "iso27001:A.6.3"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 68",
+   "section": "§ 20 ods. 2 písm. i)",
+   "sectionTitle": "Bezpečnosť a spôsobilosti ľudských zdrojov",
+   "text": "aktualizované verzie bezpečnostných politík sú bezodkladne sprístupňované vrcholovému vedeniu prevádzkovateľa základnej služby, manažmentu prevádzkovateľa základnej služby, zamestnancom prevádzkovateľa základnej služby, a v potrebnom rozsahu aj tretej strane alebo ďalším zainteresovaným stranám",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:6/5/b",
+    "cz409:6/5/c",
+    "cz410:3/3/a",
+    "iso27001:A.5.1"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 69",
+   "section": "§ 20 ods. 2 písm. i)",
+   "sectionTitle": "Bezpečnosť a spôsobilosti ľudských zdrojov",
+   "text": "sú formalizované disciplinárne procesy voči zamestnancom prevádzkovateľa základnej služby, ktorí sa dopustili porušenia ustanovení bezpečnostných politík prevádzkovateľa základnej služby",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:10/4/e",
+    "cz410:5/1/d",
+    "iso27001:A.6.4"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 70",
+   "section": "§ 20 ods. 2 písm. i)",
+   "sectionTitle": "Bezpečnosť a spôsobilosti ľudských zdrojov",
+   "text": "zodpovednosti a povinnosti v oblasti kybernetickej bezpečnosti, ktoré zostávajú v platnosti aj pri zmene alebo pri ukončení pracovnoprávneho vzťahu alebo zmluvy tretej strany s prevádzkovateľom základnej služby podľa § 19 ods. 2 zákona, sú v rámci zmeny alebo ukončenia pracovnoprávneho vzťahu alebo zmluvy tretej strany s prevádzkovateľom základnej služby podľa § 19 ods. 2 zákona definované, presadzované a oznámené príslušným zamestnancom, tretím stranám alebo iným zainteresovaným stranám s cieľom chrániť záujmy prevádzkovateľa základnej služby",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:10/4/f",
+    "iso27001:A.6.5"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 71",
+   "section": "§ 20 ods. 2 písm. i)",
+   "sectionTitle": "Bezpečnosť a spôsobilosti ľudských zdrojov",
+   "text": "sú určené, zdokumentované a pravidelne, najmenej raz za dva roky, preskúmavané a podpisované dohody o mlčanlivosti, ktoré odrážajú potreby prevádzkovateľa základnej služby pre zachovanie dôvernosti",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:4/1/m",
+    "iso27001:A.6.6"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 72",
+   "section": "§ 20 ods. 2 písm. i)",
+   "sectionTitle": "Bezpečnosť a spôsobilosti ľudských zdrojov",
+   "text": "ak zamestnanci pracujú na diaľku, sú prijaté bezpečnostné opatrenia na ochranu informácií, ku ktorým sa pristupuje, ktoré sa spracúvajú alebo ktoré sa uchovávajú mimo priestorov prevádzkovateľa základnej služby",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:13/2/e",
+    "cz410:7/1/c",
+    "iso27001:A.6.7"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 73",
+   "section": "§ 20 ods. 2 písm. i)",
+   "sectionTitle": "Bezpečnosť a spôsobilosti ľudských zdrojov",
+   "text": "sa používa viacfaktorové overovanie pre vzdialený prístup",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:19/2/a",
+    "cz409:18/f",
+    "cz410:8/2",
+    "iso27001:A.8.5"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 74",
+   "section": "§ 20 ods. 2 písm. i)",
+   "sectionTitle": "Bezpečnosť a spôsobilosti ľudských zdrojov",
+   "text": "sú prijaté požiadavky na identifikáciu oprávnenosti pristupujúceho technického prostriedku a následne aj používateľa; toto opatrenie je relevantné pre komponenty zaradené do vrstiev* pre operačné technológie 3 a vyššie",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:19/1/a",
+    "cz410:8/2",
+    "iso27001:A.8.5"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 75",
+   "section": "§ 20 ods. 2 písm. i)",
+   "sectionTitle": "Bezpečnosť a spôsobilosti ľudských zdrojov",
+   "text": "v prípade prístupu na inžinierske prostredia v rámci prostredia operačných technológií je zaistený prístup a overenie technológiou pre záznam a archiváciu úkonov externej organizácie; toto opatrenie je relevantné pre komponenty zaradené do vrstiev* pre operačné technológie 3 a vyššie",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS –, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS –, PKZS áno",
+   "mappings": [
+    "cz409:27/d",
+    "iso27001:A.8.15",
+    "iso27001:A.5.22"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 76",
+   "section": "§ 20 ods. 2 písm. j)",
+   "sectionTitle": "Správa identít a prístupov",
+   "text": "pri riadení prístupov k sieťam a informačným systémom sú využívané technológie na správu a overovanie identity používateľa pred začiatkom jeho aktivity v rámci siete a informačného systému a technológie na riadenie prístupových oprávnení, prostredníctvom ktorých je riadený prístup k jednotlivým aplikáciám a údajom, prístup na čítanie údajov a zápis údajov a na zmeny oprávnení a prostredníctvom ktorých sa zaznamenáva použitie prístupových oprávnení",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:13/2/l",
+    "cz409:20/a",
+    "cz409:20/b",
+    "cz409:20/c",
+    "cz410:8/1/d",
+    "iso27001:A.5.15",
+    "iso27001:A.5.16",
+    "iso27001:A.8.3"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 77",
+   "section": "§ 20 ods. 2 písm. j)",
+   "sectionTitle": "Správa identít a prístupov",
+   "text": "zavedená a využívaná samostatná, oddelená technológia na riadenie prístupov v operačných technológiách",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS –, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS –, PKZS áno",
+   "mappings": [
+    "cz409:27/b",
+    "iso27001:A.8.3"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 78",
+   "section": "§ 20 ods. 2 písm. j)",
+   "sectionTitle": "Správa identít a prístupov",
+   "text": "je zaručené riadenie jednoznačných identifikátorov používateľov a systémov vrátane prístupových práv a oprávnení používateľských účtov a systémových účtov, počas celého životného cyklu identít",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:13/2/c",
+    "cz409:19/1/f",
+    "cz410:7/1/b",
+    "iso27001:A.5.16"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 79",
+   "section": "§ 20 ods. 2 písm. j)",
+   "sectionTitle": "Správa identít a prístupov",
+   "text": "každému používateľovi a systémovému účtu je pridelený jednoznačný identifikátor na autentizáciu na prístup do siete a informačného systému",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:13/2/b",
+    "cz410:7/1/a",
+    "iso27001:A.5.16"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 80",
+   "section": "§ 20 ods. 2 písm. j)",
+   "sectionTitle": "Správa identít a prístupov",
+   "text": "v pravidelných intervaloch, najmenej raz ročne, je vykonávaná kontrola prístupových účtov a prístupových oprávnení na overenie súladu schválených oprávnení so skutočným stavom vykonávania oprávnení vrátane detekcie a následného zneplatnenia nepoužívaných prístupových účtov; vyhotovuje sa o tom záznam, ktorý sa uchováva najmenej na obdobie od ukončenia posledného auditu do ukončenia nasledujúceho auditu alebo samohodnotenia",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:13/2/h",
+    "cz410:7/1/d",
+    "iso27001:A.5.18"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 81",
+   "section": "§ 20 ods. 2 písm. j)",
+   "sectionTitle": "Správa identít a prístupov",
+   "text": "je zavedené riadenie prístupov na základe rolí a zásady najnižších oprávnení pre používateľov",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS –, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:13/2/a",
+    "iso27001:A.5.15",
+    "iso27001:A.8.2"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 82",
+   "section": "§ 20 ods. 2 písm. j)",
+   "sectionTitle": "Správa identít a prístupov",
+   "text": "privilegované prístupové práva sú poskytované len oprávneným používateľom, komponentmi informačných a operačných technológií a službám podľa príslušnej politiky riadenia prístupov a práv",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:13/2/b",
+    "iso27001:A.8.2"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 83",
+   "section": "§ 20 ods. 2 písm. j)",
+   "sectionTitle": "Správa identít a prístupov",
+   "text": "prístup k aktívam je obmedzený v súlade s určenou s definovanou politikou riadenia prístupov",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:13/1",
+    "cz410:7/1/a",
+    "iso27001:A.8.3"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 84",
+   "section": "§ 20 ods. 2 písm. j)",
+   "sectionTitle": "Správa identít a prístupov",
+   "text": "technológie a postupy bezpečnej autentizácie sú zavedené na základe požiadaviek na obmedzenie prístupu k informáciám podľa príslušnej politiky riadenia prístupov a práv",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:19/1/a",
+    "cz409:19/1/c",
+    "cz410:8/1/c",
+    "iso27001:A.8.5"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 85",
+   "section": "§ 20 ods. 2 písm. j)",
+   "sectionTitle": "Správa identít a prístupov",
+   "text": "používatelia majú prijaté primerané opatrenia na ochranu a udržiavanie pridelených autentifikačných prostriedkov vrátane nezdieľania autentifikačných prostriedkov s inými osobami",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:19/1/c",
+    "cz410:8/1/c",
+    "iso27001:A.5.17"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 86",
+   "section": "§ 20 ods. 2 písm. j)",
+   "sectionTitle": "Správa identít a prístupov",
+   "text": "všetky prístupy do sietí, informačných systémov a operačných technológií z nedôveryhodných zdrojov sú riadené a monitorované",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:18/c",
+    "cz410:11/d",
+    "iso27001:A.8.20"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 87",
+   "section": "§ 20 ods. 2 písm. j)",
+   "sectionTitle": "Správa identít a prístupov",
+   "text": "siete, informačné systémy a operačné technológie umožňujú identifikáciu neoprávnených rádiofrekvenčných zariadení",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS áno | OT: PZS –, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS áno | OT: PZS –, PKZS áno",
+   "mappings": [
+    "cz409:18/h",
+    "iso27001:A.8.20"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 88",
+   "section": "§ 20 ods. 2 písm. k)",
+   "sectionTitle": "Bezpečnosť pri prevádzke sietí a informačných systémov",
+   "text": "prevádzkové postupy pre zariadenia na spracovanie informácií, siete a informačné systémy sú zdokumentované a sprístupnené zamestnancom podľa ich potreby",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:6/5/c",
+    "iso27001:A.5.37"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 89",
+   "section": "§ 20 ods. 2 písm. k)",
+   "sectionTitle": "Bezpečnosť pri prevádzke sietí a informačných systémov",
+   "text": "sa zabraňuje strate, poškodeniu alebo ohrozeniu aktív alebo prerušeniu prevádzky v dôsledku zlyhania a narušenia podporných služieb vrátane dodávky elektrickej energie",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:17/d",
+    "iso27001:A.7.11"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 90",
+   "section": "§ 20 ods. 2 písm. k)",
+   "sectionTitle": "Bezpečnosť pri prevádzke sietí a informačných systémov",
+   "text": "sa zabraňuje strate, poškodeniu, krádeži alebo kompromitácii aktív alebo prerušeniu prevádzky v súvislosti s narušením kabeláže elektrického napájania alebo dátových liniek",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:17/d",
+    "iso27001:A.7.12"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 91",
+   "section": "§ 20 ods. 2 písm. k)",
+   "sectionTitle": "Bezpečnosť pri prevádzke sietí a informačných systémov",
+   "text": "sa zabraňuje úniku informácií zo zariadení, ktoré sa majú zlikvidovať alebo opätovne použiť; všetky prvky zariadení obsahujúce pamäťové médiá sa kontrolujú, čím sa zabezpečí, že informácie a licencovaný softvér sú bezpečne zmazané alebo prepísané ešte pred vyradením alebo opätovným použitím zariadení",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:7/h",
+    "iso27001:A.7.14"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 92",
+   "section": "§ 20 ods. 2 písm. k)",
+   "sectionTitle": "Bezpečnosť pri prevádzke sietí a informačných systémov",
+   "text": "je dostupná kapacita podporných aktív",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:26/1/b",
+    "iso27001:A.8.6"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 93",
+   "section": "§ 20 ods. 2 písm. k)",
+   "sectionTitle": "Bezpečnosť pri prevádzke sietí a informačných systémov",
+   "text": "systémový čas príslušných podporných aktív, ktoré spracúvajú informácie alebo podporujú ich spracovanie, je synchronizovaný so schválenými zdrojmi času, zohľadňujúcimi časové zóny",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:22/6",
+    "cz410:9/2/b",
+    "iso27001:A.8.17"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 94",
+   "section": "§ 20 ods. 2 písm. k)",
+   "sectionTitle": "Bezpečnosť pri prevádzke sietí a informačných systémov",
+   "text": "používanie systémových obslužných programových prostriedkov, ktoré môžu byť schopné obísť systémové a aplikačné opatrenia, je obmedzené a kontrolované",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:13/2/f",
+    "iso27001:A.8.18"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 95",
+   "section": "§ 20 ods. 2 písm. k)",
+   "sectionTitle": "Bezpečnosť pri prevádzke sietí a informačných systémov",
+   "text": "sú zavedené postupy a opatrenia na bezpečné riadenie inštalácie programových prostriedkov a informačných systémov do produkčnej prevádzky",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:21/2/d",
+    "iso27001:A.8.19"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 96",
+   "section": "§ 20 ods. 2 písm. k)",
+   "sectionTitle": "Bezpečnosť pri prevádzke sietí a informačných systémov",
+   "text": "zmeny procesov a systémov podliehajú schválenému procesu riadenia zmien",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:11/1/b",
+    "cz409:11/2/a",
+    "iso27001:A.8.32"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 97",
+   "section": "§ 20 ods. 2 písm. k)",
+   "sectionTitle": "Bezpečnosť pri prevádzke sietí a informačných systémov",
+   "text": "je definovaný a zavedený proces riadenia výnimiek zo schválených bezpečnostných opatrení",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:3/j"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 98",
+   "section": "§ 20 ods. 2 písm. l)",
+   "sectionTitle": "Ochrana proti škodlivému kódu a nežiaducemu obsahu",
+   "text": "je zavedená ochrana proti škodlivému kódu, ktorá je podporovaná primeraným budovaním povedomia používateľov",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:21/2/a",
+    "cz410:9/1/b",
+    "iso27001:A.8.7"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 99",
+   "section": "§ 20 ods. 2 písm. l)",
+   "sectionTitle": "Ochrana proti škodlivému kódu a nežiaducemu obsahu",
+   "text": "je zaručená pravidelná aktualizácia sietí, informačných systémov a operačných technológií s cieľom zabezpečiť minimálne narušenie bežnej prevádzky",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:24/2/b",
+    "cz410:12/a",
+    "iso27001:A.8.8"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 100",
+   "section": "§ 20 ods. 2 písm. l)",
+   "sectionTitle": "Ochrana proti škodlivému kódu a nežiaducemu obsahu",
+   "text": "prístup k externým internetovým zdrojom je riadený s cieľom znížiť vystavenie škodlivému obsahu",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:21/1/c",
+    "cz410:9/1/a",
+    "iso27001:A.8.23"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 101",
+   "section": "§ 20 ods. 2 písm. m)",
+   "sectionTitle": "Systémová bezpečnosť, sieťová bezpečnosť a komunikačná bezpečnosť",
+   "text": "sú vypracované a zavedené postupy na prenos informácií v rámci organizácie ako aj s tretími stranami pre všetky typy technických prostriedkov a médií",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:25/2/a",
+    "cz410:13/2/a",
+    "iso27001:A.5.14"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 102",
+   "section": "§ 20 ods. 2 písm. m)",
+   "sectionTitle": "Systémová bezpečnosť, sieťová bezpečnosť a komunikačná bezpečnosť",
+   "text": "je používané šifrovanie na zabezpečenie údajov pri prenose vybraných údajov medzi systémami OT; identifikácia vybraných údajov prebieha pomocou klasifikácie informácií",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:18/g",
+    "cz410:11/c",
+    "iso27001:A.8.24"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 103",
+   "section": "§ 20 ods. 2 písm. m)",
+   "sectionTitle": "Systémová bezpečnosť, sieťová bezpečnosť a komunikačná bezpečnosť",
+   "text": "je používané šifrovanie na zabezpečenie vybraných údajov pri prenose medzi a v rámci rôznych úrovní systémov OT; identifikácia vybraných údajov prebieha pomocou klasifikácie informácií – toto opatrenie je relevantné pre komponenty zaradené do vrstiev* pre operačné technológie 3 a vyššie",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS –, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS –, PKZS áno",
+   "mappings": [
+    "cz409:18/g",
+    "cz410:11/c",
+    "iso27001:A.8.24"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 104",
+   "section": "§ 20 ods. 2 písm. m)",
+   "sectionTitle": "Systémová bezpečnosť, sieťová bezpečnosť a komunikačná bezpečnosť",
+   "text": "na informačné systémy, siete a technické prostriedky, ktoré spracúvajú, uchovávajú alebo prenášajú chránené informácie, podľa klasifikácie informácií, sa aplikujú opatrenia na prevenciu úniku informácií vrátane zohľadnenia proprietárnych protokolov a dátových tokov; identifikácia vybraných informácií prebieha pomocou klasifikácie informácií",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "iso27001:A.8.12"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 105",
+   "section": "§ 20 ods. 2 písm. m)",
+   "sectionTitle": "Systémová bezpečnosť, sieťová bezpečnosť a komunikačná bezpečnosť",
+   "text": "siete a technické prostriedky sietí sa zabezpečujú, spravujú a kontrolujú s cieľom chrániť informácie v informačných systémoch, programových prostriedkoch a mobilných aplikáciách",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:18/b",
+    "cz409:18/h",
+    "iso27001:A.8.20"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 106",
+   "section": "§ 20 ods. 2 písm. m)",
+   "sectionTitle": "Systémová bezpečnosť, sieťová bezpečnosť a komunikačná bezpečnosť",
+   "text": "sú určené, zavedené a monitorované bezpečnostné funkcie, úrovne služieb a požiadavky týkajúce sa sieťových služieb",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:18/e",
+    "iso27001:A.8.21"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 107",
+   "section": "§ 20 ods. 2 písm. m)",
+   "sectionTitle": "Systémová bezpečnosť, sieťová bezpečnosť a komunikačná bezpečnosť",
+   "text": "sú prijaté a udržiavané systémy detekcie narušenia, ktoré zohľadňujú proprietárne protokoly a dátové toky",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:21/1/a",
+    "cz409:21/1/c",
+    "iso27001:A.8.16"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 108",
+   "section": "§ 20 ods. 2 písm. m)",
+   "sectionTitle": "Systémová bezpečnosť, sieťová bezpečnosť a komunikačná bezpečnosť",
+   "text": "pre komponenty operačných technológií je automaticky ukončovaná vzdialená relácia po stanovenom, konfigurovateľnom čase nečinnosti",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:18/f",
+    "cz410:11/d",
+    "iso27001:A.8.5"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 109",
+   "section": "§ 20 ods. 2 písm. m)",
+   "sectionTitle": "Systémová bezpečnosť, sieťová bezpečnosť a komunikačná bezpečnosť",
+   "text": "je definovaná a zavedená segmentácia sietí, pričom informačné systémy so službami priamo prístupnými z externých sietí sa nachádzajú v samostatných sieťových segmentoch a v rovnakom segmente sú len informačné systémy s podobným účelom",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:18/a",
+    "cz410:11/a",
+    "iso27001:A.8.22"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 110",
+   "section": "§ 20 ods. 2 písm. m)",
+   "sectionTitle": "Systémová bezpečnosť, sieťová bezpečnosť a komunikačná bezpečnosť",
+   "text": "sú prijaté a udržiavané mechanizmy na smerovanie a filtráciu sieťovej prevádzky do a z externých sietí cez sieťový firewall",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:18/e",
+    "cz409:21/1/b",
+    "cz410:11/b",
+    "iso27001:A.8.20"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 111",
+   "section": "§ 20 ods. 2 písm. m)",
+   "sectionTitle": "Systémová bezpečnosť, sieťová bezpečnosť a komunikačná bezpečnosť",
+   "text": "je definovaná a zavedená logická segmentácia medzi operačnými technológiami, sieťami a informačnými systémami",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:27/c",
+    "iso27001:A.8.22"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 112",
+   "section": "§ 20 ods. 2 písm. m)",
+   "sectionTitle": "Systémová bezpečnosť, sieťová bezpečnosť a komunikačná bezpečnosť",
+   "text": "je definovaná a zavedená fyzická segmentácia medzi operačnými technológiami, sieťami a informačnými systémami",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS –, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS –, PKZS áno",
+   "mappings": [
+    "cz409:27/c",
+    "iso27001:A.8.22"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 113",
+   "section": "§ 20 ods. 2 písm. m)",
+   "sectionTitle": "Systémová bezpečnosť, sieťová bezpečnosť a komunikačná bezpečnosť",
+   "text": "sú segmentované vybrané siete riadiaceho systému od ostatných sietí operačných technológií – toto opatrenie je relevantné pre komponenty zaradené do vrstiev* pre operačné technológie 3 a vyššie",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:27/c",
+    "iso27001:A.8.22"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 114",
+   "section": "§ 20 ods. 2 písm. m)",
+   "sectionTitle": "Systémová bezpečnosť, sieťová bezpečnosť a komunikačná bezpečnosť",
+   "text": "sieťový firewall pre operačné technológie je nezávislý od ostatných mechanizmov na smerovanie a filtráciu sieťovej prevádzky",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:27/c",
+    "iso27001:A.8.22"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 115",
+   "section": "§ 20 ods. 2 písm. m)",
+   "sectionTitle": "Systémová bezpečnosť, sieťová bezpečnosť a komunikačná bezpečnosť",
+   "text": "v sieťach určených pre operačné technológie je blokované odosielanie a prijímanie správ medzi používateľmi",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:27/e",
+    "iso27001:A.8.22"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 116",
+   "section": "§ 20 ods. 2 písm. n)",
+   "sectionTitle": "Monitorovanie, zaznamenávanie a hlásenie udalostí",
+   "text": "sú vytvárané a najmenej 12 mesiacov uchovávané relevantné prevádzkové a bezpečnostné logy, ktoré zachytávajú činnosti, výnimky, poruchy a iné relevantné prevádzkové a bezpečnostné udalosti, pričom bude zabránené zmene ich integrity a neoprávneným prístupom k nim",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:22/3/a",
+    "cz409:22/5/a",
+    "cz409:22/5/c",
+    "cz410:9/2/a",
+    "cz410:9/3",
+    "iso27001:A.8.15"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 117",
+   "section": "§ 20 ods. 2 písm. n)",
+   "sectionTitle": "Monitorovanie, zaznamenávanie a hlásenie udalostí",
+   "text": "záznamy o činnostiach obsahujú informáciu o pôvodcovi vykonanej činnosti",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS áno | OT: PZS –, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS –, PKZS áno | OT: PZS –, PKZS áno",
+   "mappings": [
+    "cz409:22/4/d",
+    "cz410:9/2/b",
+    "iso27001:A.8.15"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 118",
+   "section": "§ 20 ods. 2 písm. n)",
+   "sectionTitle": "Monitorovanie, zaznamenávanie a hlásenie udalostí",
+   "text": "siete, informačné systémy, programové prostriedky a aplikácie sú monitorované z hľadiska nezvyčajného správania a sú prijaté vhodné opatrenia na vyhodnotenie kybernetických bezpečnostných udalostí",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:21/2/g",
+    "cz409:23/1/c",
+    "cz410:10/c",
+    "iso27001:A.8.16"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 119",
+   "section": "§ 20 ods. 2 písm. n)",
+   "sectionTitle": "Monitorovanie, zaznamenávanie a hlásenie udalostí",
+   "text": "siete, informačné systémy, programové prostriedky a aplikácie sú monitorované z hľadiska nezvyčajného správania a sú prijaté vhodné opatrenia na vyhodnotenie kybernetických bezpečnostných udalostí automatizovaným spôsobom",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS áno | OT: PZS –, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS –, PKZS áno | OT: PZS –, PKZS áno",
+   "mappings": [
+    "cz409:23/1/a",
+    "cz409:23/1/b",
+    "cz410:9/1/d",
+    "iso27001:A.8.16"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 120",
+   "section": "§ 20 ods. 2 písm. n)",
+   "sectionTitle": "Monitorovanie, zaznamenávanie a hlásenie udalostí",
+   "text": "sú prijaté a udržiavané mechanizmy overovania činností bezpečnostných funkcií a oznamovania nezvyčajného správania počas bežnej prevádzky, testovania a plánovanej údržby",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:23/2/b",
+    "iso27001:A.8.16"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 121",
+   "section": "§ 20 ods. 2 písm. o)",
+   "sectionTitle": "Fyzická bezpečnosť, bezpečnosť prostredia a správa koncových zariadení",
+   "text": "sú definované a používané bezpečnostné perimetre na ochranu oblastí, ktoré obsahujú aktíva používané v sieťach, informačných systémoch a operačných technológiách",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:17/b",
+    "cz410:7/2",
+    "iso27001:A.7.1"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 122",
+   "section": "§ 20 ods. 2 písm. o)",
+   "sectionTitle": "Fyzická bezpečnosť, bezpečnosť prostredia a správa koncových zariadení",
+   "text": "priestory, v ktorých sa nachádzajú riadiace a serverové súčasti informačných a operačných technológií, majú definované pravidlá fyzickej bezpečnosti",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:17/d",
+    "cz410:7/2",
+    "iso27001:A.7.3"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 123",
+   "section": "§ 20 ods. 2 písm. o)",
+   "sectionTitle": "Fyzická bezpečnosť, bezpečnosť prostredia a správa koncových zariadení",
+   "text": "fyzický prístup k vybraným aktívam infraštruktúry, ktoré sú klasifikované ako kritické alebo významné z hľadiska bezpečnosti a prevádzky, je povolený výhradne autorizovaným osobám",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:17/d",
+    "cz410:7/2",
+    "iso27001:A.7.2"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 124",
+   "section": "§ 20 ods. 2 písm. o)",
+   "sectionTitle": "Fyzická bezpečnosť, bezpečnosť prostredia a správa koncových zariadení",
+   "text": "je navrhnutá a zavedená fyzická bezpečnosť kancelárií, miestností a zariadení",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:17/c",
+    "iso27001:A.7.3"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 125",
+   "section": "§ 20 ods. 2 písm. o)",
+   "sectionTitle": "Fyzická bezpečnosť, bezpečnosť prostredia a správa koncových zariadení",
+   "text": "zabezpečené priestory sú nepretržite monitorované z hľadiska neoprávneného fyzického prístupu",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:17/d",
+    "iso27001:A.7.4"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 126",
+   "section": "§ 20 ods. 2 písm. o)",
+   "sectionTitle": "Fyzická bezpečnosť, bezpečnosť prostredia a správa koncových zariadení",
+   "text": "sú monitorované všetky prístupy do zabezpečených priestorov a je zabezpečená dohľadateľnosť pohybu",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:17/d",
+    "iso27001:A.7.2",
+    "iso27001:A.7.4"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 127",
+   "section": "§ 20 ods. 2 písm. o)",
+   "sectionTitle": "Fyzická bezpečnosť, bezpečnosť prostredia a správa koncových zariadení",
+   "text": "sú monitorované a vizuálne zaznamenávané všetky prístupy do zabezpečených priestorov a je zabezpečená dohľadateľnosť pohybu",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS áno | OT: PZS –, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS áno | OT: PZS –, PKZS áno",
+   "mappings": [
+    "cz409:17/d",
+    "iso27001:A.7.4"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 128",
+   "section": "§ 20 ods. 2 písm. o)",
+   "sectionTitle": "Fyzická bezpečnosť, bezpečnosť prostredia a správa koncových zariadení",
+   "text": "je navrhnutá a zavedená ochrana pred fyzickými hrozbami a environmentálnymi hrozbami, ako sú prírodné katastrofy a iné úmyselné alebo neúmyselné ohrozenia informačných a operačných technológií",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:17/a",
+    "iso27001:A.7.5"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 129",
+   "section": "§ 20 ods. 2 písm. o)",
+   "sectionTitle": "Fyzická bezpečnosť, bezpečnosť prostredia a správa koncových zariadení",
+   "text": "aktíva v zabezpečených priestoroch sú chránené pred poškodením a neoprávneným zásahom zo strany zamestnancov pracujúcich v týchto priestoroch a nepovolaných osôb",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:17/a",
+    "iso27001:A.7.6"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 130",
+   "section": "§ 20 ods. 2 písm. o)",
+   "sectionTitle": "Fyzická bezpečnosť, bezpečnosť prostredia a správa koncových zariadení",
+   "text": "sú definované a primerane presadzované pravidlá čistého stola pre listinné dokumenty a prenosné pamäťové médiá a pravidlá pre čisté obrazovky zariadení na spracovanie informácií",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "iso27001:A.7.7"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 131",
+   "section": "§ 20 ods. 2 písm. o)",
+   "sectionTitle": "Fyzická bezpečnosť, bezpečnosť prostredia a správa koncových zariadení",
+   "text": "sú riadené riziká vyplývajúce z hrozieb fyzického prostredia a z neoprávneného fyzického prístupu k aktívam",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:17/a",
+    "cz409:8/1/b",
+    "iso27001:A.7.5"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 132",
+   "section": "§ 20 ods. 2 písm. o)",
+   "sectionTitle": "Fyzická bezpečnosť, bezpečnosť prostredia a správa koncových zariadení",
+   "text": "sa prijímajú opatrenia na zabránenie strate, poškodeniu, krádeži alebo kompromitácii zariadení používaných, prenášaných a uchovávaných mimo pracoviska a sú definované postupy, ak k takejto udalosti dôjde",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:13/2/e",
+    "cz410:7/1/c",
+    "iso27001:A.7.9"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 133",
+   "section": "§ 20 ods. 2 písm. o)",
+   "sectionTitle": "Fyzická bezpečnosť, bezpečnosť prostredia a správa koncových zariadení",
+   "text": "je regulované alebo zakázané používanie prenosných zariadení v kritických oblastiach operačných technológií",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:27/e",
+    "cz409:21/2/b",
+    "iso27001:A.7.10"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 134",
+   "section": "§ 20 ods. 2 písm. o)",
+   "sectionTitle": "Fyzická bezpečnosť, bezpečnosť prostredia a správa koncových zariadení",
+   "text": "je zabezpečené automatické presadzovanie konfigurovateľných obmedzení používania, ktoré zahŕňajú najmä zabránenie používaniu prenosných a mobilných zariadení, vyžadovanie autorizácie špecifickej pre daný kontext, obmedzenie prenosu kódu a údajov do/z prenosných a mobilných zariadení – toto opatrenie je relevantné pre komponenty zaradené do vrstiev* pre operačné technológie 3 a vyššie",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS –, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS –, PKZS áno",
+   "mappings": [
+    "cz409:21/2/b",
+    "cz409:21/2/c",
+    "iso27001:A.7.10",
+    "iso27001:A.8.1"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 135",
+   "section": "§ 20 ods. 2 písm. o)",
+   "sectionTitle": "Fyzická bezpečnosť, bezpečnosť prostredia a správa koncových zariadení",
+   "text": "je zabezpečené overenie, či prenosné alebo mobilné zariadenia, ktoré sa pokúšajú pripojiť k bezpečnostnej zóne, spĺňajú bezpečnostné požiadavky danej bezpečnostnej zóny",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS –, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS –, PKZS áno",
+   "mappings": [
+    "cz409:13/2/e",
+    "iso27001:A.8.1"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 136",
+   "section": "§ 20 ods. 2 písm. o)",
+   "sectionTitle": "Fyzická bezpečnosť, bezpečnosť prostredia a správa koncových zariadení",
+   "text": "pamäťové médiá sú riadené počas ich životného cyklu, t. j. počas ich získavania, používania, prepravy a likvidácie, v súlade s klasifikačnou schémou a požiadavkami na manipuláciu s nimi",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:21/2/b",
+    "cz409:7/h",
+    "iso27001:A.7.10"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 137",
+   "section": "§ 20 ods. 2 písm. o)",
+   "sectionTitle": "Fyzická bezpečnosť, bezpečnosť prostredia a správa koncových zariadení",
+   "text": "dáta uložené v koncových zariadeniach používateľov, spracúvané týmito zariadeniami alebo prístupné prostredníctvom nich, sú chránené",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:13/2/e",
+    "cz410:7/1/c",
+    "iso27001:A.8.1"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 138",
+   "section": "§ 20 ods. 2 písm. o)",
+   "sectionTitle": "Fyzická bezpečnosť, bezpečnosť prostredia a správa koncových zariadení",
+   "text": "informácie uložené v informačných systémoch, zariadeniach alebo na iných pamäťových médiách sú vymazané, ak už nie sú potrebné",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:7/h",
+    "iso27001:A.8.10"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 139",
+   "section": "§ 20 ods. 2 písm. p)",
+   "sectionTitle": "Ochrana záznamov, súkromia a označovanie informácií",
+   "text": "informácie sú klasifikované na základe potrieb prevádzkovateľa základnej služby a na základe požiadaviek na dôvernosť, integritu, dostupnosť a špecifických požiadaviek zainteresovaných strán",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:7/b",
+    "cz409:7/d",
+    "iso27001:A.5.12"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 140",
+   "section": "§ 20 ods. 2 písm. p)",
+   "sectionTitle": "Ochrana záznamov, súkromia a označovanie informácií",
+   "text": "dátové toky medzi jednotlivými bezpečnostnými zónami v rámci topológie systémov OT sú klasifikované na základe potrieb prevádzkovateľa základnej služby a na základe požiadaviek na dôvernosť, integritu, dostupnosť a špecifických požiadaviek zainteresovaných strán",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS –, PKZS – | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:27/c",
+    "iso27001:A.5.12"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 141",
+   "section": "§ 20 ods. 2 písm. p)",
+   "sectionTitle": "Ochrana záznamov, súkromia a označovanie informácií",
+   "text": "sú vypracované a zavedené postupy na označovanie informácií v súlade s prijatou klasifikačnou schémou",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:7/h",
+    "iso27001:A.5.13"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 142",
+   "section": "§ 20 ods. 2 písm. p)",
+   "sectionTitle": "Ochrana záznamov, súkromia a označovanie informácií",
+   "text": "je zabezpečený súlad so všeobecne záväznými právnymi predpismi a zmluvnými požiadavkami týkajúcimi sa práv duševného vlastníctva a používania patentovaných produktov",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "iso27001:A.5.32"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 143",
+   "section": "§ 20 ods. 2 písm. p)",
+   "sectionTitle": "Ochrana záznamov, súkromia a označovanie informácií",
+   "text": "záznamy sú primerane chránené pred stratou, zničením, falšovaním, neoprávneným prístupom a neoprávneným zverejnením",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:6/5/d",
+    "iso27001:A.5.33"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 144",
+   "section": "§ 20 ods. 2 písm. p)",
+   "sectionTitle": "Ochrana záznamov, súkromia a označovanie informácií",
+   "text": "je zabezpečené plnenie požiadaviek týkajúcich sa ochrany osobných údajov podľa osobitných predpisov a zmluvných požiadaviek",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "iso27001:A.5.34"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 145",
+   "section": "§ 20 ods. 2 písm. q)",
+   "sectionTitle": "Dodávateľský reťazec",
+   "text": "sú definované a zavedené procesy a postupy na riadenie kybernetických rizík spojených s používaním produktov, procesov alebo služieb tretích strán",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:9/1/c",
+    "cz410:3/5",
+    "iso27001:A.5.19"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 146",
+   "section": "§ 20 ods. 2 písm. q)",
+   "sectionTitle": "Dodávateľský reťazec",
+   "text": "na riadenie informačnej bezpečnosti a kybernetickej bezpečnosti vo vzťahoch s tretími stranami je s každou treťou stranou s významným vplyvom uzatvorená zmluva podľa § 19 ods. 2 zákona",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:9/1/f",
+    "cz410:3/5",
+    "iso27001:A.5.20"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 147",
+   "section": "§ 20 ods. 2 písm. q)",
+   "sectionTitle": "Dodávateľský reťazec",
+   "text": "uzatvoreniu zmluvy podľa § 19 ods. 2 zákona predchádza analýza rizík dodávateľských služieb alebo iných dodávateľských činností",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:9/2/a",
+    "cz410:3/5",
+    "iso27001:A.5.19",
+    "iso27001:A.5.21"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 148",
+   "section": "§ 20 ods. 2 písm. q)",
+   "sectionTitle": "Dodávateľský reťazec",
+   "text": "súčasťou zmluvy podľa § 19 ods. 2 zákona sú bezpečnostné požiadavky špecifické pre informačné a komunikačné technológie alebo operačné technológie",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:9/2/b",
+    "cz410:3/5",
+    "iso27001:A.5.20"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 149",
+   "section": "§ 20 ods. 2 písm. q)",
+   "sectionTitle": "Dodávateľský reťazec",
+   "text": "bezpečnostné opatrenia sú uplatnené v dodávateľskom reťazci produktov a služieb, ktorý priamo súvisí s dostupnosťou, dôvernosťou a integritou prevádzky sietí a informačných systémov prevádzkovateľa základnej služby",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:9/1/c",
+    "cz409:9/2/c",
+    "iso27001:A.5.21"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 150",
+   "section": "§ 20 ods. 2 písm. q)",
+   "sectionTitle": "Dodávateľský reťazec",
+   "text": "sú pravidelne, najmenej raz za dva roky monitorované, preskúmavané, vyhodnocované a riadené zmeny v postupoch a v poskytovaní služieb alebo iných činností tretích strán, ktoré priamo súvisia s dostupnosťou, dôvernosťou a integritou prevádzky sietí a informačných systémov prevádzkovateľa základnej služby",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (obsahovo zhodné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:9/1/g",
+    "cz409:9/2/c",
+    "iso27001:A.5.22"
+   ]
+  },
+  {
+   "ref": "Príl. 1 pol. 151",
+   "section": "§ 20 ods. 2 písm. q)",
+   "sectionTitle": "Dodávateľský reťazec",
+   "text": "sú špecifikované a zdokumentované minimálne bezpečnostné požiadavky pre používanie cloudových služieb a riadená kybernetická bezpečnosť pri používaní cloudových služieb",
+   "guidance": "Relevancia podľa prílohy č. 1: IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno. Mapovanie na 409/410/ISO 27001 je orientačné (čiastočné).",
+   "level": "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno",
+   "mappings": [
+    "cz409:9/1/a",
+    "iso27001:A.5.23"
+   ]
+  }
+ ]
+}

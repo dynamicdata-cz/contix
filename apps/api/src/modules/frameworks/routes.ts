@@ -9,17 +9,19 @@ import {
   requirementsOf,
   type CustomFrameworkDto,
   type FrameworkLibraryItem,
+  type FrameworkImportPreview,
   type FrameworkPackMetaInput,
 } from "@contix/shared";
 import { zValidator } from "@hono/zod-validator";
 import { eq, like, sql } from "drizzle-orm";
-import { Hono, type MiddlewareHandler } from "hono";
+import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { currentUser, requirePerm } from "../../auth/middleware";
 import { audit, type AppEnv } from "../../auth/service";
 import type { Db } from "../../db/client";
 import { controlRequirements, customFrameworks, evidenceRequirements, policyRequirements, requirementAssessments } from "../../db/schema";
+import { bundledList, bundledPack } from "./bundled";
 import { FRAMEWORK_MAX_BYTES, parseFrameworkFile, serializeFramework } from "./format";
 
 /* ============================================================
@@ -68,6 +70,48 @@ async function usageByFramework(db: Db, onlyId?: string): Promise<Map<string, nu
   return m;
 }
 
+/** Doplní do náhledu, zda rámec už v knihovně je, a počty přidaných / odebraných požadavků a posouzení u odebraných. */
+async function compareWithLibrary(db: Db, pack: FrameworkPack | null, preview: FrameworkImportPreview): Promise<void> {
+  if (!preview.meta) return;
+  const [cur] = await db.select().from(customFrameworks).where(eq(customFrameworks.id, preview.meta.id));
+  preview.existing = !!cur;
+  if (!cur || !pack) return;
+  const old = FrameworkPack.safeParse(cur.pack);
+  const oldIds = new Set(old.success ? packToDto(old.data).requirements.map((r) => r.id) : []);
+  const newIds = new Set(packToDto(pack).requirements.map((r) => r.id));
+  const removed = [...oldIds].filter((x) => !newIds.has(x));
+  let removedAssessed = 0;
+  if (removed.length) {
+    const [r] = await db.execute<{ n: number }>(
+      sql`select count(*)::int as n from requirement_assessments where requirement_id in (${sql.join(
+        removed.map((x) => sql`${x}`),
+        sql`, `,
+      )})`,
+    );
+    removedAssessed = Number(r?.n ?? 0);
+  }
+  preview.replace = { added: [...newIds].filter((x) => !oldIds.has(x)).length, removed: removed.length, kept: [...newIds].filter((x) => oldIds.has(x)).length, removedAssessed };
+}
+
+/** Uloží balíček do knihovny (nový / nahrazení jen s potvrzením), obnoví registr a zapíše audit. */
+async function commitPack(db: Db, c: Context<AppEnv>, pack: FrameworkPack, preview: FrameworkImportPreview, replace: boolean, source: Record<string, unknown>): Promise<void> {
+  const id = preview.meta!.id;
+  if (preview.existing && !replace) throw new HTTPException(409, { message: "Rámec se stejným klíčem už v knihovně je – potvrďte nahrazení." });
+  const user = currentUser(c);
+  const values = { name: pack.name, pack: pack as unknown as Record<string, unknown>, requirementCount: pack.requirements.length, importedBy: user.id };
+  if (preview.existing) await db.update(customFrameworks).set({ ...values, updatedAt: new Date() }).where(eq(customFrameworks.id, id));
+  else await db.insert(customFrameworks).values({ id, ...values });
+  await ensureFrameworks(db, true);
+  await audit(db, {
+    c,
+    user,
+    action: preview.existing ? "framework.replaced" : "framework.imported",
+    entityType: "framework",
+    entityId: id,
+    details: { name: pack.name, jurisdiction: pack.jurisdiction, kind: pack.kind, ...source, requirements: pack.requirements.length, mappings: preview.mappings, ...(preview.replace ? { replace: preview.replace } : {}) },
+  });
+}
+
 const READ = ["controls:read", "admin:settings"] as const;
 
 export function frameworkRoutes(db: Db) {
@@ -108,45 +152,25 @@ export function frameworkRoutes(db: Db) {
           }
         }
         const { pack, preview } = parseFrameworkFile(new Uint8Array(await file.arrayBuffer()), file.name, meta);
-        if (preview.meta) {
-          const id = preview.meta.id;
-          const [cur] = await db.select().from(customFrameworks).where(eq(customFrameworks.id, id));
-          preview.existing = !!cur;
-          if (cur && pack) {
-            const old = FrameworkPack.safeParse(cur.pack);
-            const oldIds = new Set(old.success ? packToDto(old.data).requirements.map((r) => r.id) : []);
-            const newIds = new Set(packToDto(pack).requirements.map((r) => r.id));
-            const removed = [...oldIds].filter((x) => !newIds.has(x));
-            let removedAssessed = 0;
-            if (removed.length) {
-              const [r] = await db.execute<{ n: number }>(
-                sql`select count(*)::int as n from requirement_assessments where requirement_id in (${sql.join(
-                  removed.map((x) => sql`${x}`),
-                  sql`, `,
-                )})`,
-              );
-              removedAssessed = Number(r?.n ?? 0);
-            }
-            preview.replace = { added: [...newIds].filter((x) => !oldIds.has(x)).length, removed: removed.length, kept: [...newIds].filter((x) => oldIds.has(x)).length, removedAssessed };
-          }
-        }
+        await compareWithLibrary(db, pack, preview);
         if (body.mode !== "commit" || !pack) return c.json(preview);
+        await commitPack(db, c, pack, preview, body.replace === "true", { format: preview.format, file: file.name });
+        return c.json({ ...preview, ok: true }, preview.existing ? 200 : 201);
+      })
 
-        const id = preview.meta!.id;
-        if (preview.existing && body.replace !== "true") throw new HTTPException(409, { message: "Rámec se stejným klíčem už v knihovně je – potvrďte nahrazení." });
-        const user = currentUser(c);
-        const values = { name: pack.name, pack: pack as unknown as Record<string, unknown>, requirementCount: pack.requirements.length, importedBy: user.id };
-        if (preview.existing) await db.update(customFrameworks).set({ ...values, updatedAt: new Date() }).where(eq(customFrameworks.id, id));
-        else await db.insert(customFrameworks).values({ id, ...values });
-        await ensureFrameworks(db, true);
-        await audit(db, {
-          c,
-          user,
-          action: preview.existing ? "framework.replaced" : "framework.imported",
-          entityType: "framework",
-          entityId: id,
-          details: { name: pack.name, jurisdiction: pack.jurisdiction, kind: pack.kind, format: preview.format, file: file.name, requirements: pack.requirements.length, mappings: preview.mappings, ...(preview.replace ? { replace: preview.replace } : {}) },
-        });
+      /** Balíčky předpisů dodávané s CONTIXem (ADR-290) – přehled a instalace / aktualizace stejnou cestou jako import souboru. */
+      .get("/bundled", requirePerm(...READ), async (c) => {
+        const rows = await db.select({ id: customFrameworks.id, pack: customFrameworks.pack }).from(customFrameworks);
+        return c.json(bundledList(new Map(rows.map((r) => [r.id, String((r.pack as { version?: unknown }).version ?? "")]))));
+      })
+      .post("/bundled/:key", requirePerm("admin:settings"), zValidator("json", z.object({ mode: z.enum(["preview", "commit"]).default("preview"), replace: z.boolean().default(false) })), async (c) => {
+        const b = bundledPack(c.req.param("key"));
+        if (!b) throw new HTTPException(404, { message: "Balíček rámce nenalezen" });
+        const { pack, preview } = b;
+        await compareWithLibrary(db, pack, preview);
+        const { mode, replace } = c.req.valid("json");
+        if (mode !== "commit" || !pack) return c.json(preview);
+        await commitPack(db, c, pack, preview, replace, { format: "bundled", bundled: b.def.key });
         return c.json({ ...preview, ok: true }, preview.existing ? 200 : 201);
       })
 

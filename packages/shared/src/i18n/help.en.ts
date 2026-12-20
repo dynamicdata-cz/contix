@@ -1140,6 +1140,17 @@ The **Customer contract requirements** type is for security annexes of contracts
 
 **Preview** shows the number of requirements, sections and mappings, errors and warnings. The **Mapping** column holds requirement IDs of other frameworks (e.g. nis2:21/2/a; iso27001:A.5.1) – mappings apply both ways and **Complete control mapping** uses them to add the custom framework to controls that already have a related requirement mapped. Importing the same key again updates the framework: assessments of requirements with the same reference are kept. Then choose the custom framework among the company's **tracked frameworks** and assess it in the statement of applicability like built-in frameworks. A custom framework can be deleted; if it has assessments or links, they are deleted only after confirmation.
 
+## Regulation packs (Slovakia)
+At the top of the library are **regulation packs shipped with CONTIX**. **Install** adds the framework to the library the same way as a file import. When a new CONTIX version brings a newer pack, **Update** appears: the preview shows added and removed requirements, assessments of kept requirements stay.
+
+**SK 227/2025** is NBÚ Decree No. 227/2025 Coll. on security measures (version effective from 1 September 2025):
+- **§ 4–7** – content of the security documentation, risk management including the functional impact analysis (RTO, RPO), asset inventory and required terms of contracts with third parties,
+- **Annex 1** – 151 security measures in the areas of § 20(2)(a) to (q) of Act No. 69/2018 Coll.
+
+For each annex item the **Level** column shows its relevance under the decree: for ICT and OT and for an operator of an essential service (PZS) and an operator of a critical essential service (PKZS). Under § 3(2) the scope of measures is determined by the risk analysis. Items are mapped to Czech decrees 409 and 410 and to ISO/IEC 27001:2022. The mapping is indicative – the guidance of each item says whether it is equivalent in content or only partial. Annex 1 has no items for § 20(2)(r) (certified ICT products); add your own control for it in the statement of applicability.
+
+In the company's regulatory profile choose the **Slovakia** pack, the level (PKZS under § 18 or PZS under § 17) and SK 227/2025 as the **primary framework**.
+
 ## CIS Controls v8.1
 The **CIS v8.1** framework contains 18 controls and 153 safeguards with implementation group **IG1–IG3**. Numbers follow CIS, titles are short CONTIX labels (the CIS text is licensed – get the full text from cisecurity.org). For a tracked framework choose the **implementation group**: IG1 (56 safeguards – essential cyber hygiene), IG2 (130) or IG3 (all). Safeguards of a higher group are automatically not applicable with a justification; an explicit assessment takes precedence. Add the mapping from decree 409 to CIS to the default catalogue controls with **Complete control mapping** (framework CIS v8.1) – it is not added on its own until you track CIS.
 

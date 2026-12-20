@@ -2055,7 +2055,9 @@ test("regulatorní profil: balíčky, hlavní rámec, rozsah a metodika rizik (A
   // balíčky států EU (ADR-082): kategorie subjektu, NIS2 jako výchozí hlavní rámec, národní ustanovení o hlášení
   const de = sh.profileOf({ pack: "de", regime: "lower" });
   expect(de).toMatchObject({ jurisdiction: "DE", levelName: "Wichtige Einrichtung", primary: "nis2", law: null, incidentRegime: "nis2", incidentLegalRef: "§ 32 BSIG", czLegalRefs: false, riskMethodology: "matrix_5x5" });
-  expect(sh.profileOf({ pack: "sk", regime: "lower" })).toMatchObject({ level: "higher", levelName: "Prevádzkovateľ základnej služby" });
+  expect(sh.profileOf({ pack: "sk", regime: "lower" })).toMatchObject({ level: "lower", levelName: "Prevádzkovateľ základnej služby", primary: "nis2", incidentRegime: "nis2" });
+  expect(sh.profileOf({ pack: "sk", regime: "higher" })).toMatchObject({ level: "higher", levelName: "Prevádzkovateľ kritickej základnej služby" });
+  expect(sh.regulatoryPack("sk").recommendedFrameworks).toEqual(["x-sk227"]);
   expect(sh.profileOf({ pack: "at", regime: "none" })).toMatchObject({ incidentRegime: "none", primary: null });
   expect(sh.profileOf({ pack: "pl", regime: "higher", primaryFramework: "iso27001" }).primary).toBe("iso27001");
   expect(sh.REGULATORY_PACKS.map((p) => p.id)).toEqual(["cz", "sk", "pl", "de", "at", "generic"]);
@@ -6080,5 +6082,32 @@ describe("virtualizace: obrazy, snapshoty, přehled, umístění a N+1 (v1.211)"
     const single = virtFailover([a], now);
     expect(single.singleHost).toBe(true);
     expect(single.results[0]!.unplaced[0]!.reason).toBe("žádný jiný hostitel");
+  });
+});
+
+describe("dodávané balíčky rámců (ADR-290)", () => {
+  test("SK 227/2025: § 4–7 a 151 položek přílohy č. 1, relevance a platná mapování", async () => {
+    const { bundledPack, bundledList } = await import("../src/modules/frameworks/bundled");
+    const b = bundledPack("sk227")!;
+    expect(b.preview.errors).toEqual([]);
+    expect(b.preview.unknownMappings).toEqual([]);
+    expect(b.preview.ok).toBe(true);
+    const p = b.pack!;
+    expect(p).toMatchObject({ key: "sk227", jurisdiction: "SK", kind: "regulation", language: "sk", fullText: true });
+    expect(p.requirements).toHaveLength(190);
+    const annex = p.requirements.filter((r) => r.ref.startsWith("Príl. 1 pol. "));
+    expect(annex.map((r) => Number(r.ref.slice(13)))).toEqual(Array.from({ length: 151 }, (_, i) => i + 1));
+    // oblasti § 20 ods. 2 písm. a)–q), u každé položky relevance pro IKT/OT × PZS/PKZS
+    expect([...new Set(annex.map((r) => r.section))]).toEqual("abcdefghijklmnopq".split("").map((x) => `§ 20 ods. 2 písm. ${x})`));
+    for (const r of annex) expect(r.level).toMatch(/^IKT: PZS (áno|–), PKZS (áno|–) \| OT: PZS (áno|–), PKZS (áno|–)$/);
+    expect(annex[0]).toMatchObject({ sectionTitle: "Organizácia a riadenie informačnej bezpečnosti a kybernetickej bezpečnosti", level: "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno" });
+    expect(annex[115]!.text).toContain("12 mesiacov"); // pol. 116 – logy
+    expect(annex[150]!.mappings).toContain("iso27001:A.5.23"); // pol. 151 – cloud
+    expect(p.requirements.find((r) => r.ref === "§ 7 ods. 2 písm. d)")!.text).toContain("informovať prevádzkovateľa základnej služby o kybernetickom bezpečnostnom incidente");
+    expect(p.requirements.filter((r) => r.mappings.length).length).toBeGreaterThan(170);
+    expect(bundledPack("neni")).toBeNull();
+    const list = bundledList(new Map([["x-sk227", "staré znenie"]]));
+    expect(list).toEqual([expect.objectContaining({ key: "sk227", id: "x-sk227", pack: "sk", requirements: 190, installedVersion: "staré znenie", upToDate: false })]);
+    expect(bundledList(new Map([["x-sk227", p.version]]))[0]!.upToDate).toBe(true);
   });
 });

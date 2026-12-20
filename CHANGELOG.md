@@ -2,6 +2,15 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.214.0
+
+Slovensko – vyhláška NBÚ 227/2025 Z. z. jako balíček knihovny rámců (ADR-290).
+
+- **Balíčky předpisů dodávané s CONTIXem:** v Knihovně rámců nahoře nová část s balíčky k instalaci jedním tlačítkem. Instalace i aktualizace jde stejnou cestou jako import souboru (náhled, potvrzení nahrazení, audit), rámec je pak běžný vlastní rámec.
+- **SK 227/2025:** vyhláška NBÚ o bezpečnostných opatreniach ve znění od 1. 9. 2025 – § 4–7 (bezpečnostná dokumentácia, riadenie rizík vrátane analýzy funkčného vplyvu, evidencia aktív, zmluvy s treťou stranou) a 151 položek přílohy č. 1 v oblastech § 20 ods. 2 písm. a) až q) zákona č. 69/2018 Z. z. U každé položky relevance pro IKT a OT a pro PZS a PKZS a mapování na vyhlášky 409, 410 a ISO/IEC 27001:2022 (orientační, síla vazby ve vodítku).
+- **Regulatorní profil Slovensko:** úrovně prevádzkovateľ kritickej základnej služby (§ 18) a prevádzkovateľ základnej služby (§ 17). Profil upozorní, když doporučený hlavní rámec SK 227/2025 není nainstalovaný nebo zvolený.
+- **Pozor u existujících slovenských společností:** dosavadní jediná úroveň „Prevádzkovateľ základnej služby“ se nyní jmenuje „Prevádzkovateľ kritickej základnej služby“ (stejný klíč `higher`). U společností, které jsou PZS a ne PKZS, přepněte úroveň v Administrace → Společnosti.
+
 ## 1.213.0
 
 Virtualizace – zálohy VM a hardening KVM (ADR-289). Vyžaduje agenta CONTIX 0.9; se starším agentem se zálohy ani hardening KVM nehodnotí.

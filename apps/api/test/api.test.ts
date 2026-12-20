@@ -2033,6 +2033,32 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(cert.body.kind).toBe("certificate");
   });
 
+  test("dodávané balíčky rámců: SK 227/2025 – náhled, instalace, aktualizace (ADR-290)", async () => {
+    let list = (await admin.json("/api/frameworks/bundled")).body as any[];
+    expect(list).toEqual([expect.objectContaining({ key: "sk227", id: "x-sk227", requirements: 190, installedVersion: null, upToDate: false })]);
+    expect((await admin.json("/api/frameworks/bundled/neni", { method: "POST", json: {} })).status).toBe(404);
+    const pv = (await admin.json("/api/frameworks/bundled/sk227", { method: "POST", json: { mode: "preview" } })).body;
+    expect(pv).toMatchObject({ ok: true, format: "native", requirements: 190, existing: false, unknownMappings: [], meta: { id: "x-sk227", jurisdiction: "SK" } });
+    expect((await admin.json("/api/frameworks/catalog")).body).toEqual([]);
+    expect((await admin.json("/api/frameworks/bundled/sk227", { method: "POST", json: { mode: "commit" } })).status).toBe(201);
+    list = (await admin.json("/api/frameworks/bundled")).body as any[];
+    expect(list[0]).toMatchObject({ upToDate: true });
+    expect(list[0].installedVersion).toBe(list[0].version);
+    const rows = (await admin.json("/api/controls/requirements?framework=x-sk227")).body as any[];
+    expect(rows).toHaveLength(190);
+    expect(rows.find((r) => r.ref === "Príl. 1 pol. 145")).toMatchObject({ section: "§ 20 ods. 2 písm. q)", level: "IKT: PZS áno, PKZS áno | OT: PZS áno, PKZS áno" });
+    // znovu: bez potvrzení nahrazení 409, s potvrzením 200 (nic se nepřidá ani neodebere)
+    expect((await admin.json("/api/frameworks/bundled/sk227", { method: "POST", json: { mode: "preview" } })).body).toMatchObject({ existing: true, replace: { added: 0, removed: 0, kept: 190 } });
+    expect((await admin.json("/api/frameworks/bundled/sk227", { method: "POST", json: { mode: "commit" } })).status).toBe(409);
+    expect((await admin.json("/api/frameworks/bundled/sk227", { method: "POST", json: { mode: "commit", replace: true } })).status).toBe(200);
+    const log = (await admin.json("/api/admin/audit-log?limit=10")).body as any[];
+    expect(log.find((l) => l.action === "framework.imported" && l.entityId === "x-sk227")?.details).toMatchObject({ format: "bundled", bundled: "sk227", requirements: 190 });
+    // instalace jen se správou nastavení
+    expect((await browser().json("/api/frameworks/bundled/sk227", { method: "POST", json: { mode: "preview" } })).status).toBe(401);
+    expect((await admin.req("/api/frameworks/x-sk227?force=true", { method: "DELETE" })).status).toBe(204);
+    expect((await admin.json("/api/frameworks/catalog")).body).toEqual([]);
+  });
+
   test("BIA: dopady v čase, RTO/RPO, požadovaná dostupnost aktiv", async () => {
     const create = await admin.json("/api/bia", {
       method: "POST",

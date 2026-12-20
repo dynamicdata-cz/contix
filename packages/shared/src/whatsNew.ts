@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.214.0",
+    items: [{ text: "Slovensko: vyhláška NBÚ 227/2025 se 151 bezpečnostními opatřeními je v Knihovně rámců jako balíček k instalaci jedním tlačítkem, s mapováním na vyhlášky 409/410 a ISO 27001.", link: "/controls/library" }],
+  },
+  {
     version: "1.203.0",
     items: [{ text: "Přijetí dokumentace skupiny: zaevidujte, kdy a kterým rozhodnutím vaše společnost dokument holdingu přijala – Moje povinnosti upozorní na nepřijaté dokumenty a nové verze.", link: "/policies" }],
   },

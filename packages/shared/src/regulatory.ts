@@ -35,6 +35,8 @@ export interface RegulatoryPack {
   reportingRef?: string;
   /** Stav znění, ze kterého balíček vychází (k ověření). */
   asOf?: string;
+  /** Rámce z knihovny doporučené jako hlavní rámec (dodávané balíčky, ADR-290). */
+  recommendedFrameworks?: string[];
 }
 
 export const REGULATORY_PACKS: RegulatoryPack[] = [
@@ -59,16 +61,19 @@ export const REGULATORY_PACKS: RegulatoryPack[] = [
   {
     id: "sk",
     jurisdiction: "SK",
-    name: "Slovensko – zákon č. 69/2018 Z. z. o kybernetickej bezpečnosti (NIS2, od 1. 1. 2025)",
-    description: "Prevádzkovateľ základnej služby (§ 17) – registrácia u NBÚ do 60 dní; bezpečnostné opatrenia § 20; hlásenie incidentov § 24 cez jednotný informačný systém kybernetickej bezpečnosti.",
+    name: "Slovensko – zákon č. 69/2018 Z. z. o kybernetickej bezpečnosti, vyhlášky NBÚ 227/2025, 226/2025 a 493/2022",
+    description:
+      "Prevádzkovateľ kritickej základnej služby (§ 18) alebo prevádzkovateľ základnej služby (§ 17) – registrácia u NBÚ do 60 dní; bezpečnostné opatrenia § 20 v rozsahu prílohy č. 1 vyhlášky 227/2025 (rámec SK 227/2025 v knižnici rámcov); hlásenie incidentov § 24 a vyhláška 226/2025 cez jednotný informačný systém kybernetickej bezpečnosti; audit § 29 a vyhláška 493/2022.",
     authority: "NBÚ / SK-CERT",
     levels: [
-      { key: "higher", name: "Prevádzkovateľ základnej služby", primary: "nis2", law: null },
+      { key: "higher", name: "Prevádzkovateľ kritickej základnej služby", primary: "nis2", law: null },
+      { key: "lower", name: "Prevádzkovateľ základnej služby", primary: "nis2", law: null },
       { key: "none", name: "Mimo pôsobnosti zákona", primary: null, law: null },
     ],
     riskMethodology: "matrix_5x5",
-    reportingRef: "§ 24 zákona č. 69/2018 Z. z.",
-    asOf: "2026-10",
+    reportingRef: "§ 24 zákona č. 69/2018 Z. z. a vyhlášky NBÚ č. 226/2025 Z. z.",
+    asOf: "2026-12",
+    recommendedFrameworks: ["x-sk227"],
   },
   {
     id: "pl",

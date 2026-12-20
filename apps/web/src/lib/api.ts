@@ -514,7 +514,7 @@ import type {
   VulnIntelSettingsInput,
   VulnIntelStatusDto,
   VulnPriority,
-  SocVerdict, ActionItem, ActionSummary, ActionKind, TaskDto, TaskInput, TaskPatch, TaskSource, PublicQuestionnaireDto, QuestionnaireCreateInput, QuestionnaireDto, QuestionnaireEvaluateInput, QuestionnaireSaveInput, QuestionnaireSubmitInput, LoginAdminDto, AdLoginSourceInput, AdLoginSourceDto, AdLoginTestInput, AdLoginTestResult, SsoProviderInput, SsoProviderDto, CustomFrameworkDto, FrameworkLibraryItem, FrameworkImportPreview, FrameworkExportFormat,
+  SocVerdict, ActionItem, ActionSummary, ActionKind, TaskDto, TaskInput, TaskPatch, TaskSource, PublicQuestionnaireDto, QuestionnaireCreateInput, QuestionnaireDto, QuestionnaireEvaluateInput, QuestionnaireSaveInput, QuestionnaireSubmitInput, LoginAdminDto, AdLoginSourceInput, AdLoginSourceDto, AdLoginTestInput, AdLoginTestResult, SsoProviderInput, SsoProviderDto, CustomFrameworkDto, FrameworkLibraryItem, FrameworkImportPreview, FrameworkExportFormat, BundledFrameworkPackInfo,
   BacklinksDto,
   PositionUsageDto,
   PositionHandoverInput,
@@ -2039,6 +2039,8 @@ export const api = {
     },
     exportUrl: (id: string, format: FrameworkExportFormat) => `/api/frameworks/${encodeURIComponent(id)}/export?format=${format}`,
     remove: (id: string, force = false) => del(`/frameworks/${encodeURIComponent(id)}?force=${force}`),
+    bundled: () => request<BundledFrameworkPackInfo[]>("/frameworks/bundled"),
+    installBundled: (key: string, mode: "preview" | "commit", replace = false) => post<FrameworkImportPreview>(`/frameworks/bundled/${encodeURIComponent(key)}`, { mode, replace }),
   },
 
   methodologies: {

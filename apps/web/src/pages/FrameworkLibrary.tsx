@@ -1,6 +1,7 @@
 import { controlsNav } from "@/components/moduleNav";
 /** Knihovna rámců (ADR-079): vestavěné a vlastní rámce podle země, import (CSV / XLSX / YAML / JSON / XML / OSCAL) a export. */
 import { Badge, Button, Card, Checkbox, EmptyState, ErrorBox, Field, Input, Modal, PageHeader, Select, Textarea } from "@/components/ui";
+import { askConfirm, toast } from "@/components/ui/overlay";
 import { api } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
@@ -21,7 +22,7 @@ import {
 } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Download, FileCheck2, FileUp, Trash2 } from "lucide-react";
+import { Download, FileCheck2, FileUp, PackagePlus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 
 const JUR_ORDER = ["CZ", "EU", "INT"];
@@ -77,6 +78,7 @@ export function FrameworkLibraryPage() {
           ))}
         </Select>
       </Card>
+      <BundledPacks />
       {lib.data && !groups.length && <EmptyState>{t("fwl.empty")}</EmptyState>}
       <div className="space-y-6" data-testid="framework-library">
         {groups.map((g) => (
@@ -382,5 +384,57 @@ function DeleteModal({ f, onClose }: { f: FrameworkLibraryItem; onClose: () => v
       {f.assessed > 0 && <Checkbox checked={ok} onChange={setOk} label={t("fwl.deleteAssessed", { n: f.assessed })} />}
       <ErrorBox error={del.error} />
     </Modal>
+  );
+}
+
+/** Balíčky předpisů dodávané s CONTIXem (ADR-290): instalace a aktualizace stejnou cestou jako import souboru. */
+function BundledPacks() {
+  const t = useT();
+  const can = useCan();
+  const qc = useQueryClient();
+  const list = useQuery({ queryKey: ["frameworks", "bundled"], queryFn: api.frameworks.bundled });
+  const install = useMutation({
+    mutationFn: async (key: string) => {
+      const pre = await api.frameworks.installBundled(key, "preview");
+      if (!pre.ok) throw new Error(pre.errors.map((e) => e.message).join("; ") || t("fwl.bundled.invalid"));
+      const msg = pre.existing
+        ? t("fwl.bundled.confirmReplace", { added: pre.replace?.added ?? 0, removed: pre.replace?.removed ?? 0, assessed: pre.replace?.removedAssessed ?? 0 })
+        : t("fwl.bundled.confirmInstall", { n: pre.requirements, m: pre.mappings });
+      if (!(await askConfirm(msg, { title: pre.meta?.shortName ?? key }))) return null;
+      return api.frameworks.installBundled(key, "commit", pre.existing);
+    },
+    onSuccess: (r) => {
+      if (!r) return;
+      toast(t("fwl.bundled.done", { name: r.meta?.shortName ?? "" }));
+      qc.invalidateQueries({ queryKey: ["frameworks"] });
+      qc.invalidateQueries({ queryKey: ["controls", "frameworks"] });
+    },
+    onError: (e) => toast(e instanceof Error ? e.message : String(e), "error"),
+  });
+  if (!list.data?.length) return null;
+  return (
+    <Card className="mb-6 overflow-hidden" data-testid="bundled-packs">
+      <div className="border-b border-slate-100 bg-slate-50 px-5 py-2 text-sm font-semibold text-slate-700">{t("fwl.bundled.title")}</div>
+      <div className="divide-y divide-slate-100">
+        {list.data.map((b) => (
+          <div key={b.key} className="flex flex-wrap items-start gap-3 px-5 py-3 text-sm" data-testid={`bundled-${b.key}`}>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-medium text-slate-900">{b.shortName}</span>
+                <span className="text-slate-600">{b.name}</span>
+                {b.upToDate ? <Badge tone="green">{t("fwl.bundled.installed")}</Badge> : b.installedVersion !== null ? <Badge tone="amber">{t("fwl.bundled.update")}</Badge> : null}
+              </div>
+              <p className="mt-1 line-clamp-2 text-xs text-slate-500">{b.description}</p>
+              <div className="mt-1.5 text-xs text-slate-500">{t("fwl.bundled.meta", { n: b.requirements, m: b.mappings, version: b.version || "—" })}</div>
+            </div>
+            {can("admin:settings") && !b.upToDate && (
+              <Button variant="secondary" className="px-2.5 py-1.5 text-xs" disabled={install.isPending} onClick={() => install.mutate(b.key)}>
+                <PackagePlus size={14} /> {b.installedVersion !== null ? t("fwl.bundled.doUpdate") : t("fwl.bundled.doInstall")}
+              </Button>
+            )}
+          </div>
+        ))}
+      </div>
+    </Card>
   );
 }

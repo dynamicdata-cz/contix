@@ -3270,4 +3270,6 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Bezpečnostní zóna nepatří společnosti koncentrátoru.": "The security zone does not belong to the concentrator company.",
   "lbl:Zóna nebo aktivum nepatří do společnosti": "The zone or asset does not belong to the company",
   "lbl:Neznámá položka kontrolního seznamu": "Unknown checklist item",
+  "lbl:Slovensko: vyhláška NBÚ 227/2025 se 151 bezpečnostními opatřeními je v Knihovně rámců jako balíček k instalaci jedním tlačítkem, s mapováním na vyhlášky 409/410 a ISO 27001.": "Slovakia: NBÚ Decree 227/2025 with 151 security measures is in the Framework library as a one-click pack, mapped to Czech decrees 409/410 and ISO 27001.",
+  "lbl:Balíček rámce nenalezen": "Framework pack not found",
 };

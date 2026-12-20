@@ -60,6 +60,11 @@ export function ProfilePicker({ value, onChange, disabled }: { value: ProfileVal
           </Field>
         )}
       </div>
+      {!!pack.recommendedFrameworks?.length && !pack.recommendedFrameworks.includes(value.primaryFramework ?? "") && value.regime !== "none" && (
+        <p className="text-xs text-amber-700" data-testid="profile-recommended">
+          {pack.recommendedFrameworks.some((id) => FRAMEWORKS.some((f) => f.id === id)) ? t("prf.recommendedChoose") : t("prf.recommendedInstall")}
+        </p>
+      )}
       <Checkbox
         checked={value.doraEntity}
         disabled={disabled}
