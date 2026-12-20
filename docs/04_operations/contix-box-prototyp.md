@@ -230,12 +230,15 @@ Podpis a SHA-256 ověří instalační skript; ruční ověření je v agenti-in
 ```sh
 sudo sh packaging/install-concentrator.sh \
   --url https://contix.example.cz \
-  --code ctxr_… \
+  --ca-fingerprint <otisk SHA-256 z CONTIXu> \
   --server-name contix-box-01.example.cz \
   --binary ./contix-agent-linux-arm64
 ```
 
 `--server-name` jen pokud má Box jméno v DNS zákazníka; jméno hostitele a IP rozhraní jsou v certifikátu vždy.
+Skript (vydání 0.10+) se zeptá na registrační kód – do příkazu ani do zpráv ho nepište. `--ca-fingerprint` u CONTIXu
+s interní CA: certifikát si skript stáhne, ověří a nainstaluje sám (krok 5.8 pak odpadá). Jméno CONTIXu musí být
+přeložitelné (DNS, jinak `/etc/hosts`).
 
 ### 6.3 Start až po synchronizaci času
 

@@ -6,7 +6,7 @@ import { useT } from "@/lib/i18n";
 import { Badge, Button, Card, CardHeader, Checkbox, ErrorBox, Field, Input, Select, SuccessBox, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { AgentDto, CollectorConnectionDto, CompanyDto, ConcentratorConnectionDto, ProbeConnectionDto, ConnectorSettingsDto, ConnectorTestResult, WazuhConnectionDto, WazuhVersionMode } from "@contix/shared";
-import { AGENT_LATEST_VERSION, effectiveWazuhMajor, versionLess, WAZUH5_LEVEL_ORDER, WAZUH5_LEVELS, wazuh5LevelFor } from "@contix/shared";
+import { AGENT_LATEST_VERSION, effectiveWazuhMajor, pemCertFingerprint, versionLess, WAZUH5_LEVEL_ORDER, WAZUH5_LEVELS, wazuh5LevelFor } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Crosshair, Network, Plus, Radar, Server, ShieldCheck, Trash2, XCircle } from "lucide-react";
 import { askConfirm } from "@/components/ui/overlay";
@@ -171,6 +171,49 @@ function ConcentratorZoneSelect({ c, busy, onChange }: { c: ConcentratorConnecti
   );
 }
 
+/**
+ * Instalační příkaz koncentrátoru (v1.216, ADR-292): u interní CA odkaz na kořenový certifikát s otiskem
+ * a --ca-fingerprint, aby si ho skript stáhl a ověřil sám. Registrační kód skript vyžádá na výzvu – nepatří do příkazu
+ * (zůstal by v historii shellu a ve výpisech).
+ */
+function ConcentratorInstall({ url }: { url: string }) {
+  const t = useT();
+  const [ca, setCa] = useState<{ fp: string } | null | undefined>(undefined);
+  useEffect(() => {
+    let off = false;
+    void api.admin
+      .contixCa()
+      .then(async (pem) => (pem ? pemCertFingerprint(pem) : null))
+      .then((fp) => !off && setCa(fp ? { fp } : null))
+      .catch(() => !off && setCa(null));
+    return () => {
+      off = true;
+    };
+  }, []);
+  const colon = ca ? ca.fp.toUpperCase().match(/.{2}/g)!.join(":") : "";
+  const cmd = `sudo sh packaging/install-concentrator.sh --url ${url}${ca ? ` --ca-fingerprint ${ca.fp}` : ""} --binary ./contix-agent-linux-amd64`;
+  return (
+    <div className="space-y-2" data-testid="concentrator-install">
+      <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded bg-white p-2 text-xs text-slate-800">{cmd}</pre>
+      <p className="text-xs">{t("konc.install.prompt")}</p>
+      {ca && (
+        <div className="rounded bg-white p-2 text-xs text-slate-800" data-testid="concentrator-ca">
+          <p>
+            {t("konc.ca.internal")}{" "}
+            <a href="/.well-known/contix-ca.pem" download="contix-ca.pem" className="text-brand-700 underline">
+              contix-ca.pem
+            </a>
+          </p>
+          <p className="mt-1">
+            {t("konc.ca.fp")} <code className="break-all font-mono">{colon}</code>
+          </p>
+          <p className="mt-1 text-slate-600">{t("konc.ca.how")}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Concentrators() {
   const t = useT();
   const qc = useQueryClient();
@@ -273,7 +316,7 @@ function Concentrators() {
             <p className="font-semibold">{t("konc.codeOnce", { date: fmtDate(code.codeExpiresAt) })}</p>
             <code className="block break-all rounded bg-white px-2 py-1 text-slate-900">{code.code}</code>
             <p>{t("konc.install")}</p>
-            <pre className="overflow-x-auto rounded bg-white p-2 text-xs text-slate-800">{`sudo sh packaging/install-concentrator.sh --url ${url} --code ${code.code} --binary ./contix-agent-linux-amd64`}</pre>
+            <ConcentratorInstall url={url} />
             <Button variant="ghost" onClick={() => setCode(null)}>
               {t("konc.hideCode")}
             </Button>

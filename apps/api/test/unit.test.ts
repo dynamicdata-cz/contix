@@ -137,6 +137,7 @@ import {
   computeVirtCapacity,
   virtFindings,
   virtFleetSummary,
+  pemCertFingerprint,
   virtPlacement,
   virtFailover,
   virtInventoryFromModule,
@@ -5977,6 +5978,16 @@ describe("virtualizace: kapacita KVM hostitele (v1.210)", () => {
   test("semafor: nálezy virtualizace v důvodech", () => {
     const h = computeHealth({ counts: { critical: 0, high: 0, medium: 0, low: 0 }, hasVulnData: false, policy: HealthPolicySchema.parse({}), now: new Date(), virt: [{ code: "kvm_mem_low", level: "red", text: "x" }] });
     expect(h.status).toBe("red");
+  });
+});
+
+describe("koncentrátor: otisk certifikátu CA pro --ca-fingerprint (v1.216)", () => {
+  test("stejný jako openssl x509 -fingerprint -sha256", async () => {
+    const pem = "-----BEGIN CERTIFICATE-----\nMIIBeTCCAR+gAwIBAgIUUwXhsDXhVsLjepi3QqSwV64uXP0wCgYIKoZIzj0EAwIw\nEjEQMA4GA1UEAwwHVGVzdCBDQTAeFw0yNjEyMjAyMTEyNDJaFw0yNjEyMjEyMTEy\nNDJaMBIxEDAOBgNVBAMMB1Rlc3QgQ0EwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNC\nAAQ75cRHILp8gcrHxVhy2eDD61BYJY+S4ZmgFXNCei9H77cqqYIgAYU/95GznH9Z\nihjwdjoeD9bEsh7iZm07B5GEo1MwUTAdBgNVHQ4EFgQU2tTN4ZuWME5+UgAv2pxX\nPj1C+DUwHwYDVR0jBBgwFoAU2tTN4ZuWME5+UgAv2pxXPj1C+DUwDwYDVR0TAQH/\nBAUwAwEB/zAKBggqhkjOPQQDAgNIADBFAiEA6LGuth1iyxOA4BvyO8xLfiTWvzvH\ny5UfiHzlYTYDqQQCIC0I7kTB6YQNCEUCAcG5+O9LUhGR7WI6+4khYefUq4mn\n-----END CERTIFICATE-----\n";
+    expect(await pemCertFingerprint(pem)).toBe("d10c252aceef72731304a11c66f9012e91171a5c662821e8c354b1bccd64f776");
+    expect(await pemCertFingerprint(`text\n${pem}\n`)).toBe("d10c252aceef72731304a11c66f9012e91171a5c662821e8c354b1bccd64f776");
+    expect(await pemCertFingerprint("-----BEGIN CERTIFICATE-----\n@@@\n-----END CERTIFICATE-----")).toBeNull();
+    expect(await pemCertFingerprint("")).toBeNull();
   });
 });
 

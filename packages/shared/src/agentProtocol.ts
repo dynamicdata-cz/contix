@@ -212,3 +212,20 @@ export interface AgentBatchResult {
   duplicates: number;
   rejected: { index: number; agent: string | null; seq: number | null; reason: AgentRejectReason }[];
 }
+
+/**
+ * Otisk SHA-256 certifikátu v PEM (hash DER) – stejný jako `openssl x509 -noout -fingerprint -sha256` bez dvojteček,
+ * malými písmeny (v1.216: --ca-fingerprint instalačního skriptu koncentrátoru). null = není PEM certifikát.
+ */
+export async function pemCertFingerprint(pem: string): Promise<string | null> {
+  const m = /-----BEGIN CERTIFICATE-----([\s\S]+?)-----END CERTIFICATE-----/.exec(pem);
+  const b64 = m?.[1]?.replace(/\s+/g, "") ?? "";
+  // sdílený balíček je bez typů DOM – Web Crypto a atob přes globalThis (prohlížeč i Bun je mají)
+  const g = globalThis as unknown as { crypto?: { subtle?: { digest(alg: string, data: Uint8Array): Promise<ArrayBuffer> } }; atob?: (s: string) => string };
+  if (!b64 || !/^[A-Za-z0-9+/]+=*$/.test(b64) || !g.crypto?.subtle || !g.atob) return null;
+  const bin = g.atob(b64);
+  const der = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) der[i] = bin.charCodeAt(i);
+  const h = new Uint8Array(await g.crypto.subtle.digest("SHA-256", der));
+  return Array.from(h, (b) => b.toString(16).padStart(2, "0")).join("");
+}

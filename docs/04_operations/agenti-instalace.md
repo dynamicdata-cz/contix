@@ -32,8 +32,9 @@ společnosti**, CONTIX k němu přesune záznam serveru i s nálezy, úkoly a hi
 - `/etc/machine-id` (stálá identita serveru).
 - Koncentrátor: odchozí HTTPS do CONTIXu; příchozí **8443/tcp** od agentů své zóny.
 - Agent: odchozí spojení na koncentrátor, port 8443/tcp.
-- Certifikát CONTIXu musí být pro koncentrátor důvěryhodný (interní CA → `/usr/local/share/ca-certificates/`
-  a `sudo update-ca-certificates`).
+- Certifikát CONTIXu musí být pro koncentrátor důvěryhodný. U interní CA to od vydání agenta 0.10 zařídí
+  instalační skript (`--ca-fingerprint`, kapitola 4.2); ručně: `/usr/local/share/ca-certificates/` a
+  `sudo update-ca-certificates`.
 - Windows: PowerShell spuštěný jako správce, amd64.
 
 ### Sběrač
@@ -108,13 +109,22 @@ Jeden koncentrátor na zónu sítě. Běží jen na Linuxu.
 
 ### 4.2 Na serveru zóny
 
+Přesný příkaz zobrazí CONTIX u registračního kódu (od v1.216 včetně otisku certifikátu CA):
+
 ```sh
-cd ~/contix-agent-0.6.0
+cd ~/contix-agent-0.10.0
 sudo sh packaging/install-concentrator.sh \
   --url https://contix.firma.cz \
-  --code ctxr_… \
+  --ca-fingerprint <otisk SHA-256 z CONTIXu> \
   --binary ./contix-agent-linux-amd64
 ```
+
+- Skript se **zeptá na registrační kód** – nezobrazí se a nezůstane v historii příkazů ani ve výpisech, které
+  posíláte dál. Starší skripty (vydání do 0.9) potřebují `--code ctxr_…`.
+- `--ca-fingerprint` jen u CONTIXu s **interní CA** (CONTIX otisk ukáže, jinak ho vynechejte): skript stáhne
+  kořenový certifikát z `https://<contix>/.well-known/contix-ca.pem`, ověří otisk a nainstaluje ho do
+  `/usr/local/share/ca-certificates/contix-ca.crt`. Když otisk nesouhlasí, skončí a nic neinstaluje.
+- Na ARM (Raspberry Pi, CONTIX Box) `contix-agent-linux-arm64`.
 
 Volitelně `--server-name konc.firma.cz` – jméno, pod kterým se agenti připojují (dostane se do certifikátu
 koncentrátoru vedle jména serveru a jeho IP adres).

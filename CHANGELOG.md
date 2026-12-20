@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.216.0
+
+Snazší instalace koncentrátoru u CONTIXu s interní certifikační autoritou (ADR-292). Využívá instalační skript z vydání agenta 0.10.
+
+- **Certifikát CA u registračního kódu:** v Administraci → Konektory → Koncentrátory a agenti se u nového registračního kódu zobrazí odkaz na kořenový certifikát CONTIXu (`/.well-known/contix-ca.pem`) a jeho otisk SHA-256 – stejný jako u `openssl x509 -fingerprint -sha256`.
+- **Instalační příkaz s ověřením certifikátu:** příkaz obsahuje `--ca-fingerprint`; skript si certifikát stáhne, ověří otisk a nainstaluje sám. Při neshodě otisku nic neinstaluje.
+- **Registrační kód už není v příkazu:** skript se na něj zeptá a kód se nezobrazí ani nezůstane v historii příkazů a ve výpisech.
+- Návody `agenti-instalace.md` a `contix-box-prototyp.md` doplněné.
 ## 1.215.0
 
 Slovensko – závažný incident, lhůty hlášení NBÚ a kategorie IKT / OT (ADR-291). Migrace databáze 0171.
