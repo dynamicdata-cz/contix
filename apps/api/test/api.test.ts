@@ -13220,6 +13220,16 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(mine.fits).toBe(false); // přiděleno už 200 % RAM
     expect(mine.reasons.join(" ")).toContain("paměť");
     expect((await admin.json("/api/virtualization/placement?vcpus=0&memoryGiB=1")).status).toBe(400);
+    // v1.213: agent 0.9 – zálohy VM; vm-a bez checkpointu, ale s vazbou „zálohováno na“ = zálohovaný
+    const nas = await admin.json("/api/assets", { method: "POST", json: { name: "nas-zalohy", assetType: "storage", hostname: "nas-zalohy" } });
+    await db.update(schema.agents).set({ version: "0.9.0" }).where(eq(schema.agents.id, r.agentId));
+    let h4 = (await admin.json(`/api/virtualization/hosts/${r.agentId}`)).body;
+    expect(h4.capacity.vms.find((v: any) => v.name === "vm-a").backup.state).toBe("missing");
+    expect(h4.findings.map((f: any) => f.code)).toContain("kvm_backup_missing");
+    await db.insert(schema.assetDependencies).values({ fromId: vmAsset.body.id, toId: nas.body.id, kind: "backup" });
+    h4 = (await admin.json(`/api/virtualization/hosts/${r.agentId}`)).body;
+    expect(h4.capacity.vms.find((v: any) => v.name === "vm-a").backup).toMatchObject({ state: "ok", targets: ["nas-zalohy"] });
+    expect(h4.findings.map((f: any) => f.code)).not.toContain("kvm_backup_missing");
     // vypnutý modul → 404
     const all = (await admin.json("/api/auth/me")).body.enabledModules as string[];
     expect((await admin.json("/api/admin/settings", { method: "PATCH", json: { enabledModules: all.filter((m) => m !== "virtualization") } })).status).toBe(200);
@@ -13228,7 +13238,7 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect((await admin.json("/api/admin/settings", { method: "PATCH", json: { enabledModules: all } })).status).toBe(200);
     // úklid
     await admin.json(`/api/admin/connections/concentrator/${created.body.id}`, { method: "DELETE" });
-    for (const id of [vmAsset.body.id, hostAsset.body.id]) await db.delete(schema.assets).where(eq(schema.assets.id, id));
+    for (const id of [vmAsset.body.id, hostAsset.body.id, nas.body.id]) await db.delete(schema.assets).where(eq(schema.assets.id, id));
   });
 
   test("mapa propojení: zóny, agenti u svého koncentrátoru, pokrytí serverů, oprávnění (v1.86)", async () => {

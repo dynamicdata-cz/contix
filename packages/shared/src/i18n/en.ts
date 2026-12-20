@@ -13060,4 +13060,9 @@ export const EN: Record<keyof typeof CS, string> = {
   "virt.waste.modified": "Modified",
   "virt.waste.total": "Unattached images take {v}",
   "virt.provisioned": "disks may grow to {v}",
+  "virt.backup": "Backup",
+  "virt.backup.none": "no backup",
+  "virt.backup.via": "backed up to {v}",
+  "virt.waste.mode": "Mode",
+  "virt.fleet.backup": "VMs with backup",
 };

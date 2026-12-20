@@ -5,6 +5,7 @@ import {
   virtFindings,
   virtInventoryFromModule,
   virtSeriesPoint,
+  versionLess,
   virtFailover,
   virtFleetSummary,
   virtPlacement,
@@ -62,13 +63,33 @@ async function hourlySamples(db: Db, agentId: string, days: number): Promise<Smp
   return list.map((r) => ({ ts: new Date(r.ts).toISOString(), sample: VirtSample.parse(r.data) }));
 }
 
-/** Kapacita a nálezy hostitele z aktuálního stavu agenta. */
+/** Cíle vazby „zálohováno na“ (v1.213) pro VM podle klíče VM. */
+async function backupTargets(db: Db, vmAssets: Record<string, { id: string; name: string } | null>): Promise<Record<string, string[]>> {
+  const ids = [...new Set(Object.values(vmAssets).filter((x): x is { id: string; name: string } => !!x).map((x) => x.id))];
+  if (!ids.length) return {};
+  const rows = await db
+    .select({ fromId: assetDependencies.fromId, name: assets.name })
+    .from(assetDependencies)
+    .innerJoin(assets, eq(assets.id, assetDependencies.toId))
+    .where(and(inArray(assetDependencies.fromId, ids), eq(assetDependencies.kind, "backup")));
+  const out: Record<string, string[]> = {};
+  for (const [key, a] of Object.entries(vmAssets)) if (a) out[key] = rows.filter((r) => r.fromId === a.id).map((r) => r.name);
+  return out;
+}
+
+/** Agent posílá checkpointy libvirtu (zálohy virtnbdbackup) od verze 0.9. */
+const sendsCheckpoints = (version: string | null | undefined) => !!version && !versionLess(version, "0.9.0");
+
+/** Kapacita a nálezy hostitele z aktuálního stavu agenta (i spárování VM s aktivy a jejich zálohy). */
 export async function hostCapacity(db: Db, a: AgentRow) {
   const inv = virtInventoryFromModule(obj(obj(a.state).modules).kvm as Record<string, unknown> | undefined);
   const [last, prev] = await lastSamples(db, a.id, 2);
   const history = await hourlySamples(db, a.id, 14);
-  const capacity = computeVirtCapacity(inv, last ?? null, prev ?? null, history);
-  return { inv, capacity, findings: virtFindings(capacity) };
+  const assetId = await assetOfInventory(db, a.inventoryId);
+  const vmAssets = inv ? await vmAssetsByMac(db, a.companyId, assetId, inv.vms) : {};
+  const known = sendsCheckpoints(a.version);
+  const capacity = computeVirtCapacity(inv, last ?? null, prev ?? null, history, Date.now(), { known, targets: known ? await backupTargets(db, vmAssets) : {} });
+  return { inv, capacity, findings: virtFindings(capacity), vmAssets, assetId };
 }
 
 /** VM → aktivum podle MAC (aktivum ve stejné společnosti, ne sám hostitel). */
@@ -129,11 +150,8 @@ export async function storeVirtSamples(db: Db, a: AgentRow, events: { ts: string
   if (newest && "volumes" in newest.data)
     await db.execute(sql`update ${virtSamples} set data = data - 'volumes' where ${virtSamples.agentId} = ${a.id} and ${virtSamples.ts} < ${newest.ts.toISOString()}::timestamptz and (data -> 'volumes') is not null`);
   if (!assetId) return false;
-  const { inv, capacity, findings } = await hostCapacity(db, a);
-  if (inv) {
-    const map = await vmAssetsByMac(db, a.companyId, assetId, inv.vms);
-    await syncRunsOn(db, assetId, [...new Set(Object.values(map).filter((x): x is { id: string; name: string } => !!x).map((x) => x.id))]);
-  }
+  const { inv, capacity, findings, vmAssets: map } = await hostCapacity(db, a);
+  if (inv) await syncRunsOn(db, assetId, [...new Set(Object.values(map).filter((x): x is { id: string; name: string } => !!x).map((x) => x.id))]);
   const [asset] = await db.select({ attributes: assets.attributes }).from(assets).where(eq(assets.id, assetId));
   const attrs = (asset?.attributes ?? {}) as Record<string, unknown>;
   const prev = JSON.stringify(obj(attrs.virt).findings ?? []);
@@ -154,10 +172,8 @@ export async function listVirtHosts(db: Db, companyIds: string[] | null): Promis
 }
 
 export async function virtHostDto(db: Db, a: AgentRow): Promise<VirtHostDto> {
-  const { inv, capacity, findings } = await hostCapacity(db, a);
-  const assetId = await assetOfInventory(db, a.inventoryId);
+  const { capacity, findings, vmAssets, assetId } = await hostCapacity(db, a);
   const [asset] = assetId ? await db.select({ name: assets.name }).from(assets).where(eq(assets.id, assetId)) : [];
-  const vmAssets = inv ? await vmAssetsByMac(db, a.companyId, assetId, inv.vms) : {};
   return {
     agentId: a.id,
     assetId,

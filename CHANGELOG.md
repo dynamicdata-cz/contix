@@ -2,6 +2,23 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.213.0
+
+Virtualizace – zálohy VM a hardening KVM (ADR-289). Vyžaduje agenta CONTIX 0.9; se starším agentem se zálohy ani hardening KVM nehodnotí.
+
+- **Pokrytí VM zálohami:** u každého VM datum poslední zálohy z checkpointů libvirtu, které vytváří **virtnbdbackup** při každé plné i přírůstkové záloze. VM zálohovaný jinak se počítá jako zálohovaný, když má u aktiva vazbu „zálohováno na“. V přehledu podíl VM se zálohou, v semaforu hostitele běžící VM bez zálohy a VM s poslední zálohou starší než 2 dny.
+- **Hardening KVM** v katalogu hardeningu (nová kategorie Virtualizace (KVM)): izolace VM AppArmorem/SELinuxem (sVirt), QEMU neběží jako root, konzole VNC/SPICE jen na localhostu, vzdálený přístup k libvirtu jen s ověřením, práva soketu pro zápis, práva adresáře a obrazů disků, členové skupiny libvirt. Výsledky jsou v detailu serveru → Hardening jako u ostatních kontrol.
+- **Nové nálezy v semaforu hostitele:** obrazy disků čitelné pro všechny uživatele hostitele (bez ISO), VM bez izolace sVirt.
+- U obrazů disků sloupec s právy souboru.
+- Nejnovější verze agenta pro upozornění na zastaralé agenty: 0.9.0.
+
+## 1.212.0
+
+Jen dokumentace – návrh zařízení **CONTIX Box** (ADR-287), funkce CONTIXu beze změny.
+
+- **ADR-287 CONTIX Box:** zařízení do sítě zákazníka složené z existujících programů – koncentrátor zóny a agent na Boxu (P0), relé syslogu do SIEM zákazníka (P1), bezagentní sondy a discovery jen z podepsaného seznamu cílů (P2), volitelně sonda TscopiX jen s oprávněním k testu (P3). Zásady: role jako samostatné procesy pod vlastními uživateli, syslog se do CONTIXu nepředává, Pi bez RTC startuje koncentrátor až po synchronizaci času, rizika klíčů bez TPM, povinnosti výrobce podle CRA.
+- **Postup prototypu P0** (`docs/04_operations/contix-box-prototyp.md`): Ubuntu Server 24.04 arm64 na Raspberry Pi 3 Model B+, cloud-init bez hesla jen s klíčem SSH, vypnutá Wi-Fi a Bluetooth, šetrnost k microSD, firewall, koncentrátor a agent na Boxu, tabulka měření a test výpadku napájení.
+
 ## 1.211.0
 
 Virtualizace – fáze 2 (ADR-288). Snapshoty a obrazy disků vyžadují agenta CONTIX 0.8; ostatní funguje i s 0.7.

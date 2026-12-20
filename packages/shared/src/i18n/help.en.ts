@@ -899,6 +899,12 @@ Agent 0.8 sends the snapshot list of each VM (name, creation time) and the image
 
 For directory pools agent 0.8 reads the real filesystem usage; libvirt refreshes pool values only on \`pool-refresh\`, so an older agent could show stale usage.
 
+## VM backups
+Agent 0.9 sends the libvirt checkpoints of each VM. **virtnbdbackup** creates a checkpoint on every full and incremental backup, so CONTIX derives the last backup of a VM from the newest checkpoint. If you back VMs up another way (inside the VM, Synology, Veeam…), add a **backed up to** link from the VM asset to the target storage – the VM then counts as backed up. The **Backup** column shows the last backup date, the link target, or "no backup"; the overview shows the share of VMs with a backup. Findings: running VMs without a backup and VMs whose last backup is older than 2 days. virtnbdbackup in copy mode (\`-l copy\`) creates no checkpoint – record such backups with a link.
+
+## KVM hardening
+The libvirt settings from agent 0.9 are evaluated by the hardening catalog in the **Virtualization (KVM)** category (server detail → Hardening): VM confinement by AppArmor/SELinux (sVirt), QEMU not running as root, VNC/SPICE consoles on localhost only, remote libvirt access only with authentication, read-write socket permissions, image directory and disk image permissions, and members of the \`libvirt\` group. The host health now also flags world-readable images and VMs without sVirt confinement.
+
 ## VMs and assets
 A VM is matched to an asset by MAC address (from the agent or Wazuh inside the VM). A matched VM gets a **runs on** link to the host – the asset graph and impact analysis show which VMs and services a host outage affects. When a VM moves to another host the link is rewritten; manually entered links are not changed.
 `,

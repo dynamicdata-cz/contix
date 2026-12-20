@@ -13059,4 +13059,9 @@ export const CS = {
   "virt.waste.modified": "Změněn",
   "virt.waste.total": "Nepřipojené obrazy zabírají {v}",
   "virt.provisioned": "disky mohou narůst na {v}",
+  "virt.backup": "Záloha",
+  "virt.backup.none": "bez zálohy",
+  "virt.backup.via": "zálohováno na {v}",
+  "virt.waste.mode": "Práva",
+  "virt.fleet.backup": "VM se zálohou",
 } as const;

@@ -3974,6 +3974,53 @@ describe("kontejnery a hardening serveru (v1.85, ADR-180)", () => {
     for (const c of HARDENING_CHECKS) for (const x of [c.title, c.expect, c.why, c.fix]) expect(x.cs.length > 3 && x.en.length > 3).toBe(true);
   });
 
+  test("hardening KVM/libvirt (v1.213): fakta agenta 0.9", () => {
+    const bad = base({
+      hardening: {
+        "mac.apparmor": "enabled enforce=10 complain=0",
+        "libvirt.present": "true",
+        "libvirt.qemu.security_driver": "none",
+        "libvirt.qemu.user": "root",
+        "libvirt.qemu.vnc_listen": "0.0.0.0",
+        "libvirt.qemu.spice_listen": "-",
+        "libvirt.daemon.listen_tcp": "-",
+        "libvirt.daemon.auth_tcp": "none",
+        "libvirt.socket.tcp": "true",
+        "libvirt.socket.tls": "false",
+        "libvirt.daemon.unix_sock_rw_perms": "0777",
+        "libvirt.images.dir": "0755 0:0",
+        "libvirt.images.worldReadable": "2",
+        "libvirt.group.members": "admin",
+      },
+    });
+    const r = new Map(evaluateHardening(bad).results.map((x) => [x.id, x.status]));
+    for (const id of ["kvm.security_driver", "kvm.qemu_user", "kvm.console_listen", "kvm.remote_access", "kvm.socket_rw", "kvm.images_perm", "kvm.group"]) expect([id, r.get(id)]).toEqual([id, "fail"]);
+    const good = base({
+      hardening: {
+        "mac.apparmor": "enabled enforce=10 complain=0",
+        "libvirt.present": "true",
+        "libvirt.qemu.security_driver": "-",
+        "libvirt.qemu.user": "-",
+        "libvirt.qemu.vnc_listen": "127.0.0.1",
+        "libvirt.qemu.spice_listen": "-",
+        "libvirt.daemon.listen_tcp": "-",
+        "libvirt.daemon.auth_tcp": "-",
+        "libvirt.socket.tcp": "false",
+        "libvirt.socket.tls": "true",
+        "libvirt.daemon.auth_tls": "-",
+        "libvirt.daemon.unix_sock_rw_perms": "-",
+        "libvirt.images.dir": "0711 0:0",
+        "libvirt.images.worldReadable": "0",
+        "libvirt.group.members": "",
+      },
+    });
+    const g = new Map(evaluateHardening(good).results.map((x) => [x.id, x.status]));
+    for (const id of ["kvm.security_driver", "kvm.qemu_user", "kvm.console_listen", "kvm.remote_access", "kvm.socket_rw", "kvm.images_perm", "kvm.group"]) expect([id, g.get(id)]).toEqual([id, "pass"]);
+    // server bez libvirtu: kontroly KVM nelze ověřit
+    const none = new Map(evaluateHardening(base({ hardening: { "sysctl.kernel.randomize_va_space": "2" } })).results.map((x) => [x.id, x.status]));
+    expect(none.get("kvm.security_driver")).toBe("na");
+  });
+
   test("bez faktů agenta se hardening nevyhodnocuje", () => {
     expect(evaluateHardening(base())).toEqual({ score: null, pass: 0, fail: 0, na: 0, results: [] });
   });
@@ -4305,9 +4352,9 @@ describe("mapa propojení: zóny, stavy a vazby (v1.86, ADR-181)", () => {
   const now = new Date("2026-11-18T10:00:00Z");
   const ago = (min: number) => new Date(now.getTime() - min * 60_000).toISOString();
   const konc = (id: string, name: string, zone: string, extra: Record<string, unknown> = {}) =>
-    ({ id, kind: "concentrator", name, enabled: true, companyId: null, zone, autoApprove: false, registered: true, keyFingerprint: "SHA256:k", hostname: `${id}.example`, version: "0.8.0", codeExpiresAt: null, lastSeenAt: ago(5), agents: { pending: 0, approved: 1, blocked: 0 }, status: { version: "0.8.0", hostname: "", uptimeSeconds: 1, agents: 1, queueFiles: 0, queueBytes: 0, receivedAt: ago(5) }, ...extra }) as unknown as In["concentrators"][number];
+    ({ id, kind: "concentrator", name, enabled: true, companyId: null, zone, autoApprove: false, registered: true, keyFingerprint: "SHA256:k", hostname: `${id}.example`, version: "0.9.0", codeExpiresAt: null, lastSeenAt: ago(5), agents: { pending: 0, approved: 1, blocked: 0 }, status: { version: "0.9.0", hostname: "", uptimeSeconds: 1, agents: 1, queueFiles: 0, queueBytes: 0, receivedAt: ago(5) }, ...extra }) as unknown as In["concentrators"][number];
   const agent = (id: string, concentratorId: string, extra: Record<string, unknown> = {}) =>
-    ({ id, concentratorId, concentratorName: "x", zone: "x", companyId: "c", hostname: id, hostId: id, os: "Ubuntu", version: "0.8.0", keyFingerprint: "SHA256:a", status: "approved", ackSeq: 1, lastSeenAt: ago(5), events: 1, quarantined: 0, approvedAt: ago(100), inventoryId: `inv-${id}`, assetId: `asset-${id}`, ...extra }) as unknown as In["agents"][number];
+    ({ id, concentratorId, concentratorName: "x", zone: "x", companyId: "c", hostname: id, hostId: id, os: "Ubuntu", version: "0.9.0", keyFingerprint: "SHA256:a", status: "approved", ackSeq: 1, lastSeenAt: ago(5), events: 1, quarantined: 0, approvedAt: ago(100), inventoryId: `inv-${id}`, assetId: `asset-${id}`, ...extra }) as unknown as In["agents"][number];
   const host = (id: string, connectionId: string, extra: Record<string, unknown> = {}) =>
     ({ id, connectionId, assetId: `asset-${id}`, hardening: 80, hostname: id, os: "Debian", collectorVersion: "1.2", securityUpdates: 0, connectionName: "stejné jméno", collectedAt: ago(60), users: 1, sshKeys: 0, containers: 0, high: 0, medium: 0, low: 0, ...extra }) as unknown as In["hosts"][number];
   const col = (id: string) => ({ id, kind: "collector", name: "stejné jméno", enabled: true, companyId: null, tokenPrefix: "ctxc_", hosts: 1, lastReportAt: ago(60), installerReady: true, hostsIp: "", caPem: "" }) as unknown as In["collectors"][number];
@@ -4389,7 +4436,7 @@ describe("mapa propojení: zóny, stavy a vazby (v1.86, ADR-181)", () => {
     expect(st("konc-k1").status).toBe("warn");
     expect(st("konc-k1").reasons.map((r) => r.code).sort()).toEqual(["no_security_zone", "outdated", "pending_agents", "queue", "stale"]); // bez zóny jen informace (v1.204)
     expect(st("agent-silent")).toMatchObject({ status: "error", reasons: [{ code: "silent" }] });
-    expect(st("agent-old").reasons[0]).toMatchObject({ code: "outdated", params: { v: "0.2.0-dev+1", latest: "0.8.0" } });
+    expect(st("agent-old").reasons[0]).toMatchObject({ code: "outdated", params: { v: "0.2.0-dev+1", latest: "0.9.0" } });
     expect(st("agent-pend").reasons[0]!.code).toBe("pending");
     expect(st("agent-unp").reasons[0]!.code).toBe("unpaired");
     expect(st("agent-noinv").reasons[0]!.code).toBe("not_processed");
@@ -5928,6 +5975,39 @@ describe("virtualizace: kapacita KVM hostitele (v1.210)", () => {
   test("semafor: nálezy virtualizace v důvodech", () => {
     const h = computeHealth({ counts: { critical: 0, high: 0, medium: 0, low: 0 }, hasVulnData: false, policy: HealthPolicySchema.parse({}), now: new Date(), virt: [{ code: "kvm_mem_low", level: "red", text: "x" }] });
     expect(h.status).toBe("red");
+  });
+});
+
+describe("virtualizace: zálohy VM, práva obrazů a sVirt (v1.213)", () => {
+  const now = Date.parse("2026-12-20T12:00:00Z");
+  const ts = new Date(now - 60_000).toISOString();
+  const inv = virtInventoryFromModule({
+    host: { cpus: 8, memoryKiB: 32 * 1048576 },
+    "vm:a": { name: "a", state: "running", vcpus: 2, maxMemoryKiB: 1048576, security: "apparmor", checkpoints: [{ name: "virtnbdbackup.0", createdAt: "2026-12-18T01:00:00Z" }, { name: "virtnbdbackup.1", createdAt: "2026-12-20T01:00:00Z" }] },
+    "vm:b": { name: "b", state: "running", vcpus: 2, maxMemoryKiB: 1048576, security: "none", checkpoints: [{ name: "virtnbdbackup.0", createdAt: "2026-12-10T01:00:00Z" }] },
+    "vm:c": { name: "c", state: "running", vcpus: 2, maxMemoryKiB: 1048576, security: "apparmor" },
+    "vm:d": { name: "d", state: "running", vcpus: 2, maxMemoryKiB: 1048576, security: "apparmor" },
+    "vm:e": { name: "e", state: "shutoff", vcpus: 2, maxMemoryKiB: 1048576, security: "apparmor" },
+  })!;
+  const sample = VirtSample.parse({ host: { memTotalKiB: 32 * 1048576, memAvailableKiB: 20 * 1048576 }, volumes: [{ path: "/var/lib/libvirt/images/a.qcow2", format: "qcow2", allocatedBytes: 1, mode: "0644" }, { path: "/var/lib/libvirt/images/x.iso", format: "iso", allocatedBytes: 1, mode: "0644" }, { path: "/var/lib/libvirt/images/b.qcow2", format: "qcow2", allocatedBytes: 1, mode: "0600" }] });
+  test("pokrytí zálohami: checkpoint, vazba zálohováno na, zastaralá a chybějící", () => {
+    const c = computeVirtCapacity(inv, { ts, sample }, null, [], now, { known: true, targets: { d: ["nas-zalohy"] } });
+    const st = Object.fromEntries(c.vms.map((v) => [v.name, v.backup!.state]));
+    expect(st).toEqual({ a: "ok", b: "stale", c: "missing", d: "ok", e: "missing" });
+    expect(c.vms.find((v) => v.name === "a")!.backup!.lastAt).toBe("2026-12-20T01:00:00Z");
+    const f = virtFindings(c);
+    expect(f.find((x) => x.code === "kvm_backup_missing")!.text).toContain(": c"); // vypnutý e se nehlásí
+    expect(f.find((x) => x.code === "kvm_backup_stale")!.text).toContain("b (2026-12-10)");
+    expect(f.find((x) => x.code === "kvm_image_readable")!.text).toContain("a.qcow2 (0644)"); // ISO se nehlásí
+    expect(f.find((x) => x.code === "kvm_image_readable")!.text).not.toContain("x.iso");
+    expect(f.find((x) => x.code === "kvm_vm_no_seclabel")!.text).toContain("b");
+    expect(virtFleetSummary([{ agentId: "h", name: "h", lastSeenAt: ts, capacity: c }], now).backup).toEqual({ known: 5, ok: 2 });
+  });
+  test("agent < 0.9: zálohy neznámé, žádné nálezy záloh", () => {
+    const c = computeVirtCapacity(inv, { ts, sample }, null, [], now);
+    expect(c.vms.every((v) => v.backup === null)).toBe(true);
+    expect(virtFindings(c).some((x) => x.code.startsWith("kvm_backup"))).toBe(false);
+    expect(virtFleetSummary([{ agentId: "h", name: "h", lastSeenAt: ts, capacity: c }], now).backup).toBeNull();
   });
 });
 

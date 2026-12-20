@@ -7,7 +7,7 @@ import type { HostInventory } from "./hostInventory";
  * (bezpečnost technických aktiv, řízení přístupu, zaznamenávání, zranitelnosti). Texty česky a anglicky.
  * ============================================================ */
 
-export const HARDENING_CATEGORIES = ["ssh", "accounts", "network", "kernel", "filesystem", "services", "logging", "updates", "mac", "boot", "containers"] as const;
+export const HARDENING_CATEGORIES = ["ssh", "accounts", "network", "kernel", "filesystem", "services", "logging", "updates", "mac", "boot", "containers", "virtualization"] as const;
 export type HardeningCategory = (typeof HARDENING_CATEGORIES)[number];
 
 export const HARDENING_CATEGORY_LABELS: Record<HardeningCategory, { cs: string; en: string }> = {
@@ -22,6 +22,7 @@ export const HARDENING_CATEGORY_LABELS: Record<HardeningCategory, { cs: string; 
   mac: { cs: "AppArmor / SELinux", en: "AppArmor / SELinux" },
   boot: { cs: "Zavaděč a moduly jádra", en: "Boot loader and kernel modules" },
   containers: { cs: "Kontejnery", en: "Containers" },
+  virtualization: { cs: "Virtualizace (KVM)", en: "Virtualization (KVM)" },
 };
 
 export type HardeningSeverity = "high" | "medium" | "low";
@@ -774,6 +775,105 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     },
   },
 
+  /* ===== virtualizace KVM / libvirt (v1.213, ADR-289; fakta od agenta 0.9) ===== */
+  {
+    id: "kvm.security_driver", cat: "virtualization", sev: "high", ref: "libvirt – izolace VM (sVirt), vyhláška 409/2025 – bezpečnost technických aktiv",
+    title: t("VM jsou izolované AppArmorem nebo SELinuxem (sVirt)", "VMs are confined by AppArmor or SELinux (sVirt)"),
+    expect: t("security_driver není none, AppArmor/SELinux zapnutý", "security_driver is not none, AppArmor/SELinux enabled"),
+    why: t("Bez sVirt může zneužitý proces QEMU jednoho VM číst disky ostatních VM i soubory hostitele.", "Without sVirt a compromised QEMU process of one VM can read the disks of other VMs and host files."),
+    fix: t("V /etc/libvirt/qemu.conf odeberte security_driver = \"none\" (výchozí je AppArmor/SELinux), zapněte AppArmor a restartujte libvirtd / virtqemud; VM se izolují po dalším startu.", "Remove security_driver = \"none\" from /etc/libvirt/qemu.conf (the default is AppArmor/SELinux), enable AppArmor and restart libvirtd / virtqemud; VMs are confined after their next start."),
+    run: (c) => {
+      if (c.f("libvirt.present") !== "true") return NA;
+      const d = c.f("libvirt.qemu.security_driver") ?? "-";
+      const mac = (c.f("mac.apparmor") ?? "").startsWith("enabled") || c.f("mac.selinux") === "enforcing";
+      return ok(d !== "none" && mac, `${d === "-" ? "výchozí" : d}, ${mac ? "MAC zapnutý" : "MAC vypnutý"}`);
+    },
+  },
+  {
+    id: "kvm.qemu_user", cat: "virtualization", sev: "high", ref: "libvirt – izolace VM, vyhláška 409/2025 – nejnižší oprávnění",
+    title: t("Procesy QEMU neběží jako root", "QEMU processes do not run as root"),
+    expect: t("user v qemu.conf není root (výchozí libvirt-qemu / qemu)", "user in qemu.conf is not root (default libvirt-qemu / qemu)"),
+    why: t("Únik z VM do procesu QEMU pod rootem = root na hostiteli a nad všemi VM.", "An escape from a VM into a QEMU process running as root = root on the host and over all VMs."),
+    fix: t("V /etc/libvirt/qemu.conf odeberte user = \"root\" a group = \"root\" (výchozí neprivilegovaný uživatel), restartujte libvirt a VM.", "Remove user = \"root\" and group = \"root\" from /etc/libvirt/qemu.conf (default unprivileged user), restart libvirt and the VMs."),
+    run: (c) => {
+      if (c.f("libvirt.present") !== "true") return NA;
+      const u = c.f("libvirt.qemu.user") ?? "-";
+      return ok(u !== "root" && u !== "+0", u === "-" ? "výchozí" : u);
+    },
+  },
+  {
+    id: "kvm.console_listen", cat: "virtualization", sev: "medium", ref: "libvirt – konzole VNC/SPICE, vyhláška 409/2025 – řízení přístupu",
+    title: t("Konzole VNC/SPICE naslouchají jen na localhostu", "VNC/SPICE consoles listen on localhost only"),
+    expect: t("vnc_listen a spice_listen nenastavené nebo 127.0.0.1", "vnc_listen and spice_listen unset or 127.0.0.1"),
+    why: t("Konzole VM na síti dává přístup k obrazovce a klávesnici VM, často bez hesla.", "A VM console on the network gives access to the VM screen and keyboard, often without a password."),
+    fix: t("V /etc/libvirt/qemu.conf nastavte vnc_listen = \"127.0.0.1\" (případně spice_listen), ke konzoli se připojujte přes SSH tunel nebo virt-manager.", "Set vnc_listen = \"127.0.0.1\" (and spice_listen) in /etc/libvirt/qemu.conf, reach consoles through an SSH tunnel or virt-manager."),
+    run: (c) => {
+      if (c.f("libvirt.present") !== "true") return NA;
+      const v = [c.f("libvirt.qemu.vnc_listen") ?? "-", c.f("libvirt.qemu.spice_listen") ?? "-"];
+      const local = (x: string) => x === "-" || x === "" || x.startsWith("127.") || x === "::1" || x === "localhost";
+      return ok(v.every(local), `VNC ${v[0]}, SPICE ${v[1]}`);
+    },
+  },
+  {
+    id: "kvm.remote_access", cat: "virtualization", sev: "high", ref: "libvirt – vzdálená správa, vyhláška 409/2025 – řízení přístupu a kryptografie",
+    title: t("Vzdálený přístup k libvirtu jen s ověřením", "Remote libvirt access only with authentication"),
+    expect: t("bez TCP, nebo TCP/TLS s auth_tcp/auth_tls jiným než none", "no TCP, or TCP/TLS with auth_tcp/auth_tls other than none"),
+    why: t("libvirt přes síť bez ověření = plná správa všech VM (spuštění, mazání, přístup k diskům) pro kohokoli v síti.", "libvirt over the network without authentication = full control of all VMs (start, delete, disk access) for anyone on the network."),
+    fix: t("Vypněte libvirtd-tcp.socket / virtproxyd-tcp.socket a listen_tcp; pro vzdálenou správu použijte qemu+ssh:// nebo TLS s ověřením (auth_tls = \"sasl\" / certifikáty).", "Disable libvirtd-tcp.socket / virtproxyd-tcp.socket and listen_tcp; for remote management use qemu+ssh:// or TLS with authentication (auth_tls = \"sasl\" / certificates)."),
+    run: (c) => {
+      if (c.f("libvirt.present") !== "true") return NA;
+      const tcp = c.f("libvirt.socket.tcp") === "true" || c.f("libvirt.daemon.listen_tcp") === "1";
+      const tls = c.f("libvirt.socket.tls") === "true" || c.f("libvirt.daemon.listen_tls") === "1";
+      const authTcp = c.f("libvirt.daemon.auth_tcp") ?? "-";
+      const authTls = c.f("libvirt.daemon.auth_tls") ?? "-";
+      const bad = (tcp && authTcp === "none") || (tls && authTls === "none");
+      return ok(!bad, `TCP ${tcp ? `zapnuto (auth ${authTcp === "-" ? "výchozí" : authTcp})` : "vypnuto"}, TLS ${tls ? `zapnuto (auth ${authTls === "-" ? "výchozí" : authTls})` : "vypnuto"}`);
+    },
+  },
+  {
+    id: "kvm.socket_rw", cat: "virtualization", sev: "high", ref: "libvirt – sokety správy, vyhláška 409/2025 – řízení přístupu",
+    title: t("Soket libvirtu pro zápis není přístupný všem", "libvirt read-write socket is not open to everyone"),
+    expect: t("unix_sock_rw_perms bez práv pro ostatní (výchozí 0700, se skupinou 0770)", "unix_sock_rw_perms without rights for others (default 0700, 0770 with a group)"),
+    why: t("Zápis do soketu libvirtu = správa všech VM a prakticky root na hostiteli.", "Write access to the libvirt socket = control of all VMs and effectively root on the host."),
+    fix: t("V /etc/libvirt/libvirtd.conf (virtqemud.conf) nastavte unix_sock_rw_perms = \"0770\" a unix_sock_group = \"libvirt\", nebo hodnotu odeberte.", "Set unix_sock_rw_perms = \"0770\" and unix_sock_group = \"libvirt\" in /etc/libvirt/libvirtd.conf (virtqemud.conf), or remove the value."),
+    run: (c) => {
+      if (c.f("libvirt.present") !== "true") return NA;
+      const v = c.f("libvirt.daemon.unix_sock_rw_perms") ?? "-";
+      if (v === "-") return ok(true, "výchozí 0700");
+      const m = parseInt(v, 8);
+      return Number.isNaN(m) ? NA : ok((m & 0o007) === 0, v);
+    },
+  },
+  {
+    id: "kvm.images_perm", cat: "virtualization", sev: "high", ref: "libvirt – úložiště obrazů, vyhláška 409/2025 – ochrana dat",
+    title: t("Obrazy disků VM nejsou čitelné pro všechny", "VM disk images are not world-readable"),
+    expect: t("adresář /var/lib/libvirt/images bez čtení pro ostatní (0711), obrazy 0600", "/var/lib/libvirt/images without read for others (0711), images 0600"),
+    why: t("Obraz disku obsahuje všechna data VM včetně hesel a klíčů; čitelný obraz = únik dat pro každého uživatele hostitele.", "A disk image holds all VM data including passwords and keys; a readable image = data leak to every host user."),
+    fix: t("chmod 0711 /var/lib/libvirt/images a chmod 0600 na obrazy (vlastník libvirt-qemu / qemu nastaví libvirt při startu VM); ISO obrazy mohou zůstat čitelné.", "chmod 0711 /var/lib/libvirt/images and chmod 0600 the images (libvirt sets the owner libvirt-qemu / qemu when the VM starts); ISO images may stay readable."),
+    run: (c) => {
+      if (c.f("libvirt.present") !== "true") return NA;
+      const dir = c.f("libvirt.images.dir");
+      const n = num(c.f("libvirt.images.worldReadable"));
+      if (!dir && n == null) return NA;
+      const dirMode = dir ? parseInt(dir.split(" ")[0] ?? "", 8) : 0;
+      const dirOk = Number.isNaN(dirMode) || (dirMode & 0o004) === 0;
+      return ok(dirOk && !n, `adresář ${dir ?? "?"}, čitelných obrazů ${n ?? "?"}`);
+    },
+  },
+  {
+    id: "kvm.group", cat: "virtualization", sev: "medium", ref: "libvirt – oprávnění ke správě, vyhláška 409/2025 – privilegované účty",
+    title: t("Skupina libvirt jen pro správce", "libvirt group for administrators only"),
+    expect: t("ve skupině libvirt jen osoby se správou hostitele", "only host administrators in the libvirt group"),
+    why: t("Člen skupiny libvirt spravuje všechny VM a může připojit disk hostitele do VM – je to privilegovaný účet.", "A libvirt group member controls all VMs and can attach a host disk to a VM – it is a privileged account."),
+    fix: t("Ověřte členy (getent group libvirt) a odeberte nepotřebné: gpasswd -d <uživatel> libvirt; účty ve skupině evidujte jako privilegované.", "Review members (getent group libvirt) and remove unneeded ones: gpasswd -d <user> libvirt; treat group members as privileged accounts."),
+    run: (c) => {
+      if (c.f("libvirt.present") !== "true") return NA;
+      const m = c.f("libvirt.group.members");
+      if (m == null) return NA;
+      const list = m.split(",").map((x) => x.trim()).filter(Boolean);
+      return ok(list.length === 0, list.join(", ") || "–");
+    },
+  },
   /* ===== kontejnery ===== */
   {
     id: "ctr.tcp_socket", cat: "containers", sev: "high", ref: "Docker – zabezpečení démona a kontejnerů",
@@ -1508,6 +1608,14 @@ export const HARDENING_REQS: Record<string, string[]> = {
   "ctr.non_root": ["cz409:13/2/b", "cz410:7/1/a", "iso27001:A.8.2", "iso27001:A.8.9", "cis8:4.1"],
   "ctr.readonly": ["cz409:26/4", "iso27001:A.8.9", "cis8:4.1"],
   "ctr.limits": ["cz409:26/1/b", "iso27001:A.8.6", "cis8:4.1"],
+  // virtualizace KVM (v1.213, ADR-289) – stejné požadavky jako obdobné kontroly kontejnerů
+  "kvm.security_driver": ["cz409:13/2/b", "cz410:7/1/a", "iso27001:A.8.2", "iso27001:A.8.9", "cis8:4.1"],
+  "kvm.qemu_user": ["cz409:13/2/b", "cz410:7/1/a", "iso27001:A.8.2", "iso27001:A.8.9", "cis8:4.1"],
+  "kvm.console_listen": ["cz409:18/d", "cz409:13/2/d", "cz410:11/d", "iso27001:A.8.2", "iso27001:A.8.20", "cis8:4.1"],
+  "kvm.remote_access": ["cz409:18/d", "cz409:13/2/d", "cz410:11/d", "iso27001:A.8.2", "iso27001:A.8.20", "cis8:4.1"],
+  "kvm.socket_rw": ["cz409:13/2/c", "cz410:7/1/b", "iso27001:A.8.2", "cis8:4.1"],
+  "kvm.images_perm": ["cz409:13/2/c", "cz410:7/1/b", "iso27001:A.8.2", "cis8:4.1"],
+  "kvm.group": ["cz409:13/2/b", "cz409:13/2/h", "cz410:7/1/a", "cz410:7/1/d", "iso27001:A.8.2", "cis8:5.4"],
 };
 // Windows (v1.190): stejné požadavky jako odpovídající kontroly pro Linux
 const winReq = (from: string) => HARDENING_REQS[from]!;

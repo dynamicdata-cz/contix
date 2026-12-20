@@ -938,6 +938,12 @@ Agent 0.8 posílá u každého VM seznam snapshotů (název, čas vytvoření) a
 
 U poolů typu adresář agent 0.8 čte skutečné obsazení souborového systému; libvirt hodnoty poolu obnovuje až při \`pool-refresh\`, takže starší agent mohl ukazovat zastaralé obsazení.
 
+## Zálohy VM
+Agent 0.9 posílá u každého VM checkpointy libvirtu. Nástroj **virtnbdbackup** vytváří checkpoint při každé plné i přírůstkové záloze, takže CONTIX z nejnovějšího checkpointu pozná poslední zálohu VM. Zálohujete-li VM jinak (záloha uvnitř VM, Synology, Veeam…), zapište u aktiva VM vazbu **zálohováno na** cílové úložiště – VM se pak počítá jako zálohovaný. Ve sloupci **Záloha** je datum poslední zálohy, cíl vazby, nebo „bez zálohy“; nahoře podíl VM se zálohou. Nálezy: běžící VM bez zálohy a VM s poslední zálohou starší než 2 dny. virtnbdbackup v režimu kopie (\`-l copy\`) checkpoint nevytváří – takové zálohy zapište vazbou.
+
+## Hardening KVM
+Nastavení libvirtu z agenta 0.9 hodnotí katalog hardeningu v kategorii **Virtualizace (KVM)** (detail serveru → Hardening): izolace VM AppArmorem/SELinuxem (sVirt), QEMU neběží jako root, konzole VNC/SPICE jen na localhostu, vzdálený přístup k libvirtu jen s ověřením, práva soketu pro zápis, práva adresáře a obrazů disků a členové skupiny \`libvirt\`. V semaforu hostitele přibyly obrazy čitelné pro všechny a VM bez izolace sVirt.
+
 ## VM a aktiva
 VM se spáruje s aktivem podle MAC adresy (z agenta nebo Wazuhu uvnitř VM). U spárovaného VM vznikne vazba **běží na** hostitele – v grafu aktiv a v analýze dopadů je vidět, které VM a služby výpadek hostitele zasáhne. Po přesunu VM na jiného hostitele se vazba přepíše; ručně zapsané vazby se nemění.
 `,

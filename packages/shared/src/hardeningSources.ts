@@ -9,7 +9,7 @@ import { HARDENING_CHECKS, summarizeHardening, type HardeningCheck, type Hardeni
  * Linux: vazba kontrola → pravidla ComplianceAsCode (BSD-3-Clause, controls anssi / stig_ubuntu2204 / stig_rhel9,
  * stav 2026-12-14) → ID metodik. Windows: ID ze SCAP benchmarku DISA (NIWC, 2026-11-17).
  * Vazba = související požadavek; prahové hodnoty CONTIX se mohou lišit (např. STIG chce nejvýš 3 pokusy).
- * Kontrola bez vazby nemá v metodice odpovídající požadavek. Kontejnery zatím bez vazby.
+ * Kontrola bez vazby nemá v metodice odpovídající požadavek. Kontejnery a virtualizace KVM (v1.213) zatím bez vazby.
  * ============================================================ */
 
 export interface HardeningSourceRefs {

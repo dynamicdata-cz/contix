@@ -7,6 +7,8 @@ import { z } from "zod";
  * Datový model je nezávislý na libvirtu (později Proxmox přes API).
  * v1.211 (ADR-288, agent 0.8): snapshoty VM, obrazy disků v poolech (plýtvání místem, tenké disky), přehled
  * všech hostitelů, umístění nového VM a test výpadku hostitele (N+1).
+ * v1.213 (ADR-289, agent 0.9): pokrytí VM zálohami (checkpointy virtnbdbackup nebo vazba „zálohováno na“), práva
+ * obrazů disků a VM bez izolace sVirt; nastavení libvirtu hodnotí katalog hardeningu (kategorie virtualization).
  * ============================================================ */
 
 const n = z.coerce.number().finite().catch(0);
@@ -48,7 +50,7 @@ export const VirtSample = z.object({
     .catch([]),
   /** Obrazy disků v adresářích poolů (agent 0.8) – ukládají se jen u nejnovějšího vzorku. */
   volumes: z
-    .array(z.object({ pool: str(200), path: str(500), format: str(20), virtualBytes: n, allocatedBytes: n, backing: str(500), modifiedAt: str(40) }).partial().extend({ path: str(500) }))
+    .array(z.object({ pool: str(200), path: str(500), format: str(20), virtualBytes: n, allocatedBytes: n, backing: str(500), modifiedAt: str(40), mode: str(8) }).partial().extend({ path: str(500) }))
     .max(1000)
     .optional()
     .catch(undefined),
@@ -58,7 +60,7 @@ export type VirtSample = z.infer<typeof VirtSample>;
 /** Konfigurace z modulu `kvm` stavu agenta. */
 export interface VirtInventory {
   host: { cpus: number; sockets: number; coresPerSocket: number; threadsPerCore: number; memoryKiB: number; model: string } | null;
-  vms: { key: string; name: string; uuid: string; state: string; autostart: boolean; persistent: boolean; vcpus: number; maxMemoryKiB: number; macs: string[]; disks: { target: string; device: string; source: string }[]; graphics: { type: string; listen: string }[]; guestAgent: boolean; security: string; snapshots: { name: string; createdAt: string; state: string }[] }[];
+  vms: { key: string; name: string; uuid: string; state: string; autostart: boolean; persistent: boolean; vcpus: number; maxMemoryKiB: number; macs: string[]; disks: { target: string; device: string; source: string }[]; graphics: { type: string; listen: string }[]; guestAgent: boolean; security: string; snapshots: { name: string; createdAt: string; state: string }[]; checkpoints: { name: string; createdAt: string }[] }[];
   pools: { name: string; state: string; autostart: boolean; type: string; target: string; capacityBytes: number }[];
 }
 
@@ -94,6 +96,7 @@ export function virtInventoryFromModule(mod: Record<string, unknown> | undefined
         guestAgent: v.guestAgent === true,
         security: s(v.security, 40),
         snapshots: arr(v.snapshots).slice(0, 100).map((x) => ({ name: s(o(x).name, 200), createdAt: s(o(x).createdAt, 40), state: s(o(x).state, 20) })),
+        checkpoints: arr(v.checkpoints).slice(-30).map((x) => ({ name: s(o(x).name, 200), createdAt: s(o(x).createdAt, 40) })),
       });
     else if (k.startsWith("pool:")) inv.pools.push({ name: s(v.name, 200) || k.slice(5), state: s(v.state, 20), autostart: v.autostart === true, type: s(v.type, 20), target: s(v.target, 500), capacityBytes: num(v.capacityBytes) });
   }
@@ -125,6 +128,8 @@ export const VIRT_THRESHOLDS = {
   snapshotCountWarn: 3,
   /** Nepřipojené obrazy disků – nález od této velikosti (B). */
   orphanMinBytes: 1073741824,
+  /** Poslední záloha VM (checkpoint) starší než toto (dny) = zastaralá. */
+  backupMaxAgeDays: 2,
 } as const;
 
 /**
@@ -168,6 +173,8 @@ export interface VirtVolume {
   modifiedAt: string;
   /** VM, které obraz používají (disk nebo základní obraz jejich disku). */
   usedBy: string[];
+  /** Práva souboru (agent 0.9), např. 0600. */
+  mode: string;
 }
 
 export interface VirtSnapshot {
@@ -196,6 +203,13 @@ export interface VirtVm {
   macs: string[];
   /** Konzole naslouchá mimo localhost/soket. */
   exposedConsole: boolean;
+  /** Izolace sVirt (apparmor, selinux; none = bez izolace; prázdné = neznámo). */
+  security: string;
+  /**
+   * Pokrytí zálohami (v1.213; null = agent < 0.9 checkpointy neposílá): poslední checkpoint libvirtu (virtnbdbackup),
+   * počet checkpointů a cíle vazby „zálohováno na“ spárovaného aktiva.
+   */
+  backup: { lastAt: string | null; checkpoints: number; targets: string[]; state: "ok" | "stale" | "missing" } | null;
 }
 
 export interface VirtCapacity {
@@ -252,6 +266,9 @@ export function computeVirtCapacity(
   prev: { ts: string; sample: VirtSample } | null = null,
   history: { ts: string; sample: VirtSample }[] = [],
   now: number = Date.now(),
+  /** v1.213: agent posílá checkpointy (≥ 0.9) a cíle vazby „zálohováno na“ podle klíče VM. */
+  backup: { known: boolean; targets?: Record<string, string[]> } = { known: false },
+  t: { backupMaxAgeDays: number } = VIRT_THRESHOLDS,
 ): VirtCapacity {
   const smp = last?.sample;
   const cpus = inv?.host?.cpus || num(smp?.host.cpus);
@@ -265,6 +282,13 @@ export function computeVirtCapacity(
     const state = m?.state || v.state;
     const vcpus = num(m?.vcpus) || v.vcpus;
     const cpuPct = m && p && dtNs > 0 && vcpus > 0 && num(m.cpuTimeNs) >= num(p.cpuTimeNs) ? Math.round(((num(m.cpuTimeNs) - num(p.cpuTimeNs)) / dtNs / vcpus) * 1000) / 10 : null;
+    let bk: VirtVm["backup"] = null;
+    if (backup.known) {
+      const targets = backup.targets?.[v.key] ?? [];
+      const lastAt = v.checkpoints.reduce<string | null>((a, x) => (x.createdAt && (!a || x.createdAt > a) ? x.createdAt : a), null);
+      const fresh = lastAt !== null && now - Date.parse(lastAt) <= t.backupMaxAgeDays * 86_400_000;
+      bk = { lastAt, checkpoints: v.checkpoints.length, targets, state: fresh || targets.length ? "ok" : lastAt ? "stale" : "missing" };
+    }
     return {
       key: v.key,
       name: v.name,
@@ -281,6 +305,8 @@ export function computeVirtCapacity(
       diskCapacityBytes: m ? num(m.diskCapacityBytes) || null : null,
       macs: v.macs,
       exposedConsole: v.graphics.some((g) => !isLocalListen(g.listen)),
+      security: v.security,
+      backup: bk,
     };
   });
   const running = vms.filter((v) => v.state === "running");
@@ -323,7 +349,7 @@ export function computeVirtCapacity(
     const byPath = new Map<string, VirtVolume>();
     for (const v of smp.volumes)
       if (v.path)
-        byPath.set(v.path, { pool: v.pool ?? "", path: v.path, format: v.format || "raw", virtualBytes: num(v.virtualBytes), allocatedBytes: num(v.allocatedBytes), backing: v.backing ?? "", modifiedAt: v.modifiedAt ?? "", usedBy: [] });
+        byPath.set(v.path, { pool: v.pool ?? "", path: v.path, format: v.format || "raw", virtualBytes: num(v.virtualBytes), allocatedBytes: num(v.allocatedBytes), backing: v.backing ?? "", modifiedAt: v.modifiedAt ?? "", usedBy: [], mode: v.mode ?? "" });
     for (const vm of inv?.vms ?? [])
       for (const d of vm.disks) {
         let cur = byPath.get(d.source);
@@ -384,7 +410,11 @@ export interface VirtFinding {
     | "kvm_orphan_disks"
     | "kvm_storage_overprovision"
     | "kvm_snapshot_old"
-    | "kvm_snapshot_many";
+    | "kvm_snapshot_many"
+    | "kvm_backup_missing"
+    | "kvm_backup_stale"
+    | "kvm_image_readable"
+    | "kvm_vm_no_seclabel";
   level: "red" | "orange";
   text: string;
 }
@@ -428,6 +458,17 @@ export function virtFindings(c: VirtCapacity, t = VIRT_THRESHOLDS): VirtFinding[
   for (const x of c.snapshots) counts.set(x.vm, (counts.get(x.vm) ?? 0) + 1);
   const many = [...counts].filter(([, k]) => k > t.snapshotCountWarn);
   if (many.length) f.push({ level: "orange", code: "kvm_snapshot_many", text: `Víc než ${t.snapshotCountWarn} snapshoty u VM: ${many.map(([vm, k]) => `${vm} (${k})`).join(", ")}` });
+  // v1.213: zálohy, práva obrazů, izolace sVirt
+  const persistentVms = c.vms.filter((v) => v.backup);
+  const missing = persistentVms.filter((v) => v.backup!.state === "missing" && v.state === "running");
+  if (missing.length) f.push({ level: "orange", code: "kvm_backup_missing", text: `Běžící VM bez zálohy (žádný checkpoint virtnbdbackup ani vazba „zálohováno na“): ${missing.map((v) => v.name).join(", ")}` });
+  const stale = persistentVms.filter((v) => v.backup!.state === "stale" && v.state === "running");
+  if (stale.length)
+    f.push({ level: "orange", code: "kvm_backup_stale", text: `Poslední záloha VM starší než ${t.backupMaxAgeDays} dny: ${stale.map((v) => `${v.name} (${v.backup!.lastAt!.slice(0, 10)})`).join(", ")}` });
+  const readable = (c.volumes ?? []).filter((v) => v.format !== "iso" && /^0?[0-7]{3,4}$/.test(v.mode) && (parseInt(v.mode, 8) & 0o004) !== 0);
+  if (readable.length) f.push({ level: "orange", code: "kvm_image_readable", text: `Obrazy disků čitelné pro všechny uživatele hostitele: ${readable.slice(0, 5).map((v) => `${v.path.split("/").pop()} (${v.mode})`).join(", ")}${readable.length > 5 ? "…" : ""}` });
+  const noSec = c.vms.filter((v) => v.security === "none");
+  if (noSec.length) f.push({ level: "orange", code: "kvm_vm_no_seclabel", text: `VM bez izolace AppArmor/SELinux (sVirt): ${noSec.map((v) => v.name).join(", ")}` });
   return f;
 }
 
@@ -457,6 +498,8 @@ export interface VirtFleetSummary {
   storageUsedPct: number | null;
   orphanBytes: number;
   snapshots: number;
+  /** Pokrytí zálohami (v1.213): VM s údaji o zálohách, z nich zálohované (ok) – null = žádný hostitel s agentem 0.9. */
+  backup: { known: number; ok: number } | null;
 }
 
 /** Hostitel bez dat za posledních `staleHours` hodin. */
@@ -491,6 +534,10 @@ export function virtFleetSummary(hosts: VirtFleetHost[], now = Date.now()): Virt
     storageUsedPct: pct(used, cap),
     orphanBytes: sum((c) => c.orphanBytes),
     snapshots: sum((c) => c.snapshots.length),
+    backup: (() => {
+      const vms = hosts.flatMap((h) => h.capacity.vms.filter((v) => v.backup));
+      return vms.length ? { known: vms.length, ok: vms.filter((v) => v.backup!.state === "ok").length } : null;
+    })(),
   };
 }
 

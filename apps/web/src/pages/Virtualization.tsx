@@ -137,6 +137,7 @@ function HostDetail({ h }: { h: VirtHostDto }) {
               <th className="pr-3">{t("virt.rss")}</th>
               <th className="pr-3">{t("virt.disk")}</th>
               <th className="pr-3">{t("virt.autostart")}</th>
+              <th className="pr-3">{t("virt.backup")}</th>
               <th>{t("virt.asset")}</th>
             </tr>
           </thead>
@@ -157,6 +158,17 @@ function HostDetail({ h }: { h: VirtHostDto }) {
                     {gibB(v.diskAllocationBytes)} / {gibB(v.diskCapacityBytes)}
                   </td>
                   <td className="pr-3">{v.autostart ? "✓" : <Badge tone={v.state === "running" ? "amber" : "slate"}>{t("virt.no")}</Badge>}</td>
+                  <td className="pr-3" data-testid={`virt-backup-${v.name}`}>
+                    {v.backup == null ? (
+                      "–"
+                    ) : v.backup.state === "ok" ? (
+                      <Badge tone="green">{v.backup.lastAt ? fmtDate(v.backup.lastAt) : t("virt.backup.via", { v: v.backup.targets.join(", ") })}</Badge>
+                    ) : v.backup.state === "stale" ? (
+                      <Badge tone="amber">{fmtDate(v.backup.lastAt!)}</Badge>
+                    ) : (
+                      <Badge tone={v.state === "running" ? "red" : "slate"}>{t("virt.backup.none")}</Badge>
+                    )}
+                  </td>
                   <td>
                     {asset ? (
                       <Link to="/assets/$assetId" params={{ assetId: asset.id }} className="text-brand-700 hover:underline">
@@ -214,6 +226,7 @@ function HostDetail({ h }: { h: VirtHostDto }) {
                   <th className="pr-3">{t("virt.waste.format")}</th>
                   <th className="pr-3">{t("virt.waste.size")}</th>
                   <th className="pr-3">{t("virt.waste.usedBy")}</th>
+                  <th className="pr-3">{t("virt.waste.mode")}</th>
                   <th>{t("virt.waste.modified")}</th>
                 </tr>
               </thead>
@@ -228,6 +241,7 @@ function HostDetail({ h }: { h: VirtHostDto }) {
                       {gibB(v.allocatedBytes)} / {gibB(v.virtualBytes)}
                     </td>
                     <td className="pr-3">{v.usedBy.length ? v.usedBy.join(", ") : <Badge tone={v.format === "iso" ? "slate" : "amber"}>{v.format === "iso" ? t("virt.waste.iso") : t("virt.waste.orphan")}</Badge>}</td>
+                    <td className="pr-3">{v.mode ? <Badge tone={v.format !== "iso" && (parseInt(v.mode, 8) & 4) !== 0 ? "amber" : "slate"}>{v.mode}</Badge> : "–"}</td>
                     <td>{v.modifiedAt ? fmtDate(v.modifiedAt) : "–"}</td>
                   </tr>
                 ))}
@@ -286,6 +300,11 @@ function FleetCard({ f }: { f: VirtFleetDto }) {
           <div className="text-lg font-semibold">
             {gibB(s.orphanBytes)} · {s.snapshots}
           </div>
+          {s.backup && (
+            <div className="mt-1 text-xs" data-testid="virt-fleet-backup">
+              {t("virt.fleet.backup")} <Badge tone={s.backup.ok === s.backup.known ? "green" : "amber"}>{s.backup.ok}/{s.backup.known}</Badge>
+            </div>
+          )}
         </div>
       </div>
       <div className="border-t border-slate-100 px-5 py-4 text-sm" data-testid="virt-n1">

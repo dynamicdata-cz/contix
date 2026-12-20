@@ -15,7 +15,7 @@ export type MapStatus = "ok" | "warn" | "error" | "off";
 export const MAP_STATUSES: MapStatus[] = ["ok", "warn", "error", "off"];
 
 /** Nejnovější vydaná verze agenta – starší je „zastaralá“. */
-export const AGENT_LATEST_VERSION = "0.8.0";
+export const AGENT_LATEST_VERSION = "0.9.0";
 /** Agent a koncentrátor se hlásí každých 15 minut. */
 export const MAP_HELLO_WARN_MIN = 35;
 export const MAP_HELLO_ERROR_MIN = 120;
