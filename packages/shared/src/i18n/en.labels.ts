@@ -3272,4 +3272,7 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Neznámá položka kontrolního seznamu": "Unknown checklist item",
   "lbl:Slovensko: vyhláška NBÚ 227/2025 se 151 bezpečnostními opatřeními je v Knihovně rámců jako balíček k instalaci jedním tlačítkem, s mapováním na vyhlášky 409/410 a ISO 27001.": "Slovakia: NBÚ Decree 227/2025 with 151 security measures is in the Framework library as a one-click pack, mapped to Czech decrees 409/410 and ISO 27001.",
   "lbl:Balíček rámce nenalezen": "Framework pack not found",
+  "lbl:IKT – informační a komunikační technologie": "ICT \u2013 information and communication technology",
+  "lbl:OT – provozní technologie": "OT \u2013 operational technology",
+  "lbl:Slovensko: incidenty se posuzují podle § 24 zákona 69/2018 a prahů vyhlášky NBÚ 226/2025 (PKZS / PZS) se slovenskými lhůtami hlášení; u aktiv nová kategorie IKT / OT.": "Slovakia: incidents are assessed under \u00a7 24 of Act 69/2018 and the thresholds of NB\u00da Decree 226/2025 (PKZS / PZS) with Slovak reporting deadlines; assets have a new ICT / OT category.",
 };

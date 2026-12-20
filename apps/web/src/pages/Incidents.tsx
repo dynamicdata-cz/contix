@@ -17,6 +17,7 @@ import { STATUS_COLORS } from "@/components/health";
 import { AssetPicker, IdMultiSelect, PositionSelect, type PickedAsset } from "@/components/pickers";
 import { IncidentReportWizard } from "@/components/incidentReport";
 import { DoraClassificationPanel } from "@/components/incidentDora";
+import { SkClassificationPanel } from "@/components/incidentSk";
 import { IncidentRecordButtons, IncidentSocCard, type SocDraftPick } from "@/components/incidentSoc";
 import { RiskLevelBadge } from "@/components/risk";
 import { Badge, Button, Card, CardHeader, Checkbox, EmptyState, ErrorBox, Field, Input, Modal, PageHeader, Select, SuccessBox, Textarea, type Tone } from "@/components/ui";
@@ -32,6 +33,9 @@ import {
   INCIDENT_STATUSES,
   isReportable,
   doraClassify,
+  isSkRegime,
+  skClassify,
+  type SkCriteria,
   type DoraCriteria,
   isSignificant,
   REPORT_CHANNELS,
@@ -247,6 +251,7 @@ type Form = {
   timeline: TimelineEntry[];
   doraCriteria: Partial<DoraCriteria>;
   doraClassifiedAt: string;
+  skCriteria: Partial<SkCriteria>;
   assets: PickedAsset[];
   processIds: string[];
   riskIds: string[];
@@ -289,6 +294,7 @@ const formOf = (d: IncidentDetail): Form => ({
   timeline: d.timeline,
   doraCriteria: d.doraCriteria ?? {},
   doraClassifiedAt: toLocal(d.doraClassifiedAt),
+  skCriteria: d.skCriteria ?? {},
   assets: d.assets,
   processIds: d.processes.map((x) => x.id),
   riskIds: d.risks.map((x) => x.id),
@@ -372,8 +378,9 @@ function IncidentEditor({ inc }: { inc: IncidentDetail }) {
     downtimeHours: num(f.downtimeHours),
   };
   const doraLive = inc.regime === "dora" ? doraClassify(f.doraCriteria, live) : null;
+  const skLive = isSkRegime(inc.regime) ? skClassify(f.skCriteria, live, inc.regime === "sk_critical") : null;
   const reportable = isReportable(live, inc.regime);
-  const significant = doraLive ? doraLive.major : isSignificant(f);
+  const significant = doraLive ? doraLive.major : skLive ? skLive.severe : isSignificant(f);
   /** Převzetí návrhu ze SOC do formuláře – uloží se až tlačítkem Uložit. */
   const applySoc = (p: SocDraftPick) =>
     setF((x) => ({
@@ -447,6 +454,8 @@ function IncidentEditor({ inc }: { inc: IncidentDetail }) {
               ? t("inc.organizaceNeniRegulovanaHlaseniJe")
               : inc.regime === "dora"
                 ? t("inc.regimeDora")
+                : isSkRegime(inc.regime)
+                ? t("inc.regimeSk")
                 : inc.regime === "nis2"
                 ? t("inc.regimeNis2")
                 : t("inc.rezimPodani", { regime: inc.regime === "higher" ? t("inc.vyssichPovinnostiHlasiSeUradu") : t("inc.nizsichPovinnostiHlasiSeNarodnimu") })
@@ -466,7 +475,7 @@ function IncidentEditor({ inc }: { inc: IncidentDetail }) {
         />
         <div className="px-5 py-3 text-sm">
           {reportable ? (
-            <span className="font-medium text-red-700">{t("inc.incidentPodlehaPovinnostiHlaseni15")}</span>
+            <span className="font-medium text-red-700">{isSkRegime(inc.regime) ? t("inc.skReportable") : t("inc.incidentPodlehaPovinnostiHlaseni15")}</span>
           ) : f.kind === "incident" ? (
             <span className="text-slate-600">{t("inc.podleAktualnihoPosouzeniIncidentNepodleh")}</span>
           ) : (
@@ -606,9 +615,11 @@ function IncidentEditor({ inc }: { inc: IncidentDetail }) {
         </Card>
 
         <Card>
-          <CardHeader title={t("inc.posouzeniPovinnostiHlasit")} subtitle={t("inc.15ZakonaC2642025")} />
+          <CardHeader title={t("inc.posouzeniPovinnostiHlasit")} subtitle={isSkRegime(inc.regime) ? t("inc.skLawRef") : t("inc.15ZakonaC2642025")} />
           <div className="space-y-3 p-5">
-            {doraLive ? (
+            {skLive ? (
+              <SkClassificationPanel value={f.skCriteria} onChange={(v) => set("skCriteria", v)} classification={skLive} critical={inc.regime === "sk_critical"} disabled={!edit || !admin} />
+            ) : doraLive ? (
               <DoraClassificationPanel
                 value={f.doraCriteria}
                 onChange={(v) => set("doraCriteria", v)}

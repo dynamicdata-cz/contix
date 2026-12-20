@@ -2,6 +2,16 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.215.0
+
+Slovensko – závažný incident, lhůty hlášení NBÚ a kategorie IKT / OT (ADR-291). Migrace databáze 0171.
+
+- **Klasifikace incidentu podle § 24 ods. 2 zákona č. 69/2018 Z. z. a přílohy č. 1 vyhlášky NBÚ 226/2025:** u společností s balíčkem Slovensko místo kritérií českého zákona panel kritérií – úplný výpadek (PKZS > 30 min, PZS > 60 min), narušení nebo omezení činnosti (PKZS > 60 min, PZS > 180 min), > 25 000 osob, chráněné údaje, ztráta > 0,1 % HDP, škoda > 250 000 € jednomu uživateli, zranění nebo úmrtí, neoprávněný přístup, dopad na jiného PKZS, významný incident podle 2024/2690 nebo zákona 367/2024 a rozsáhlý incident / škoda podle § 24 ods. 2. Stačí jedno kritérium. Prázdný výpadek a počet osob se berou z části Dopad.
+- **Lhůty § 24 ods. 3:** včasné varovanie do 24 h, oznámenie do 72 h (důvěryhodné služby 24 h), záverečná správa do 1 měsíce od oznámení; trvá-li incident, aktualizované informace a aktualizovaná závěrečná zpráva do 30 dnů od vyřešení.
+- **Podklad pro hlášení** se slovenskými názvy druhů hlášení, adresátem NBÚ (jednotný informační systém kybernetické bezpečnosti) a právním základem § 24 zákona a vyhl. 226/2025.
+- **Úroveň profilu určuje prahy:** Prevádzkovateľ kritickej základnej služby = PKZS, Prevádzkovateľ základnej služby = PZS. Finanční subjekt podle DORA se dál řídí DORA.
+- **Aktiva – kategorie IKT / OT** (§ 4 ods. 1 písm. d) vyhl. 227/2025) a u OT vrstva 0–5 podle vysvětlivek k příloze č. 1. Vrstva se u jiné kategorie než OT vymaže.
+
 ## 1.214.0
 
 Slovensko – vyhláška NBÚ 227/2025 Z. z. jako balíček knihovny rámců (ADR-290).

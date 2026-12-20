@@ -7,6 +7,7 @@ import { doraAuthorityOf, profileOf } from "./regulatory";
 export function incidentLegalBasis(regime: IncidentRegime, legalRef: string | null): string {
   if (regime === "dora") return "čl. 19 nařízení (EU) 2022/2554 (DORA), nařízení v přenesené pravomoci (EU) 2025/301 a prováděcí nařízení (EU) 2025/302";
   if (regime === "nis2") return legalRef ? `${legalRef}, čl. 23 směrnice (EU) 2022/2555 (NIS2)` : "čl. 23 směrnice (EU) 2022/2555 (NIS2)";
+  if (regime === "sk" || regime === "sk_critical") return "§ 24 zákona č. 69/2018 Z. z. o kybernetickej bezpečnosti a vyhláška NBÚ č. 226/2025 Z. z.";
   if (regime === "none") return "";
   return "§ 15 a 16 zákona č. 264/2025 Sb.";
 }
@@ -70,6 +71,17 @@ const REQUIRED_DORA: Partial<Record<ReportType, string[]>> = {
   interim: ["lei", "doraClients", "doraDuration"],
   final: ["lei", "doraClients", "doraDuration", "doraEconomic"],
 };
+
+/** Slovensko (ADR-291): druhy hlásení podľa § 24 zákona č. 69/2018 Z. z. – texty predpisu sa neprekladajú. */
+const SK_REPORT_TITLES: Record<ReportType, string> = {
+  initial: "Včasné varovanie (§ 24 ods. 3 písm. a)",
+  notification: "Oznámenie o závažnom kybernetickom bezpečnostnom incidente (§ 24 ods. 3 písm. b)",
+  interim: "Aktualizované informácie (§ 24 ods. 3 písm. c, e)",
+  final: "Záverečná správa (§ 24 ods. 3 písm. d, e)",
+  voluntary: "Dobrovoľné hlásenie (§ 24 ods. 6)",
+  gdpr: "",
+};
+const SK_RECIPIENT = "NBÚ – jednotný informačný systém kybernetickej bezpečnosti";
 
 export function buildIncidentReport(
   d: IncidentDetail,
@@ -171,9 +183,10 @@ export function buildIncidentReport(
       ],
     });
   const missing = sections.flatMap((sec) => sec.fields.filter((x) => x.required && !x.value).map((x) => ({ section: sec.key, key: x.key, label: x.label, source: x.source })));
-  const title = dora && (type === "initial" || type === "interim" || type === "final") ? t(`srv.rep.dora.${type}`) : t.lbl(L.reportType[type]);
+  const sk = (d.regime === "sk" || d.regime === "sk_critical") && type !== "gdpr";
+  const title = dora && (type === "initial" || type === "interim" || type === "final") ? t(`srv.rep.dora.${type}`) : sk ? SK_REPORT_TITLES[type] : t.lbl(L.reportType[type]);
   const recipient: ReportRecipient = type === "gdpr" ? "uoou" : d.recipient;
-  const recipientName = recipient === "financial_supervisor" ? doraAuthorityOf(profile) : t.lbl(L.recipient[recipient]);
+  const recipientName = recipient === "financial_supervisor" ? doraAuthorityOf(profile) : sk ? SK_RECIPIENT : t.lbl(L.recipient[recipient]);
   const text = [
     `${title} – ${recipientName}`,
     ...(legalBasis ? [legalBasis] : []),

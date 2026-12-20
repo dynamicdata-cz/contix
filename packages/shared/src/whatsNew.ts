@@ -13,6 +13,10 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    version: "1.215.0",
+    items: [{ text: "Slovensko: incidenty se posuzují podle § 24 zákona 69/2018 a prahů vyhlášky NBÚ 226/2025 (PKZS / PZS) se slovenskými lhůtami hlášení; u aktiv nová kategorie IKT / OT.", link: "/incidents" }],
+  },
+  {
     version: "1.214.0",
     items: [{ text: "Slovensko: vyhláška NBÚ 227/2025 se 151 bezpečnostními opatřeními je v Knihovně rámců jako balíček k instalaci jedním tlačítkem, s mapováním na vyhlášky 409/410 a ISO 27001.", link: "/controls/library" }],
   },

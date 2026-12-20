@@ -2055,7 +2055,7 @@ test("regulatorní profil: balíčky, hlavní rámec, rozsah a metodika rizik (A
   // balíčky států EU (ADR-082): kategorie subjektu, NIS2 jako výchozí hlavní rámec, národní ustanovení o hlášení
   const de = sh.profileOf({ pack: "de", regime: "lower" });
   expect(de).toMatchObject({ jurisdiction: "DE", levelName: "Wichtige Einrichtung", primary: "nis2", law: null, incidentRegime: "nis2", incidentLegalRef: "§ 32 BSIG", czLegalRefs: false, riskMethodology: "matrix_5x5" });
-  expect(sh.profileOf({ pack: "sk", regime: "lower" })).toMatchObject({ level: "lower", levelName: "Prevádzkovateľ základnej služby", primary: "nis2", incidentRegime: "nis2" });
+  expect(sh.profileOf({ pack: "sk", regime: "lower" })).toMatchObject({ level: "lower", levelName: "Prevádzkovateľ základnej služby", primary: "nis2", incidentRegime: "sk" });
   expect(sh.profileOf({ pack: "sk", regime: "higher" })).toMatchObject({ level: "higher", levelName: "Prevádzkovateľ kritickej základnej služby" });
   expect(sh.regulatoryPack("sk").recommendedFrameworks).toEqual(["x-sk227"]);
   expect(sh.profileOf({ pack: "at", regime: "none" })).toMatchObject({ incidentRegime: "none", primary: null });
@@ -6082,6 +6082,50 @@ describe("virtualizace: obrazy, snapshoty, přehled, umístění a N+1 (v1.211)"
     const single = virtFailover([a], now);
     expect(single.singleHost).toBe(true);
     expect(single.results[0]!.unplaced[0]!.reason).toBe("žádný jiný hostitel");
+  });
+});
+
+describe("Slovensko – závažný incident a lehoty § 24 (ADR-291)", () => {
+  test("prahy prílohy č. 1 vyhl. 226/2025 podľa PZS / PKZS", async () => {
+    const { skClassify, isReportable, incidentDeadlines, profileOf } = await import("@contix/shared");
+    expect(skClassify({ outageMinutes: 45 }, {}, false)).toMatchObject({ severe: false, met: [], limits: [60, 180] });
+    expect(skClassify({ outageMinutes: 45 }, {}, true)).toMatchObject({ severe: true, met: ["1"], limits: [30, 60] });
+    expect(skClassify({ degradedMinutes: 180 }, {}, false).severe).toBe(false); // „viac ako“ 180
+    expect(skClassify({ degradedMinutes: 181 }, {}, false).met).toEqual(["2"]);
+    expect(skClassify({ degradedMinutes: 61 }, {}, true).met).toEqual(["2"]);
+    // výpadok a osoby z incidentu, keď kritériá nie sú vyplnené
+    expect(skClassify({}, { downtimeHours: 1.5, affectedUsers: 25_001 }, false)).toMatchObject({ met: ["1", "4"], outageMinutes: 90 });
+    expect(skClassify({ persons: 25_000 }, { affectedUsers: 99_999 }, false).met).toEqual([]);
+    expect(skClassify({ protectedData: true, unauthorizedAccess: true, othersDamage: true }, {}, false).met).toEqual(["3", "8.1", "others_damage"]);
+    const base = { kind: "incident" as const, inScope: false, cyberOrigin: false, intentExcluded: true, toleranceExceeded: false, significanceAreas: {} };
+    // SK: stanovený rozsah ani úmysel ZKB nehrajú rolu
+    expect(isReportable({ ...base, skCriteria: { gdpLoss: true } }, "sk")).toBe(true);
+    expect(isReportable({ ...base, kind: "event", skCriteria: { gdpLoss: true } }, "sk")).toBe(false);
+    expect(isReportable({ ...base, toleranceExceeded: true, significanceAreas: { operational: true } }, "sk")).toBe(false);
+    const det = "2026-03-02T08:00:00.000Z";
+    const inc = { ...base, skCriteria: { casualties: true }, authorityDecision: "pending" as const, personalDataBreach: false, detectedAt: det, resolvedAt: null };
+    let dl = incidentDeadlines(inc, [], "sk", { now: new Date("2026-03-02T09:00:00Z") });
+    expect(dl.map((d) => [d.type, d.due])).toEqual([
+      ["initial", "2026-03-03T08:00:00.000Z"],
+      ["notification", "2026-03-05T08:00:00.000Z"],
+      ["final", null],
+    ]);
+    expect(incidentDeadlines(inc, [], "sk", { trustService: true })[1]!.due).toBe("2026-03-03T08:00:00.000Z");
+    // oznámenie podané, incident po mesiaci stále prebieha → aktualizované informácie + aktualizovaná záverečná správa 30 dní od vyriešenia
+    const reports = [{ reportType: "initial" as const, submittedAt: "2026-03-02T10:00:00.000Z" }, { reportType: "notification" as const, submittedAt: "2026-03-04T10:00:00.000Z" }];
+    dl = incidentDeadlines(inc, reports, "sk", { now: new Date("2026-04-10T00:00:00Z") });
+    expect(dl.slice(2).map((d) => [d.type, d.label, d.due])).toEqual([
+      ["interim", "Aktualizované informácie (incident ešte prebieha)", "2026-04-04T10:00:00.000Z"],
+      ["final", "Aktualizovaná záverečná správa", null],
+    ]);
+    dl = incidentDeadlines({ ...inc, resolvedAt: "2026-04-20T00:00:00.000Z" }, reports, "sk", { now: new Date("2026-04-21T00:00:00Z") });
+    expect(dl.at(-1)).toMatchObject({ type: "final", due: "2026-05-20T00:00:00.000Z" });
+    dl = incidentDeadlines({ ...inc, resolvedAt: "2026-03-20T00:00:00.000Z" }, reports, "sk", { now: new Date("2026-03-21T00:00:00Z") });
+    expect(dl.at(-1)).toMatchObject({ type: "final", label: "Záverečná správa", due: "2026-04-04T10:00:00.000Z" });
+    expect(profileOf({ pack: "sk", regime: "higher" }).incidentRegime).toBe("sk_critical");
+    expect(profileOf({ pack: "sk", regime: "lower" }).incidentRegime).toBe("sk");
+    expect(profileOf({ pack: "sk", regime: "none" }).incidentRegime).toBe("none");
+    expect(profileOf({ pack: "sk", regime: "lower", doraEntity: true }).incidentRegime).toBe("dora");
   });
 });
 

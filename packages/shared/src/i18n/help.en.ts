@@ -1184,6 +1184,16 @@ For an incident escalated from SOC, the **Evidence from SOC** card shows the ale
 ## Reports to NÚKIB / ÚOOÚ
 The **Prepare report** button (or **Report** at a deadline) assembles a prefilled report of the selected type – initial report, notification, interim and final report, voluntary report or personal data breach notification to ÚOOÚ. The data come from the incident, from the organization settings (name, company ID, regulated services, **Incident reporting contact**) and, for an incident from SOC, also the number of alerts, ATT&CK techniques and indicators. At the top there is a **checklist of missing mandatory data** with where to fill it in. Copy the text into the NÚKIB Portal or an e-mail (or download a .txt or print it) and then choose **Record submission** – the report content is stored with the submission record and the deadline is marked as met. CONTIX never sends a report by itself.
 
+## Slovakia – serious incident and reporting to NBÚ
+For a company with the **Slovakia** pack the reporting obligation is assessed under **§ 24 of Act No. 69/2018 Coll.** and **Annex 1 of NBÚ Decree No. 226/2025 Coll.** Instead of the Czech criteria, the assessment card shows a panel of serious-incident criteria:
+- full outage or unavailability of operation – more than **30 min** for an operator of a critical essential service (PKZS), more than **60 min** for an operator of an essential service (PZS); an empty field is taken from the incident downtime,
+- disruption or restriction of operation – more than **60 min** for PKZS, **180 min** for PZS,
+- more than **25,000** affected persons, protected data, loss above 0.1 % of GDP, damage above EUR 250,000 to one user, injuries or death, evidently unauthorised access, impact on another PKZS, significant incident under 2024/2690 or the critical infrastructure act, and a large-scale incident or damage under § 24(2).
+
+One met criterion is enough. The PKZS / PZS level is taken from the company's regulatory profile. Deadlines: **early warning** within 24 h of detection, **notification** within 72 h (trust service providers within 24 h), **final report** within 1 month of the notification. If the incident is still ongoing then, a deadline for updated information and an **updated final report** within 30 days of resolution appears. The report draft uses Slovak titles and NBÚ (single cybersecurity information system) as the recipient.
+
+Assets have an **ICT / OT category** field and, for OT, a **layer 0–5** following the notes to Annex 1 of Decree 227/2025 – assigning the category is a mandatory part of the Slovak security documentation (§ 4(1)(d)).
+
 ## Incident handling record
 The **Handling record** button creates a document under § 14(1) of Decree No. 409/2025 Coll. (print / PDF or Word): identification and responsibility, classification and reporting obligation, impact, detection from SOC, evidence and IOCs, measures and response actions (who proposed, approved and performed them), reports and deadlines, cause and lessons learned, progress. Incomplete handling steps are listed at the top – supporting material for an audit and for a NÚKIB inspection.
 `,

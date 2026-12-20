@@ -86,6 +86,7 @@ export function AssetDetailPage() {
           { label: "C / I / A", value: `${eff.confidentiality ?? "—"} / ${eff.integrity ?? "—"} / ${eff.availability ?? "—"}` },
           isPrimary && { label: t("scope.fact"), value: <Badge tone={SCOPE_TONE[a.scopeState ?? "unassessed"]}>{t(`scope.s.${a.scopeState ?? "unassessed"}`)}</Badge> },
           a.location && { label: t("fx.location"), value: a.location },
+          a.techCategory && { label: t("ast.techCategory"), value: a.techCategory === "ot" && a.otLayer != null ? `OT · ${t("ast.otLayer")} ${a.otLayer}` : a.techCategory === "ot" ? "OT" : "IKT" },
           a.ipAddresses?.length > 0 && { label: "IP", value: a.ipAddresses.slice(0, 2).join(", ") + (a.ipAddresses.length > 2 ? ` +${a.ipAddresses.length - 2}` : "") },
         ]}
         more={[

@@ -412,7 +412,7 @@ export function assetRoutes(db: Db) {
         const created = await db.transaction(async (tx) => {
           const [row] = await tx
             .insert(assets)
-            .values({ ...input, ...scope, companyId, ownerUserId, assetClass })
+            .values({ ...input, ...scope, ...(input.techCategory !== "ot" ? { otLayer: null } : {}), companyId, ownerUserId, assetClass })
             .returning();
           await tx.insert(assetSources).values({ assetId: row!.id, sourceType: "manual", sourceRef: row!.id });
           return row!;
@@ -475,7 +475,8 @@ export function assetRoutes(db: Db) {
             : scopeFields(c, nextClass, patch, existing);
         const [row] = await db
           .update(assets)
-          .set({ ...patch, ...scope })
+          // vrstva OT (v1.215) jen u kategorie OT
+          .set({ ...patch, ...scope, ...((patch.techCategory !== undefined ? patch.techCategory : existing.techCategory) !== "ot" ? { otLayer: null } : {}) })
           .where(eq(assets.id, existing.id))
           .returning();
         // úkoly z nálezů bezpečnostních testů se přesunou na nového garanta / vlastníka (v1.62)

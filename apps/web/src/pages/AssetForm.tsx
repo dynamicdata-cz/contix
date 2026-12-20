@@ -12,6 +12,10 @@ import {
   defaultAssetClass,
   CRITICALITIES,
   ENVIRONMENTS,
+  OT_LAYER_LABELS,
+  TECH_CATEGORIES,
+  TECH_CATEGORY_LABELS,
+  type TechCategory,
   LABELS,
   LIFECYCLE_STATUSES,
   FACILITY_KINDS,
@@ -34,7 +38,7 @@ const EMPTY: FormState = {
   osName: "", osVersion: "", manufacturer: "", model: "", serialNumber: "", location: "", ownerName: "", ownerUnitId: "",
   criticality: "medium", confidentiality: "", integrity: "", availability: "", lifecycleStatus: "active",
   environment: "", tags: "", assetClass: "", ownerUserId: "", technicalOwnerUserId: "", technicalDeputyUserId: "", redundant: "false", internetFacing: "false",
-  facilityKind: "building", address: "", placeId: "", scopeState: "unassessed", scopeReason: "",
+  facilityKind: "building", address: "", placeId: "", scopeState: "unassessed", scopeReason: "", techCategory: "", otLayer: "",
 };
 
 
@@ -80,6 +84,8 @@ function toPayload(f: FormState) {
     availability: numOrNull(f.availability!),
     lifecycleStatus: f.lifecycleStatus,
     environment: f.environment || null,
+    techCategory: (f.techCategory || null) as TechCategory | null,
+    otLayer: f.techCategory === "ot" ? numOrNull(f.otLayer!) : null,
     redundant: f.redundant === "true",
     internetFacing: f.internetFacing === "true",
     tags: list(f.tags!),
@@ -327,6 +333,28 @@ export function AssetFormPage({ mode }: { mode: "create" | "edit" }) {
                     ))}
                   </Select>
                 </Field>
+                <Field label={t("ast.techCategory")} hint={t("ast.techCategoryHint")}>
+                  <Select {...bind("techCategory")} data-testid="asset-tech-category">
+                    <option value="">—</option>
+                    {TECH_CATEGORIES.map((x) => (
+                      <option key={x} value={x}>
+                        {t.lbl(TECH_CATEGORY_LABELS[x])}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                {f.techCategory === "ot" && (
+                  <Field label={t("ast.otLayer")}>
+                    <Select {...bind("otLayer")} data-testid="asset-ot-layer">
+                      <option value="">—</option>
+                      {Object.entries(OT_LAYER_LABELS).map(([k, v]) => (
+                        <option key={k} value={k}>
+                          {v}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                )}
                 <div className="space-y-3 sm:col-span-3">
                   <Checkbox checked={f.redundant === "true"} onChange={(v) => setF({ ...f, redundant: v ? "true" : "false" })} label={t("res.redundant")} hint={t("res.redundantHint")} />
                   {networked && (

@@ -1259,6 +1259,16 @@ U incidentu eskalovaného ze SOC karta **Podklady ze SOC** ukáže alerty (i z p
 ## Hlášení NÚKIB / ÚOOÚ
 Tlačítko **Připravit hlášení** (nebo **Hlášení** u lhůty) sestaví předvyplněné hlášení zvoleného druhu – prvotní hlášení, oznámení, průběžná a závěrečná zpráva, dobrovolné hlášení nebo ohlášení porušení zabezpečení osobních údajů ÚOOÚ. Údaje se berou z incidentu, z nastavení organizace (název, IČO, regulované služby, **kontaktní osoba pro hlášení incidentů**) a u incidentu ze SOC i počet alertů, techniky ATT&CK a indikátory. Nahoře je **kontrolní seznam chybějících povinných údajů** s tím, kde je doplnit. Text zkopírujte do Portálu Úřadu nebo e-mailu (případně stáhněte .txt nebo vytiskněte) a pak zvolte **Zaznamenat podání** – obsah hlášení se uloží k záznamu o podání a lhůta se označí jako splněná. CONTIX hlášení nikdy neodesílá sám.
 
+## Slovensko – závažný incident a hlášení NBÚ
+U společnosti s balíčkem **Slovensko** se povinnost hlásit posuzuje podle **§ 24 zákona č. 69/2018 Z. z.** a **přílohy č. 1 vyhlášky NBÚ č. 226/2025 Z. z.** Místo kritérií českého zákona je v kartě posouzení panel kritérií závažného incidentu:
+- úplný výpadek nebo nedostupnost činnosti – víc než **30 min** u prevádzkovateľa kritickej základnej služby (PKZS), víc než **60 min** u prevádzkovateľa základnej služby (PZS); prázdné pole se vezme z výpadku incidentu,
+- narušení nebo omezení činnosti – víc než **60 min** u PKZS, **180 min** u PZS,
+- víc než **25 000** postižených osob, chráněné údaje, ztráta nad 0,1 % HDP, škoda nad 250 000 € jednomu uživateli, zranění nebo úmrtí, zjevně neoprávněný přístup, dopad na jiného PKZS, významný incident podle 2024/2690 nebo zákona o kritické infrastruktuře a rozsáhlý incident nebo škoda podle § 24 ods. 2.
+
+Stačí jedno splněné kritérium. Úroveň PKZS / PZS se bere z regulatorního profilu společnosti. Lhůty: **včasné varovanie** do 24 h od zjištění, **oznámenie** do 72 h (poskytovatel důvěryhodných služeb do 24 h), **záverečná správa** do 1 měsíce od oznámení. Trvá-li incident i potom, ukáže se lhůta pro aktualizované informace a **aktualizovanou závěrečnou zprávu** do 30 dnů od vyřešení. Podklad pro hlášení má slovenské názvy a adresáta NBÚ (jednotný informační systém kybernetické bezpečnosti).
+
+U aktiv je pole **Kategorie IKT / OT** a u OT **vrstva 0–5** podle vysvětlivek k příloze č. 1 vyhlášky 227/2025 – určení kategorie je povinnou součástí slovenské bezpečnostní dokumentace (§ 4 ods. 1 písm. d).
+
 ## Záznam o zvládání incidentu
 Tlačítko **Záznam o zvládání** vytvoří dokument podle § 14 odst. 1 vyhlášky č. 409/2025 Sb. (tisk / PDF nebo Word): identifikace a odpovědnost, klasifikace a povinnost hlásit, dopad, detekce ze SOC, podklady a IOC, opatření a zásahy (kdo navrhl, schválil, provedl), hlášení a lhůty, příčina a poučení, průběh. Nahoře jsou vypsány nesplněné kroky zvládání – podklad pro audit i pro kontrolu NÚKIB.
 `,

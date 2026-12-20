@@ -138,6 +138,8 @@ import {
   type FacilityPhysical,
   type ScopeState,
   type DoraCriteria,
+  type SkCriteria,
+  type TechCategory,
   type RiskTier,
   type RiskSystem,
 } from "@contix/shared";
@@ -469,6 +471,9 @@ export const assets = pgTable(
     /** Fyzická bezpečnost lokality (přístupový systém, EZS, EPS, klimatizace, UPS…). */
     physical: jsonb("physical").$type<FacilityPhysical>(),
     environment: environmentEnum("environment"),
+    /** Kategória IKT / OT (§ 4 ods. 1 písm. d) vyhl. NBÚ 227/2025, v1.215, ADR-291) a vrstva OT 0–5. */
+    techCategory: varchar("tech_category", { length: 8 }).$type<TechCategory>(),
+    otLayer: smallint("ot_layer"),
     /** Stanovený rozsah (§ 12 zákona, v1.138, ADR-227) – u primárních aktiv; vyjmutí vždy s důvodem. */
     scopeState: varchar("scope_state", { length: 12 }).$type<ScopeState>().notNull().default("unassessed"),
     scopeReason: text("scope_reason"),
@@ -2600,6 +2605,8 @@ export const incidents = pgTable(
     /** DORA (v1.141, ADR-231): kritéria klasifikace podle nař. 2024/1772 a okamžik klasifikace jako závažného. */
     doraCriteria: jsonb("dora_criteria").$type<Partial<DoraCriteria>>().notNull().default({}),
     doraClassifiedAt: timestamp("dora_classified_at", { withTimezone: true }),
+    /** Slovensko (v1.215, ADR-291): kritériá závažného incidentu podľa § 24 ods. 2 zákona č. 69/2018 Z. z. a príl. 1 vyhl. 226/2025. */
+    skCriteria: jsonb("sk_criteria").$type<Partial<SkCriteria>>().notNull().default({}),
     createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
     ...timestamps,
   },

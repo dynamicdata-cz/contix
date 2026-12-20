@@ -159,7 +159,7 @@ export interface RegulatoryProfile {
   riskMethodology: string;
   authority: string;
   /** Pravidla hlášení incidentů (ADR-081). */
-  incidentRegime: "higher" | "lower" | "none" | "nis2" | "dora";
+  incidentRegime: "higher" | "lower" | "none" | "nis2" | "dora" | "sk" | "sk_critical";
   /** Výchozí adresát hlášení. */
   incidentRecipient: "nukib" | "national_cert" | "financial_supervisor" | "other";
   /** Uvádět odkazy na § české vyhlášky v kontrolách (dokumentace ISMS, změny). */
@@ -195,7 +195,18 @@ export function profileOf(s: { regime?: string | null; pack?: string | null; pri
     riskMethodology: pack.riskMethodology,
     authority: pack.authority,
     // DORA má u finančních subjektů přednost před NIS2 / ZKB pro hlášení incidentů (společné prohlášení ČNB a NÚKIB 24. 6. 2026)
-    incidentRegime: dora ? "dora" : pack.id === "cz" ? level.key : pack.id === "generic" || level.key !== "none" ? "nis2" : "none",
+    // SK (ADR-291): vlastné kritériá závažnosti a lehoty § 24 zákona č. 69/2018 Z. z.; PKZS = úroveň higher
+    incidentRegime: dora
+      ? "dora"
+      : pack.id === "cz"
+        ? level.key
+        : pack.id === "sk" && level.key !== "none"
+          ? level.key === "higher"
+            ? "sk_critical"
+            : "sk"
+          : pack.id === "generic" || level.key !== "none"
+            ? "nis2"
+            : "none",
     incidentRecipient: dora ? "financial_supervisor" : pack.id === "cz" ? (level.key === "lower" ? "national_cert" : "nukib") : "other",
     incidentLegalRef: dora ? null : (pack.reportingRef ?? null),
     czLegalRefs: pack.id === "cz",

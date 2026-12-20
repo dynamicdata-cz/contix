@@ -2739,6 +2739,38 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(incDe.body.deadlines[0].legal).toContain("§ 32 BSIG");
     expect((await admin.req(`/api/incidents/${incDe.body.id}`, { method: "DELETE", headers: H })).status).toBe(204);
 
+    // balíček Slovensko (v1.215, ADR-291): závažný incident podle § 24 ods. 2 zákona 69/2018 a příl. 1 vyhl. 226/2025, prahy PZS / PKZS
+    expect((await admin.json(`/api/companies/${co.body.id}`, { method: "PATCH", json: { pack: "sk", regime: "lower", primaryFramework: null } })).body).toMatchObject({ pack: "sk", regime: "lower" });
+    const detSk = new Date(Date.now() - 3600_000).toISOString();
+    const incSk = await admin.json("/api/incidents", { method: "POST", headers: H, json: { title: "Výpadok služby", kind: "incident", category: "dos", detectedAt: detSk, skCriteria: { outageMinutes: 50, degradedMinutes: 120 } } });
+    expect(incSk.body).toMatchObject({ regime: "sk", reportable: false, deadlines: [], sk: { severe: false, met: [], limits: [60, 180] } });
+    // ZKB kritéria v SK nehrají roli, rozhodují kritéria SK
+    const incSk2 = await admin.json(`/api/incidents/${incSk.body.id}`, { method: "PATCH", headers: H, json: { toleranceExceeded: true, significanceAreas: { operational: true }, skCriteria: { outageMinutes: 61 } } });
+    expect(incSk2.body).toMatchObject({ reportable: true, significant: true, sk: { severe: true, met: ["1"] }, skCriteria: { outageMinutes: 61 } });
+    expect(incSk2.body.deadlines.map((d: any) => [d.type, d.label])).toEqual([
+      ["initial", "Včasné varovanie"],
+      ["notification", "Oznámenie o závažnom kybernetickom bezpečnostnom incidente"],
+      ["final", "Záverečná správa"],
+    ]);
+    expect(incSk2.body.deadlines[0].legal).toBe("§ 24 ods. 3 písm. a) zákona č. 69/2018 Z. z. – do 24 h od zistenia");
+    expect(new Date(incSk2.body.deadlines[1].due).getTime()).toBe(new Date(detSk).getTime() + 72 * 3600_000);
+    const repSk = (await admin.json(`/api/incidents/${incSk.body.id}/report?type=initial`, { headers: H })).body;
+    expect(repSk).toMatchObject({ title: "Včasné varovanie (§ 24 ods. 3 písm. a)", recipientName: "NBÚ – jednotný informačný systém kybernetickej bezpečnosti" });
+    expect(repSk.legalBasis).toContain("226/2025");
+    // PKZS: 40 min výpadku nestačí PZS, ale stačí PKZS (> 30 min)
+    expect((await admin.json(`/api/companies/${co.body.id}`, { method: "PATCH", json: { regime: "higher" } })).body.regime).toBe("higher");
+    const incSk3 = await admin.json(`/api/incidents/${incSk.body.id}`, { method: "PATCH", headers: H, json: { skCriteria: { outageMinutes: 40 } } });
+    expect(incSk3.body).toMatchObject({ regime: "sk_critical", reportable: true, sk: { met: ["1"], limits: [30, 60] } });
+    expect((await admin.req(`/api/incidents/${incSk.body.id}`, { method: "DELETE", headers: H })).status).toBe(204);
+    // kategorie IKT / OT u aktiva (§ 4 ods. 1 písm. d) vyhl. 227/2025): vrstva jen u OT
+    const ot = await admin.json("/api/assets", { method: "POST", headers: H, json: { name: "PLC linka 1", assetType: "other", criticality: "high", lifecycleStatus: "active", redundant: false, internetFacing: false, tags: [], attributes: {}, techCategory: "ot", otLayer: 1 } });
+    expect(ot.status).toBe(201);
+    expect(ot.body).toMatchObject({ techCategory: "ot", otLayer: 1 });
+    const ict = await admin.json(`/api/assets/${ot.body.id}`, { method: "PATCH", headers: H, json: { techCategory: "ict" } });
+    expect(ict.body).toMatchObject({ techCategory: "ict", otLayer: null });
+    expect((await admin.json(`/api/assets/${ot.body.id}`, { method: "PATCH", headers: H, json: { otLayer: 7 } })).status).toBe(400);
+    expect((await admin.req(`/api/assets/${ot.body.id}`, { method: "DELETE", headers: H })).status).toBe(204);
+
     // zpět do balíčku CZ (nižší povinnosti) → zákon + vyhláška 410
     const upd = await admin.json(`/api/companies/${co.body.id}`, { method: "PATCH", json: { pack: "cz", regime: "lower", primaryFramework: null } });
     expect(upd.body).toMatchObject({ pack: "cz", regime: "lower" });

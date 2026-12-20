@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TECH_CATEGORIES, type TechCategory } from "./skIncident";
 import { FACILITY_KINDS, FacilityPhysical, type FacilityKind } from "./locations";
 
 /**
@@ -118,6 +119,9 @@ const AssetBase = z.object({
   availability: CiaLevel.optional().nullable(),
   lifecycleStatus: LifecycleStatus,
   environment: Environment.optional().nullable(),
+  /** Kategória IKT / OT (§ 4 ods. 1 písm. d) vyhl. NBÚ 227/2025, v1.215, ADR-291); vrstva OT 0–5 jen u OT. */
+  techCategory: z.enum(TECH_CATEGORIES).optional().nullable(),
+  otLayer: z.number().int().min(0).max(5).optional().nullable(),
   /** Aktivum je redundantní (cluster, záložní linka, HA) – není jediným bodem selhání (ADR-065). */
   redundant: z.boolean(),
   /** Dosažitelné z internetu – zvyšuje prioritu kritických a vysokých zranitelností (ADR-095). */
@@ -216,6 +220,9 @@ export interface AssetDto {
   zoneId?: string | null;
   zoneManual?: boolean;
   facilityKind?: FacilityKind | null;
+  /** Kategória IKT / OT a vrstva OT (v1.215). */
+  techCategory?: TechCategory | null;
+  otLayer?: number | null;
   physical?: FacilityPhysical | null;
   lifecycleStatus: LifecycleStatus;
   environment: Environment | null;

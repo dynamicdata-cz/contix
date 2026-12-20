@@ -8,6 +8,8 @@ import { profileOf, buildIncidentReport, LessonTasksInput, incidentTimes,
   isReportable,
   isSignificant,
   doraClassify,
+  isSkRegime,
+  skClassify,
   doraWeekendOf,
   doraRecurring,
   riskScore,
@@ -99,10 +101,12 @@ function compute(i: IncidentRow, reports: ReportRow[], s: Settings, co?: Company
   );
   const open = deadlines.filter((d) => d.state === "pending" || d.state === "overdue").sort((a, b) => (a.due ?? "").localeCompare(b.due ?? ""));
   const dora = regime === "dora" ? doraClassify(i.doraCriteria, base) : null;
+  const sk = isSkRegime(regime) ? skClassify(i.skCriteria, base, regime === "sk_critical") : null;
   return {
     dora,
+    sk,
     reportable: isReportable(base, regime),
-    significant: dora ? dora.major : isSignificant(i),
+    significant: dora ? dora.major : sk ? sk.severe : isSignificant(i),
     deadlines,
     nextDeadline: open[0] ?? null,
     overdueReports: deadlines.filter((d) => d.state === "overdue").length,
@@ -152,7 +156,7 @@ export async function loadIncidents(db: Db, where?: SQL) {
       cause: i.cause,
       updatedAt: i.updatedAt.toISOString(),
     };
-    return { ...item, _row: i, _reports: r, _deadlines: c.deadlines, _dora: c.dora };
+    return { ...item, _row: i, _reports: r, _deadlines: c.deadlines, _dora: c.dora, _sk: c.sk };
   });
 }
 
@@ -205,7 +209,7 @@ export function incidentRoutes(db: Db) {
     const [item] = await loadIncidents(db, eq(incidents.id, id));
     if (!item) throw new HTTPException(404, { message: "Záznam nenalezen" });
     assertScope(c, item.companyId, "Záznam nenalezen");
-    const { _row: r, _reports, _deadlines, _dora, ...rest } = item;
+    const { _row: r, _reports, _deadlines, _dora, _sk, ...rest } = item;
     const s = await settingsFor(db, null, r.companyId);
     const policies = await riskPolicies(db, await getSettings(db));
     const userIds = [...new Set([r.createdById, ..._reports.map((x) => x.createdById)].filter((x): x is string => !!x))];
@@ -247,6 +251,8 @@ export function incidentRoutes(db: Db) {
       doraCriteria: r.doraCriteria,
       doraClassifiedAt: r.doraClassifiedAt?.toISOString() ?? null,
       dora: _dora,
+      skCriteria: r.skCriteria,
+      sk: _sk,
       reports: _reports.map((x) => reportDto(x, nameMap)),
       deadlines: _deadlines,
       gaps: incidentGaps({ ...r, significant: rest.significant, reports: _reports }),
@@ -314,7 +320,7 @@ export function incidentRoutes(db: Db) {
     const body = r.sections.map((sec) => `<h2>${esc(sec.title)}</h2><table>${sec.fields.map((x) => row(x.label, nl(x.value))).join("")}</table>`).join("");
     const timeline =
       type === "final" ? `<h2>${esc(t("srv.inc.hTimeline"))}</h2>${d.timeline.length ? `<table>${d.timeline.map((x) => row(dt(x.at), nl(x.text))).join("")}</table>` : `<p class="m">${esc(t("srv.inc.noEntries"))}</p>`}` : "";
-    const note = type === "gdpr" ? t("srv.inc.noteGdpr") : d.regime === "dora" ? t("srv.inc.noteDora", { authority: r.recipientName }) : d.regime === "nis2" ? t("srv.inc.noteNis2") : t("srv.inc.noteNukib");
+    const note = type === "gdpr" ? t("srv.inc.noteGdpr") : d.regime === "dora" ? t("srv.inc.noteDora", { authority: r.recipientName }) : d.regime === "nis2" ? t("srv.inc.noteNis2") : d.regime === "sk" || d.regime === "sk_critical" ? t("srv.inc.noteSk") : t("srv.inc.noteNukib");
     return withBrandHtml(`<!doctype html><html lang="${esc(t.locale)}"><head><meta charset="utf-8"><title>${esc(r.title)}</title><style>
 body{font:10.5pt/1.45 system-ui,sans-serif;color:#1e293b;max-width:900px;margin:24px auto;padding:0 24px}h1{font-size:17pt;margin:0}h2{font-size:12pt;margin:22px 0 6px;border-bottom:1px solid #e2e8f0}
 table{width:100%;border-collapse:collapse}th,td{border:1px solid #e2e8f0;padding:4px 6px;text-align:left;vertical-align:top}th{width:32%;background:#f8fafc;font-weight:600}.m{color:#64748b}.note{background:#fef3c7;border:1px solid #fcd34d;padding:8px 12px;margin:12px 0;font-size:9.5pt}
@@ -366,7 +372,7 @@ ${body}${timeline}</body></html>`);
         );
         let rows = await loadIncidents(db, where);
         if (view === "reportable") rows = rows.filter((r) => r.reportable || r.personalDataBreach);
-        return c.json(rows.map(({ _row, _reports, _deadlines, _dora, ...x }) => x));
+        return c.json(rows.map(({ _row, _reports, _deadlines, _dora, _sk, ...x }) => x));
       })
       /* DORA – opakující se incidenty (čl. 8 odst. 2 nař. 2024/1772, v1.141, ADR-231) */
       .get("/dora/recurring", requirePerm("incidents:read"), async (c) => {

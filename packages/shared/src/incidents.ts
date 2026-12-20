@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DoraCriteria, doraClassify, doraInitialDue, doraWeekendShift, type DoraClassification } from "./doraIncident";
+import { SkCriteria, skClassify, type SkClassification } from "./skIncident";
 import { patchOf } from "./zutil";
 
 /* ============================================================
@@ -149,6 +150,8 @@ export const IncidentInput = z.object({
   /** DORA – kritéria klasifikace (nař. 2024/1772) a okamžik klasifikace jako závažného (v1.141, ADR-231). */
   doraCriteria: DoraCriteria.optional(),
   doraClassifiedAt: ts,
+  /** Slovensko – kritériá závažného incidentu (§ 24 ods. 2 zákona č. 69/2018 Z. z., príl. 1 vyhl. 226/2025; v1.215, ADR-291). */
+  skCriteria: SkCriteria.optional(),
   assetIds: ids,
   processIds: ids,
   riskIds: ids,
@@ -244,6 +247,9 @@ export interface IncidentDetail extends IncidentListItem {
   doraCriteria: Partial<DoraCriteria>;
   doraClassifiedAt: string | null;
   dora: DoraClassification | null;
+  /** Slovensko (v1.215, ADR-291): kritériá a vypočítaná klasifikácia (len v režime SK). */
+  skCriteria: Partial<SkCriteria>;
+  sk: SkClassification | null;
   reports: IncidentReportDto[];
   deadlines: IncidentDeadline[];
   /** Kroky § 14 vyhl. 409, které u incidentu chybějí. */
@@ -263,8 +269,12 @@ export interface IncidentDetail extends IncidentListItem {
   canEdit: boolean;
 }
 
-/** Pravidla hlášení: český zákon (vyšší / nižší povinnosti), bez povinnosti, nebo obecně čl. 23 NIS2 (balíček bez národního předpisu). */
-export type IncidentRegime = "higher" | "lower" | "none" | "nis2" | "dora";
+/**
+ * Pravidla hlášení: český zákon (vyšší / nižší povinnosti), bez povinnosti, obecně čl. 23 NIS2 (balíček bez národního předpisu),
+ * DORA, nebo slovenský zákon č. 69/2018 Z. z. – `sk_critical` = PKZS, `sk` = PZS (prahy vyhl. 226/2025).
+ */
+export type IncidentRegime = "higher" | "lower" | "none" | "nis2" | "dora" | "sk" | "sk_critical";
+export const isSkRegime = (r: IncidentRegime): r is "sk" | "sk_critical" => r === "sk" || r === "sk_critical";
 type Regime = IncidentRegime;
 
 /** Významný dopad = překročena únosná míra újmy a současně je některá oblast posouzena jako významná (§ 14 odst. 2 vyhl. 410). */
@@ -281,6 +291,8 @@ type ReportableInput = {
   significanceAreas: Record<string, boolean>;
   /** DORA: kritéria a časy pro klasifikaci podle nař. 2024/1772. */
   doraCriteria?: Partial<DoraCriteria> | null;
+  /** Slovensko: kritériá podľa vyhl. 226/2025. */
+  skCriteria?: Partial<SkCriteria> | null;
   detectedAt?: string | null;
   occurredAt?: string | null;
   resolvedAt?: string | null;
@@ -292,6 +304,8 @@ type ReportableInput = {
 export function isReportable(i: ReportableInput, regime: Regime) {
   if (regime === "none" || i.kind !== "incident") return false;
   if (regime === "dora") return doraClassify(i.doraCriteria, i).major;
+  // SK § 24 ods. 1: hlási sa každý závažný incident (kritériá § 24 ods. 2 a príl. 1 vyhl. 226/2025), bez podmienky stanoveného rozsahu
+  if (isSkRegime(regime)) return skClassify(i.skCriteria, i, regime === "sk_critical").severe;
   const base = i.inScope && i.cyberOrigin && !i.intentExcluded;
   // NIS2 čl. 23 / DORA čl. 19: hlásí se jen významný (závažný) incident – stejně jako nižší povinnosti v CZ
   return regime === "higher" ? base : base && isSignificant(i);
@@ -328,6 +342,7 @@ export function incidentDeadlines(
     affectedUsers?: number | null;
     doraCriteria?: Partial<DoraCriteria> | null;
     doraClassifiedAt?: string | null;
+    skCriteria?: Partial<SkCriteria> | null;
   },
   reports: { reportType: ReportType; submittedAt: string }[],
   regime: Regime,
@@ -388,6 +403,28 @@ export function incidentDeadlines(
       else {
         out.push(mk("interim", "Zpráva o pokroku (incident trvá)", `${ref("e")} – v době, kdy měla být předložena závěrečná zpráva`, limit));
         out.push(mk("final", "Závěrečná zpráva", `${ref("e")} – do 1 měsíce od vyřešení incidentu`, null, { note: "Lhůta poběží od vyřešení incidentu." }));
+      }
+    }
+  }
+  if (isSkRegime(regime) && isReportable(i, regime)) {
+    // § 24 ods. 3 zákona č. 69/2018 Z. z. – hlásenie cez jednotný informačný systém kybernetickej bezpečnosti
+    const ref = (l: string) => `§ 24 ods. 3 písm. ${l}) zákona č. 69/2018 Z. z.`;
+    out.push(mk("initial", "Včasné varovanie", `${ref("a")} – do 24 h od zistenia`, det + 24 * H));
+    const hours = opts.trustService ? 24 : 72;
+    out.push(mk("notification", "Oznámenie o závažnom kybernetickom bezpečnostnom incidente", `${ref("b")} – do ${hours} h od zistenia`, det + hours * H));
+    const notice = first("notification");
+    if (!notice) out.push(mk("final", "Záverečná správa", `${ref("d")} – najneskôr 1 mesiac po nahlásení oznámenia`, null, { note: "Lehota začne plynúť nahlásením oznámenia." }));
+    else {
+      const limit = addMonth(new Date(notice).getTime());
+      const resolved = i.resolvedAt ? new Date(i.resolvedAt).getTime() : null;
+      if (resolved != null ? resolved <= limit : now <= limit)
+        out.push(mk("final", "Záverečná správa", `${ref("d")} – najneskôr 1 mesiac po nahlásení oznámenia`, limit, resolved == null ? { note: "Ak incident po lehote stále prebieha, hlásia sa aktualizované informácie a aktualizovaná záverečná správa do 30 dní od vyriešenia." } : {}));
+      else {
+        out.push(mk("interim", "Aktualizované informácie (incident ešte prebieha)", `${ref("e")} – v čase predkladania záverečnej správy`, limit));
+        out.push(
+          mk("final", "Aktualizovaná záverečná správa", `${ref("e")} – do 30 dní od vyriešenia incidentu (pri cezhraničnom vplyve od obnovy riadnej prevádzky)`, resolved != null ? resolved + 30 * D : null,
+            resolved == null ? { note: "Lehota začne plynúť vyriešením incidentu." } : {}),
+        );
       }
     }
   }
