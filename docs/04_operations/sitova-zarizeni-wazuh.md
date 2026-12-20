@@ -44,6 +44,27 @@ Administrace → Konektory → Wazuh → **Stáhnout dekodéry a pravidla pro TP
 | 100708 | 10 | 4 neúspěšná vyjednávání IPsec za 30 min (skenování VPN) |
 | 100709 / 100710 | 4 / 10 | výpadek linky WAN / opakované výpadky (kolísání) |
 | 100711 / 100712 | 10 / 3 | internet nedostupný / obnoven |
+| 100714 / 100715 | 3 / 2 | přihlášení / odhlášení ke vzdálené správě (přes VPN nebo z WAN) |
+| 100716 | 5 | neúspěšné přihlášení ke vzdálené správě |
+| 100717 | 10 | 5 neúspěšných přihlášení ke vzdálené správě za 2 min ze stejné IP |
 
 CONTIX načítá alerty od úrovně nastavené u konektoru (výchozí 10) a přiřadí je k aktivu podle IP odesílatele.
 Zprávy z jiných zařízení je třeba ladit podle jejich formátu – pošlete vzorky do podpory CONTIXu.
+
+## 4. Lokální pravidla pro vlastní sítě
+
+Pravidla, která znají vaše sítě (LAN, VPN), patří do samostatného souboru, aby je aktualizace z CONTIXu nepřepsala.
+Wazuh načítá soubory pravidel abecedně a `if_sid` musí odkazovat na už načtená pravidla – soubor proto pojmenujte tak,
+aby se řadil **za** `tplink_omada_rules.xml`, např. `tplink_omada_rules_local.xml`. Příklad (ID 100720 a výš):
+
+```xml
+<group name="tplink,omada,network_device,local,">
+  <!-- vzdálená správa odjinud než z VPN = správa dostupná z internetu -->
+  <rule id="100724" level="10">
+    <if_sid>100714</if_sid>
+    <srcip negate="yes">10.2.0.0/24</srcip>
+    <description>TP-Link Omada: remote management login from outside VPN $(srcip)</description>
+    <group>authentication_success,policy_violation,</group>
+  </rule>
+</group>
+```

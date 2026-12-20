@@ -26,3 +26,10 @@
   <regex type="pcre2">allocated IP address (\d+\.\d+\.\d+\.\d+) for the \[client:([0-9a-fA-F:]+)\]</regex>
   <order>tplink.dhcp_ip, tplink.mac</order>
 </decoder>
+
+<!-- remote management (VPN / WAN): "IP address 198.51.100.7 succeeded to access the 192.0.2.1 server." -->
+<decoder name="tplink-omada-gw-fields">
+  <parent>tplink-omada-gw</parent>
+  <regex type="pcre2">IP address (\d+\.\d+\.\d+\.\d+) (?:succeeded to access|failed to access|logged out from) the (\d+\.\d+\.\d+\.\d+) server</regex>
+  <order>srcip, dstip</order>
+</decoder>

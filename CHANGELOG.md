@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.209.2
+
+- Oprava vydání 1.209.1: komentář v dekodéru Wazuhu obsahoval interní adresu; nahrazena dokumentační adresou. Funkce beze změny.
+
+## 1.209.1
+
+- **Pravidla Wazuhu pro TP-Link Omada:** přihlášení ke správě brány přes VPN nebo z WAN router loguje jako vzdálenou správu (`remote_mngt`), ne jako přihlášení z LAN – dřív ho pravidla nezachytila. Nová pravidla: přihlášení a odhlášení ze vzdálené správy, neúspěšný pokus a 5 neúspěšných pokusů za 2 minuty ze stejné IP (úroveň 10). Návod doplněn o lokální pravidla pro přihlášení z neočekávané sítě (samostatný soubor, který se řadí až za soubor CONTIXu).
+
 ## 1.209.0
 
 Zabezpečení zařízení bez agenta: router, modem, NAS a Wi-Fi AP.
