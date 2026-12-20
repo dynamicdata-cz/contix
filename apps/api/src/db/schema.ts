@@ -661,6 +661,22 @@ export const agents = pgTable(
 );
 
 /** Přijaté zprávy agentů (append-only, ověřený podpis). Duplicita (agent, seq) se nezapíše. */
+/** Kapacitní vzorky KVM hostitelů z agenta (v1.210, ADR-286) – zpráva hello každých 5 minut, retence 30 dní. */
+export const virtSamples = pgTable(
+  "virt_samples",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyRef(),
+    agentId: uuid("agent_id")
+      .notNull()
+      .references(() => agents.id, { onDelete: "cascade" }),
+    assetId: uuid("asset_id").references(() => assets.id, { onDelete: "set null" }),
+    ts: timestamp("ts", { withTimezone: true }).notNull(),
+    data: jsonb("data").$type<Record<string, unknown>>().notNull(),
+  },
+  (t) => [uniqueIndex("virt_samples_agent_ts_uq").on(t.agentId, t.ts), index("virt_samples_asset_ts_idx").on(t.assetId, t.ts), index("virt_samples_ts_idx").on(t.ts)],
+);
+
 export const agentEvents = pgTable(
   "agent_events",
   {

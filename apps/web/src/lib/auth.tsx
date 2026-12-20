@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, type ReactNode } from "react";
 import { ApiError, api } from "./api";
 
-const MeContext = createContext<MeDto | null>(null);
+export const MeContext = createContext<MeDto | null>(null);
 
 export function useMe(): MeDto {
   const me = useContext(MeContext);

@@ -44,6 +44,7 @@ import { accessProvisioningRoutes, type AdWriterFactory } from "./modules/access
 import { scaRoutes } from "./modules/sca/routes";
 import { connectorAdminRoutes } from "./modules/connectors/routes";
 import { connectionAdminRoutes } from "./modules/connections/routes";
+import { virtualizationRoutes } from "./modules/virtualization/routes";
 import { hostRoutes, publicHostRoutes } from "./modules/collector/routes";
 import { publicAgentRoutes } from "./modules/agents/routes";
 import { tscopixEvidenceRoutes, tscopixRoutes } from "./modules/sectests/tscopix";
@@ -169,6 +170,7 @@ export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams
     .route("/access", accessIdmRoutes(db))
     .route("/projects", projectRoutes(db))
     .route("/access", accessProvisioningRoutes(db, config, { adWriter: deps.adWriter }))
+    .route("/virtualization", virtualizationRoutes(db))
     .route("/assets", assetGraphRoutes(db))
     .route("/assets", assetRoutes(db))
     .route("/discovery/segments", netSegmentRoutes(db, config, deps.netscan))

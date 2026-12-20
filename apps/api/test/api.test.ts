@@ -13125,6 +13125,92 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(audits.map((a) => a.action)).toEqual(expect.arrayContaining(["host.asset_created", "host.asset_linked"]));
   });
 
+  test("virtualizace (v1.210): kapacitní vzorky KVM z hello agenta, nálezy hostitele, vazba VM běží na hostitel", async () => {
+    const { generateKeyPairSync, sign, createHash } = await import("node:crypto");
+    const { canonicalJson, concentratorSigningString } = await import("@contix/shared");
+    const rawPub = (k: import("node:crypto").KeyObject) => k.export({ format: "der", type: "spki" }).subarray(12).toString("base64");
+    const H = { "content-type": "application/json" };
+    const conc = generateKeyPairSync("ed25519");
+    const created = await admin.json("/api/admin/connections/concentrator", { method: "POST", json: { name: "KVM-konc", zone: "kvm", companyId: null } });
+    const concId = ((await (await admin.req("/api/public/agent/v1/register", { method: "POST", headers: H, body: JSON.stringify({ code: created.body.code, publicKey: rawPub(conc.publicKey), hostname: "ctx-konc-kvm", version: "0.7.0" }) })).json()) as any).concentratorId as string;
+    const signed = async (path: string, body: unknown) => {
+      const text = JSON.stringify(body);
+      const date = new Date().toISOString();
+      const full = `/api/public/agent/v1${path}`;
+      const sig = sign(null, Buffer.from(concentratorSigningString("POST", full, date, createHash("sha256").update(text).digest("hex"))), conc.privateKey).toString("base64");
+      return (await admin.req(full, { method: "POST", headers: { ...H, "x-contix-concentrator": concId, "x-contix-date": date, "x-contix-signature": sig }, body: text })).json() as Promise<any>;
+    };
+    const key = generateKeyPairSync("ed25519");
+    const hostId = "f0e1d2c3b4a5968778695a4b3c2d1e0f";
+    const r = await signed("/agents", { hostId, hostname: "kvm-hyp", os: "Ubuntu 24.04 LTS", version: "0.7.0", publicKey: rawPub(key.publicKey) });
+    const t0 = Date.now() - 3600_000;
+    const msg = (seq: number, kind: string, payload: Record<string, unknown>, ts = new Date(t0 + seq * 300_000)) => {
+      const m = { v: 1, agent: r.agentId, seq, ts: ts.toISOString(), kind, payload };
+      return { ...m, sig: sign(null, Buffer.from(canonicalJson(m)), key.privateKey).toString("base64") };
+    };
+    const sample = (cpuNs: number) => ({
+      host: { memTotalKiB: 4194304, memAvailableKiB: 209715, swapTotalKiB: 0, swapFreeKiB: 0, load1: 1, load5: 1, cpus: 4 },
+      domains: [
+        { name: "vm-a", state: "running", cpuTimeNs: cpuNs, vcpus: 2, balloonCurrentKiB: 8388608, balloonMaxKiB: 8388608, rssKiB: 2000000, diskAllocationBytes: 20e9, diskCapacityBytes: 50e9 },
+        { name: "vm-b", state: "shutoff" },
+      ],
+      pools: [
+        { name: "default", target: "/var/lib/libvirt/images", capacityBytes: 1000e9, allocationBytes: 500e9, availableBytes: 500e9 },
+        { name: "boot", target: "/var/lib/libvirt/images", capacityBytes: 1000e9, allocationBytes: 500e9, availableBytes: 500e9 },
+      ],
+    });
+    const snapshot = {
+      host: { hostname: "kvm-hyp", hostId, os: "Ubuntu 24.04 LTS", kernel: "6.8.0", ips: ["192.0.2.123"], uptimeSeconds: 100 },
+      modules: {
+        kvm: {
+          host: { cpus: 4, sockets: 1, coresPerSocket: 4, threadsPerCore: 1, memoryKiB: 4194304, model: "x86_64" },
+          "vm:007bb643-2590-4997-a66a-4936c56e3226": { name: "vm-a", uuid: "007bb643-2590-4997-a66a-4936c56e3226", state: "running", autostart: false, persistent: true, vcpus: 2, maxMemoryKiB: 8388608, macs: ["52:54:00:2b:dd:2c"], disks: [], graphics: [{ type: "vnc", listen: "127.0.0.1" }], guestAgent: true, security: "apparmor" },
+          "vm:11111111-2222-3333-4444-555555555555": { name: "vm-b", uuid: "11111111-2222-3333-4444-555555555555", state: "shutoff", autostart: false, persistent: true, vcpus: 4, maxMemoryKiB: 16777216, macs: [], disks: [], graphics: [], guestAgent: false, security: "apparmor" },
+          "pool:default": { name: "default", state: "running", autostart: true, type: "dir", target: "/var/lib/libvirt/images", capacityBytes: 1000e9 },
+          "pool:boot": { name: "boot", state: "running", autostart: true, type: "dir", target: "/var/lib/libvirt/images", capacityBytes: 1000e9 },
+        },
+      },
+    };
+    const hostAsset = await admin.json("/api/assets", { method: "POST", json: { name: "kvm-hyp", assetType: "server", hostname: "kvm-hyp" } });
+    const vmAsset = await admin.json("/api/assets", { method: "POST", json: { name: "vm-a", assetType: "virtual_machine", hostname: "vm-a" } });
+    await db.update(schema.assets).set({ macAddresses: ["52:54:00:2b:dd:2c"] }).where(eq(schema.assets.id, vmAsset.body.id));
+    await signed("/batches", { messages: [msg(1, "hello", { version: "0.7.0", kvm: sample(1e12) }), msg(2, "snapshot", snapshot), msg(3, "hello", { version: "0.7.0", kvm: sample(1e12 + 600e9) })] });
+    expect((await admin.json(`/api/admin/connections/agents/${r.agentId}/status`, { method: "POST", json: { status: "approved" } })).status).toBe(200);
+    const { scheduleAgentProcessing } = await import("../src/modules/agents/process");
+    await scheduleAgentProcessing(db, [r.agentId]);
+
+    expect((await db.select().from(schema.virtSamples).where(eq(schema.virtSamples.agentId, r.agentId))).length).toBe(2);
+    const hosts = (await admin.json("/api/virtualization/hosts")).body;
+    const h = hosts.find((x: any) => x.agentId === r.agentId);
+    expect(h).toBeTruthy();
+    expect(h.assetId).toBe(hostAsset.body.id);
+    expect(h.capacity.memCommitPct).toBe(200);
+    expect(h.capacity.storage).toHaveLength(1); // pooly na stejném místě jednou
+    expect(h.capacity.storage[0].pools.sort()).toEqual(["boot", "default"]);
+    expect(h.capacity.vms.find((v: any) => v.name === "vm-a").cpuPct).toBe(50); // 600 s CPU za 600 s na 2 vCPU
+    expect(h.vmAssets["007bb643-2590-4997-a66a-4936c56e3226"]).toEqual({ id: vmAsset.body.id, name: "vm-a" });
+    expect(h.findings.map((f: any) => f.code).sort()).toEqual(["kvm_mem_commit", "kvm_mem_low", "kvm_vm_no_autostart"]);
+    // vazba VM „běží na“ hostitel
+    const deps = await db.select().from(schema.assetDependencies).where(eq(schema.assetDependencies.fromId, vmAsset.body.id));
+    expect(deps.map((d) => [d.toId, d.kind])).toEqual([[hostAsset.body.id, "runs_on"]]);
+    // semafor hostitele
+    const ha = (await admin.json(`/api/assets/${hostAsset.body.id}`)).body;
+    expect(ha.healthStatus).toBe("red");
+    expect(ha.healthReasons.map((x: any) => x.code)).toContain("kvm_mem_low");
+    // časová řada
+    const series = (await admin.json(`/api/virtualization/hosts/${r.agentId}/series?days=1`)).body;
+    expect(series.length).toBeGreaterThanOrEqual(1);
+    expect(series[0].storageUsedPct).toBe(50);
+    // vypnutý modul → 404
+    const all = (await admin.json("/api/auth/me")).body.enabledModules as string[];
+    expect((await admin.json("/api/admin/settings", { method: "PATCH", json: { enabledModules: all.filter((m) => m !== "virtualization") } })).status).toBe(200);
+    expect((await admin.json("/api/virtualization/hosts")).status).toBe(404);
+    expect((await admin.json("/api/admin/settings", { method: "PATCH", json: { enabledModules: all } })).status).toBe(200);
+    // úklid
+    await admin.json(`/api/admin/connections/concentrator/${created.body.id}`, { method: "DELETE" });
+    for (const id of [vmAsset.body.id, hostAsset.body.id]) await db.delete(schema.assets).where(eq(schema.assets.id, id));
+  });
+
   test("mapa propojení: zóny, agenti u svého koncentrátoru, pokrytí serverů, oprávnění (v1.86)", async () => {
     const r = await admin.json("/api/integrations/map");
     expect(r.status).toBe(200);

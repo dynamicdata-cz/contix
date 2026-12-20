@@ -134,6 +134,11 @@ import {
   compareFirmware,
   evaluateDeviceChecklist,
   deviceChecksFor,
+  computeVirtCapacity,
+  virtFindings,
+  virtInventoryFromModule,
+  trendPerDay,
+  VirtSample,
 } from "@contix/shared";
 import { syslogSourceIp } from "../src/modules/connections/wazuh";
 import { action1AssetType, action1Date } from "../src/modules/connections/action1";
@@ -4297,9 +4302,9 @@ describe("mapa propojení: zóny, stavy a vazby (v1.86, ADR-181)", () => {
   const now = new Date("2026-11-18T10:00:00Z");
   const ago = (min: number) => new Date(now.getTime() - min * 60_000).toISOString();
   const konc = (id: string, name: string, zone: string, extra: Record<string, unknown> = {}) =>
-    ({ id, kind: "concentrator", name, enabled: true, companyId: null, zone, autoApprove: false, registered: true, keyFingerprint: "SHA256:k", hostname: `${id}.example`, version: "0.6.0", codeExpiresAt: null, lastSeenAt: ago(5), agents: { pending: 0, approved: 1, blocked: 0 }, status: { version: "0.6.0", hostname: "", uptimeSeconds: 1, agents: 1, queueFiles: 0, queueBytes: 0, receivedAt: ago(5) }, ...extra }) as unknown as In["concentrators"][number];
+    ({ id, kind: "concentrator", name, enabled: true, companyId: null, zone, autoApprove: false, registered: true, keyFingerprint: "SHA256:k", hostname: `${id}.example`, version: "0.7.0", codeExpiresAt: null, lastSeenAt: ago(5), agents: { pending: 0, approved: 1, blocked: 0 }, status: { version: "0.7.0", hostname: "", uptimeSeconds: 1, agents: 1, queueFiles: 0, queueBytes: 0, receivedAt: ago(5) }, ...extra }) as unknown as In["concentrators"][number];
   const agent = (id: string, concentratorId: string, extra: Record<string, unknown> = {}) =>
-    ({ id, concentratorId, concentratorName: "x", zone: "x", companyId: "c", hostname: id, hostId: id, os: "Ubuntu", version: "0.6.0", keyFingerprint: "SHA256:a", status: "approved", ackSeq: 1, lastSeenAt: ago(5), events: 1, quarantined: 0, approvedAt: ago(100), inventoryId: `inv-${id}`, assetId: `asset-${id}`, ...extra }) as unknown as In["agents"][number];
+    ({ id, concentratorId, concentratorName: "x", zone: "x", companyId: "c", hostname: id, hostId: id, os: "Ubuntu", version: "0.7.0", keyFingerprint: "SHA256:a", status: "approved", ackSeq: 1, lastSeenAt: ago(5), events: 1, quarantined: 0, approvedAt: ago(100), inventoryId: `inv-${id}`, assetId: `asset-${id}`, ...extra }) as unknown as In["agents"][number];
   const host = (id: string, connectionId: string, extra: Record<string, unknown> = {}) =>
     ({ id, connectionId, assetId: `asset-${id}`, hardening: 80, hostname: id, os: "Debian", collectorVersion: "1.2", securityUpdates: 0, connectionName: "stejné jméno", collectedAt: ago(60), users: 1, sshKeys: 0, containers: 0, high: 0, medium: 0, low: 0, ...extra }) as unknown as In["hosts"][number];
   const col = (id: string) => ({ id, kind: "collector", name: "stejné jméno", enabled: true, companyId: null, tokenPrefix: "ctxc_", hosts: 1, lastReportAt: ago(60), installerReady: true, hostsIp: "", caPem: "" }) as unknown as In["collectors"][number];
@@ -4381,7 +4386,7 @@ describe("mapa propojení: zóny, stavy a vazby (v1.86, ADR-181)", () => {
     expect(st("konc-k1").status).toBe("warn");
     expect(st("konc-k1").reasons.map((r) => r.code).sort()).toEqual(["no_security_zone", "outdated", "pending_agents", "queue", "stale"]); // bez zóny jen informace (v1.204)
     expect(st("agent-silent")).toMatchObject({ status: "error", reasons: [{ code: "silent" }] });
-    expect(st("agent-old").reasons[0]).toMatchObject({ code: "outdated", params: { v: "0.2.0-dev+1", latest: "0.6.0" } });
+    expect(st("agent-old").reasons[0]).toMatchObject({ code: "outdated", params: { v: "0.2.0-dev+1", latest: "0.7.0" } });
     expect(st("agent-pend").reasons[0]!.code).toBe("pending");
     expect(st("agent-unp").reasons[0]!.code).toBe("unpaired");
     expect(st("agent-noinv").reasons[0]!.code).toBe("not_processed");
@@ -5873,5 +5878,52 @@ describe("firmware a kontrolní seznam zařízení (v1.209)", () => {
     expect(syslogSourceIp("001", "192.0.2.1")).toBeNull();
     expect(syslogSourceIp("000", "/var/log/syslog")).toBeNull();
     expect(syslogSourceIp("000", "999.1.1.1")).toBeNull();
+  });
+});
+
+describe("virtualizace: kapacita KVM hostitele (v1.210)", () => {
+  const inv = virtInventoryFromModule({
+    host: { cpus: 4, memoryKiB: 33554432 },
+    "vm:a": { name: "a", state: "running", autostart: true, vcpus: 8, maxMemoryKiB: 16777216, macs: ["52:54:00:00:00:01"], graphics: [{ type: "vnc", listen: "0.0.0.0" }] },
+    "vm:b": { name: "b", state: "running", autostart: true, vcpus: 10, maxMemoryKiB: 8388608, graphics: [{ type: "vnc", listen: "127.0.0.1" }] },
+    "vm:c": { name: "c", state: "crashed", autostart: true, vcpus: 2, maxMemoryKiB: 1048576 },
+    "pool:p1": { name: "p1", target: "/data" },
+    "pool:p2": { name: "p2", target: "/data" },
+  })!;
+  const smp = (alloc: number, avail = 16777216) =>
+    VirtSample.parse({ host: { memTotalKiB: 33554432, memAvailableKiB: avail }, domains: [{ name: "a", state: "running", diskAllocationBytes: 600e9 }], pools: [{ name: "p1", target: "/data", capacityBytes: 1000e9, allocationBytes: alloc, availableBytes: 1000e9 - alloc }, { name: "p2", target: "/data", capacityBytes: 1000e9, allocationBytes: alloc, availableBytes: 1000e9 - alloc }] });
+  test("konfigurace z modulu agenta", () => {
+    expect(inv.vms.map((v) => v.name)).toEqual(["a", "b", "c"]);
+    expect(virtInventoryFromModule({})).toBeNull();
+  });
+  test("trend: méně než 6 h dat = bez odhadu, růst za den", () => {
+    expect(trendPerDay([{ t: 0, v: 1 }, { t: 3600_000, v: 2 }])).toBeNull();
+    expect(Math.round(trendPerDay([{ t: 0, v: 0 }, { t: 86_400_000, v: 10 }, { t: 2 * 86_400_000, v: 20 }])!)).toBe(10);
+  });
+  test("kapacita, sloučení poolů a nálezy", () => {
+    const day = 86_400_000;
+    const now = Date.now();
+    const history = [0, 1, 2, 3].map((d) => ({ ts: new Date(now - (3 - d) * day).toISOString(), sample: smp(800e9 + d * 20e9) }));
+    const last = history[history.length - 1]!;
+    const c = computeVirtCapacity(inv, last, null, history);
+    expect(c.vcpusRunning).toBe(18);
+    expect(c.vcpuRatio).toBe(4.5);
+    expect(c.memCommitPct).toBe(75);
+    expect(c.storage).toHaveLength(1);
+    expect(c.storage[0]!.usedPct).toBe(86);
+    expect(c.storage[0]!.daysToFull).toBe(7); // 140 GB volno, růst 20 GB/den
+    const codes = virtFindings(c).map((f) => [f.code, f.level]);
+    expect(codes).toEqual([
+      ["kvm_storage", "orange"],
+      ["kvm_storage_forecast", "orange"],
+      ["kvm_vcpu_ratio", "orange"],
+      ["kvm_vm_failed", "red"],
+      ["kvm_console_exposed", "orange"],
+      ["kvm_restore_space", "orange"],
+    ]);
+  });
+  test("semafor: nálezy virtualizace v důvodech", () => {
+    const h = computeHealth({ counts: { critical: 0, high: 0, medium: 0, low: 0 }, hasVulnData: false, policy: HealthPolicySchema.parse({}), now: new Date(), virt: [{ code: "kvm_mem_low", level: "red", text: "x" }] });
+    expect(h.status).toBe("red");
   });
 });

@@ -131,6 +131,7 @@ export * from "./hardeningAttack";
 export * from "./hardeningSources";
 export * from "./firmware";
 export * from "./deviceChecks";
+export * from "./virtualization";
 export * from "./hardeningAdvice";
 export * from "./integrationMap";
 export * from "./zones";

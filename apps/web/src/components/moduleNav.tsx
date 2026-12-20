@@ -22,6 +22,7 @@ export const assetsNav = (t: T): SubNavItem[] => [
   { to: "/assets/certificates", label: t("tls.title") },
   { to: "/assets/maps", label: t("map.title") },
   { to: "/assets/zones", label: t("zn.title") },
+  { to: "/assets/virtualization", label: t("virt.title"), module: "virtualization" },
   { to: "/assets/locations", label: t("prem.title") },
   { to: "/assets/duplicates", label: t("ast.duplicity") },
 ];

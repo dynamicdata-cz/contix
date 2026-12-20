@@ -902,6 +902,33 @@ Na úvodním Přehledu je karta **Co mám udělat tento týden**: zákonné lhů
 `,
   },
   {
+    id: "virtualization",
+    title: "Virtualizace a kapacita",
+    audience: ["manager", "admin"],
+    routes: ["/assets/virtualization"],
+    module: "virtualization",
+    summary: "KVM hostitelé z agenta CONTIX: kapacita CPU, paměti a úložišť, virtuální stroje, trendy a nálezy v semaforu hostitele.",
+    body: `
+## Jak se data dostanou do CONTIXu
+Na KVM hostitele (libvirt) nainstalujte **agenta CONTIX 0.7** nebo novějšího. Agent čte libvirt jen pro čtení (\`virsh -r\`) – žádný VM nespouští ani nemění. Konfiguraci VM posílá jako inventuru, kapacitní vzorek (paměť, swap, zátěž, využití VM a úložišť) každých 5 minut. Vzorky se uchovávají 30 dní.
+
+## Přehled hostitelů
+Pro každého hostitele: počet běžících VM, **poměr vCPU k CPU**, **paměť přidělená VM** vůči fyzické RAM, **volná paměť** a **obsazení úložiště**. Pooly libvirtu na stejném místě (např. \`boot\` a \`default\` v jednom adresáři) se počítají jednou. Rozkliknutím uvidíte nálezy, graf vývoje (1, 7 nebo 30 dní), úložiště s **odhadem zaplnění** z trendu a tabulku VM: stav, vCPU, využití CPU, přidělená a skutečně využitá paměť, disk, autostart a spárované aktivum.
+
+## Nálezy v semaforu hostitele
+- přidělená paměť běžících VM přes 100 % RAM, volná paměť pod 20 % (pod 10 % kritické), využitý swap přes 25 %,
+- úložiště nad 80 % (nad 90 % kritické), zaplnění do 30 dní (do 7 dní kritické),
+- poměr vCPU k CPU nad 4 : 1,
+- VM havarovaný (kritické) nebo pozastavený,
+- běžící VM bez autostartu – po restartu hostitele nenaběhne,
+- konzole VNC/SPICE naslouchá na síti, ne jen na localhostu,
+- na hostiteli není místo pro obnovu největšího VM ze zálohy.
+
+## VM a aktiva
+VM se spáruje s aktivem podle MAC adresy (z agenta nebo Wazuhu uvnitř VM). U spárovaného VM vznikne vazba **běží na** hostitele – v grafu aktiv a v analýze dopadů je vidět, které VM a služby výpadek hostitele zasáhne. Po přesunu VM na jiného hostitele se vazba přepíše; ručně zapsané vazby se nemění.
+`,
+  },
+  {
     id: "security-zones",
     title: "Bezpečnostní zóny",
     audience: ["manager", "admin"],

@@ -3,6 +3,7 @@ import { and, eq, inArray, lt, ne, sql } from "drizzle-orm";
 import { getSettings } from "../../auth/service";
 import type { Db } from "../../db/client";
 import { appSettings, assetLinks, assetSources, assets, assetVulnerabilities, hostFindings, secTestFindings, vulnIntel } from "../../db/schema";
+import { virtFindingsOfAsset } from "../virtualization/findings";
 import { vulnPrioritySql } from "./intel";
 import type { VulnRecord, VulnStreamMeta } from "./sources";
 
@@ -159,7 +160,9 @@ export async function lastVulnSync(db: Db): Promise<string | null> {
  * Levné i pro tisíce aktiv – 3 dotazy + update jen změněných řádků.
  */
 export async function recomputeHealth(db: Db, now = new Date()): Promise<Record<HealthStatus, number>> {
-  const policy: HealthPolicy = (await getSettings(db)).healthPolicy;
+  const settings = await getSettings(db);
+  const policy: HealthPolicy = settings.healthPolicy;
+  const virtOn = settings.enabledModules.includes("virtualization");
 
   // expirované výjimky se znovu otevřou
   await db
@@ -250,6 +253,7 @@ export async function recomputeHealth(db: Db, now = new Date()): Promise<Record<
       findings: fnd.get(a.id),
       firmware: evaluateFirmware(firmwareInputOf(a), now),
       deviceChecks: evaluateDeviceChecklist((a.attributes as Record<string, unknown> | null)?.deviceChecklist, now),
+      virt: virtOn ? virtFindingsOfAsset(a.attributes) : null,
     });
     results.set(a.id, { status: h.status, reasons: h.reasons, support: h.support.status, eol: h.support.eolDate, c });
   }

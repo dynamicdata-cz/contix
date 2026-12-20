@@ -3,6 +3,8 @@ import { and, asc, eq, inArray, isNull, lte } from "drizzle-orm";
 import type { Db } from "../../db/client";
 import { agentEvents, agents, connections } from "../../db/schema";
 import { ingestInventory } from "../collector/service";
+import { recomputeHealth } from "../vulnerabilities/service";
+import { pruneVirtSamples, storeVirtSamples } from "../virtualization/service";
 
 /* ============================================================
  * Zpracování zpráv agentů (ADR-177, fáze 2): snímek a změny schváleného agenta se skládají do stavu hostitele
@@ -303,6 +305,12 @@ export async function processAgent(db: Db, agentId: string): Promise<{ processed
   }
   if (dirty) await project();
   await db.update(agents).set({ state: state as unknown as Record<string, unknown>, inventoryId, updatedAt: new Date() }).where(eq(agents.id, a.id));
+  // kapacitní vzorky KVM ze zpráv hello (agent 0.7, ADR-286) – až po uložení stavu (konfigurace VM)
+  const hellos = pending.filter((e) => e.kind === "hello").map((e) => ({ ts: e.ts.toISOString(), payload: obj(obj(e.message).payload) }));
+  if (hellos.some((h) => h.payload.kvm)) {
+    const changed = await storeVirtSamples(db, { ...a, state: state as unknown as Record<string, unknown>, inventoryId }, hellos);
+    if (changed) await recomputeHealth(db);
+  }
   for (let i = 0; i < pending.length; i += 1000)
     await db
       .update(agentEvents)
@@ -348,7 +356,11 @@ export async function processPendingAgents(db: Db): Promise<number> {
 
 /** Spustí dohnání po startu a pak každých 10 minut. */
 export function startAgentCatchUp(db: Db, everyMs = 10 * 60_000): () => void {
-  const run = () => void processPendingAgents(db).catch((e: unknown) => console.error(`agenti: dohnání zpracování selhalo: ${(e as Error).message}`));
+  const run = () => {
+    void processPendingAgents(db).catch((e: unknown) => console.error(`agenti: dohnání zpracování selhalo: ${(e as Error).message}`));
+    // retence kapacitních vzorků KVM (30 dní, ADR-286)
+    void pruneVirtSamples(db).catch((e: unknown) => console.error(`virtualizace: mazání starých vzorků selhalo: ${(e as Error).message}`));
+  };
   const first = setTimeout(run, 5_000);
   const timer = setInterval(run, everyMs);
   return () => (clearTimeout(first), clearInterval(timer));

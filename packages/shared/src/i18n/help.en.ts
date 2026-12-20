@@ -866,6 +866,29 @@ The calendar collects dates from the whole register: incident reporting deadline
 The home Overview has a **What to do this week** card: statutory deadlines for the next 7 days and everything overdue, critical findings and high findings due within the week, and for administrators also unfinished required setup steps. Each item links straight to where it is handled.
 `,
   },
+  virtualization: {
+    title: "Virtualization and capacity",
+    summary: "KVM hosts from the CONTIX agent: CPU, memory and storage capacity, virtual machines, trends and findings in the host health.",
+    body: `
+## How data gets into CONTIX
+Install **CONTIX agent 0.7** or newer on KVM hosts (libvirt). The agent reads libvirt read-only (\`virsh -r\`) – it never starts or changes a VM. It sends the VM configuration as inventory and a capacity sample (memory, swap, load, VM and storage usage) every 5 minutes. Samples are kept for 30 days.
+
+## Host overview
+For each host: running VMs, **vCPU to CPU ratio**, **memory assigned to VMs** against physical RAM, **free memory** and **storage usage**. libvirt pools in the same location (e.g. \`boot\` and \`default\` in one directory) are counted once. Expand a host to see findings, a trend chart (1, 7 or 30 days), storage with a **fill-up forecast** and a VM table: state, vCPU, CPU usage, assigned and actually used memory, disk, autostart and the matched asset.
+
+## Findings in the host health
+- memory assigned to running VMs above 100 % of RAM, free memory below 20 % (below 10 % critical), swap usage above 25 %,
+- storage above 80 % (above 90 % critical), full within 30 days (within 7 days critical),
+- vCPU to CPU ratio above 4 : 1,
+- a crashed (critical) or paused VM,
+- a running VM without autostart – it will not start after a host reboot,
+- a VNC/SPICE console listening on the network, not only on localhost,
+- no space on the host to restore the largest VM from backup.
+
+## VMs and assets
+A VM is matched to an asset by MAC address (from the agent or Wazuh inside the VM). A matched VM gets a **runs on** link to the host – the asset graph and impact analysis show which VMs and services a host outage affects. When a VM moves to another host the link is rewritten; manually entered links are not changed.
+`,
+  },
   "security-zones": {
     title: "Security zones",
     summary: "Network split into zones with trust levels, a layered map of links between zones and segmentation checks as findings.",

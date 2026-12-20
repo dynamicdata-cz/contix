@@ -5,7 +5,8 @@
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { setPageTitle } from "@/lib/pageTitle";
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
+import { MeContext } from "@/lib/auth";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useScrollRow } from "./scrollRow";
 import { ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react";
@@ -274,10 +275,12 @@ export function Facts({ items, className }: { items: FactItem[]; className?: str
   );
 }
 
-export type SubNavItem = { to: string; label: string; icon?: ReactNode; exact?: boolean };
+export type SubNavItem = { to: string; label: string; icon?: ReactNode; exact?: boolean; /** Záložka jen při zapnutém modulu (v1.210). */ module?: string };
 /** Podsekce modulu (Registr · Roční hodnocení · Scénáře…) – odkazy, aktivní podle adresy. */
-export function SubNav({ items }: { items: SubNavItem[] }) {
+export function SubNav({ items: all }: { items: SubNavItem[] }) {
   const t = useT();
+  const me = useContext(MeContext);
+  const items = all.filter((x) => !x.module || !me || me.enabledModules.includes(x.module as never));
   const ref = useRef<HTMLElement>(null);
   const path = useRouterState({ select: (s) => s.location.pathname });
   useScrollRow(ref, '[aria-current="page"]', path);

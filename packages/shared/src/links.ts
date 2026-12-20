@@ -189,6 +189,7 @@ export const RELATION_COVERAGE: Record<"assets" | "processes" | "risks" | "contr
     zone_flow_controls: "elsewhere", // řízené přechody vazeb přes hranice zón – Bezpečnostní zóny (v1.101)
     security_zones: "elsewhere", // lokalita zóny – Aktiva → Lokality a Bezpečnostní zóny (v1.104)
     site_maps: "elsewhere", // půdorysy lokality – Aktiva → Lokality (v1.104)
+    virt_samples: "elsewhere", // kapacitní vzorky KVM hostitele – Aktiva → Virtualizace, nálezy v semaforu (v1.210)
     incident_assets: "backlink:incident",
     info_assessment_assets: "detail",
     map_placements: "detail",

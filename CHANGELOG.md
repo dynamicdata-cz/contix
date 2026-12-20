@@ -2,6 +2,16 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.210.0
+
+Nový modul **Virtualizace a kapacita** pro KVM/libvirt hostitele (ADR-286). Vyžaduje agenta CONTIX 0.7.
+
+- **Kapacita hostitelů** (Aktiva → Virtualizace): běžící VM, poměr vCPU k CPU, paměť přidělená VM vůči RAM, volná paměť, swap a obsazení úložiště. Pooly libvirtu na stejném místě se počítají jednou. U hostitele graf vývoje za 1, 7 nebo 30 dní, odhad zaplnění úložiště z trendu a tabulka VM (stav, vCPU, využití CPU, přidělená a skutečně využitá paměť, disk, autostart, spárované aktivum).
+- **Nálezy v semaforu hostitele:** přidělená paměť nad 100 % RAM, málo volné paměti, swap, plné nebo brzy plné úložiště, poměr vCPU nad 4 : 1, havarovaný nebo pozastavený VM, běžící VM bez autostartu, konzole VNC/SPICE dostupná ze sítě, nedostatek místa pro obnovu největšího VM.
+- **VM běží na hostiteli:** VM se spáruje s aktivem podle MAC adresy a dostane vazbu „běží na“ hostitele – graf aktiv a analýza dopadů ukážou, co zasáhne výpadek hostitele. Po přesunu VM se vazba přepíše.
+- Agent 0.7 posílá kapacitní vzorek ve zprávě hello každých 5 minut; vzorky se uchovávají 30 dní. Starší CONTIX vzorky ignoruje, agenty a CONTIX lze aktualizovat v libovolném pořadí.
+- Modul jde v Administraci vypnout; u stávajících instalací se zapne automaticky.
+
 ## 1.209.2
 
 - Oprava vydání 1.209.1: komentář v dekodéru Wazuhu obsahoval interní adresu; nahrazena dokumentační adresou. Funkce beze změny.

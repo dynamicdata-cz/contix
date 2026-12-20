@@ -28,6 +28,7 @@ export const MODULES = [
   { key: "trust", name: "Dotazníky zákazníků a Trust Center", description: "Bezpečnostní dotazníky od zákazníků s AI návrhy odpovědí z dokumentace a opatření, knihovna schválených odpovědí, veřejná stránka důvěry s dokumenty po NDA", dependsOn: ["controls"] },
   { key: "knowledge", name: "Znalostní báze", description: "Vlastní znalostní články (postupy, FAQ, runbooky SOC) – hledání podle významu a podklad pro odpovědi AI", dependsOn: [] },
   { key: "sectests", name: "Bezpečnostní testy", description: "Katalog testů (porty, TLS, SSH, web, Windows a AD), schválený rozsah cílů, sonda na Kali Linuxu, import výstupů nástrojů, nálezy s AI rozborem", dependsOn: ["assets"] },
+  { key: "virtualization", name: "Virtualizace a kapacita", description: "KVM/libvirt hostitelé z agenta CONTIX: kapacita CPU, paměti a úložišť, VM a jejich hostitel, trendy a odhady zaplnění, nálezy kapacity a konfigurace", dependsOn: ["assets"] },
   { key: "audits", name: "Audity", description: "Plán a evidence auditů kybernetické bezpečnosti, zjištění a nápravná opatření (§ 16 vyhl. 409)", dependsOn: [] },
 ] as const;
 
@@ -50,6 +51,7 @@ export const MODULE_UPGRADES: { version: string; modules: string[] }[] = [
   { version: "1.26", modules: ["access"] },
   { version: "1.31", modules: ["projects"] },
   { version: "1.56", modules: ["sectests"] },
+  { version: "1.210", modules: ["virtualization"] },
 ];
 
 export type ModuleKey = (typeof MODULES)[number]["key"];

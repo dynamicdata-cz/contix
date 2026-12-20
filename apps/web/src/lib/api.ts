@@ -2244,6 +2244,12 @@ export const api = {
     reportUrl: (q: { batchIds?: string; from?: string; to?: string; all?: "1" }, fmt: "html" | "docx" = "html") => withCompany(`/api/security-tests/report.${fmt}?${qs(q)}`),
   },
 
+  virtualization: {
+    hosts: () => request<import("@contix/shared").VirtHostDto[]>("/virtualization/hosts"),
+    host: (id: string) => request<import("@contix/shared").VirtHostDto>(`/virtualization/hosts/${id}`),
+    series: (id: string, days = 7) => request<import("@contix/shared").VirtSeriesPoint[]>(`/virtualization/hosts/${id}/series?days=${days}`),
+  },
+
   zones: {
     list: () => request<SecurityZoneDto[]>("/zones"),
     map: (location?: string | null) => request<ZoneMapDto>(`/zones/map${location ? `?location=${location}` : ""}`),

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { DeviceChecklistSummary } from "./deviceChecks";
+import type { VirtFinding } from "./virtualization";
 import type { FirmwareResult } from "./firmware";
 import { VULN_PRIORITIES, type VulnIntelStatusDto, type VulnFixPlanSummary, type VulnPriority, type VulnPriorityReason } from "./vulnIntel";
 import { compareVersions } from "./craVuln";
@@ -61,7 +62,7 @@ export type HealthPolicy = z.infer<typeof HealthPolicySchema>;
 
 export interface HealthReason {
   level: "red" | "orange";
-  code: "critical_cve" | "high_cve" | "medium_cve" | "p1_cve" | "eol" | "eol_soon" | "stale" | "supporting" | "test_finding" | "host_finding" | "fw_vulnerable" | "fw_eol" | "device_check" | "device_check_expired";
+  code: "critical_cve" | "high_cve" | "medium_cve" | "p1_cve" | "eol" | "eol_soon" | "stale" | "supporting" | "test_finding" | "host_finding" | "fw_vulnerable" | "fw_eol" | "device_check" | "device_check_expired" | VirtFinding["code"];
   text: string;
 }
 
@@ -287,6 +288,8 @@ export function computeHealth(input: {
   firmware?: FirmwareResult | null;
   /** Ruční kontrolní seznam zařízení bez agenta (v1.209). */
   deviceChecks?: DeviceChecklistSummary | null;
+  /** Kapacita a konfigurace KVM hostitele (v1.210, ADR-286). */
+  virt?: VirtFinding[] | null;
 }): { status: HealthStatus; reasons: HealthReason[]; support: ReturnType<typeof osSupport> } {
   const p = input.policy;
   const now = input.now ?? new Date();
@@ -317,6 +320,7 @@ export function computeHealth(input: {
     reasons.push({ level: "orange", code: "device_check", text: `${dc.fail.length}× nesplněná položka kontrolního seznamu zařízení${high ? ` (${high}× vysoká závažnost)` : ""}` });
   }
   if (dc?.expired) reasons.push({ level: "orange", code: "device_check_expired", text: `${dc.expired}× potvrzení kontrolního seznamu starší než rok – ověřit znovu` });
+  for (const v of input.virt ?? []) reasons.push({ level: v.level, code: v.code, text: v.text });
   if (fw?.eol?.passed) reasons.push({ level: p.redOnEol ? "red" : "orange", code: "fw_eol", text: `${fw.product} bez podpory výrobce od ${fw.eol.date}` });
 
   if (support.status === "eol")
@@ -333,7 +337,7 @@ export function computeHealth(input: {
     ? "red"
     : reasons.some((r) => r.level === "orange")
       ? "orange"
-      : input.hasVulnData || support.status === "supported" || !!fx || !!fw || !!dc
+      : input.hasVulnData || support.status === "supported" || !!fx || !!fw || !!dc || !!input.virt?.length
         ? "green"
         : "unknown";
   return { status, reasons, support };

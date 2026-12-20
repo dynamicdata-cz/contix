@@ -57,6 +57,7 @@ const InfoServicePage = lazyRouteComponent(() => import("./pages/InfoService"), 
 const CertificatesPage = lazyRouteComponent(() => import("./pages/Certificates"), "CertificatesPage");
 const SiteMapsPage = lazyRouteComponent(() => import("./pages/SiteMaps"), "SiteMapsPage");
 const ZonesPage = lazyRouteComponent(() => import("./pages/Zones"), "ZonesPage");
+const VirtualizationPage = lazyRouteComponent(() => import("./pages/Virtualization"), "VirtualizationPage");
 const LocationsPage = lazyRouteComponent(() => import("./pages/Locations"), "LocationsPage");
 const AccessPage = lazyRouteComponent(() => import("./pages/Access"), "AccessPage");
 const ProjectsPage = lazyRouteComponent(() => import("./pages/Projects"), "ProjectsPage");
@@ -322,6 +323,7 @@ const routeTree = root.addChildren([
     r("/assets/certificates", CertificatesPage),
     r("/assets/maps", SiteMapsPage),
     r("/assets/zones", ZonesPage),
+    r("/assets/virtualization", VirtualizationPage),
     r("/assets/locations", LocationsPage),
     r("/assets/hardening", AssetHardeningPage),
     r("/audit-portal", AuditPortalPage),
