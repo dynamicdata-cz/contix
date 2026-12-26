@@ -25,6 +25,7 @@ import type { FetchLike } from "../discovery/connectors/wazuh";
 import { alertsSearch, detectWazuhVersion } from "../connections/wazuhAdapter";
 import { activeSuppressions, correlateAlerts, suppressGroup } from "../soc/service";
 import { refreshExposure } from "../soc/exposure";
+import { maybeSyncLogSources } from "../logCoverage/service";
 
 /* ============================================================
  * Wazuh alerty → návrhy bezpečnostních událostí (ke schválení člověkem).
@@ -78,6 +79,8 @@ export async function syncAlerts(db: Db, config: Config, fetchImpl: FetchLike = 
   for (const w of conns) {
     try {
       const r = await syncConnectionAlerts(db, w, fetchImpl, now);
+      // souhrn zdrojů logů pro Pokrytí logováním – jednou za hodinu, chyba nezastaví alerty (v1.217)
+      await maybeSyncLogSources(db, w, fetchImpl, now);
       total.created += r.created;
       total.updated += r.updated;
       total.suppressed += r.suppressed;

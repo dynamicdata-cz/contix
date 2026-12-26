@@ -5,13 +5,13 @@ import { RiskLevelBadge } from "@/components/risk";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { cn, fmtDate, fmtDay } from "@/lib/utils";
-import { FINDING_LABELS, hostFindingLabel, hostFindingSubject, INCIDENT_LABELS, LABELS, type AssetStatusDto, type AssetStatusKevDto, type HealthStatus, type SourceType, type StatusTone } from "@contix/shared";
+import { FINDING_LABELS, hostFindingLabel, hostFindingSubject, INCIDENT_LABELS, LABELS, type AssetStatusDto, type AssetStatusKevDto, type LogCoverageItemDto, type LogCoverageState, type HealthStatus, type SourceType, type StatusTone } from "@contix/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
-type TileKey = "agent" | "hardening" | "vulns" | "kev" | "findings" | "incidents" | "risks" | "governance";
+type TileKey = "agent" | "hardening" | "logging" | "vulns" | "kev" | "findings" | "incidents" | "risks" | "governance";
 type TabKey = "overview" | "vulns" | "governance" | "security" | "tasks";
 
 const BORDER: Record<StatusTone, string> = {
@@ -48,6 +48,9 @@ export function AssetStatusPanel({ asset, onTab }: { asset: AssetLike; onTab: (t
   const q = useQuery({ queryKey: ["asset", asset.id, "status"], queryFn: () => api.assets.status(asset.id) });
   const [open, setOpen] = useState<TileKey | null>(null);
   const s = q.data;
+  // pokrytí logováním (v1.217) – vlastní dotaz, dlaždice jen u aktiv, na která se logování vztahuje
+  const lq = useQuery({ queryKey: ["log-coverage", asset.id], queryFn: () => api.logCoverage.list(asset.id) });
+  const lc = lq.data?.items[0];
   const toggle = (k: TileKey) => setOpen((o) => (o === k ? null : k));
 
   const tiles: { key: TileKey; tone: StatusTone; title: string; value: ReactNode; sub: ReactNode }[] = [];
@@ -71,6 +74,14 @@ export function AssetStatusPanel({ asset, onTab }: { asset: AssetLike; onTab: (t
       title: t("astat.hardening"),
       value: hard.score == null ? t("astat.hardening.noData") : `${hard.score} %`,
       sub: hard.score == null ? t("astat.hardening.needAgent") : hard.fail ? t("astat.hardening.fail", { n: hard.fail }) : t("astat.hardening.ok"),
+    });
+  if (lc && lc.result.status !== "na")
+    tiles.push({
+      key: "logging",
+      tone: LC_TONE[lc.result.status],
+      title: t("lc.tile"),
+      value: t(`lc.state.${lc.result.status}`),
+      sub: lc.result.lastEventAt ? `${t("lc.col.last")}: ${fmtDate(lc.result.lastEventAt)}` : (lc.profile?.required ?? []).map((r) => t(`lc.req.${r}`)).join(" · "),
     });
   if (s?.vulns) {
     const v = s.vulns;
@@ -177,6 +188,7 @@ export function AssetStatusPanel({ asset, onTab }: { asset: AssetLike; onTab: (t
         <div className="border-t border-slate-200 bg-white px-5 py-4 text-sm" data-testid={`asset-status-detail-${open}`}>
           {open === "agent" && <AgentDetail s={s} />}
           {open === "hardening" && <HardeningDetail s={s} />}
+          {open === "logging" && lc && <LoggingDetail i={lc} />}
           {open === "vulns" && <VulnsDetail s={s} onTab={onTab} />}
           {open === "kev" && <KevList items={s.vulns?.kevItems ?? []} />}
           {open === "findings" && <FindingsDetail s={s} onTab={onTab} />}
@@ -186,6 +198,34 @@ export function AssetStatusPanel({ asset, onTab }: { asset: AssetLike; onTab: (t
         </div>
       )}
     </Card>
+  );
+}
+
+const LC_TONE: Record<LogCoverageState, StatusTone> = { covered: "green", partial: "amber", stale: "amber", not_covered: "red", unknown: "slate", na: "slate" };
+
+function LoggingDetail({ i }: { i: LogCoverageItemDto }) {
+  const t = useT();
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-1">
+        {(i.profile?.required ?? []).map((r) => (
+          <Badge key={r} tone={i.result.items[r] === "ok" ? "green" : i.result.items[r] === "missing" ? "red" : i.result.items[r] === "stale" ? "amber" : "slate"}>
+            {t(`lc.req.${r}`)}: {t(`lc.item.${i.result.items[r] ?? "unknown"}`)}
+          </Badge>
+        ))}
+      </div>
+      {i.result.reasons.length > 0 && (
+        <ul className="space-y-0.5 text-slate-700">
+          {i.result.reasons.map((r) => (
+            <li key={r.code}>{t(`lc.reason.${r.code}`, Object.fromEntries(Object.entries(r.params ?? {}).map(([k, v]) => [k, String(v)])))}</li>
+          ))}
+        </ul>
+      )}
+      <p className="text-xs text-slate-500">{t("lc.limit")}</p>
+      <Link to="/assets/logging" className="text-brand-700 hover:underline">
+        {t("lc.title")} →
+      </Link>
+    </div>
   );
 }
 

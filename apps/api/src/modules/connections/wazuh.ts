@@ -35,6 +35,9 @@ export interface WazuhState {
   /** Verze Wazuh API zjištěná při posledním spojení (GET /) a kdy (v1.199). */
   apiVersion?: string | null;
   apiVersionAt?: string | null;
+  /** Poslední načtení souhrnu zdrojů logů z indexeru a jeho výsledek (v1.217, ADR-293). */
+  logSourcesSyncedAt?: string | null;
+  logSourcesLastResult?: string | null;
 }
 
 interface StoredConfig {

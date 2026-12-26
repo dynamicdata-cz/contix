@@ -2,6 +2,22 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.217.0
+
+Pokrytí logováním u aktiv (ADR-293). Migrace databáze 0172.
+
+- **Aktiva → Pokrytí logováním:** ukazuje, která technická aktiva posílají logy do Wazuhu tak, jak se od nich čeká. Stavy jsou pokryto, částečně, zastaralé, nepokryto, neznámo a nevztahuje se. U každého aktiva jsou důvody, kudy logy jdou (agent Wazuhu / syslog), poslední událost a počet za 24 h. Dole jsou zdroje syslogu, které nejde přiřadit k žádnému aktivu.
+- **Očekávání podle typu a kritičnosti:**
+  - servery, VM a databáze: centrální sběr a trvalý žurnál, u vysoké a kritické kritičnosti i auditní log;
+  - síťové a bezpečnostní prvky a NAS: syslog;
+  - kritické stanice: agent Wazuhu.
+
+  U aktiva jde očekávání upravit nebo vypnout.
+- **Souhrny z Wazuh Indexeru:** jednou za hodinu se synchronizací alertů (nebo ručně) se načte jedna agregace za 7 dní na agenta Wazuhu a IP odesílatele syslogu. Logy se do CONTIXu nekopírují. Funguje s Wazuhem 4.x i 5.
+- **Místní logování z agenta CONTIX:** trvalý žurnál a auditd (u Windows zásady auditu) z kontrol hardeningu.
+- **Dlaždice Logování** v detailu aktiva.
+- Omezení: poslední událost je poslední uložený alert ve Wazuhu, ne každý řádek logu. Do semaforu aktiva se pokrytí zatím nepromítá.
+
 ## 1.216.0
 
 Snazší instalace koncentrátoru u CONTIXu s interní certifikační autoritou (ADR-292). Využívá instalační skript z vydání agenta 0.10.

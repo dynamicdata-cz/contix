@@ -108,6 +108,7 @@ import { personCertRoutes } from "./modules/awareness/certificates";
 import { notificationRoutes } from "./modules/notifications/routes";
 import { cycleRoutes } from "./modules/cycles/routes";
 import { alertRoutes } from "./modules/alerts/routes";
+import { logCoverageRoutes } from "./modules/logCoverage/routes";
 import { aiRoutes } from "./modules/ai/routes";
 import { assuranceRoutes } from "./modules/assurance/routes";
 import { reportRoutes } from "./modules/reports/routes";
@@ -171,6 +172,7 @@ export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams
     .route("/projects", projectRoutes(db))
     .route("/access", accessProvisioningRoutes(db, config, { adWriter: deps.adWriter }))
     .route("/virtualization", virtualizationRoutes(db))
+    .route("/log-coverage", logCoverageRoutes({ db, config, fetchImpl: deps.fetchImpl }))
     .route("/assets", assetGraphRoutes(db))
     .route("/assets", assetRoutes(db))
     .route("/discovery/segments", netSegmentRoutes(db, config, deps.netscan))

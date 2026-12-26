@@ -909,6 +909,41 @@ The libvirt settings from agent 0.9 are evaluated by the hardening catalog in th
 A VM is matched to an asset by MAC address (from the agent or Wazuh inside the VM). A matched VM gets a **runs on** link to the host – the asset graph and impact analysis show which VMs and services a host outage affects. When a VM moves to another host the link is rewritten; manually entered links are not changed.
 `,
   },
+  "log-coverage": {
+    title: "Logging coverage",
+    summary: "Do technical assets send logs to Wazuh as expected? Expectations by type and criticality, reality from Wazuh and the CONTIX agent.",
+    body: `
+## Why
+Decrees 409/2025 and 410/2025 and ISO 27001 (A.8.15) require security events to be recorded and retained. Auditors ask: **which systems do you actually have logs from?** This page answers asset by asset. The logs stay in Wazuh – CONTIX only reads summaries.
+
+## What is expected
+Default expectations by asset type and criticality:
+- **servers, VMs and databases** – central collection (events reach Wazuh) and a persistent journal; with high or critical criticality also the audit log (auditd, on Windows the audit policy),
+- **network and security devices, NAS** – syslog to Wazuh,
+- **workstations and laptops** with high or critical criticality – a Wazuh agent (gap up to 72 h, workstations are often off),
+- other types (applications, cloud, printers…) are not evaluated yet.
+
+The default maximum gap since the last event is 24 hours. Each asset's expectation can be adjusted (sliders icon): choose requirements, change the gap, or mark logging as not applicable. The adjustment is stored with the asset.
+
+## How CONTIX knows what is in Wazuh
+- **Summaries from the Wazuh Indexer** – hourly with the alert sync (requires the Wazuh Indexer and alerts enabled) or with **Load summaries from Wazuh**. One aggregation query over the last 7 days: for every Wazuh agent and every syslog sender IP (agent 000) the last event and the 24 h count. Nothing is copied.
+- **Wazuh agent state** from the inventory – an active agent counts as central collection even without alerts (a quiet server may not have any for a long time).
+- **CONTIX agent** – hardening checks *System journal is stored on disk* and *Kernel audit (auditd) runs with rules* (on Windows the audit policy). Without the CONTIX agent local logging stays “unknown”.
+
+## States
+- **Covered** – everything expected is met,
+- **Partial** – central collection works but local logging is missing (or the other way round),
+- **Stale** – the Wazuh agent has been disconnected too long or the device's syslog is silent longer than the allowed gap,
+- **Not covered** – nothing from the asset in Wazuh,
+- **Unknown** – cannot be verified (e.g. only local logging without the CONTIX agent),
+- **Not applicable** – the asset is not evaluated.
+
+## Limitations
+The last event is the **last stored alert** in Wazuh (all levels, by Wazuh rules), not every log line. A device that sends syslog none of which raises an alert will look silent – adjust the Wazuh rules or the asset's gap. Syslog is matched to assets by sender IP; sources without an asset (or with an IP on several assets) are listed at the bottom – add the IP to the asset.
+
+The state is also shown in the asset detail (**Logging** tile).
+`,
+  },
   "security-zones": {
     title: "Security zones",
     summary: "Network split into zones with trust levels, a layered map of links between zones and segmentation checks as findings.",

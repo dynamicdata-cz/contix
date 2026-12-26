@@ -949,6 +949,44 @@ VM se spáruje s aktivem podle MAC adresy (z agenta nebo Wazuhu uvnitř VM). U s
 `,
   },
   {
+    id: "log-coverage",
+    title: "Pokrytí logováním",
+    audience: ["manager", "admin"],
+    routes: ["/assets/logging"],
+    summary: "Posílají technická aktiva logy do Wazuhu tak, jak se od nich čeká? Očekávání podle typu a kritičnosti, skutečnost z Wazuhu a agenta CONTIX.",
+    body: `
+## Proč
+Vyhláška 409/2025 i 410/2025 a ISO 27001 (A.8.15) chtějí, aby se bezpečnostní události zaznamenávaly a uchovávaly. Auditor se ptá: **ze kterých systémů logy opravdu máte?** Tato stránka to ukazuje aktivum po aktivu. Logy samotné zůstávají ve Wazuhu – CONTIX z něj bere jen souhrny.
+
+## Co se očekává
+Výchozí očekávání podle typu a kritičnosti aktiva:
+- **servery, VM a databáze** – centrální sběr (události se dostávají do Wazuhu) a trvalý žurnál; u vysoké a kritické kritičnosti i auditní log (auditd, u Windows zásady auditu),
+- **síťové a bezpečnostní prvky, NAS** – syslog do Wazuhu,
+- **stanice a notebooky** s vysokou nebo kritickou kritičností – agent Wazuhu (odstup až 72 h, stanice bývají vypnuté),
+- ostatní typy (aplikace, cloud, tiskárny…) se zatím nehodnotí.
+
+Výchozí nejdelší odstup poslední události je 24 hodin. U každého aktiva jde očekávání upravit (ikona posuvníků): vybrat požadavky, změnit odstup, nebo označit, že se logování na aktivum nevztahuje. Úprava se uloží u aktiva.
+
+## Odkud CONTIX ví, co ve Wazuhu je
+- **Souhrny z Wazuh Indexeru** – jednou za hodinu se synchronizací alertů (vyžaduje nastavený Wazuh Indexer a zapnuté alerty) nebo tlačítkem **Načíst souhrny z Wazuhu**. Jeden agregační dotaz za posledních 7 dní: u každého agenta Wazuhu a u každé IP odesílatele syslogu (agent 000) poslední událost a počet za 24 h. Nic se nekopíruje.
+- **Stav agenta Wazuhu** z inventury – aktivní agent se počítá jako centrální sběr i bez alertů (klidný server je nemusí mít dlouho).
+- **Agent CONTIX** – kontroly hardeningu *Systémový žurnál se ukládá na disk* a *Audit jádra (auditd) běží a má pravidla* (u Windows zásady auditu). Bez agenta CONTIX zůstane místní logování „neznámo“.
+
+## Stavy
+- **Pokryto** – vše očekávané je splněno,
+- **Částečně** – centrální sběr funguje, ale chybí místní logování (nebo naopak),
+- **Zastaralé** – agent Wazuhu je déle odpojený nebo syslog zařízení mlčí déle než povolený odstup,
+- **Nepokryto** – ve Wazuhu od aktiva nic není,
+- **Neznámo** – nelze ověřit (např. jen místní logování bez agenta CONTIX),
+- **Nevztahuje se** – aktivum se nehodnotí.
+
+## Omezení
+Poslední událost je **poslední uložený alert** ve Wazuhu (všech úrovní, podle pravidel Wazuhu), ne každý řádek logu. Zařízení, které posílá syslog, ale žádné jeho zprávy nevyvolají alert, bude vypadat jako mlčící – v tom případě upravte pravidla ve Wazuhu nebo odstup u aktiva. Syslog se k aktivu přiřadí podle IP odesílatele; zdroje bez aktiva (nebo s IP u víc aktiv) jsou dole ve stránce – doplňte IP u aktiva.
+
+Stav je vidět i v detailu aktiva (dlaždice **Logování**).
+`,
+  },
+  {
     id: "security-zones",
     title: "Bezpečnostní zóny",
     audience: ["manager", "admin"],

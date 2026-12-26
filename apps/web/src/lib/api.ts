@@ -2255,6 +2255,12 @@ export const api = {
       request<import("@contix/shared").VirtPlacementResult[]>(`/virtualization/placement?vcpus=${q.vcpus}&memoryGiB=${q.memoryGiB}&diskGiB=${q.diskGiB}`),
   },
 
+  logCoverage: {
+    list: (assetId?: string) => request<import("@contix/shared").LogCoverageDto>(`/log-coverage${assetId ? `?assetId=${assetId}` : ""}`),
+    refresh: () => post<{ connections: { connection: string; agents?: number; syslog?: number; error?: string }[] }>("/log-coverage/refresh"),
+    setAsset: (id: string, logging: import("@contix/shared").LoggingOverride | null) => put<import("@contix/shared").LogCoverageDto>(`/log-coverage/assets/${id}`, { logging }),
+  },
+
   zones: {
     list: () => request<SecurityZoneDto[]>("/zones"),
     map: (location?: string | null) => request<ZoneMapDto>(`/zones/map${location ? `?location=${location}` : ""}`),

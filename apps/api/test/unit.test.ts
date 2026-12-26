@@ -29,6 +29,7 @@ import {
   MS_CATALOG,
   parentProblem,
   type RiskTreeInput,
+  type LogEvidence,
   LLM_TOP10,
   ATLAS_TACTICS,
   ATLAS_TECHNIQUES,
@@ -138,6 +139,10 @@ import {
   virtFindings,
   virtFleetSummary,
   pemCertFingerprint,
+  defaultLoggingProfile,
+  evaluateLogCoverage,
+  localLoggingFromHardening,
+  loggingProfile,
   virtPlacement,
   virtFailover,
   virtInventoryFromModule,
@@ -6164,5 +6169,68 @@ describe("dodávané balíčky rámců (ADR-290)", () => {
     const list = bundledList(new Map([["x-sk227", "staré znenie"]]));
     expect(list).toEqual([expect.objectContaining({ key: "sk227", id: "x-sk227", pack: "sk", requirements: 190, installedVersion: "staré znenie", upToDate: false })]);
     expect(bundledList(new Map([["x-sk227", p.version]]))[0]!.upToDate).toBe(true);
+  });
+});
+
+describe("pokrytí logováním (v1.217)", () => {
+  const now = Date.parse("2026-12-20T12:00:00Z");
+  const h = (n: number) => new Date(now - n * 3_600_000).toISOString();
+  const none: LogEvidence = { wazuhAgent: null, syslog: [], journald: null, auditd: null };
+
+  test("výchozí profil podle typu a kritičnosti, úprava u aktiva", () => {
+    expect(defaultLoggingProfile("server", "medium")?.required).toEqual(["central", "journald"]);
+    expect(defaultLoggingProfile("virtual_machine", "critical")?.required).toEqual(["central", "journald", "auditd"]);
+    expect(defaultLoggingProfile("network_device", "low")?.required).toEqual(["central"]);
+    expect(defaultLoggingProfile("workstation", "medium")).toBeNull();
+    expect(defaultLoggingProfile("workstation", "high")?.maxGapHours).toBe(72);
+    expect(defaultLoggingProfile("application", "critical")).toBeNull();
+    expect(loggingProfile("server", "medium", { na: true })).toBeNull();
+    expect(loggingProfile("printer", "low", { required: ["central"], maxGapHours: 6 })).toEqual({ required: ["central"], maxGapHours: 6, source: "manual" });
+    expect(loggingProfile("server", "medium", { maxGapHours: 2 })).toEqual({ required: ["central", "journald"], maxGapHours: 2, source: "manual" });
+    // neplatná úprava = výchozí profil
+    expect(loggingProfile("server", "medium", { required: ["x"] })?.source).toBe("default");
+  });
+
+  test("server: aktivní agent Wazuhu + trvalý žurnál = pokryto", () => {
+    const p = defaultLoggingProfile("server", "medium");
+    const r = evaluateLogCoverage(p, { ...none, wazuhAgent: { agentId: "003", state: "active", lastKeepAlive: h(0), lastEventAt: h(5), events24h: 12 }, journald: "pass" }, now);
+    expect(r.status).toBe("covered");
+    expect(r.centralVia).toEqual(["wazuh"]);
+    expect(r.lastEventAt).toBe(h(5));
+  });
+
+  test("server bez Wazuhu = nepokryto; bez agenta CONTIX místní logování neznámo", () => {
+    const r = evaluateLogCoverage(defaultLoggingProfile("server", "high"), none, now);
+    expect(r.status).toBe("not_covered");
+    expect(r.items).toEqual({ central: "missing", journald: "unknown", auditd: "unknown" });
+    expect(r.reasons.map((x) => x.code)).toEqual(["central_missing", "local_unknown"]);
+  });
+
+  test("odpojený agent Wazuhu = zastaralé; chybějící auditd = částečně", () => {
+    const p = defaultLoggingProfile("server", "critical");
+    const off = { agentId: "007", state: "disconnected", lastKeepAlive: h(50), lastEventAt: h(50), events24h: 0 };
+    const r = evaluateLogCoverage(p, { ...none, wazuhAgent: off, journald: "pass", auditd: "pass" }, now);
+    expect(r.status).toBe("stale");
+    expect(r.reasons[0]).toEqual({ code: "wazuh_disconnected", level: "orange", params: { agent: "007", hours: 50 } });
+    const r2 = evaluateLogCoverage(p, { ...none, wazuhAgent: { ...off, state: "active" }, journald: "pass", auditd: "fail" }, now);
+    expect(r2.status).toBe("partial");
+    expect(r2.reasons.map((x) => x.code)).toEqual(["auditd_missing"]);
+  });
+
+  test("síťový prvek: syslog v limitu pokryto, mlčící zastaralé", () => {
+    const p = defaultLoggingProfile("network_device", "medium");
+    expect(evaluateLogCoverage(p, { ...none, syslog: [{ ip: "192.0.2.10", lastEventAt: h(3), events24h: 40 }] }, now).status).toBe("covered");
+    const r = evaluateLogCoverage(p, { ...none, syslog: [{ ip: "192.0.2.10", lastEventAt: h(30), events24h: 0 }] }, now);
+    expect(r.status).toBe("stale");
+    expect(r.reasons[0]).toMatchObject({ code: "syslog_stale", params: { hours: 30, ip: "192.0.2.10" } });
+    expect(evaluateLogCoverage(null, none, now).status).toBe("na");
+  });
+
+  test("místní logování z hardeningu: Linux a Windows", () => {
+    expect(localLoggingFromHardening(null)).toEqual({ journald: null, auditd: null });
+    expect(localLoggingFromHardening([{ id: "log.journald", status: "pass" }, { id: "log.auditd", status: "fail" }])).toEqual({ journald: "pass", auditd: "fail" });
+    expect(localLoggingFromHardening([{ id: "win.audit_logon", status: "pass" }, { id: "win.audit_policy_change", status: "fail" }])).toEqual({ journald: "na", auditd: "fail" });
+    const w = evaluateLogCoverage(defaultLoggingProfile("server", "high"), { ...none, wazuhAgent: { agentId: "010", state: "active", lastKeepAlive: h(0), lastEventAt: null, events24h: 0 }, journald: "na", auditd: "pass" }, now);
+    expect(w.status).toBe("covered");
   });
 });

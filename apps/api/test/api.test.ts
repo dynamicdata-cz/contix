@@ -213,6 +213,8 @@ const tuningDocs: any[] = [
   ...Array.from({ length: 8 }, (_, i) => ({ timestamp: new Date(TUNE_T - (i + 1) * 3_600_000).toISOString(), rule: { id: "60106" }, agent: { id: "010", name: "srv-zaloh" }, location: "EventChannel", data: { srcip: "10.0.0.9", win: { eventdata: { image: "C:\\Tools\\backup.exe" } } } })),
   ...Array.from({ length: 2 }, (_, i) => ({ timestamp: new Date(TUNE_T + i * 60_000).toISOString(), rule: { id: "60106" }, agent: { id: "011", name: "pc-utok" }, location: "EventChannel", data: { srcip: "10.0.0.9", win: { eventdata: { image: "C:\\Users\\x\\evil.exe" } } } })),
 ];
+/** Události jen pro souhrn zdrojů logů (v1.217) – test je doplní a po sobě smaže. */
+const logOnlyDocs: any[] = [];
 const pathGet = (o: any, p: string) => p.split(".").reduce((x, k) => x?.[k], o);
 function tuningSearch(body: any) {
   const ok = (d: any) =>
@@ -275,6 +277,24 @@ const indexer = Bun.serve({
                 .map(([key, hs]) => ({ key, doc_count: hs.length, first: { value_as_string: hs[0]._source.timestamp }, last: { value_as_string: hs.at(-1)._source.timestamp }, agent: { hits: { hits: [{ _source: { agent: hs.at(-1)._source.agent } }] } } })),
             },
           },
+        });
+      }
+      // souhrn zdrojů logů (v1.217): agent.id a u agenta 000 location, poslední událost a počet za 24 h
+      if (body.aggs?.log_agents) {
+        const from = body.query.bool.filter[0].range.timestamp.gte;
+        const d1 = body.aggs.log_agents.aggs.d1.filter.range.timestamp.gte;
+        const docs = [...alertDocs, ...logOnlyDocs].map((a) => a._source).filter((a) => a.timestamp >= from);
+        const buckets = (list: any[], key: (a: any) => string | undefined) => {
+          const by = new Map<string, any[]>();
+          for (const a of list) {
+            const k = key(a);
+            if (k != null) by.set(k, [...(by.get(k) ?? []), a]);
+          }
+          return [...by].map(([k, xs]) => ({ key: k, doc_count: xs.length, last: { value_as_string: xs.map((x) => x.timestamp).sort().at(-1) }, d1: { doc_count: xs.filter((x) => x.timestamp >= d1).length } }));
+        };
+        return Response.json({
+          hits: { hits: [] },
+          aggregations: { log_agents: { buckets: buckets(docs, (a) => a.agent?.id) }, log_syslog: { doc_count: 0, src: { buckets: buckets(docs.filter((a) => a.agent?.id === "000"), (a) => a.location) } } },
         });
       }
       // zpětné hledání IOC (ADR-054): fráze ve vybraných polích, agregace podle agenta
@@ -4005,6 +4025,40 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(brute.assetName).toBeTruthy();
     // opakovaný běh nic nezdvojí
     expect((await admin.json("/api/alerts/sync", { method: "POST" })).body.created).toBe(0);
+    {
+      // pokrytí logováním (v1.217): souhrn zdrojů se načetl se synchronizací alertů
+      const lc = (await admin.json("/api/log-coverage")).body;
+      expect(lc.sourcesSyncedAt).toBeTruthy();
+      const a1 = (lc.items as any[]).find((x) => x.evidence.wazuhAgent?.agentId === "001");
+      expect(a1.evidence.wazuhAgent).toMatchObject({ events24h: 3 });
+      expect(a1.result.lastEventAt).toBeTruthy();
+      expect(a1.result.centralVia).toEqual(["wazuh"]);
+      // syslog síťového prvku (agent 000 + IP odesílatele); cesta k souboru není zdroj, neznámá IP bez aktiva
+      const dev = (await admin.json("/api/assets", { method: "POST", json: { name: "lc-switch", assetType: "network_device", ipAddresses: ["198.51.100.77"] } })).body;
+      logOnlyDocs.push(
+        { _source: { timestamp: nowIso(10), rule: { id: "1002", level: 2 }, agent: { id: "000", name: "mgr" }, location: "198.51.100.77" } },
+        { _source: { timestamp: nowIso(9), rule: { id: "1002", level: 2 }, agent: { id: "000", name: "mgr" }, location: "/var/log/syslog" } },
+        { _source: { timestamp: nowIso(8), rule: { id: "1002", level: 2 }, agent: { id: "000", name: "mgr" }, location: "198.51.100.78" } },
+      );
+      const rf = await admin.json("/api/log-coverage/refresh", { method: "POST" });
+      expect(rf.status).toBe(200);
+      expect(rf.body.connections[0]).toMatchObject({ syslog: 2 });
+      const lc2 = (await admin.json("/api/log-coverage")).body;
+      const sw = (lc2.items as any[]).find((x) => x.asset.id === dev.id);
+      expect(sw.result).toMatchObject({ status: "covered", centralVia: ["syslog"] });
+      expect(sw.evidence.syslog).toEqual([expect.objectContaining({ ip: "198.51.100.77", events24h: 1 })]);
+      expect((lc2.unmatchedSyslog as any[]).map((x) => x.ip)).toEqual(["198.51.100.78"]);
+      // jedno aktivum + úprava očekávání
+      expect((await admin.json(`/api/log-coverage?assetId=${dev.id}`)).body.items.length).toBe(1);
+      const na = await admin.json(`/api/log-coverage/assets/${dev.id}`, { method: "PUT", json: { logging: { na: true } } });
+      expect(na.body.items[0].result.status).toBe("na");
+      expect((await admin.json(`/api/log-coverage/assets/${dev.id}`, { method: "PUT", json: { logging: { required: ["x"] } } })).status).toBe(400);
+      const back = await admin.json(`/api/log-coverage/assets/${dev.id}`, { method: "PUT", json: { logging: null } });
+      expect(back.body.items[0].profile.source).toBe("default");
+      expect((await admin.json(`/api/log-coverage/assets/00000000-0000-4000-8000-000000000999`, { method: "PUT", json: { logging: null } })).status).toBe(404);
+      logOnlyDocs.length = 0;
+      await admin.json(`/api/assets/${dev.id}`, { method: "DELETE" });
+    }
     const acc = await admin.json(`/api/alerts/${brute.id}/accept`, { method: "POST", json: { kind: "event" } });
     expect(acc.status).toBe(201);
     const inc = (await admin.json(`/api/incidents/${acc.body.incidentId}`)).body;

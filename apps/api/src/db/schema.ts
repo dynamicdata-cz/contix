@@ -682,6 +682,29 @@ export const virtSamples = pgTable(
   (t) => [uniqueIndex("virt_samples_agent_ts_uq").on(t.agentId, t.ts), index("virt_samples_asset_ts_idx").on(t.assetId, t.ts), index("virt_samples_ts_idx").on(t.ts)],
 );
 
+/**
+ * Zdroje logů ve Wazuhu (v1.217, ADR-293): souhrn za posledních 7 dní z Wazuh Indexeru – agent Wazuhu (klíč = ID agenta)
+ * nebo zdroj syslogu (klíč = IP odesílatele u agenta 000). Počítají se uložené alerty, ne každý řádek logu.
+ */
+export const logSources = pgTable(
+  "log_sources",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyRef(),
+    connectionId: uuid("connection_id")
+      .notNull()
+      .references(() => connections.id, { onDelete: "cascade" }),
+    kind: varchar("kind", { length: 10 }).notNull(),
+    sourceKey: varchar("source_key", { length: 64 }).notNull(),
+    assetId: uuid("asset_id").references(() => assets.id, { onDelete: "set null" }),
+    lastEventAt: timestamp("last_event_at", { withTimezone: true }),
+    events24h: integer("events_24h").notNull().default(0),
+    events7d: integer("events_7d").notNull().default(0),
+    syncedAt: timestamp("synced_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("log_sources_conn_kind_key_uq").on(t.connectionId, t.kind, t.sourceKey), index("log_sources_asset_idx").on(t.assetId)],
+);
+
 export const agentEvents = pgTable(
   "agent_events",
   {

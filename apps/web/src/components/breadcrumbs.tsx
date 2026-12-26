@@ -72,6 +72,7 @@ const PAGES: [string, MsgKey][] = [
   ["/assets/maps", "map.title"],
   ["/assets/zones", "zn.title"],
   ["/assets/virtualization", "virt.title"],
+  ["/assets/logging", "lc.title"],
   ["/assets/hardening", "ahd.tab"],
   ["/assets/locations", "prem.title"],
   ["/vulnerabilities", "nav.vulnerabilities"],
