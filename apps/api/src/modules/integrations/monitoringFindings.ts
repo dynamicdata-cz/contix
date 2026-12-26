@@ -49,7 +49,9 @@ export async function syncMonitoringFindings(db: Db, now = new Date()) {
     }
   const r = await applyMonitoringFindings(db, desired, and(sql`${monitoringFindings.code} like 'wazuh\\_%'`, or(inArray(monitoringFindings.connectionId, ids), sql`${monitoringFindings.connectionId} is null`))!, now);
   const ra = await syncAgentFindings(db, now);
-  return { opened: res.opened + r.opened + ra.opened, fixed: res.fixed + r.fixed + ra.fixed, reopened: r.reopened + ra.reopened };
+  // pokrytí logováním (v1.218) – doba mlčení roste i bez synchronizace
+  const rl = await import("../logCoverage/service").then((m) => m.syncLogFindings(db, now));
+  return { opened: res.opened + r.opened + ra.opened + rl.opened, fixed: res.fixed + r.fixed + ra.fixed + rl.fixed, reopened: r.reopened + ra.reopened + rl.reopened };
 }
 
 /**

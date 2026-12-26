@@ -193,3 +193,24 @@ export function localLoggingFromHardening(results: { id: string; status: HStatus
   if (win.length) return { journald: "na", auditd: win.some((r) => r.status === "fail") ? "fail" : win.every((r) => r.status === "na") ? "na" : "pass" };
   return { journald: by.get("log.journald") ?? null, auditd: by.get("log.auditd") ?? null };
 }
+
+/** Český text důvodu (záznamy monitorů a nálezů na serveru; UI používá překlady lc.reason.*). */
+export function logReasonTextCs(r: LogCoverageReason): string {
+  const p = r.params ?? {};
+  switch (r.code) {
+    case "central_missing":
+      return "žádné události ve Wazuhu";
+    case "wazuh_disconnected":
+      return `agent Wazuhu ${p.agent} bez spojení ${p.hours} h`;
+    case "wazuh_never":
+      return `agent Wazuhu ${p.agent} se nikdy nepřipojil`;
+    case "syslog_stale":
+      return Number(p.hours) >= 0 ? `syslog z ${p.ip} mlčí ${p.hours} h` : `syslog z ${p.ip} bez události`;
+    case "journald_volatile":
+      return "žurnál se neukládá trvale";
+    case "auditd_missing":
+      return "auditní log neběží";
+    case "local_unknown":
+      return "místní logování neověřeno (bez agenta CONTIX)";
+  }
+}

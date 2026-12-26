@@ -1,6 +1,6 @@
 # ADR-293: Pokrytí logováním u aktiv – souhrny z Wazuhu, žádné vlastní úložiště logů
 
-Stav: **přijato** (v1.217.0). Navazuje na [ADR-146](ADR-146-connections-multi-wazuh.md) (alerty z Wazuh Indexeru),
+Stav: **přijato** (v1.217.0, doplněno v1.218.0). Navazuje na [ADR-146](ADR-146-connections-multi-wazuh.md) (alerty z Wazuh Indexeru),
 [ADR-282](ADR-282-podpora-vice-verzi-wazuhu.md) (Wazuh 5) a ADR-177 (agenti CONTIX).
 
 ## Kontext
@@ -43,7 +43,25 @@ a CONTIX potřebuje jen vědět, **jestli** logy přicházejí. Nemusí je mít 
   alert, vypadá jako mlčící. Řešením je pravidlo ve Wazuhu nebo delší odstup u aktiva. CONTIX to v nápovědě
   i na stránce říká na rovinu.
 - Bez Wazuh Indexeru a zapnutých alertů souhrny nejsou. Agent Wazuhu se pak hodnotí jen podle stavu z inventury.
-- Pokrytí zatím **nevstupuje do semaforu aktiva** ani do registru nálezů. U zákazníka bez Wazuhu by
-  zčervenaly všechny servery. Nálezy „zdroj logů mlčí“ s životním cyklem, napojení na semafor a důkaz pro
-  audit jsou plánované v dalším vydání.
+- Ve v1.217 pokrytí nevstupovalo do semaforu ani do registru nálezů – doplněno ve v1.218 (níže), jen se souhrny.
 - Tenzir případně jen jako konektor, když ho bude zákazník mít.
+
+## Doplnění v1.218.0 – nálezy, semafor, důkaz
+
+5. **Aktuálnost souhrnů:** společnost má aktuální souhrny, má-li aspoň jeden zdroj v `log_sources` načtený za
+   posledních 48 h (`logFreshCompanies`). Jen u nich vznikají nálezy, mění se semafor a monitor vrací výsledek.
+   Bez dat se nálezy neotevírají ani neuzavírají (rozsah `applyMonitoringFindings` = jen tyto společnosti),
+   zákazník bez Wazuhu tedy nic nevidí.
+6. **Nálezy monitoringu** (`syncLogFindings`, po načtení souhrnů a v pravidelném `syncMonitoringFindings`):
+   - `log_not_covered`: centrální sběr se očekává, ale chybí;
+   - `log_source_silent`: syslog mlčí déle než odstup;
+   - závažnost je vysoká u vysoké a kritické kritičnosti, jinak střední;
+   - klíč je `log:<aktivum>`;
+   - odpojený agent Wazuhu se neduplikuje, řeší ho `wazuh_agent_stale`;
+   - místní logování (žurnál, auditd) se neduplikuje, je v hardeningu.
+7. **Semafor:** otevřený nález `log_*` = oranžový důvod v `computeHealth` (`logging`). Přijatý nález se
+   nepočítá. Změna nálezů přepočítá semafor.
+8. **Monitor `log_coverage`** (průběžný důkaz k opatření):
+   - podíl hodnocených aktiv (bez „nevztahuje se“) ve stavu pokryto proti `minPct` (výchozí 100 %);
+   - výjimky jsou aktiva s českým důvodem (`logReasonTextCs`);
+   - bez aktuálních souhrnů skončí běh chybou.

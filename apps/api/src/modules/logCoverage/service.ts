@@ -10,9 +10,10 @@ import {
   type LogCoverageItemDto,
   type LogEvidence,
 } from "@contix/shared";
-import { and, desc, eq, inArray, isNull, lt, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, like, lt, notInArray, sql } from "drizzle-orm";
 import type { Db } from "../../db/client";
-import { assets, assetSources, hostInventories, logSources } from "../../db/schema";
+import { assets, assetSources, hostInventories, logSources, monitoringFindings } from "../../db/schema";
+import { applyMonitoringFindings, type MonitoringDesired } from "../integrations/monitoringFindings";
 import { alertsSearch } from "../connections/wazuhAdapter";
 import type { FetchLike } from "../discovery/connectors/wazuh";
 import { assetForSyslogIp, setWazuhState, syslogSourceIp, SYSLOG_AGENT_ID, wazuhIndexerReady, type WazuhConn } from "../connections/wazuh";
@@ -88,6 +89,7 @@ export async function syncLogSources(db: Db, w: WazuhConn, fetchImpl: FetchLike,
       });
   await db.delete(logSources).where(and(eq(logSources.connectionId, w.id), lt(logSources.syncedAt, now)));
   await setWazuhState(db, w.id, { logSourcesSyncedAt: now.toISOString(), logSourcesLastResult: `${rows.filter((r) => r.kind === "agent").length} agentů, ${rows.filter((r) => r.kind === "syslog").length} zdrojů syslogu` });
+  await syncLogFindings(db, now).catch(() => undefined);
   return { agents: rows.filter((r) => r.kind === "agent").length, syslog: rows.filter((r) => r.kind === "syslog").length };
 }
 
@@ -179,4 +181,48 @@ export async function setAssetLogging(db: Db, companyId: string, assetId: string
   else delete attrs.logging;
   await db.update(assets).set({ attributes: attrs, updatedAt: new Date() }).where(eq(assets.id, assetId));
   return true;
+}
+
+/** Souhrny starší než tohle se nepovažují za aktuální – nálezy, semafor ani monitor z nich nevychází (v1.218). */
+export const LOG_SOURCES_FRESH_MS = 48 * 3_600_000;
+
+/** Společnosti s aktuálními souhrny z Wazuhu (aspoň jeden zdroj načtený za posledních 48 h). */
+export async function logFreshCompanies(db: Db, now = new Date()): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ companyId: logSources.companyId })
+    .from(logSources)
+    .where(gte(logSources.syncedAt, new Date(now.getTime() - LOG_SOURCES_FRESH_MS)));
+  return rows.map((r) => r.companyId);
+}
+
+/**
+ * Nálezy monitoringu z pokrytí logováním (v1.218, ADR-293): aktivum s očekávaným centrálním sběrem bez událostí
+ * ve Wazuhu (`log_not_covered`) a mlčící zdroj syslogu (`log_source_silent`). Jen u společností s aktuálními
+ * souhrny – bez dat se nic neotevírá ani neuzavírá. Odpojený agent Wazuhu řeší `wazuh_agent_stale`.
+ */
+export async function syncLogFindings(db: Db, now = new Date()) {
+  const companies = await logFreshCompanies(db, now);
+  if (!companies.length) return { opened: 0, fixed: 0, reopened: 0 };
+  const desired: MonitoringDesired[] = [];
+  for (const companyId of companies) {
+    const cov = await logCoverage(db, companyId, { now });
+    for (const i of cov.items) {
+      const high = i.asset.criticality === "high" || i.asset.criticality === "critical";
+      const base = { companyId, connectionId: null, assetId: i.asset.id, key: `log:${i.asset.id}`, subject: i.asset.name.slice(0, 500) };
+      if (i.result.items.central === "missing")
+        desired.push({ ...base, code: "log_not_covered", severity: high ? "high" : "medium", detail: `${i.asset.name}: ve Wazuhu za posledních 7 dní žádné události (agent Wazuhu ani syslog), očekává se centrální sběr.` });
+      const silent = i.result.reasons.find((r) => r.code === "syslog_stale");
+      if (silent && i.result.items.central !== "ok")
+        desired.push({
+          ...base,
+          code: "log_source_silent",
+          severity: high ? "high" : "medium",
+          detail: `${i.asset.name}: syslog z ${silent.params?.ip ?? "?"} ${Number(silent.params?.hours) >= 0 ? `mlčí ${silent.params?.hours} h` : "bez události"} (povolený odstup ${i.profile?.maxGapHours ?? 24} h).`,
+        });
+    }
+  }
+  const r = await applyMonitoringFindings(db, desired, and(like(monitoringFindings.code, "log\\_%"), inArray(monitoringFindings.companyId, companies))!, now);
+  // změna nálezů = změna semaforu aktiv
+  if (r.opened || r.fixed || r.reopened) await import("../vulnerabilities/service").then((m) => m.recomputeHealth(db, now));
+  return r;
 }

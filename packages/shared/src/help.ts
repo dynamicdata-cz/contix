@@ -984,6 +984,15 @@ Výchozí nejdelší odstup poslední události je 24 hodin. U každého aktiva 
 Poslední událost je **poslední uložený alert** ve Wazuhu (všech úrovní, podle pravidel Wazuhu), ne každý řádek logu. Zařízení, které posílá syslog, ale žádné jeho zprávy nevyvolají alert, bude vypadat jako mlčící – v tom případě upravte pravidla ve Wazuhu nebo odstup u aktiva. Syslog se k aktivu přiřadí podle IP odesílatele; zdroje bez aktiva (nebo s IP u víc aktiv) jsou dole ve stránce – doplňte IP u aktiva.
 
 Stav je vidět i v detailu aktiva (dlaždice **Logování**).
+
+## Nálezy, semafor a důkaz pro audit
+Jsou-li souhrny z Wazuhu aktuální (načtené za posledních 48 hodin), CONTIX z pokrytí vytváří **nálezy monitoringu** (registr nálezů, zdroj Monitoring):
+- **Aktivum neposílá logy do Wazuhu** – očekává se centrální sběr, ale za 7 dní od aktiva ve Wazuhu nic není,
+- **Zdroj syslogu mlčí** – syslog zařízení mlčí déle než povolený odstup.
+
+Závažnost je vysoká u aktiv s vysokou a kritickou kritičností, jinak střední. Otevřený nález obarví **semafor aktiva** oranžově; přijatý nález (výjimka s důvodem a termínem) semafor neovlivní. Když příčina pomine, nález se uzavře jako opravený. Odpojený agent Wazuhu má vlastní nález *Agent Wazuhu bez spojení* (po 7 dnech). Bez aktuálních souhrnů se nálezy neotevírají ani neuzavírají – CONTIX nehádá.
+
+Jako průběžný **důkaz k opatření** (Opatření → Monitoring) slouží monitor **Pokrytí logováním (Wazuh)**: podíl hodnocených aktiv ve stavu Pokryto proti minimu (výchozí 100 %), u výjimek aktivum a důvod. Bez aktuálních souhrnů skončí běh chybou, ne splněním.
 `,
   },
   {

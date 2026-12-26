@@ -31,6 +31,8 @@ export const CONTROL_MONITOR_KINDS = [
   "hardening_check",
   // v1.109: fyzická bezpečnost lokalit (serverovny, datová centra)
   "physical_security",
+  // v1.218 (ADR-293): pokrytí logováním z Wazuhu a agenta CONTIX
+  "log_coverage",
 ] as const;
 export type ControlMonitorKind = (typeof CONTROL_MONITOR_KINDS)[number];
 
@@ -105,6 +107,8 @@ export const MONITOR_SPEC: Record<ControlMonitorKind, MonitorSpec> = {
   /** Průměrné skóre hardeningu serverů z agenta CONTIX (aktuální hlášení); výjimky = servery pod prahem. */
   host_hardening: { metric: "score", direction: "min", thresholdKey: "minScore", defaults: { minScore: 80, staleDays: 7 }, params: ["minScore", "staleDays", "productionOnly"], source: "hardening", module: "assets" },
   /** Podíl splněných vybraných kontrol (server × kontrola); bez výběru kontroly podle požadavků opatření. */
+  /** Podíl hodnocených aktiv s plným pokrytím logováním (souhrny z Wazuhu nejvýš 48 h staré); výjimky = ostatní. */
+  log_coverage: { metric: "pct", direction: "min", thresholdKey: "minPct", defaults: { minPct: 100 }, params: ["minPct"], source: "assets", module: "assets" },
   hardening_check: { metric: "pct", direction: "min", thresholdKey: "minPct", defaults: { minPct: 100, staleDays: 7 }, params: ["minPct", "checkIds", "staleDays", "productionOnly"], source: "hardening", module: "assets" },
 };
 
@@ -243,6 +247,7 @@ export const MONITOR_LABELS = {
     external_check: "Externí kontrola (výsledek ze skriptu – zálohy, konfigurace…)",
     host_hardening: "Hardening serverů – skóre (agent CONTIX)",
     hardening_check: "Hardening serverů – vybrané kontroly (agent CONTIX)",
+    log_coverage: "Pokrytí logováním (Wazuh)",
   } satisfies Record<ControlMonitorKind, string>,
   frequency: { daily: "Denně", weekly: "Týdně", monthly: "Měsíčně" } satisfies Record<MonitorFrequency, string>,
   result: { pass: "Splněno", fail: "Nesplněno", error: "Chyba – neproběhlo" } satisfies Record<MonitorResult, string>,

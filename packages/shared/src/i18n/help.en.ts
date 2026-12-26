@@ -942,6 +942,15 @@ The default maximum gap since the last event is 24 hours. Each asset's expectati
 The last event is the **last stored alert** in Wazuh (all levels, by Wazuh rules), not every log line. A device that sends syslog none of which raises an alert will look silent – adjust the Wazuh rules or the asset's gap. Syslog is matched to assets by sender IP; sources without an asset (or with an IP on several assets) are listed at the bottom – add the IP to the asset.
 
 The state is also shown in the asset detail (**Logging** tile).
+
+## Findings, health and audit evidence
+When the Wazuh summaries are current (loaded within the last 48 hours), CONTIX creates **monitoring findings** from the coverage (findings register, source Monitoring):
+- **Asset does not send logs to Wazuh** – central collection is expected but there is nothing from the asset in Wazuh for 7 days,
+- **Syslog source is silent** – the device's syslog is silent longer than the allowed gap.
+
+Severity is high for assets with high or critical criticality, otherwise medium. An open finding turns the **asset health** orange; an accepted finding (exception with reason and deadline) does not. When the cause goes away the finding is closed as fixed. A disconnected Wazuh agent has its own finding *Wazuh agent disconnected* (after 7 days). Without current summaries findings are neither opened nor closed – CONTIX does not guess.
+
+The **Logging coverage (Wazuh)** monitor serves as continuous **evidence for a control** (Controls → Monitoring): the share of evaluated assets in the Covered state against a minimum (default 100 %), with the asset and reason for each exception. Without current summaries the run ends with an error, not a pass.
 `,
   },
   "security-zones": {

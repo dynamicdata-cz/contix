@@ -77,6 +77,7 @@ type MonitorRow = typeof controlMonitors.$inferSelect;
 type Collected = { value: number; population: number | null; exceptions: number | null; summary: string; details: { ref: string; detail: string }[] };
 class MonitorError extends Error {}
 
+const MONITOR_LOG_STATE: Record<string, string> = { covered: "pokryto", partial: "částečně", not_covered: "nepokryto", stale: "zastaralé", unknown: "neznámo", na: "nevztahuje se" };
 const DAY = 86_400_000;
 const day = (d: Date) => d.toISOString().slice(0, 10);
 const PRIO_NUM = { p1: 1, p2: 2, p3: 3, p4: 4 } as const;
@@ -234,6 +235,24 @@ export async function collectMonitor(db: Db, config: Config, m: MonitorRow, now 
       if (!total) throw new MonitorError("Vybrané kontroly nejsou na hlášených serverech vyhodnotitelné (n/a).");
       const value = pct(total - bad.length, total);
       return { value, population: total, exceptions: bad.length, summary: `Splněno ${value} % kontrol hardeningu (${ids.length} kontrol × ${hosts.length} serverů, nesplněno ${bad.length})`, details: top(bad, (b) => ({ ref: b.host, detail: `${HARDENING_BY_ID.get(b.id)?.title.cs ?? b.id}${b.actual ? ` – ${b.actual}` : ""}` })) };
+    }
+    case "log_coverage": {
+      // v1.218 (ADR-293): pokrytí logováním – jen s aktuálními souhrny z Wazuhu, jinak běh = chyba (nedokazuje nic)
+      const { logCoverage, logFreshCompanies } = await import("../logCoverage/service");
+      const { logReasonTextCs } = await import("@contix/shared");
+      if (!(await logFreshCompanies(db, now)).includes(m.companyId)) throw new MonitorError("Souhrny z Wazuh Indexeru nejsou za posledních 48 hodin – zapněte alerty u připojení Wazuhu (Administrace → Konektory) nebo je načtěte v Aktiva → Pokrytí logováním.");
+      const cov = await logCoverage(db, m.companyId, { now });
+      const rated = cov.items.filter((i) => i.result.status !== "na");
+      if (!rated.length) throw new MonitorError("Žádné aktivum, u kterého se logování hodnotí.");
+      const bad = rated.filter((i) => i.result.status !== "covered");
+      const value = pct(rated.length - bad.length, rated.length);
+      return {
+        value,
+        population: rated.length,
+        exceptions: bad.length,
+        summary: `Pokrytí logováním ${value} % (${rated.length - bad.length} z ${rated.length} aktiv, souhrny z Wazuhu ${cov.sourcesSyncedAt?.slice(0, 16).replace("T", " ") ?? "?"} UTC)`,
+        details: top(bad, (i) => ({ ref: i.asset.name, detail: `${MONITOR_LOG_STATE[i.result.status]}${i.result.reasons.length ? ` – ${i.result.reasons.map(logReasonTextCs).join(", ")}` : ""}` })),
+      };
     }
     case "agent_coverage": {
       const stale = new Date(now.getTime() - (p.staleDays ?? 7) * DAY);

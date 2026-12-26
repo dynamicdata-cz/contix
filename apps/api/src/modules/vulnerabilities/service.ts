@@ -2,7 +2,7 @@ import { computeHealth, evaluateDeviceChecklist, evaluateFirmware, firmwareInput
 import { and, eq, inArray, lt, ne, sql } from "drizzle-orm";
 import { getSettings } from "../../auth/service";
 import type { Db } from "../../db/client";
-import { appSettings, assetLinks, assetSources, assets, assetVulnerabilities, hostFindings, secTestFindings, vulnIntel } from "../../db/schema";
+import { appSettings, assetLinks, assetSources, assets, assetVulnerabilities, hostFindings, monitoringFindings, secTestFindings, vulnIntel } from "../../db/schema";
 import { virtFindingsOfAsset } from "../virtualization/findings";
 import { vulnPrioritySql } from "./intel";
 import type { VulnRecord, VulnStreamMeta } from "./sources";
@@ -173,7 +173,7 @@ export async function recomputeHealth(db: Db, now = new Date()): Promise<Record<
   // přijaté nálezy serveru po termínu se znovu otevřou (v1.65)
   await db.update(hostFindings).set({ status: "open" }).where(and(eq(hostFindings.status, "accepted"), lt(hostFindings.acceptedUntil, sql`current_date`)));
 
-  const [rows, countRows, scanned, links, lastSync, p1Rows, testRows, hostRows] = await Promise.all([
+  const [rows, countRows, scanned, links, lastSync, p1Rows, testRows, hostRows, logRows] = await Promise.all([
     db
       .select({
         id: assets.id,
@@ -222,7 +222,19 @@ export async function recomputeHealth(db: Db, now = new Date()): Promise<Record<
       .from(hostFindings)
       .where(and(eq(hostFindings.status, "open"), eq(hostFindings.severity, "high"), sql`${hostFindings.assetId} is not null`))
       .groupBy(hostFindings.assetId),
+    // otevřené nálezy pokrytí logováním (v1.218, ADR-293); přijaté (výjimka) semafor neovlivní
+    db
+      .select({ assetId: monitoringFindings.assetId, code: monitoringFindings.code })
+      .from(monitoringFindings)
+      .where(and(eq(monitoringFindings.status, "open"), inArray(monitoringFindings.code, ["log_not_covered", "log_source_silent"]), sql`${monitoringFindings.assetId} is not null`)),
   ]);
+  const logF = new Map<string, { notCovered: boolean; silent: boolean }>();
+  for (const r of logRows) {
+    const v = logF.get(r.assetId!) ?? { notCovered: false, silent: false };
+    if (r.code === "log_not_covered") v.notCovered = true;
+    else v.silent = true;
+    logF.set(r.assetId!, v);
+  }
   const p1 = new Map(p1Rows.map((r) => [r.assetId, r.n]));
   const fnd = new Map<string, { testCritical: number; testHigh: number; hostHigh: number }>();
   const fOf = (id: string) => fnd.get(id) ?? (fnd.set(id, { testCritical: 0, testHigh: 0, hostHigh: 0 }), fnd.get(id)!);
@@ -254,6 +266,7 @@ export async function recomputeHealth(db: Db, now = new Date()): Promise<Record<
       firmware: evaluateFirmware(firmwareInputOf(a), now),
       deviceChecks: evaluateDeviceChecklist((a.attributes as Record<string, unknown> | null)?.deviceChecklist, now),
       virt: virtOn ? virtFindingsOfAsset(a.attributes) : null,
+      logging: logF.get(a.id) ?? null,
     });
     results.set(a.id, { status: h.status, reasons: h.reasons, support: h.support.status, eol: h.support.eolDate, c });
   }

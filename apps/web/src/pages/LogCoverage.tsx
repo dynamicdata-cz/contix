@@ -76,7 +76,7 @@ export function LogCoveragePage() {
             ))}
           </div>
           <p className="text-xs text-slate-500" data-testid="lc-synced">
-            {d.sourcesSyncedAt ? t("lc.synced", { at: fmtDate(d.sourcesSyncedAt) }) : t("lc.notSynced")} {t("lc.limit")}
+            {d.sourcesSyncedAt ? t("lc.synced", { at: fmtDate(d.sourcesSyncedAt) }) : t("lc.notSynced")} {t("lc.limit")} {t("lc.findings")}
           </p>
           <Card data-testid="lc-table">
             <CardHeader

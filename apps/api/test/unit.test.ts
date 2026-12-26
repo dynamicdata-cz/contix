@@ -142,6 +142,7 @@ import {
   defaultLoggingProfile,
   evaluateLogCoverage,
   localLoggingFromHardening,
+  logReasonTextCs,
   loggingProfile,
   virtPlacement,
   virtFailover,
@@ -441,6 +442,9 @@ describe("semafor a konec podpory", () => {
     const base = { counts: { critical: 0, high: 0, medium: 0, low: 3 }, osName: "Ubuntu", osVersion: "24.04", hasVulnData: true, policy, now };
     expect(computeHealth(base).status).toBe("green");
     expect(computeHealth({ ...base, counts: { ...base.counts, high: 1 } }).status).toBe("orange");
+    // pokrytí logováním (v1.218): oranžová, nepokryto má přednost před mlčícím zdrojem
+    expect(computeHealth({ ...base, logging: { notCovered: false, silent: true } }).reasons.map((r) => r.code)).toEqual(["log_source_silent"]);
+    expect(computeHealth({ ...base, logging: { notCovered: true, silent: true } })).toMatchObject({ status: "orange", reasons: [{ code: "log_not_covered" }] });
     expect(computeHealth({ ...base, counts: { ...base.counts, critical: 1 } }).status).toBe("red");
     expect(computeHealth({ ...base, counts: { ...base.counts, high: 10 } }).status).toBe("red");
     expect(computeHealth({ ...base, osVersion: "18.04" }).status).toBe("red");
@@ -6232,5 +6236,11 @@ describe("pokrytí logováním (v1.217)", () => {
     expect(localLoggingFromHardening([{ id: "win.audit_logon", status: "pass" }, { id: "win.audit_policy_change", status: "fail" }])).toEqual({ journald: "na", auditd: "fail" });
     const w = evaluateLogCoverage(defaultLoggingProfile("server", "high"), { ...none, wazuhAgent: { agentId: "010", state: "active", lastKeepAlive: h(0), lastEventAt: null, events24h: 0 }, journald: "na", auditd: "pass" }, now);
     expect(w.status).toBe("covered");
+  });
+
+  test("české texty důvodů pro monitor a nálezy (v1.218)", () => {
+    expect(logReasonTextCs({ code: "syslog_stale", level: "orange", params: { hours: 30, ip: "192.0.2.10" } })).toBe("syslog z 192.0.2.10 mlčí 30 h");
+    expect(logReasonTextCs({ code: "syslog_stale", level: "orange", params: { hours: -1, ip: "192.0.2.10" } })).toBe("syslog z 192.0.2.10 bez události");
+    expect(logReasonTextCs({ code: "central_missing", level: "red" })).toBe("žádné události ve Wazuhu");
   });
 });

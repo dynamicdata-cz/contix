@@ -250,6 +250,9 @@ export const MONITORING_CODES = [
   "premise_revision_overdue",
   "contix_agent_stale",
   "contix_agent_outdated",
+  // pokrytí logováním (v1.218, ADR-293)
+  "log_not_covered",
+  "log_source_silent",
 ] as const;
 export type MonitoringCode = (typeof MONITORING_CODES)[number];
 export const MONITORING_INFO: Record<MonitoringCode, { title: string; fix: string }> = {
@@ -296,6 +299,14 @@ export const MONITORING_INFO: Record<MonitoringCode, { title: string; fix: strin
   contix_agent_outdated: {
     title: "Agent CONTIX má starší verzi",
     fix: "Aktualizujte agenta: v adresáři s novým vydáním spusťte sudo sh packaging/install-agent.sh --binary ./contix-agent-linux-amd64 (Windows: install-agent.ps1 -Binary .\\contix-agent-windows-amd64.exe). Přihlášení agenta zůstane.",
+  },
+  log_not_covered: {
+    title: "Aktivum neposílá logy do Wazuhu",
+    fix: "Nasaďte agenta Wazuhu (servery, kritické stanice) nebo nastavte posílání syslogu na Wazuh manager (síťové prvky, NAS) a ověřte, že syslog Wazuh přijímá z IP zařízení. Nevztahuje-li se logování na aktivum, upravte očekávání v Aktiva → Pokrytí logováním.",
+  },
+  log_source_silent: {
+    title: "Zdroj syslogu mlčí",
+    fix: "Ověřte, že zařízení běží a posílá syslog na Wazuh manager (cíl, port, filtr závažnosti). Pokud zařízení posílá jen zprávy, ze kterých Wazuh nevytvoří alert, upravte pravidla ve Wazuhu nebo prodlužte odstup u aktiva.",
   },
   premise_revision_overdue: {
     title: "Revize prvku fyzické bezpečnosti po termínu",

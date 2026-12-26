@@ -4056,6 +4056,28 @@ describe.skipIf(!url)("API (integrace)", () => {
       const back = await admin.json(`/api/log-coverage/assets/${dev.id}`, { method: "PUT", json: { logging: null } });
       expect(back.body.items[0].profile.source).toBe("default");
       expect((await admin.json(`/api/log-coverage/assets/00000000-0000-4000-8000-000000000999`, { method: "PUT", json: { logging: null } })).status).toBe(404);
+      // v1.218: mlčící syslog → nález monitoringu a oranžový semafor; monitor pokrytí logováním jako důkaz
+      logOnlyDocs[0]._source.timestamp = nowIso(30 * 60);
+      await admin.json("/api/log-coverage/refresh", { method: "POST" });
+      const fs = (await admin.json(`/api/findings?assetId=${dev.id}&source=monitoring`)).body.items as any[];
+      expect(fs.map((f) => f.title)).toEqual([expect.stringContaining("Zdroj syslogu mlčí")]);
+      expect(fs[0].detail).toContain("mlčí 30 h");
+      const devA = (await admin.json(`/api/assets/${dev.id}`)).body;
+      expect(devA.healthReasons.map((r: any) => r.code)).toContain("log_source_silent");
+      const root = ((await admin.json("/api/companies")).body as any[]).find((x) => !x.parentId);
+      const H = { "x-contix-company": root.id };
+      const ctl = (await admin.json("/api/controls", { method: "POST", headers: H, json: { code: "K-LOG", name: "Zaznamenávání událostí", status: "implemented" } })).body;
+      const mon = (await admin.json("/api/monitors", { method: "POST", headers: H, json: { controlId: ctl.id, kind: "log_coverage" } })).body;
+      const run = (await admin.json(`/api/monitors/${mon.id}/run`, { method: "POST", headers: H })).body;
+      expect(run.result).toBe("fail");
+      expect(run.value).toBeLessThan(100);
+      expect(run.details.find((d: any) => d.ref === "lc-switch").detail).toContain("syslog z 198.51.100.77 mlčí 30 h");
+      // zařízení znovu posílá → nález opravený, semafor bez důvodu
+      logOnlyDocs[0]._source.timestamp = nowIso(5);
+      await admin.json("/api/log-coverage/refresh", { method: "POST" });
+      expect(((await admin.json(`/api/findings?assetId=${dev.id}&source=monitoring&status=fixed`)).body.items as any[]).length).toBe(1);
+      expect((await admin.json(`/api/assets/${dev.id}`)).body.healthReasons.map((r: any) => r.code)).not.toContain("log_source_silent");
+      await admin.json(`/api/controls/${ctl.id}`, { method: "DELETE", headers: H });
       logOnlyDocs.length = 0;
       await admin.json(`/api/assets/${dev.id}`, { method: "DELETE" });
     }

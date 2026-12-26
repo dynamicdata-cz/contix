@@ -2,6 +2,19 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.218.0
+
+Pokrytí logováním – nálezy, semafor aktiva a důkaz k opatření (doplnění ADR-293). Bez migrace databáze.
+
+- **Nálezy monitoringu** v registru nálezů:
+  - Aktivum neposílá logy do Wazuhu;
+  - Zdroj syslogu mlčí.
+
+  Závažnost je vysoká u aktiv s vysokou a kritickou kritičností, jinak střední. Nález se otevře, uzavře jako opravený nebo přijme jako výjimka stejně jako ostatní nálezy monitoringu.
+- **Semafor aktiva:** otevřený nález pokrytí logováním obarví aktivum oranžově. Přijatý nález semafor neovlivní.
+- **Monitor „Pokrytí logováním (Wazuh)“** (Opatření → Monitoring): podíl aktiv ve stavu Pokryto proti minimu, u výjimek aktivum a důvod. Je to průběžný důkaz k opatřením pro zaznamenávání událostí.
+- Vše jen se souhrny z Wazuhu načtenými za posledních 48 hodin. Bez nich se nálezy neotevírají ani neuzavírají a monitor skončí chybou, takže CONTIX bez Wazuhu nic neoznačí.
+
 ## 1.217.0
 
 Pokrytí logováním u aktiv (ADR-293). Migrace databáze 0172.
