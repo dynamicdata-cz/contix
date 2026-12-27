@@ -951,6 +951,21 @@ When the Wazuh summaries are current (loaded within the last 48 hours), CONTIX c
 Severity is high for assets with high or critical criticality, otherwise medium. An open finding turns the **asset health** orange; an accepted finding (exception with reason and deadline) does not. When the cause goes away the finding is closed as fixed. A disconnected Wazuh agent has its own finding *Wazuh agent disconnected* (after 7 days). Without current summaries findings are neither opened nor closed – CONTIX does not guess.
 
 The **Logging coverage (Wazuh)** monitor serves as continuous **evidence for a control** (Controls → Monitoring): the share of evaluated assets in the Covered state against a minimum (default 100 %), with the asset and reason for each exception. Without current summaries the run ends with an error, not a pass.
+
+## Wazuh queries (read-only)
+The card at the bottom of the page shows **what** is recorded in Wazuh – by § 22(3) of decree 409:
+- **Logons and failed attempts** (a), **Failed logons only**,
+- **Privileged actions** – sudo, su (b),
+- **Account, group and permission changes** (c),
+- **Access denied** (d),
+- **System start and stop** (e),
+- **Critical and error messages** – alerts of level 12+ (f),
+- **Log clearing and audit changes** (5(a) – integrity of records),
+- **File and configuration changes** (change management).
+
+Choose a query, a period (1–90 days) and optionally one asset. The result: record count, breakdown by source, most frequent rules and days, and the last 20 records (time, source, rule, user, IP). Queries are fixed – no custom query can be entered – and are always limited to the active company's agents and devices. Every run is in the audit log; results are not stored.
+
+An empty result is a finding too: either the event did not happen, or it is not recorded (auditd or the Windows audit policy off, missing Wazuh rules). Alerts stored in Wazuh are counted, not every log line.
 `,
   },
   "security-zones": {

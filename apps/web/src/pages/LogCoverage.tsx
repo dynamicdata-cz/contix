@@ -1,3 +1,4 @@
+import { LogQueriesCard } from "@/components/logQueries";
 import { assetsNav } from "@/components/moduleNav";
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorBox, Field, Input, Kpi, Modal, PageHeader, Skeleton, type Tone } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -148,6 +149,7 @@ export function LogCoveragePage() {
               </div>
             )}
           </Card>
+          <LogQueriesCard assets={d.items.filter((i) => i.result.status !== "na").map((i) => i.asset)} />
           {d.unmatchedSyslog.length > 0 && (
             <Card data-testid="lc-unmatched">
               <CardHeader title={t("lc.unmatched", { n: String(d.unmatchedSyslog.length) })} subtitle={t("lc.unmatched.hint")} />

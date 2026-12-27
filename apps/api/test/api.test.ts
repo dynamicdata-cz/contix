@@ -246,6 +246,28 @@ const indexer = Bun.serve({
     if (u.pathname.endsWith("/_count")) return Response.json({ count: indexerData.docs.length });
     if (u.pathname.startsWith("/wazuh-alerts") && u.pathname.endsWith("/_search")) {
       const body = (await req.json()) as any;
+      // knihovna dotazů (v1.219): filtr z pevného dotazu, souhrny a ukázka
+      if (body.aggs?.lq_agents) {
+        const ok = (d: any, f: any): boolean => {
+          if (f.bool) return (f.bool.filter ?? []).every((x: any) => ok(d, x)) && (!f.bool.should || f.bool.should.some((x: any) => ok(d, x)));
+          if (f.range) return Object.entries(f.range).every(([k, v]: any) => (v.gte == null || pathGet(d, k) >= v.gte));
+          if (f.terms) return Object.entries(f.terms).every(([k, v]: any) => [pathGet(d, k)].flat().some((x) => (v as any[]).map(String).includes(String(x))));
+          if (f.term) return Object.entries(f.term).every(([k, v]) => String(pathGet(d, k)) === String(v));
+          return true;
+        };
+        const hits = [...alertDocs, ...logOnlyDocs].map((a) => a._source).filter((d) => ok(d, body.query));
+        const by = (k: string) => {
+          const m = new Map<string, number>();
+          for (const h of hits) if (pathGet(h, k) != null) m.set(String(pathGet(h, k)), (m.get(String(pathGet(h, k))) ?? 0) + 1);
+          return [...m].map(([key, doc_count]) => ({ key, doc_count }));
+        };
+        const days = new Map<string, number>();
+        for (const h of hits) days.set(h.timestamp.slice(0, 10), (days.get(h.timestamp.slice(0, 10)) ?? 0) + 1);
+        return Response.json({
+          hits: { total: { value: hits.length }, hits: hits.sort((a, b) => b.timestamp.localeCompare(a.timestamp)).slice(0, body.size).map((h) => ({ _source: h })) },
+          aggregations: { lq_agents: { buckets: by("agent.name") }, lq_rules: { buckets: by("rule.description") }, lq_days: { buckets: [...days].map(([d, n]) => ({ key_as_string: `${d}T00:00:00.000Z`, doc_count: n })) } },
+        });
+      }
       if (body.query?.bool?.filter?.[0]?.term?.["rule.id"]) return Response.json(tuningSearch(body));
       // hledání zdrojů hrozeb (ADR-057): terms na IP / doménových polích
       const should = body.query?.bool?.filter?.[1]?.bool?.should;
@@ -4078,6 +4100,21 @@ describe.skipIf(!url)("API (integrace)", () => {
       expect(((await admin.json(`/api/findings?assetId=${dev.id}&source=monitoring&status=fixed`)).body.items as any[]).length).toBe(1);
       expect((await admin.json(`/api/assets/${dev.id}`)).body.healthReasons.map((r: any) => r.code)).not.toContain("log_source_silent");
       await admin.json(`/api/controls/${ctl.id}`, { method: "DELETE", headers: H });
+      // v1.219: knihovna dotazů – pevné dotazy, jen agenti a zařízení společnosti
+      const qs = (await admin.json("/api/log-coverage/queries")).body as any[];
+      expect(qs.map((x) => x.id)).toEqual(expect.arrayContaining(["auth", "privileged", "accounts", "log_integrity"]));
+      const qa = await admin.json("/api/log-coverage/queries/auth/run", { method: "POST", json: { days: 7 } });
+      expect(qa.status).toBe(200);
+      expect(qa.body.total).toBe(2); // dva neúspěšné SSH pokusy agenta 001
+      expect(qa.body.byAsset).toEqual([{ key: "agent-001", count: 2 }]);
+      expect(qa.body.samples[0]).toMatchObject({ ruleId: "5712", srcip: "203.0.113.7" });
+      expect(qa.body.query.reqs).toContain("cz409:22/3/a");
+      // jedno aktivum: syslog zařízení přes IP odesílatele, agent jiného aktiva se nezapočítá
+      const qd = await admin.json("/api/log-coverage/queries/integrity/run", { method: "POST", json: { days: 7, assetId: dev.id } });
+      expect(qd.body.total).toBe(0);
+      expect((await admin.json("/api/log-coverage/queries/neexistuje/run", { method: "POST", json: { days: 7 } })).status).toBe(404);
+      expect((await admin.json("/api/log-coverage/queries/auth/run", { method: "POST", json: { days: 365 } })).status).toBe(400);
+      expect((await admin.json("/api/log-coverage/queries/auth/run", { method: "POST", json: { days: 7, assetId: "00000000-0000-4000-8000-000000000999" } })).status).toBe(404);
       logOnlyDocs.length = 0;
       await admin.json(`/api/assets/${dev.id}`, { method: "DELETE" });
     }

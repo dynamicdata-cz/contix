@@ -1,5 +1,5 @@
 import { zValidator } from "@hono/zod-validator";
-import { LoggingOverride } from "@contix/shared";
+import { LOG_QUERIES, LoggingOverride, LogQueryRunInput } from "@contix/shared";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
@@ -10,6 +10,7 @@ import type { Config } from "../../config";
 import type { Db } from "../../db/client";
 import { listWazuh } from "../connections/wazuh";
 import type { FetchLike } from "../discovery/connectors/wazuh";
+import { LogQueryError, runLogQuery } from "./queries";
 import { logCoverage, setAssetLogging, syncLogSources } from "./service";
 
 /* Pokrytí logováním – /api/log-coverage (v1.217, ADR-293). Vše v aktivní společnosti. */
@@ -33,6 +34,19 @@ export function logCoverageRoutes(deps: { db: Db; config: Config; fetchImpl?: Fe
       }
       await audit(db, { c, user: currentUser(c), action: "log_coverage.refreshed", details: { connections: out } });
       return c.json({ connections: out });
+    })
+    // knihovna dotazů do Wazuhu (v1.219, ADR-294) – jen pevné dotazy, jen čtení, každý běh v auditním logu
+    .get("/queries", requirePerm("assets:read"), (c) => c.json(LOG_QUERIES))
+    .post("/queries/:qid/run", requirePerm("assets:read"), zValidator("json", LogQueryRunInput), async (c) => {
+      const input = c.req.valid("json");
+      try {
+        const r = await runLogQuery(db, config, targetCompany(c), c.req.param("qid"), input, (deps.fetchImpl ?? fetch) as FetchLike);
+        await audit(db, { c, user: currentUser(c), action: "log_query.run", details: { query: r.query.id, days: r.days, assetId: r.assetId, total: r.total } });
+        return c.json(r);
+      } catch (e) {
+        if (e instanceof LogQueryError) throw new HTTPException(e.message === "Neznámý dotaz" || e.message === "Aktivum nenalezeno" ? 404 : 400, { message: e.message });
+        throw e;
+      }
     })
     .put("/assets/:id", requirePerm("assets:write"), zValidator("param", z.object({ id: z.string().uuid() })), zValidator("json", z.object({ logging: LoggingOverride.nullable() })), async (c) => {
       const id = c.req.valid("param").id;

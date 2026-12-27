@@ -143,6 +143,10 @@ import {
   evaluateLogCoverage,
   localLoggingFromHardening,
   logReasonTextCs,
+  LOG_QUERIES,
+  logQueryBody,
+  mergeLogQueryResponses,
+  requirementById as reqByIdLq,
   loggingProfile,
   virtPlacement,
   virtFailover,
@@ -6236,6 +6240,32 @@ describe("pokrytí logováním (v1.217)", () => {
     expect(localLoggingFromHardening([{ id: "win.audit_logon", status: "pass" }, { id: "win.audit_policy_change", status: "fail" }])).toEqual({ journald: "na", auditd: "fail" });
     const w = evaluateLogCoverage(defaultLoggingProfile("server", "high"), { ...none, wazuhAgent: { agentId: "010", state: "active", lastKeepAlive: h(0), lastEventAt: null, events24h: 0 }, journald: "na", auditd: "pass" }, now);
     expect(w.status).toBe("covered");
+  });
+
+  test("knihovna dotazů do Wazuhu (v1.219)", () => {
+    // každý dotaz má požadavky z katalogu a něco filtruje
+    for (const q of LOG_QUERIES) {
+      expect(q.reqs.length).toBeGreaterThan(0);
+      for (const r of q.reqs) expect(reqByIdLq(r)).not.toBeNull();
+      expect(q.groups.length + (q.ruleIds?.length ?? 0) + (q.minLevel ?? 0)).toBeGreaterThan(0);
+    }
+    const auth = LOG_QUERIES.find((q) => q.id === "auth")!;
+    const b = logQueryBody(auth, { days: 7, now: new Date("2026-12-20T12:00:00Z"), agentIds: ["001", "000"], syslogIps: ["192.0.2.10"] }) as any;
+    expect(b.query.bool.filter[0]).toEqual({ range: { timestamp: { gte: "2026-12-13T12:00:00.000Z" } } });
+    expect(b.query.bool.filter[1].bool.should[0].terms["rule.groups"]).toContain("authentication_failed");
+    // agent 000 jen s IP odesílatelů, ostatní agenti výčtem
+    expect(b.query.bool.filter[2].bool.should).toEqual([{ terms: { "agent.id": ["001"] } }, { bool: { filter: [{ term: { "agent.id": "000" } }, { terms: { location: ["192.0.2.10"] } }] } }]);
+    expect(b.size).toBe(20);
+    const crit = logQueryBody(LOG_QUERIES.find((q) => q.id === "critical")!, { days: 1, now: new Date(), agentIds: null }) as any;
+    expect(crit.query.bool.filter).toEqual([expect.anything(), { range: { "rule.level": { gte: 12 } } }]);
+    const m = mergeLogQueryResponses([
+      { hits: { total: { value: 3 }, hits: [{ _source: { timestamp: "2026-12-20T10:00:00Z", agent: { name: "a" }, rule: { id: 5712, level: 10, description: "x" }, data: { srcip: "198.51.100.1" } } }] }, aggregations: { lq_agents: { buckets: [{ key: "a", doc_count: 3 }] }, lq_days: { buckets: [{ key_as_string: "2026-12-20T00:00:00.000Z", doc_count: 3 }] } } },
+      { hits: { total: 2, hits: [] }, aggregations: { lq_agents: { buckets: [{ key: "a", doc_count: 1 }, { key: "b", doc_count: 1 }] }, lq_days: { buckets: [{ key: 1797724800000, doc_count: 2 }] } } },
+    ]);
+    expect(m.total).toBe(5);
+    expect(m.byAsset).toEqual([{ key: "a", count: 4 }, { key: "b", count: 1 }]);
+    expect(m.byDay).toEqual([{ day: "2026-12-20", count: 3 }, { day: new Date(1797724800000).toISOString().slice(0, 10), count: 2 }].sort((x, y) => x.day.localeCompare(y.day)).reduce((acc: any[], d) => { const e = acc.find((x) => x.day === d.day); if (e) e.count += d.count; else acc.push({ ...d }); return acc; }, []));
+    expect(m.samples[0]).toMatchObject({ ruleId: "5712", level: 10, srcip: "198.51.100.1" });
   });
 
   test("české texty důvodů pro monitor a nálezy (v1.218)", () => {

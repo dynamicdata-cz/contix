@@ -2259,6 +2259,8 @@ export const api = {
     list: (assetId?: string) => request<import("@contix/shared").LogCoverageDto>(`/log-coverage${assetId ? `?assetId=${assetId}` : ""}`),
     refresh: () => post<{ connections: { connection: string; agents?: number; syslog?: number; error?: string }[] }>("/log-coverage/refresh"),
     setAsset: (id: string, logging: import("@contix/shared").LoggingOverride | null) => put<import("@contix/shared").LogCoverageDto>(`/log-coverage/assets/${id}`, { logging }),
+    queries: () => request<import("@contix/shared").LogQueryDef[]>("/log-coverage/queries"),
+    runQuery: (id: string, body: { days: number; assetId?: string }) => post<import("@contix/shared").LogQueryResultDto>(`/log-coverage/queries/${id}/run`, body),
   },
 
   zones: {

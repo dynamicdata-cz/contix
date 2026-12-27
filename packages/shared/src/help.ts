@@ -993,6 +993,21 @@ Jsou-li souhrny z Wazuhu aktuální (načtené za posledních 48 hodin), CONTIX 
 Závažnost je vysoká u aktiv s vysokou a kritickou kritičností, jinak střední. Otevřený nález obarví **semafor aktiva** oranžově; přijatý nález (výjimka s důvodem a termínem) semafor neovlivní. Když příčina pomine, nález se uzavře jako opravený. Odpojený agent Wazuhu má vlastní nález *Agent Wazuhu bez spojení* (po 7 dnech). Bez aktuálních souhrnů se nálezy neotevírají ani neuzavírají – CONTIX nehádá.
 
 Jako průběžný **důkaz k opatření** (Opatření → Monitoring) slouží monitor **Pokrytí logováním (Wazuh)**: podíl hodnocených aktiv ve stavu Pokryto proti minimu (výchozí 100 %), u výjimek aktivum a důvod. Bez aktuálních souhrnů skončí běh chybou, ne splněním.
+
+## Dotazy do Wazuhu (jen čtení)
+Karta dole na stránce ukáže, **co** se ve Wazuhu zaznamenává – podle § 22 odst. 3 vyhlášky 409:
+- **Přihlášení a neúspěšné pokusy** (písm. a), **Jen neúspěšná přihlášení**,
+- **Privilegované činnosti** – sudo, su (písm. b),
+- **Změny účtů, skupin a oprávnění** (písm. c),
+- **Odepřený přístup** (písm. d),
+- **Spuštění a ukončení činnosti systémů** (písm. e),
+- **Kritická a chybová hlášení** – alerty úrovně 12+ (písm. f),
+- **Mazání logů a změny auditu** (odst. 5 písm. a – integrita záznamů),
+- **Změny souborů a konfigurace** (řízení změn).
+
+Zvolíte dotaz, období (1–90 dní) a případně jedno aktivum. Výsledek: počet záznamů, rozpad podle zdroje, nejčastějších pravidel a dnů a posledních 20 záznamů (čas, zdroj, pravidlo, uživatel, IP). Dotazy jsou pevné – nelze zadat vlastní – a vždy se omezí na agenty a zařízení aktivní společnosti. Každé spuštění je v auditním logu, výsledky se neukládají.
+
+Prázdný výsledek je také zjištění: buď událost nenastala, nebo se nezaznamenává (vypnutý auditd nebo zásady auditu Windows, chybějící pravidla ve Wazuhu). Počítají se alerty uložené ve Wazuhu, ne každý řádek logu.
 `,
   },
   {

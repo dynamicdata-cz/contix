@@ -2,6 +2,25 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.219.0
+
+Knihovna pevných dotazů do Wazuhu jen pro čtení (ADR-294). Bez migrace databáze.
+
+- **Aktiva → Pokrytí logováním → Dotazy do Wazuhu:** devět pevných dotazů podle § 22 odst. 3 a 5 vyhlášky 409:
+  - přihlášení a neúspěšné pokusy;
+  - privilegované činnosti (sudo, su);
+  - změny účtů a oprávnění;
+  - odepřený přístup;
+  - spuštění a ukončení systémů;
+  - kritická hlášení;
+  - mazání logů a změny auditu;
+  - změny souborů a konfigurace.
+
+  U každého dotazu je vidět, které požadavky dokládá (409, 410, ISO 27001).
+- **Výsledek:** počet záznamů za 1–90 dní, rozpad podle zdroje, pravidla a dne a posledních 20 záznamů. Celá společnost nebo jedno aktivum.
+- **Bezpečně:** žádné vlastní dotazy. Vždy jen agenti a IP syslogových zařízení aktivní společnosti, i ve Wazuhu sdíleném celou skupinou. Každé spuštění je v auditním logu a nic se neukládá.
+- Skupiny pravidel jsou ověřené proti výchozím pravidlům Wazuhu 4.14. Wazuh 5 jde přes převodní adaptér a proti skutečnému Wazuhu 5 zatím ověřený není.
+
 ## 1.218.0
 
 Pokrytí logováním – nálezy, semafor aktiva a důkaz k opatření (doplnění ADR-293). Bez migrace databáze.
