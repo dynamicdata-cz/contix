@@ -1,4 +1,4 @@
-import { useNavProfiles } from "@/lib/navPresets";
+import { startRedirect, useHomeTarget } from "@/lib/homePage";
 import { DataFlowCard } from "@/components/integrationMap";
 import { FrameworkBadge } from "@/components/frameworkBadge";
 import { useT } from "@/lib/i18n";
@@ -106,10 +106,14 @@ const levelOf = (metrics: Metric[]): Exclude<OpsLevel, "off"> =>
       ? "warning"
       : "ok";
 
-/** Úvodní stránka; vedení (profil menu „Vedení“) přesměruje na Přehled pro vedení (v1.224, ADR-296). */
+/**
+ * Přehled. Hned po otevření aplikace přesměruje na úvodní stránku podle role nebo volby v profilu
+ * (vedení → Přehled pro vedení, SOC → SOC…; v1.224, v1.227, ADR-299). Kliknutí na Přehled vede vždy sem.
+ */
 export function Dashboard() {
-  const nav = useNavProfiles();
-  if (nav.preset === "auto" && nav.profiles.length === 1 && nav.profiles[0] === "management") return <Navigate to="/leadership" />;
+  const home = useHomeTarget();
+  const start = startRedirect(home);
+  if (start) return <Navigate to={start as never} />;
   return <DashboardMain />;
 }
 

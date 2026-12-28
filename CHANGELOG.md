@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.227.0
+
+Úvodní stránka podle role, odznaky „čeká na vás“ a hledání záložek (ADR-299). Bez migrace databáze.
+
+- **Úvodní stránka podle role:** po otevření aplikace vás CONTIX pustí tam, kde pracujete: vedení na Přehled pro vedení, SOC analytika do SOC, správce IT do Aktiv, auditora do Opatření. Manažer KB a pověřenec začínají na Přehledu. V profilu si úvodní stránku změníte (podle role, Přehled nebo kterákoli položka menu). Přesměruje se jen při otevření aplikace, kliknutí na Přehled vede vždy na Přehled.
+- **Odznaky „čeká na vás“ u položek menu:** Rizika, Nálezy, Opatření, Audity, Dokumentace, Kontinuita, Incidenty, SOC a Dodavatelé ukazují počet vašich úkolů z Moje práce s termínem do týdne. Červeně, pokud je něco po termínu.
+- **Ctrl+K najde i záložky:** například „SOC 2“, „cvičení“ nebo „prohlášení o aplikovatelnosti“, i když nejsou samostatnou položkou menu.
+
 ## 1.226.0
 
 Sdílená pravidla menu a poslední záložka celku (ADR-298). Bez migrace databáze.

@@ -6,6 +6,8 @@
  * Dostupnost stránek a API dál hlídají oprávnění na serveru – tohle je jen menu.
  */
 import type { MsgKey } from "./i18n";
+import type { NavProfile } from "./navProfiles";
+import type { ObligationItem, ObligationKind } from "./notifications";
 
 export interface NavRule {
   /** stačí kterékoli z oprávnění; bez uvedení = bez omezení */
@@ -81,26 +83,26 @@ export const NAV_EXCEPTIONS_TAB = {
  * a do profilů menu nepatří.
  */
 export const NAV_ITEMS = {
-  "/isms": { module: ["isms"], perm: ["isms:read"] },
-  "/compliance-path": { perm: ["isms:read", "risks:read", "controls:read", "incidents:read", "suppliers:read", "audits:read", "bia:read", "gdpr:read"] },
-  "/quality": { perm: ["assets:read", "risks:read", "controls:read", "processes:read", "suppliers:read", "actions:read", "sectests:read"] },
-  "/leadership": { perm: ["isms:read", "risks:read", "controls:read"] },
-  "/management": { perm: ["isms:read", "risks:read", "controls:read"] },
-  "/projects": { module: ["projects"], perm: ["projects:read"] },
-  "/organization": { module: ["organization"], perm: ["org:read"] },
-  "/processes": { module: ["processes"], perm: ["processes:read"] },
-  "/assets": { module: ["assets"], perm: ["assets:read"] },
-  "/suppliers": { module: ["suppliers"], perm: ["suppliers:read"] },
-  "/tags": { perm: ["assets:read", "risks:read", "suppliers:read"] },
-  "/risks": { module: ["risks"], perm: ["risks:read"] },
-  "/controls": { module: ["controls"], perm: ["controls:read"] },
+  "/isms": { label: "nav.isms", module: ["isms"], perm: ["isms:read"] },
+  "/compliance-path": { label: "nav.compliancePath", perm: ["isms:read", "risks:read", "controls:read", "incidents:read", "suppliers:read", "audits:read", "bia:read", "gdpr:read"] },
+  "/quality": { label: "nav.quality", perm: ["assets:read", "risks:read", "controls:read", "processes:read", "suppliers:read", "actions:read", "sectests:read"] },
+  "/leadership": { label: "nav.leadership", perm: ["isms:read", "risks:read", "controls:read"] },
+  "/management": { label: "nav.managementReport", perm: ["isms:read", "risks:read", "controls:read"] },
+  "/projects": { label: "nav.projects", module: ["projects"], perm: ["projects:read"] },
+  "/organization": { label: "nav.organization", module: ["organization"], perm: ["org:read"] },
+  "/processes": { label: "nav.processes", module: ["processes"], perm: ["processes:read"] },
+  "/assets": { label: "nav.assets", module: ["assets"], perm: ["assets:read"] },
+  "/suppliers": { label: "nav.suppliers", module: ["suppliers"], perm: ["suppliers:read"] },
+  "/tags": { label: "nav.tags", perm: ["assets:read", "risks:read", "suppliers:read"] },
+  "/risks": { label: "nav.risks", module: ["risks"], perm: ["risks:read"] },
+  "/controls": { label: "nav.controls", module: ["controls"], perm: ["controls:read"] },
   // kdo jen hlásí, vidí pod stejným klíčem „Nahlásit událost“
-  "/incidents": { module: ["incidents"], perm: ["incidents:read", "incidents:report"] },
-  "/phishing": { module: ["soc"], perm: ["incidents:report"] },
-  "/soc/{-$tab}": { module: ["soc"], perm: ["soc:read"] },
-  "/discovery": { module: ["discovery"], perm: ["assets:read"] },
-  "/import": { perm: ["assets:write", "risks:write", "processes:write", "controls:write", "suppliers:write"] },
-} as const satisfies Record<string, NavRule>;
+  "/incidents": { label: "nav.incidents", module: ["incidents"], perm: ["incidents:read", "incidents:report"] },
+  "/phishing": { label: "nav.reportPhishing", module: ["soc"], perm: ["incidents:report"] },
+  "/soc/{-$tab}": { label: "nav.soc", module: ["soc"], perm: ["soc:read"] },
+  "/discovery": { label: "nav.discovery", module: ["discovery"], perm: ["assets:read"] },
+  "/import": { label: "nav.import", perm: ["assets:write", "risks:write", "processes:write", "controls:write", "suppliers:write"] },
+} as const satisfies Record<string, NavRule & { label: MsgKey }>;
 
 export type NavItemKey = keyof typeof NAV_ITEMS;
 
@@ -118,3 +120,93 @@ export function navKeyVisible(key: string, ctx: NavCtx): boolean {
 
 /** Všechny klíče, které mohou být v profilu menu (pro kontrolu profilů a úpravu v administraci). */
 export const NAV_KEYS: readonly string[] = [...Object.keys(NAV_ITEMS), ...Object.keys(NAV_UNITS)];
+
+/** Popisky celků v menu (v1.227). */
+export const NAV_UNIT_LABELS: Record<NavUnitKey, MsgKey> = {
+  "/findings": "nav.findings",
+  "/audits": "nav.auditsUnit",
+  "/legislation": "nav.regulationUnit",
+  "/docs": "nav.docsUnit",
+  "/identity/{-$tab}": "nav.identity",
+  "/bia": "nav.continuity",
+};
+
+/** Popisek položky menu podle klíče (samostatná položka nebo celek). */
+export function navKeyLabel(key: string): MsgKey | null {
+  if (key in NAV_UNITS) return NAV_UNIT_LABELS[key as NavUnitKey];
+  if (key in NAV_ITEMS) return NAV_ITEMS[key as NavItemKey].label;
+  return null;
+}
+
+/**
+ * Úvodní stránka po otevření aplikace podle profilu menu (v1.227, ADR-299). „/“ = Přehled.
+ * Uživatel si ji může změnit v profilu; přesměruje se jen jednou při otevření, kliknutí na Přehled vede vždy na Přehled.
+ */
+export const NAV_HOME: Record<NavProfile, string> = {
+  management: "/leadership",
+  manager: "/",
+  auditor: "/controls",
+  soc: "/soc/{-$tab}",
+  it: "/assets",
+  privacy: "/",
+};
+
+/**
+ * Úkoly z Moje práce podle položky menu (v1.227, ADR-299) – odznak „čeká na vás“ u celku nebo položky.
+ * Položky s vlastním odznakem (Předpisy: varování NÚKIB, Identity a přístupy: žádosti ke schválení) tu nejsou.
+ */
+export const OBLIGATION_NAV: Partial<Record<ObligationKind, string>> = {
+  risk_action: "/risks",
+  risk_review: "/risks",
+  risk_trigger: "/risks",
+  kri_measure: "/risks",
+  exception_expiry: "/risks",
+  finding: "/findings",
+  vuln_remediation: "/findings",
+  audit: "/audits",
+  audit_request: "/audits",
+  policy_review: "/docs",
+  policy_ack: "/docs",
+  training: "/docs",
+  doc_approval: "/docs",
+  doc_retention: "/docs",
+  policy_adoption: "/docs",
+  awareness_topics: "/docs",
+  exercise: "/bia",
+  plan_test: "/bia",
+  control_test: "/controls",
+  evidence_expiry: "/controls",
+  assessment_cycle: "/controls",
+  incident_report: "/incidents",
+  soc_sla: "/soc/{-$tab}",
+  supplier_questionnaire: "/suppliers",
+  supplier_report: "/suppliers",
+  supplier_qualification: "/suppliers",
+  supplier_access: "/suppliers",
+  contract: "/suppliers",
+};
+
+/** Úvodní stránka: volba uživatele („auto“ = podle prvního profilu menu); nedostupná položka = Přehled „/“. */
+export function navHomeFor(pref: string, profiles: readonly NavProfile[], ctx: NavCtx): string {
+  const target = pref === "auto" ? (profiles[0] ? NAV_HOME[profiles[0]] : "/") : pref;
+  if (target === "/") return "/";
+  return navKeyVisible(target, ctx) ? target : "/";
+}
+
+export interface NavCount {
+  n: number;
+  overdue: number;
+}
+
+/** Počty úkolů „čeká na vás“ podle položky menu – bez úkolů s termínem později (stejně jako Moje práce). */
+export function obligationNavCounts(items: readonly Pick<ObligationItem, "kind" | "urgency">[]): Record<string, NavCount> {
+  const out: Record<string, NavCount> = {};
+  for (const o of items) {
+    const key = OBLIGATION_NAV[o.kind];
+    if (!key || o.urgency === "later") continue;
+    const c = (out[key] ??= { n: 0, overdue: 0 });
+    c.n++;
+    if (o.urgency === "overdue") c.overdue++;
+  }
+  return out;
+}

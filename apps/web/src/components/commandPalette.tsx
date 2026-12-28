@@ -1,13 +1,17 @@
 /**
  * Rychlé hledání a příkazy – Ctrl+K / ⌘K (v1.06, ADR-102).
- * Stránky: položky menu, které uživatel vidí (čte se z vykresleného menu – oprávnění a moduly platí automaticky).
+ * Stránky: položky menu, které uživatel vidí (čte se z vykresleného menu – oprávnění a moduly platí automaticky),
+ * a záložky modulů a pracovních celků podle stejných pravidel (`visibleTabs`, v1.227).
  * Záznamy: `GET /api/search/quick` (jen čitelné evidence). Naposledy otevřené záznamy si pamatuje prohlížeč.
  */
 import { api } from "@/lib/api";
-import { useCan } from "@/lib/auth";
+import { useCan, useMe } from "@/lib/auth";
+import { visibleTabs, type SubNavItem } from "@/components/ui";
+import { accessNav, assetsNav, auditNav, continuityNav, controlsNav, docsNav, findingsNav, regulationNav } from "@/components/moduleNav";
+import { riskNavItems } from "@/components/riskNav";
 import { useT } from "@/lib/i18n";
 import { cn, useDebounced } from "@/lib/utils";
-import { QUICK_LABELS, type QuickHit } from "@contix/shared";
+import { QUICK_LABELS, navKeyVisible, type QuickHit } from "@contix/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Clock, CornerDownLeft, FileSearch, Search, Sparkles } from "lucide-react";
@@ -43,6 +47,7 @@ export const openCommandPalette = () => window.dispatchEvent(new Event("contix:p
 export function CommandPalette({ aiEnabled }: { aiEnabled: boolean }) {
   const t = useT();
   const can = useCan();
+  const me = useMe();
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -84,6 +89,34 @@ export function CommandPalette({ aiEnabled }: { aiEnabled: boolean }) {
       .filter((x) => x.label && !seen.has(x.href) && seen.add(x.href));
   }, [open]);
 
+  // záložky modulů a pracovních celků (v1.227): i stránky, které nejsou samostatnou položkou menu
+  const tabs = useMemo(() => {
+    if (!open) return [] as { href: string; label: string; unit: string }[];
+    const base = (h: string) => h.replace(/\/\{-\$\w+\}$/, "");
+    const have = new Set(pages.map((p) => base(p.href)));
+    // záložky modulu jen tomu, kdo modul vidí v menu (záložky Opatření, Aktiv a Rizik nemají vlastní podmínky)
+    const fams: [string, SubNavItem[]][] = [
+      [t("nav.controls"), navKeyVisible("/controls", me) ? controlsNav(t) : []],
+      [t("nav.assets"), navKeyVisible("/assets", me) ? assetsNav(t) : []],
+      [t("nav.risks"), navKeyVisible("/risks", me) ? riskNavItems(t) : riskNavItems(t).filter((x) => x.to === "/exceptions")],
+      [t("nav.findings"), findingsNav(t)],
+      [t("nav.auditsUnit"), auditNav(t)],
+      [t("nav.regulationUnit"), regulationNav(t)],
+      [t("nav.docsUnit"), docsNav(t)],
+      [t("nav.identity"), accessNav(t)],
+      [t("nav.continuity"), continuityNav(t)],
+    ];
+    const out: { href: string; label: string; unit: string }[] = [];
+    for (const [unit, items] of fams)
+      for (const x of visibleTabs(items, me))
+        if (!have.has(base(x.to))) {
+          have.add(base(x.to));
+          out.push({ href: x.to, label: x.label, unit });
+        }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, pages]);
+
   const close = () => setOpen(false);
   const goHit = (h: QuickHit) => {
     pushRecent(h);
@@ -99,11 +132,13 @@ export function CommandPalette({ aiEnabled }: { aiEnabled: boolean }) {
       return out;
     }
     for (const p of pages.filter((x) => norm(x.label).includes(nq)).slice(0, 6)) out.push({ key: `p:${p.href}`, group: "page", label: p.label, go: () => (close(), nav({ to: p.href as never })) });
+    for (const x of tabs.filter((x) => norm(x.label).includes(nq) || norm(x.unit).includes(nq)).slice(0, 6))
+      out.push({ key: `t:${x.href}`, group: "page", label: x.label, sub: t("pal.tabOf", { unit: x.unit }), go: () => (close(), nav({ to: x.href as never })) });
     if (dq === q.trim()) for (const h of records.data ?? []) out.push({ key: `h:${h.link}`, group: "record", label: h.label, sub: h.sub, badge: t.lbl(QUICK_LABELS[h.kind]), go: () => goHit(h) });
     if (aiEnabled && can("ai:use") && q.trim().length >= 3) out.push({ key: "ai", group: "ai", label: t("pal.askAi", { q: q.trim() }), go: () => (close(), nav({ to: "/ask", search: { q: q.trim() } as never })) });
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, dq, pages, records.data, aiEnabled]);
+  }, [q, dq, pages, tabs, records.data, aiEnabled]);
 
   useEffect(() => setSel(0), [q]);
   useEffect(() => {

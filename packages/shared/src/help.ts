@@ -972,6 +972,11 @@ V uživatelské nabídce (vpravo nahoře) → **Menu podle role** lze profil př
 
 ## Pracovní celky
 Stránky, které patří k jedné práci, jsou v menu jednou položkou a nahoře se přepínají záložkami: **Nálezy** (nálezy, zranitelnosti, bezpečnostní testy), **Audity a certifikace** (audity, SOC 2, Trust Center), **Předpisy** (legislativa, Informační servis NÚKIB, GDPR, AI Act, CRA), **Dokumentace** (moje dokumenty, směrnice, znalostní báze, vzdělávání), **Identity a přístupy** (identity a účty, žádosti o přístup), **Kontinuita** (BIA a plány, cvičení). **Opatření** mají navíc záložku Pokrytí předpisu a **Rizika** záložku Výjimky. Položka v menu otevře první záložku, kterou smíte vidět, a zůstává zvýrazněná na všech jeho záložkách; vidíte jen záložky, které dovolují oprávnění a zapnuté moduly. Adresy stránek se nezměnily a oblíbené dřívější položky se převedou na celek. Položka celku si pamatuje, na které záložce jste naposledy pracovali, a otevře vám ji.
+
+## Úvodní stránka a odznaky
+Po otevření aplikace vás CONTIX pustí na úvodní stránku podle role: vedení na **Přehled pro vedení**, SOC analytika do **SOC**, správce IT do **Aktiv**, auditora do **Opatření**; ostatní začínají na **Přehledu**. V **profilu → Úvodní stránka** si zvolíte jinou (podle role, Přehled nebo kteroukoli položku menu). Přesměruje se jen při otevření aplikace, kliknutí na Přehled vede vždy na Přehled.
+
+Číslo u položky menu ukazuje vaše úkoly z **Moje práce** s termínem do týdne v dané oblasti (například akce plánu zvládání rizik u Rizik, schválení dokumentu u Dokumentace). Červené číslo znamená, že je něco po termínu. Rychlé hledání **Ctrl+K** najde i záložky, které nejsou samostatnou položkou menu (SOC 2, cvičení, Informační servis…).
 `,
   },
   {

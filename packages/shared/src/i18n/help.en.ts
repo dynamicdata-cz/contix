@@ -930,6 +930,11 @@ In the user menu (top right) → **Menu by role** the profile can be switched �
 
 ## Work units
 Pages that belong to one job are a single menu item with tabs at the top: **Findings** (findings, vulnerabilities, security tests), **Audits and certification** (audits, SOC 2, Trust Center), **Regulations** (legislation, NÚKIB information service, GDPR, AI Act, CRA), **Documentation** (my documents, policies, knowledge base, awareness), **Identities and access** (identities and accounts, access requests), **Continuity** (BIA and plans, exercises). **Controls** also has the Regulation coverage tab and **Risks** the Exceptions tab. The menu item opens the first tab you may see and stays highlighted on all its tabs; you only see tabs your permissions and enabled modules allow. Page addresses did not change and favourites of former items move to their unit. A unit item remembers the tab you last worked on and opens it.
+
+## Start page and badges
+When you open the app, CONTIX takes you to a start page by role: management to the **Leadership overview**, SOC analysts to **SOC**, IT administrators to **Assets**, auditors to **Controls**; others start on the **Overview**. In **profile → Start page** you can choose another one (by role, Overview or any menu item). The redirect happens only when the app opens; clicking Overview always opens the Overview.
+
+A number next to a menu item shows your **My work** tasks due within a week in that area (for example risk treatment actions under Risks, document approval under Documentation). A red number means something is overdue. Quick search **Ctrl+K** also finds tabs that are not separate menu items (SOC 2, exercises, information service…).
 `,
   },
   "log-coverage": {

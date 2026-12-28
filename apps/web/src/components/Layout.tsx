@@ -14,7 +14,8 @@ import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { Children, createContext, isValidElement, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useNavProfiles } from "@/lib/navPresets";
 import { rememberUnitTab, tabForPath, unitTarget } from "@/lib/unitTabs";
-import { NAV_ITEMS, navRuleOk, type NavItemKey } from "@contix/shared";
+import { noteStartPath, resetStartRedirect, startRedirectDone } from "@/lib/homePage";
+import { NAV_ITEMS, navRuleOk, obligationNavCounts, type NavItemKey } from "@contix/shared";
 import { accessNav, auditNav, continuityNav, docsNav, findingsNav, regulationNav } from "@/components/moduleNav";
 import { visibleTabs, type SubNavItem } from "@/components/ui";
 import { riskNavItems } from "@/components/riskNav";
@@ -27,6 +28,9 @@ const activeCls = { className: "nav-active !bg-brand-50 !text-brand-700 font-med
 
 export function Layout() {
   const path = useRouterState({ select: (st) => st.location.pathname });
+  // úvodní stránka po otevření (v1.227): přesměrovává jen Přehled hned po otevření
+  noteStartPath(path);
+  useEffect(() => startRedirectDone(path), [path]);
   const me = useMe();
   const can = useCan();
   const qc = useQueryClient();
@@ -35,6 +39,7 @@ export function Layout() {
     onSuccess: () => {
       // nejdřív přepnout na přihlašovací obrazovku, pak zahodit data předchozího uživatele
       // (samotné qc.clear() aktivní dotaz /me znovu nenačte – uživatel zůstal „přihlášený“)
+      resetStartRedirect();
       qc.setQueryData(["me"], null);
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" });
     },
@@ -43,6 +48,12 @@ export function Layout() {
   const t = useT();
   const obligations = useQuery({ queryKey: ["obligations", "mine"], queryFn: api.notifications.mine, enabled: can("obligations:self"), staleTime: 60_000 });
   const pending = (obligations.data ?? []).filter((o) => o.urgency !== "later").length;
+  // „čeká na vás“ u položek menu (v1.227, ADR-299) – z téže fronty Moje práce, bez dalšího dotazu
+  const ob = obligationNavCounts(obligations.data ?? []);
+  const obBadge = (key: string) => {
+    const c = ob[key];
+    return c ? { n: c.n, tone: c.overdue > 0 ? ("red" as const) : ("amber" as const), title: c.overdue > 0 ? t("nav.waitingOverdue", { n: c.n, o: c.overdue }) : t("nav.waiting", { n: c.n }) } : undefined;
+  };
   // neposouzená varování NÚKIB (ADR-087) – počet u položky menu
   const info = useQuery({ queryKey: ["infoservice"], queryFn: api.infoService.get, enabled: can("legislation:read") && mod("legislation"), staleTime: 300_000 });
   const warnings = info.data?.counts.warningsOpen ?? 0;
@@ -195,6 +206,7 @@ export function Layout() {
             {show("/suppliers") && (
               <Link to="/suppliers" className={linkCls} activeProps={activeCls}>
                 <Truck size={17} /> {t("nav.suppliers")}
+                <NavBadge b={obBadge("/suppliers")} />
               </Link>
             )}
             {show("/tags") && (
@@ -205,7 +217,7 @@ export function Layout() {
           </NavGroup>
           <NavGroup id="riskfind" title={t("nav.group.riskFindings")} reg={reg} fav={fav}>
             {show("/risks") ? (
-              <UnitLink to="/risks" tabs={[{ to: "/risks", label: "" }, ...vis(riskExceptionsTab(t))]} icon={<ShieldAlert size={17} />} label={t("nav.risks")} />
+              <UnitLink to="/risks" tabs={[{ to: "/risks", label: "" }, ...vis(riskExceptionsTab(t))]} icon={<ShieldAlert size={17} />} label={t("nav.risks")} badge={obBadge("/risks")} />
             ) : (
               vis(riskExceptionsTab(t)).length > 0 && (
                 <Link to="/exceptions" className={linkCls} activeProps={activeCls}>
@@ -213,15 +225,16 @@ export function Layout() {
                 </Link>
               )
             )}
-            {vis(findingsNav(t)).length > 0 && <UnitLink to="/findings" tabs={vis(findingsNav(t))} icon={<SearchCheck size={17} />} label={t("nav.findings")} />}
+            {vis(findingsNav(t)).length > 0 && <UnitLink to="/findings" tabs={vis(findingsNav(t))} icon={<SearchCheck size={17} />} label={t("nav.findings")} badge={obBadge("/findings")} />}
           </NavGroup>
           <NavGroup id="compliance" title={t("nav.group.compliance")} reg={reg} fav={fav}>
             {show("/controls") && (
               <Link to="/controls" className={linkCls} activeProps={activeCls}>
                 <FileCheck2 size={17} /> {t("nav.controls")}
+                <NavBadge b={obBadge("/controls")} />
               </Link>
             )}
-            {vis(auditNav(t)).length > 0 && <UnitLink to="/audits" tabs={vis(auditNav(t))} icon={<ClipboardCheck size={17} />} label={t("nav.auditsUnit")} />}
+            {vis(auditNav(t)).length > 0 && <UnitLink to="/audits" tabs={vis(auditNav(t))} icon={<ClipboardCheck size={17} />} label={t("nav.auditsUnit")} badge={obBadge("/audits")} />}
             {can("audits:external") && !can("audits:read") && mod("audits") && (
               <Link to="/audit-portal" className={linkCls} activeProps={activeCls}>
                 <ClipboardCheck size={17} /> {t("nav.auditPortal")}
@@ -229,7 +242,7 @@ export function Layout() {
             )}
           </NavGroup>
           <NavGroup id="operations" title={t("nav.group.operations")} reg={reg} fav={fav}>
-            {show("/incidents") && <IncidentsLink to="/incidents" />}
+            {show("/incidents") && <IncidentsLink to="/incidents" badge={obBadge("/incidents")} />}
             {show("/phishing") && (
               <Link to="/phishing" className={linkCls} activeProps={activeCls}>
                 <Fish size={17} /> {t("nav.reportPhishing")}
@@ -238,6 +251,7 @@ export function Layout() {
             {show("/soc/{-$tab}") && (
               <Link to="/soc/{-$tab}" className={linkCls} activeProps={activeCls}>
                 <Radar size={17} /> {t("nav.soc")}
+                <NavBadge b={obBadge("/soc/{-$tab}")} />
               </Link>
             )}
             {vis(accessNav(t)).length > 0 && (
@@ -254,10 +268,10 @@ export function Layout() {
                 <Radar size={17} /> {t("nav.discovery")}
               </Link>
             )}
-            {vis(continuityNav(t)).length > 0 && <UnitLink to="/bia" tabs={vis(continuityNav(t))} icon={<LifeBuoy size={17} />} label={t("nav.continuity")} />}
+            {vis(continuityNav(t)).length > 0 && <UnitLink to="/bia" tabs={vis(continuityNav(t))} icon={<LifeBuoy size={17} />} label={t("nav.continuity")} badge={obBadge("/bia")} />}
           </NavGroup>
           <NavGroup id="docs" title={t("nav.group.docs")} reg={reg} fav={fav}>
-            {vis(docsNav(t)).length > 0 && <UnitLink to="/docs" tabs={vis(docsNav(t))} icon={<FileText size={17} />} label={t("nav.docsUnit")} />}
+            {vis(docsNav(t)).length > 0 && <UnitLink to="/docs" tabs={vis(docsNav(t))} icon={<FileText size={17} />} label={t("nav.docsUnit")} badge={obBadge("/docs")} />}
             {vis(regulationNav(t)).length > 0 && (
               <UnitLink
                 to="/legislation"
@@ -417,7 +431,19 @@ const riskExceptionsTab = (t: ReturnType<typeof useT>): SubNavItem[] => riskNavI
  * Položka menu za pracovní celek (v1.225, ADR-297): vede na první dostupnou záložku a je aktivní na kterékoli z nich.
  * `to` je stálý klíč celku (oblíbené, menu podle role); skutečný cíl je první viditelná záložka.
  */
-function UnitLink({ to: unit, tabs, icon, label, badge }: { to: string; tabs: SubNavItem[]; icon: ReactNode; label: string; badge?: { n: number; tone: "red" | "amber"; title: string } }) {
+type Badge = { n: number; tone: "red" | "amber"; title: string };
+
+/** Počet u položky menu (v1.225, v1.227). */
+function NavBadge({ b }: { b?: Badge }) {
+  if (!b) return null;
+  return (
+    <span className={cn("ml-auto rounded-full px-1.5 text-[11px] font-semibold", b.tone === "red" ? "bg-red-600 text-white" : "bg-amber-100 text-amber-800")} title={b.title}>
+      {b.n}
+    </span>
+  );
+}
+
+function UnitLink({ to: unit, tabs, icon, label, badge }: { to: string; tabs: SubNavItem[]; icon: ReactNode; label: string; badge?: Badge }) {
   const path = useRouterState({ select: (st) => st.location.pathname });
   const current = tabForPath(tabs, path);
   const active = current != null;
@@ -429,23 +455,20 @@ function UnitLink({ to: unit, tabs, icon, label, badge }: { to: string; tabs: Su
   return (
     <Link to={target as never} className={cn(linkCls, active && activeCls.className)} aria-current={active ? "page" : undefined}>
       {icon} {label}
-      {badge && (
-        <span className={cn("ml-auto rounded-full px-1.5 text-[11px] font-semibold", badge.tone === "red" ? "bg-red-600 text-white" : "bg-amber-100 text-amber-800")} title={badge.title}>
-          {badge.n}
-        </span>
-      )}
+      <NavBadge b={badge} />
     </Link>
   );
 }
 
 /** Incidenty: stálý klíč „/incidents“ (profily, oblíbené); kdo jen hlásí, má „Nahlásit událost“ (v1.226). */
-function IncidentsLink(_: { to: "/incidents" }) {
+function IncidentsLink({ badge }: { to: "/incidents"; badge?: Badge }) {
   const t = useT();
   const can = useCan();
   const full = can("incidents:read");
   return (
     <Link to={full ? "/incidents" : "/incidents/new"} className={linkCls} activeProps={activeCls}>
       <Siren size={17} /> {full ? t("nav.incidents") : t("nav.reportEvent")}
+      <NavBadge b={badge} />
     </Link>
   );
 }

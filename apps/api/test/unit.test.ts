@@ -6368,3 +6368,30 @@ describe("pravidla menu a profily rolí (v1.226)", () => {
     expect(navKeyVisible("/assets", { permissions: ["assets:read"], enabledModules: [] })).toBe(false);
   });
 });
+
+describe("úvodní stránka a odznaky menu (v1.227)", () => {
+  test("úvodní stránka podle role a volby, nedostupná = Přehled", async () => {
+    const { navHomeFor, SYSTEM_ROLES, MODULE_KEYS } = await import("@contix/shared");
+    const ctxOf = (role: string) => ({ permissions: SYSTEM_ROLES.find((r) => r.key === role)!.permissions, enabledModules: MODULE_KEYS });
+    expect(navHomeFor("auto", ["management"], ctxOf("management"))).toBe("/leadership");
+    expect(navHomeFor("auto", ["soc"], ctxOf("soc_l1"))).toBe("/soc/{-$tab}");
+    expect(navHomeFor("auto", ["it"], ctxOf("it_admin"))).toBe("/assets");
+    expect(navHomeFor("auto", [], ctxOf("admin"))).toBe("/");
+    expect(navHomeFor("/", ["soc"], ctxOf("soc_l1"))).toBe("/");
+    expect(navHomeFor("/findings", [], ctxOf("employee"))).toBe("/");
+    expect(navHomeFor("/docs", [], ctxOf("employee"))).toBe("/docs");
+    expect(navHomeFor("/soc/{-$tab}", ["soc"], { permissions: ["soc:read"], enabledModules: [] })).toBe("/");
+  });
+  test("odznaky „čeká na vás“ podle položek menu", async () => {
+    const { obligationNavCounts } = await import("@contix/shared");
+    const c = obligationNavCounts([
+      { kind: "risk_action", urgency: "overdue" },
+      { kind: "risk_review", urgency: "soon" },
+      { kind: "doc_approval", urgency: "today" },
+      { kind: "policy_ack", urgency: "later" },
+      { kind: "access_approval", urgency: "overdue" },
+      { kind: "control_test", urgency: "soon" },
+    ]);
+    expect(c).toEqual({ "/risks": { n: 2, overdue: 1 }, "/docs": { n: 1, overdue: 0 }, "/controls": { n: 1, overdue: 0 } });
+  });
+});

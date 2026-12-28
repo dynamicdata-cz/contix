@@ -3938,6 +3938,29 @@ test("pracovní celek menu si pamatuje poslední záložku (v1.226)", async () =
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("Ctrl+K najde záložku, úvodní stránka podle volby v profilu (v1.227)", async () => {
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: /Hledat…/ })).toBeVisible();
+  await page.keyboard.press("Control+k");
+  const pal = page.getByRole("dialog", { name: "Rychlé hledání" });
+  await pal.getByRole("combobox").fill("soc 2");
+  await pal.getByRole("option", { name: /^SOC 2.*Audity a certifikace/ }).click();
+  await expect(page).toHaveURL(/\/soc2$/);
+  // úvodní stránka: po otevření nové karty na Přehledu přesměruje, kliknutí na Přehled ne
+  await page.goto("/profile");
+  await page.getByTestId("home-pref").selectOption("/assets");
+  // nové otevření aplikace = nová relace karty
+  await page.evaluate(() => sessionStorage.removeItem("contix.homeDone"));
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/assets$/);
+  await page.locator("aside nav").getByRole("link", { name: "Přehled", exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByTestId("today-card")).toBeVisible();
+  await page.goto("/profile");
+  await page.getByTestId("home-pref").selectOption("auto");
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("záložky modulu se šipkami, když se nevejdou (v1.203.6)", async () => {
   const vp = page.viewportSize();
   await page.setViewportSize({ width: 900, height: 800 });

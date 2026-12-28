@@ -1,10 +1,12 @@
 import { useT } from "@/lib/i18n";
-import { Badge, Button, Card, CardHeader, ErrorBox, Field, Input, PageHeader, SuccessBox } from "@/components/ui";
+import { Badge, Button, Card, CardHeader, ErrorBox, Field, Input, PageHeader, Select, SuccessBox } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useCan, useMe, useRefreshMe } from "@/lib/auth";
 import { ApiTokensCard } from "@/components/tokens";
 import { fmtDate } from "@/lib/utils";
-import { PERMISSIONS } from "@contix/shared";
+import { NAV_HOME, NAV_KEYS, PERMISSIONS, navKeyLabel, navKeyVisible } from "@contix/shared";
+import { homeFor, useHomePref } from "@/lib/homePage";
+import { useNavProfiles } from "@/lib/navPresets";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { MODES, THEMES, getMode, getTheme, getTopbar, setMode, setTheme, setTopbar, type ModeKey, type ThemeKey } from "@/lib/theme";
@@ -31,6 +33,7 @@ export function ProfilePage() {
       <PageHeader title={t("profile.title")} subtitle={u.email} />
       <div className="grid gap-6 lg:grid-cols-2">
         <LanguageCard />
+        <HomeCard />
         <ThemeCard />
         <Card>
           <CardHeader title={t("profile.account")} />
@@ -238,5 +241,34 @@ function TopbarPicker() {
         ))}
       </div>
     </div>
+  );
+}
+
+/** Úvodní stránka po otevření aplikace (v1.227, ADR-299) – volba v prohlížeči. */
+function HomeCard() {
+  const t = useT();
+  const me = useMe();
+  const { profiles } = useNavProfiles();
+  const [pref, setPref] = useHomePref();
+  const label = (key: string) => (key === "/" ? t("home.overview") : t(navKeyLabel(key) ?? "home.overview"));
+  const byRole = profiles[0] ? NAV_HOME[profiles[0]] : "/";
+  const options = NAV_KEYS.filter((k) => navKeyVisible(k, me)).sort((a, b) => label(a).localeCompare(label(b), "cs"));
+  const unavailable = pref !== "auto" && pref !== "/" && homeFor(pref, profiles, me) === "/";
+  return (
+    <Card className="lg:col-span-2">
+      <CardHeader title={t("home.title")} subtitle={t("home.sub")} />
+      <div className="space-y-2 p-5">
+        <Select value={pref} onChange={(e) => setPref(e.target.value)} aria-label={t("home.title")} data-testid="home-pref" className="max-w-sm">
+          <option value="auto">{t("home.auto", { name: label(navKeyVisible(byRole, me) ? byRole : "/") })}</option>
+          <option value="/">{t("home.overview")}</option>
+          {options.map((k) => (
+            <option key={k} value={k}>
+              {label(k)}
+            </option>
+          ))}
+        </Select>
+        {unavailable && <p className="text-xs text-amber-700">{t("home.unavailable")}</p>}
+      </div>
+    </Card>
   );
 }
