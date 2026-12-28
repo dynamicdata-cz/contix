@@ -3961,6 +3961,27 @@ test("Ctrl+K najde záložku, úvodní stránka podle volby v profilu (v1.227)",
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("administrace: úprava menu podle role (v1.228)", async () => {
+  await page.goto("/admin/nav");
+  await page.getByTestId("navadm-profile").selectOption("soc");
+  await expect(page.getByTestId("navadm-items")).toContainText("SOC");
+  await page.getByTestId("navadm-add").selectOption({ label: "Opatření a shoda" });
+  await expect(page.getByTestId("navadm-items")).toContainText("neuvidí: SOC analytik L1");
+  await page.getByRole("button", { name: "Uložit" }).click();
+  await expect(page.getByText("Profil menu uložen.")).toBeVisible();
+  // admin si prohlédne menu SOC: „Opatření“ je v sekci role
+  await page.getByRole("button", { name: "Uživatelská nabídka" }).click();
+  await page.getByRole("menuitem", { name: "Menu podle role" }).click();
+  await page.getByTestId("nav-preset-soc").click();
+  await expect(page.getByTestId("nav-role")).toContainText("Opatření a shoda");
+  await page.getByRole("button", { name: "Uživatelská nabídka" }).click();
+  await page.getByRole("menuitem", { name: "Menu podle role" }).click();
+  await page.getByTestId("nav-preset-auto").click();
+  await page.getByRole("button", { name: "Vrátit výchozí" }).click();
+  await expect(page.getByText("Profil menu vrácen na výchozí.")).toBeVisible();
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("záložky modulu se šipkami, když se nevejdou (v1.203.6)", async () => {
   const vp = page.viewportSize();
   await page.setViewportSize({ width: 900, height: 800 });

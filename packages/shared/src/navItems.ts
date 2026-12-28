@@ -6,7 +6,7 @@
  * Dostupnost stránek a API dál hlídají oprávnění na serveru – tohle je jen menu.
  */
 import type { MsgKey } from "./i18n";
-import type { NavProfile } from "./navProfiles";
+import { NAV_PROFILE_MAX, type NavProfile } from "./navProfiles";
 import type { ObligationItem, ObligationKind } from "./notifications";
 
 export interface NavRule {
@@ -209,4 +209,18 @@ export function obligationNavCounts(items: readonly Pick<ObligationItem, "kind" 
     if (o.urgency === "overdue") c.overdue++;
   }
   return out;
+}
+
+/** Kontrola položek profilu menu (v1.228): jen známé klíče, bez opakování, 1–NAV_PROFILE_MAX. Vrací chybu nebo null. */
+export function validateNavProfileKeys(keys: readonly string[]): string | null {
+  if (!keys.length) return "Profil menu musí mít aspoň jednu položku.";
+  if (keys.length > NAV_PROFILE_MAX) return `Profil menu může mít nejvýš ${NAV_PROFILE_MAX} položek.`;
+  if (new Set(keys).size !== keys.length) return "Položka je v profilu menu dvakrát.";
+  if (keys.some((k) => !NAV_KEYS.includes(k))) return "Neznámá položka menu.";
+  return null;
+}
+
+/** Systémové role profilu, které položku neuvidí (všechny moduly zapnuté) – upozornění v administraci. */
+export function navKeyHiddenFor(key: string, roles: readonly { key: string; permissions: readonly string[] }[], enabledModules: readonly string[]): string[] {
+  return roles.filter((r) => !navKeyVisible(key, { permissions: r.permissions, enabledModules })).map((r) => r.key);
 }

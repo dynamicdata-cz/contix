@@ -872,6 +872,23 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(me.body.user.roles[0].key).toBe("admin");
   });
 
+  test("profily menu podle role upravené organizací (v1.228)", async () => {
+    expect((await admin.json("/api/auth/me")).body.navProfiles).toEqual({});
+    const put = (p: string, keys: string[] | null) => admin.json(`/api/admin/nav-profiles/${p}`, { method: "PUT", json: { keys } });
+    expect((await put("manager", ["/neexistuje"])).status).toBe(400);
+    expect((await put("manager", ["/risks", "/risks"])).status).toBe(400);
+    expect((await put("manager", [])).status).toBe(400);
+    expect((await put("nikdo", ["/risks"])).status).toBe(404);
+    const ok = await put("manager", ["/risks", "/findings", "/assets"]);
+    expect(ok.status).toBe(200);
+    expect(ok.body).toEqual({ manager: ["/risks", "/findings", "/assets"] });
+    expect((await admin.json("/api/auth/me")).body.navProfiles).toEqual({ manager: ["/risks", "/findings", "/assets"] });
+    expect((await admin.json("/api/admin/nav-profiles")).body).toEqual({ manager: ["/risks", "/findings", "/assets"] });
+    expect(((await admin.json("/api/admin/audit-log?q=nav.profile_updated")).body as any[]).some((l) => l.entityId === "manager")).toBe(true);
+    expect((await put("manager", null)).body).toEqual({});
+    expect((await admin.json("/api/auth/me")).body.navProfiles).toEqual({});
+  });
+
   test("CSRF: formulář z cizí domény je odmítnut", async () => {
     const fd = new FormData();
     fd.append("file", new File(["name\nX\n"], "x.csv"));

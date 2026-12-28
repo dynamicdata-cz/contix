@@ -1,6 +1,8 @@
 import { ensureFrameworks } from "../frameworks/routes";
 import { ensureBundledForProfiles } from "../frameworks/bundled";
 import {
+  NAV_PROFILES,
+  validateNavProfileKeys,
   validateModules, validateBounds,
   GroupInput,
   GroupPatch,
@@ -41,7 +43,9 @@ import { recomputeHealth } from "../vulnerabilities/service";
 import {
   audit,
   countActiveAdmins,
+  getNavProfileOverrides,
   getSettings,
+  setNavProfile,
   hashPassword,
   setManualRoles,
   setUserGroups,
@@ -238,6 +242,21 @@ export function adminRoutes(deps: { db: Db; config: Config }) {
           .from(roles)
           .orderBy(desc(roles.isSystem), asc(roles.name));
         return c.json(rows as RoleDto[]);
+      })
+
+      /* ==================== Menu podle role (v1.228, ADR-300) ==================== */
+      .get("/nav-profiles", requirePerm("admin:roles"), async (c) => c.json(await getNavProfileOverrides(db)))
+      .put("/nav-profiles/:profile", requirePerm("admin:roles"), zValidator("json", z.object({ keys: z.array(z.string().max(100)).max(100).nullable() })), async (c) => {
+        const profile = c.req.param("profile");
+        if (!(NAV_PROFILES as readonly string[]).includes(profile)) throw new HTTPException(404, { message: "Neznámý profil menu" });
+        const { keys } = c.req.valid("json");
+        if (keys) {
+          const err = validateNavProfileKeys(keys);
+          if (err) throw new HTTPException(400, { message: err });
+        }
+        const all = await setNavProfile(db, profile as (typeof NAV_PROFILES)[number], keys);
+        await audit(db, { c, user: currentUser(c), action: keys ? "nav.profile_updated" : "nav.profile_reset", entityType: "nav_profile", entityId: profile, details: { keys } });
+        return c.json(all);
       })
 
       .post("/roles", requirePerm("admin:roles"), zValidator("json", RoleInput), async (c) => {

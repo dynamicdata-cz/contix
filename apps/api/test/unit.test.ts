@@ -6395,3 +6395,19 @@ describe("úvodní stránka a odznaky menu (v1.227)", () => {
     expect(c).toEqual({ "/risks": { n: 2, overdue: 1 }, "/docs": { n: 1, overdue: 0 }, "/controls": { n: 1, overdue: 0 } });
   });
 });
+
+describe("profily menu upravené organizací (v1.228)", () => {
+  test("úprava profilu, kontrola položek, upozornění na skryté položky", async () => {
+    const { navPrimaryFor, NAV_PRIMARY, validateNavProfileKeys, navKeyHiddenFor, SYSTEM_ROLES, MODULE_KEYS, NAV_PROFILE_MAX } = await import("@contix/shared");
+    expect(navPrimaryFor(["soc"], { manager: ["/risks"] })).toEqual([...NAV_PRIMARY.soc]);
+    expect(navPrimaryFor(["manager", "soc"], { manager: ["/risks", "/assets"] })).toEqual(["/risks", "/assets", ...NAV_PRIMARY.soc.filter((k) => k !== "/assets")]);
+    expect(validateNavProfileKeys(["/risks", "/docs"])).toBeNull();
+    expect(validateNavProfileKeys([])).not.toBeNull();
+    expect(validateNavProfileKeys(["/risks", "/risks"])).not.toBeNull();
+    expect(validateNavProfileKeys(["/x"])).not.toBeNull();
+    expect(validateNavProfileKeys(Array.from({ length: NAV_PROFILE_MAX + 1 }, () => "/risks"))).not.toBeNull();
+    const soc = SYSTEM_ROLES.filter((r) => r.key === "soc_l1" || r.key === "soc_l2");
+    expect(navKeyHiddenFor("/controls", soc, MODULE_KEYS)).toEqual(["soc_l1", "soc_l2"]);
+    expect(navKeyHiddenFor("/assets", soc, MODULE_KEYS)).toEqual([]);
+  });
+});

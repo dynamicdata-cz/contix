@@ -22,7 +22,7 @@ import { authStatus, createSession, destroySession, requireAuth } from "./middle
 import { adLoginSources, applyAdLogin, decideAdLogin, rolesForGroups, syncIdpRoles } from "./adLogin";
 import type { AdAuthenticator } from "../modules/identity/ad";
 import { buildAuthorizationUrl, exchangeCode, providersFor, publicProviders } from "./oidc";
-import { audit, clientIp, getSettings, hashPassword, roleIdByKey, toUserDtos, type AppEnv, type AuthState } from "./service";
+import { audit, clientIp, getNavProfileOverrides, getSettings, hashPassword, roleIdByKey, toUserDtos, type AppEnv, type AuthState } from "./service";
 
 const GENERIC_LOGIN_ERROR = "Neplatný e-mail nebo heslo";
 
@@ -80,6 +80,7 @@ export function authRoutes(deps: { db: Db; config: Config; adAuth?: AdAuthentica
     const name = all.find((x) => x.id === (auth.scope.active ?? ROOT_COMPANY_ID))?.name ?? settings.organizationName;
     return {
       user: dto!,
+      navProfiles: await getNavProfileOverrides(db),
       permissions: st.complete ? [...auth.permissions] : [],
       mfaPending: st.mfaPending,
       mfaSetupRequired: st.mfaSetupRequired,

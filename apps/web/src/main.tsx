@@ -51,6 +51,7 @@ const AdminAuditPage = lazyRouteComponent(() => import("./pages/admin/Audit"), "
 const AdminConnectorsPage = lazyRouteComponent(() => import("./pages/admin/Connectors"), "AdminConnectorsPage");
 const AdminGroupsPage = lazyRouteComponent(() => import("./pages/admin/Groups"), "AdminGroupsPage");
 const AdminRolesPage = lazyRouteComponent(() => import("./pages/admin/Roles"), "AdminRolesPage");
+const AdminNavProfilesPage = lazyRouteComponent(() => import("./pages/admin/NavProfiles"), "AdminNavProfilesPage");
 const AdminSettingsPage = lazyRouteComponent(() => import("./pages/admin/Settings"), "AdminSettingsPage");
 const DoraPage = lazyRouteComponent(() => import("./pages/Dora"), "DoraPage");
 const InfoServicePage = lazyRouteComponent(() => import("./pages/InfoService"), "InfoServicePage");
@@ -466,6 +467,7 @@ const routeTree = root.addChildren([
       a("/users", AdminUsersPage),
       a("/groups", AdminGroupsPage),
       a("/roles", AdminRolesPage),
+      a("/nav", AdminNavProfilesPage),
       a("/settings", AdminSettingsPage),
       a("/companies", AdminCompaniesPage),
       a("/login", AdminLoginPage),

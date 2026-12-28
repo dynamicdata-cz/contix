@@ -3,7 +3,7 @@ import { PageHeader, Select } from "@/components/ui";
 import { useCan } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Bell, Bot, Briefcase, Building2, Compass, Gauge, KeyRound, Languages, Plug, ScrollText, Settings, Shield, SlidersHorizontal, UserCog, Users, type LucideIcon } from "lucide-react";
+import { Bell, Bot, Briefcase, Building2, Compass, Gauge, KeyRound, Languages, PanelLeft, Plug, ScrollText, Settings, Shield, SlidersHorizontal, UserCog, Users, type LucideIcon } from "lucide-react";
 
 /**
  * Administrace (v1.24.3): boční menu se skupinami podle oblasti, obsah vpravo – bez vodorovného posuvníku;
@@ -23,6 +23,7 @@ export function AdminLayout() {
         { to: "/admin/users", label: tr("adm.tab.users"), icon: Users, show: can("admin:users") },
         { to: "/admin/groups", label: tr("adm.tab.groups"), icon: UserCog, show: can("admin:users") },
         { to: "/admin/roles", label: tr("adm.tab.roles"), icon: Shield, show: can("admin:roles", "admin:users") },
+        { to: "/admin/nav", label: tr("adm.tab.nav"), icon: PanelLeft, show: can("admin:roles") },
         { to: "/admin/login", label: tr("adm.tab.login"), icon: KeyRound, show: can("admin:settings") },
       ],
     },

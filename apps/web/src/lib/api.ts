@@ -2452,6 +2452,8 @@ export const api = {
   },
 
   admin: {
+    /** Profily menu podle role upravené organizací (v1.228, ADR-300); keys null = výchozí. */
+    setNavProfile: (profile: string, keys: string[] | null) => put<Partial<Record<string, string[]>>>(`/admin/nav-profiles/${profile}`, { keys }),
     users: () => request<UserDto[]>("/admin/users"),
     createUser: (data: UserCreate) => post<UserDto>("/admin/users", data),
     updateUser: (id: string, data: UserUpdate) => patch<UserDto>(`/admin/users/${id}`, data),

@@ -952,7 +952,7 @@ VM se spáruje s aktivem podle MAC adresy (z agenta nebo Wazuhu uvnitř VM). U s
     id: "leadership",
     title: "Přehled pro vedení, menu podle role a pracovní celky",
     audience: ["manager", "admin"],
-    routes: ["/leadership"],
+    routes: ["/leadership", "/admin/nav"],
     summary: "Stav kybernetické bezpečnosti srozumitelně pro jednatele a menu uspořádané podle role.",
     body: `
 ## Přehled pro vedení
@@ -967,6 +967,8 @@ Systémová role pro jednatele: čte přehled pro vedení, zprávu pro vedení, 
 
 ## Menu podle role
 Nahoře v menu je sekce **Pro vaši roli** s položkami, se kterými role denně pracuje; ostatní dostupné položky jsou pod **Další** (rozbalíte kliknutím, skupina s otevřenou stránkou je vidět vždy). Profil se odvozuje z přidělených rolí – vedení, manažer kybernetické bezpečnosti a CISO, auditor, SOC analytik, správce IT, pověřenec pro ochranu osobních údajů; s více rolemi se položky sloučí. Administrátor a role bez profilu vidí celé menu.
+
+Co má která role v sekci Pro vaši roli, si organizace upraví v **Administrace → Menu podle role** (položky přidat, posunout, odebrat, vrátit výchozí); stránka upozorní na položky, které některá role kvůli oprávněním neuvidí.
 
 V uživatelské nabídce (vpravo nahoře) → **Menu podle role** lze profil přepnout – například administrátor si tak prohlédne, jak menu vypadá pro jednatele. Mění se jen uspořádání, co smíte otevřít, určují dál oprávnění role. Oblíbené položky (hvězdička) a rychlé hledání Ctrl+K fungují vždy.
 

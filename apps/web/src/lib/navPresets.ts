@@ -43,5 +43,6 @@ export function useNavProfiles(): { profiles: NavProfile[]; primary: string[]; p
   }, []);
   const roleKeys = (me.user.roles ?? []).map((r) => r.key);
   const profiles: NavProfile[] = preset === "auto" ? navProfilesForRoles(roleKeys) : preset === "all" ? [] : [preset];
-  return { profiles, primary: navPrimaryFor(profiles), preset };
+  // profily upravené organizací (Administrace → Menu podle role, v1.228)
+  return { profiles, primary: navPrimaryFor(profiles, me.navProfiles), preset };
 }

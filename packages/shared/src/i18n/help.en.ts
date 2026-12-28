@@ -926,6 +926,8 @@ A system role for executives: reads the leadership overview, management report, 
 ## Menu by role
 The top of the menu has a **For your role** section with the items the role works with daily; other available items are under **More** (expand by clicking; the group with the open page is always visible). The profile is derived from the assigned roles – management, cybersecurity manager and CISO, auditor, SOC analyst, IT administrator, data protection officer; with several roles the items are merged. Administrators and roles without a profile see the full menu.
 
+What each role has in the For your role section can be adjusted by the organisation in **Administration → Menu by role** (add, move, remove items, restore default); the page warns about items some role cannot see because of its permissions.
+
 In the user menu (top right) → **Menu by role** the profile can be switched – for example an administrator can preview the executive's menu. Only the arrangement changes; what you may open is still decided by your role's permissions. Favourites (star) and quick search Ctrl+K always work.
 
 ## Work units

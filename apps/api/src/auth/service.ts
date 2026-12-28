@@ -8,6 +8,10 @@ import {
   type Permission,
   type Settings,
   type UserDto,
+  NAV_KEYS,
+  NAV_PROFILES,
+  type NavProfile,
+  type NavProfileOverrides,
 } from "@contix/shared";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Context } from "hono";
@@ -64,6 +68,37 @@ export async function updateSettings(db: Db, patch: Partial<Settings>): Promise<
   }
   settingsCache = null;
   return getSettings(db);
+}
+
+/* ---------------- Profily menu podle role upravené organizací (v1.228, ADR-300) ---------------- */
+
+const NAV_PROFILES_KEY = "nav.profiles";
+
+export async function getNavProfileOverrides(db: Db): Promise<NavProfileOverrides> {
+  const [row] = await db.select().from(appSettings).where(eq(appSettings.key, NAV_PROFILES_KEY));
+  const raw = (row?.value ?? {}) as Record<string, unknown>;
+  const out: NavProfileOverrides = {};
+  // jen známé profily a platné položky (klíče menu se mezi verzemi mohou změnit)
+  for (const p of NAV_PROFILES) {
+    const v = raw[p];
+    if (Array.isArray(v)) {
+      const keys = v.filter((k): k is string => typeof k === "string" && NAV_KEYS.includes(k));
+      if (keys.length) out[p] = keys;
+    }
+  }
+  return out;
+}
+
+/** Uloží položky profilu; null = návrat k výchozím. Kontrolu položek dělá volající (`validateNavProfileKeys`). */
+export async function setNavProfile(db: Db, profile: NavProfile, keys: string[] | null): Promise<NavProfileOverrides> {
+  const cur = await getNavProfileOverrides(db);
+  if (keys) cur[profile] = keys;
+  else delete cur[profile];
+  await db
+    .insert(appSettings)
+    .values({ key: NAV_PROFILES_KEY, value: cur })
+    .onConflictDoUpdate({ target: appSettings.key, set: { value: cur, updatedAt: new Date() } });
+  return cur;
 }
 
 /* ---------------- Audit ---------------- */

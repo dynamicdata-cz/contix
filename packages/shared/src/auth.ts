@@ -419,6 +419,8 @@ export interface UserDto {
 
 export interface MeDto {
   user: UserDto;
+  /** Profily menu podle role upravené organizací (v1.228, ADR-300); chybí = výchozí. */
+  navProfiles?: import("./navProfiles").NavProfileOverrides;
   permissions: Permission[];
   /** Přihlášení dokončeno, ale je potřeba druhý faktor. */
   mfaPending: boolean;

@@ -40,9 +40,20 @@ export function navProfilesForRoles(roleKeys: readonly string[]): NavProfile[] {
   return NAV_PROFILES.filter((p) => got.has(p));
 }
 
+/** Profily upravené organizací (Administrace → Menu podle role, v1.228, ADR-300); chybějící profil = výchozí. */
+export type NavProfileOverrides = Partial<Record<NavProfile, string[]>>;
+
+/** Položky profilu: úprava organizace, jinak výchozí `NAV_PRIMARY`. */
+export function navProfileItems(p: NavProfile, overrides?: NavProfileOverrides | null): readonly string[] {
+  return overrides?.[p] ?? NAV_PRIMARY[p];
+}
+
 /** Položky „Pro vaši roli“ pro jeden nebo víc profilů (sjednocení v pořadí profilů). */
-export function navPrimaryFor(profiles: readonly NavProfile[]): string[] {
+export function navPrimaryFor(profiles: readonly NavProfile[], overrides?: NavProfileOverrides | null): string[] {
   const out: string[] = [];
-  for (const p of profiles) for (const to of NAV_PRIMARY[p]) if (!out.includes(to)) out.push(to);
+  for (const p of profiles) for (const to of navProfileItems(p, overrides)) if (!out.includes(to)) out.push(to);
   return out;
 }
+
+/** Nejvýš tolik položek v profilu – sekce „Pro vaši roli“ má zůstat krátká. */
+export const NAV_PROFILE_MAX = 16;

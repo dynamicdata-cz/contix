@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.228.0
+
+Menu podle role upravitelné v Administraci (ADR-300). Bez migrace databáze.
+
+- **Administrace → Menu podle role:** pro každý profil (vedení, manažer KB / CISO, auditor, SOC, správce IT, pověřenec) si organizace určí, co má role nahoře v sekci „Pro vaši roli“. Položky jde přidat, posunout a odebrat, tlačítko „Vrátit výchozí“ obnoví nastavení CONTIXu. Platí pro celou organizaci.
+- U položky, kterou některá systémová role profilu neuvidí (nemá oprávnění), stránka upozorní, které role to jsou. Oprávnění se úpravou menu nemění.
+- Změny se zapisují do auditního logu (`nav.profile_updated`, `nav.profile_reset`). API `GET` a `PUT /api/admin/nav-profiles`.
+
 ## 1.227.0
 
 Úvodní stránka podle role, odznaky „čeká na vás“ a hledání záložek (ADR-299). Bez migrace databáze.
