@@ -3,7 +3,11 @@ import { useT } from "@/lib/i18n";
 
 /** Podsekce modulu Rizika (v1.36, ADR-133) – stejný řádek v registru i na podstránkách. */
 export function useRiskNav(): SubNavItem[] {
-  const t = useT();
+  return riskNavItems(useT());
+}
+
+/** Záložky rizik pro dané `t` (bez hooku – menu je potřebuje mimo stránku rizik, v1.225). */
+export function riskNavItems(t: ReturnType<typeof useT>): SubNavItem[] {
   return [
     { to: "/risks/today", label: t("rtd.nav") },
     { to: "/risks/guide", label: t("rgd.nav") },
@@ -17,5 +21,7 @@ export function useRiskNav(): SubNavItem[] {
     { to: "/risks/quant", label: t("rsk.kvantitativne") },
     { to: "/risks/plan", label: t("rsk.planZvladani") },
     { to: "/risks/catalog", label: t("rsk.katalogHrozebAZranitelnosti") },
+    // pracovní celek Rizika (v1.225, ADR-297): výjimky a přijatá rizika ze všech modulů
+    { to: "/exceptions", label: t("nav.exceptions"), module: ["identity", "vulnerabilities", "risks", "controls"], perm: ["identity:read", "assets:read", "risks:read", "controls:read"] },
   ];
 }

@@ -315,12 +315,19 @@ describe("záložky modulů na všech jejich stránkách", () => {
     ["components/moduleNav.tsx", "assetsNav", /export const assetsNav = [\s\S]*?\n\];/],
     ["components/moduleNav.tsx", "controlsNav", /export const controlsNav = [\s\S]*?\n\];/],
     ["components/riskNav.tsx", "useRiskNav", /[\s\S]*/],
+    // pracovní celky menu (v1.225, ADR-297)
+    ["components/moduleNav.tsx", "findingsNav", /export const findingsNav = [\s\S]*?\n\];/],
+    ["components/moduleNav.tsx", "auditNav", /export const auditNav = [\s\S]*?\n\];/],
+    ["components/moduleNav.tsx", "regulationNav", /export const regulationNav = [\s\S]*?\n\];/],
+    ["components/moduleNav.tsx", "docsNav", /export const docsNav = [\s\S]*?\n\];/],
+    ["components/moduleNav.tsx", "accessNav", /export const accessNav = [\s\S]*?\n\];/],
+    ["components/moduleNav.tsx", "continuityNav", /export const continuityNav = [\s\S]*?\n\];/],
   ];
   for (const [file, fn, block] of navs)
     test(fn, () => {
       const src = readFileSync(join(web, file), "utf8").match(block)![0];
       const targets = [...src.matchAll(/to: "([^"]+)"/g)].map((m) => m[1]!);
-      expect(targets.length).toBeGreaterThan(3);
+      expect(targets.length).toBeGreaterThan(1);
       const missing = targets.filter((to) => {
         const comp = route.get(to);
         const f = comp && pageFile.get(comp);

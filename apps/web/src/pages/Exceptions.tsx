@@ -1,3 +1,4 @@
+import { useRiskNav } from "@/components/riskNav";
 /**
  * Výjimky a přijatá rizika (v0.43, ADR-039): jednotný přehled výjimek napříč moduly – nálezy identit, SoD,
  * zranitelnosti, přijatá rizika a neaplikovaná ustanovení; platnost, odůvodnění, kdo udělil, kompenzační opatření (v1.11).
@@ -21,6 +22,7 @@ const stateTone: Record<ExceptionState, Tone> = { expired: "red", expiring: "amb
 const sevTone: Record<string, Tone> = { critical: "red", high: "red", medium: "amber", low: "slate" };
 
 export function ExceptionsPage() {
+  const riskNav = useRiskNav();
   const t = useT();
   const router = useRouter();
   const q = useQuery({ queryKey: ["exceptions"], queryFn: api.exceptions.list });
@@ -42,7 +44,7 @@ export function ExceptionsPage() {
 
   return (
     <>
-      <PageHeader badge={<FrameworkBadge />}
+      <PageHeader nav={riskNav} badge={<FrameworkBadge />}
         title={t("exc.title")}
         subtitle={t("exc.subtitle")}
         actions={

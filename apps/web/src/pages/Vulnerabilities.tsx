@@ -1,3 +1,4 @@
+import { findingsNav } from "@/components/moduleNav";
 import { useT, lbl } from "@/lib/i18n";
 import { ProcessGuide, useStoredFlag } from "@/components/processGuide";
 import { SummaryBar } from "@/components/summaryBar";
@@ -45,7 +46,7 @@ export function VulnerabilitiesPage() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader nav={findingsNav(t)}
         title={t("ast.zranitelnostiAZastaralost")}
         subtitle={
           s?.lastSync

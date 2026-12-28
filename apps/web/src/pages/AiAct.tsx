@@ -1,3 +1,4 @@
+import { regulationNav } from "@/components/moduleNav";
 import { SuggestInput } from "@/components/combobox";
 import { EditActions, FormView } from "@/components/detailView";
 import { useFormGuard } from "@/lib/unsaved";
@@ -63,7 +64,7 @@ export function AiActPage() {
   const s = sum.data;
   return (
     <>
-      <PageHeader
+      <PageHeader nav={regulationNav(t)}
         title={t("aia.title")}
         subtitle={t("aia.subtitle")}
         actions={

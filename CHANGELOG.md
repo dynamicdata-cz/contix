@@ -2,6 +2,23 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.225.0
+
+Pracovní celky menu (ADR-297). Bez migrace databáze.
+
+- **Kratší menu:** stránky, které patří k jedné práci, jsou v menu jednou položkou a nahoře se přepínají záložkami:
+  - **Nálezy:** nálezy, zranitelnosti, bezpečnostní testy;
+  - **Audity a certifikace:** audity, SOC 2, Trust Center;
+  - **Předpisy:** legislativa, Informační servis NÚKIB, GDPR, AI Act, CRA;
+  - **Dokumentace:** moje dokumenty, směrnice, znalostní báze, vzdělávání;
+  - **Identity a přístupy:** identity a účty, žádosti o přístup;
+  - **Kontinuita:** BIA a plány, cvičení;
+  - **Opatření** nově se záložkou Pokrytí předpisu, **Rizika** se záložkou Výjimky.
+
+  Plné menu má o 15 položek méně. Skupiny Dokumentace a Regulace jsou sloučené do „Dokumentace a předpisy“.
+- Položka celku vede na první záložku, kterou uživatel smí otevřít, a zůstává zvýrazněná na všech jeho záložkách. Odznaky zůstaly (varování NÚKIB u Předpisů, žádosti ke schválení u Identit a přístupů).
+- Záložky se řídí stejnými oprávněními a moduly jako dřívější položky menu, oprávnění se nemění. Adresy stránek zůstávají, oblíbené položky se převedou na celek. Menu podle role (1.224) používá celky.
+
 ## 1.224.0
 
 Menu podle role, role Vedení a Přehled pro vedení (ADR-296). Bez migrace databáze.

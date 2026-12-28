@@ -950,7 +950,7 @@ VM se spáruje s aktivem podle MAC adresy (z agenta nebo Wazuhu uvnitř VM). U s
   },
   {
     id: "leadership",
-    title: "Přehled pro vedení a menu podle role",
+    title: "Přehled pro vedení, menu podle role a pracovní celky",
     audience: ["manager", "admin"],
     routes: ["/leadership"],
     summary: "Stav kybernetické bezpečnosti srozumitelně pro jednatele a menu uspořádané podle role.",
@@ -969,6 +969,9 @@ Systémová role pro jednatele: čte přehled pro vedení, zprávu pro vedení, 
 Nahoře v menu je sekce **Pro vaši roli** s položkami, se kterými role denně pracuje; ostatní dostupné položky jsou pod **Další** (rozbalíte kliknutím, skupina s otevřenou stránkou je vidět vždy). Profil se odvozuje z přidělených rolí – vedení, manažer kybernetické bezpečnosti a CISO, auditor, SOC analytik, správce IT, pověřenec pro ochranu osobních údajů; s více rolemi se položky sloučí. Administrátor a role bez profilu vidí celé menu.
 
 V uživatelské nabídce (vpravo nahoře) → **Menu podle role** lze profil přepnout – například administrátor si tak prohlédne, jak menu vypadá pro jednatele. Mění se jen uspořádání, co smíte otevřít, určují dál oprávnění role. Oblíbené položky (hvězdička) a rychlé hledání Ctrl+K fungují vždy.
+
+## Pracovní celky
+Stránky, které patří k jedné práci, jsou v menu jednou položkou a nahoře se přepínají záložkami: **Nálezy** (nálezy, zranitelnosti, bezpečnostní testy), **Audity a certifikace** (audity, SOC 2, Trust Center), **Předpisy** (legislativa, Informační servis NÚKIB, GDPR, AI Act, CRA), **Dokumentace** (moje dokumenty, směrnice, znalostní báze, vzdělávání), **Identity a přístupy** (identity a účty, žádosti o přístup), **Kontinuita** (BIA a plány, cvičení). **Opatření** mají navíc záložku Pokrytí předpisu a **Rizika** záložku Výjimky. Položka v menu otevře první záložku, kterou smíte vidět, a zůstává zvýrazněná na všech jeho záložkách; vidíte jen záložky, které dovolují oprávnění a zapnuté moduly. Adresy stránek se nezměnily a oblíbené dřívější položky se převedou na celek.
 `,
   },
   {

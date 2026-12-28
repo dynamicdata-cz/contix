@@ -1,3 +1,4 @@
+import { controlsNav } from "@/components/moduleNav";
 /**
  * Pokrytí předpisu (v0.42, ADR-038): matice ustanovení × dokumenty (AI verdikt lokálního modelu) × opatření,
  * hromadné AI skóre dokumentů a snímky stavu pro audit.
@@ -77,7 +78,7 @@ export function CoveragePage() {
   if (group)
     return (
       <>
-        <PageHeader badge={<FrameworkBadge />} title={t("cov.title")} subtitle={t("cov.subtitle")} />
+        <PageHeader nav={controlsNav(t)} badge={<FrameworkBadge />} title={t("cov.title")} subtitle={t("cov.subtitle")} />
         <NeedsCompany what={t("cov.title")}>{null}</NeedsCompany>
       </>
     );
@@ -89,7 +90,7 @@ export function CoveragePage() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader nav={controlsNav(t)}
         title={t("cov.title")}
         subtitle={t("cov.subtitle")}
         actions={

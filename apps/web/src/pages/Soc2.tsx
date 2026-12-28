@@ -1,3 +1,4 @@
+import { auditNav } from "@/components/moduleNav";
 import { askConfirm } from "@/components/ui/overlay";
 import { FormView } from "@/components/detailView";
 import { ProcessGuide } from "@/components/processGuide";
@@ -69,7 +70,7 @@ export function Soc2Page() {
   const q = useQuery({ queryKey: ["soc2"], queryFn: () => api.soc2.list() });
   return (
     <>
-      <PageHeader
+      <PageHeader nav={auditNav(t)}
         title={t("soc2.title")}
         subtitle={t("soc2.subtitle")}
         actions={

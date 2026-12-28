@@ -1,3 +1,4 @@
+import { continuityNav } from "@/components/moduleNav";
 import { askConfirm } from "@/components/ui/overlay";
 import { EditActions, FormView } from "@/components/detailView";
 import { ProcessGuide } from "@/components/processGuide";
@@ -46,7 +47,7 @@ export function BiaListPage() {
   const items = list.data?.items ?? [];
   return (
     <>
-      <PageHeader badge={<FrameworkBadge />}
+      <PageHeader nav={continuityNav(t)} badge={<FrameworkBadge />}
         title={t("bia.kontinuitaAnalyzaDopaduBia")}
         subtitle={t("bia.15VyhlC4092025")}
       />

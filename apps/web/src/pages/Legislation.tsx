@@ -1,3 +1,4 @@
+import { regulationNav } from "@/components/moduleNav";
 import { askConfirm } from "@/components/ui/overlay";
 /**
  * Legislativa (v0.34, EU v0.39): sledované předpisy z e-Sbírky a EUR-Lex a ručně vedené normy, nová znění, rozdíly,
@@ -60,7 +61,7 @@ export function LegislationPage() {
   const problems = (acts.data ?? []).filter((a) => a.lastStatus === "error" || a.repeal || (a.watch && !a.watch.ownerPositionId)).length;
   return (
     <>
-      <PageHeader
+      <PageHeader nav={regulationNav(t)}
         title={t("nav.legislation")}
         subtitle={t("leg.subtitle")}
         actions={

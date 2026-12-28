@@ -1,3 +1,4 @@
+import { regulationNav } from "@/components/moduleNav";
 import { askConfirm } from "@/components/ui/overlay";
 import { RelatedRecordsCard } from "@/components/records";
 /** Informační servis regulátora (ADR-087): RSS NÚKIB, otevřená data o incidentech, stav Národního MISP. */
@@ -48,7 +49,7 @@ export function InfoServicePage() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader nav={regulationNav(t)}
         title={t("ifs.title")}
         subtitle={t("ifs.subtitle")}
         actions={

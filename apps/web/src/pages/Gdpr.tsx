@@ -1,3 +1,4 @@
+import { regulationNav } from "@/components/moduleNav";
 import { useFormGuard } from "@/lib/unsaved";
 import { ProcessGuide } from "@/components/processGuide";
 import { askConfirm } from "@/components/ui/overlay";
@@ -52,7 +53,7 @@ export function GdprPage() {
   const withGaps = rows.filter((a) => a.gaps.length).length;
   return (
     <>
-      <PageHeader
+      <PageHeader nav={regulationNav(t)}
         title={t("gdpr.ochranaOsobnichUdaju")}
         subtitle={t("gdpr.zaznamyOCinnostechZpracovaniCl")}
         actions={

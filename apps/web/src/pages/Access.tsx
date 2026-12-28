@@ -1,3 +1,4 @@
+import { accessNav } from "@/components/moduleNav";
 import { UserSelect } from "@/components/pickers";
 import { Badge, Button, Card, CardHeader, Checkbox, EmptyState, ErrorBox, Field, Input, Modal, PageHeader, Select, Textarea, type Tone, Kpi as UiKpi } from "@/components/ui";
 import { ProcessGuide } from "@/components/processGuide";
@@ -68,7 +69,7 @@ export function AccessPage() {
     : null;
   return (
     <IdmProvider value={actions ?? { openPerson: () => {}, openRequest: setReqId, newRequest: (i) => setCreating(i ?? {}), jml: () => {}, goTab: setTab }}>
-      <PageHeader
+      <PageHeader nav={accessNav(t)}
         title={t("acc.title")}
         subtitle={t("acc.subtitle")}
         actions={

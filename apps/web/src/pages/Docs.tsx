@@ -1,3 +1,4 @@
+import { docsNav } from "@/components/moduleNav";
 import { useT } from "@/lib/i18n";
 import { Markdown } from "@/components/markdown";
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorBox, Field, Input, Modal, PageHeader, SuccessBox, Textarea, type Tone } from "@/components/ui";
@@ -43,7 +44,7 @@ export function DocsPage() {
   const pendingRoles = (roles.data ?? []).filter((p) => p.pendingVersion || p.openComments);
   return (
     <>
-      <PageHeader title={t("doc.dokumenty")} subtitle={t("doc.platnePolitikySmerniceAPostupy")} />
+      <PageHeader nav={docsNav(t)} title={t("doc.dokumenty")} subtitle={t("doc.platnePolitikySmerniceAPostupy")} />
       <AskDocs />
       {pendingRoles.length > 0 && (
         <Card className="mb-4">

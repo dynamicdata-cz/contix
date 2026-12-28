@@ -1,3 +1,4 @@
+import { findingsNav } from "@/components/moduleNav";
 /**
  * Nálezy (v1.65, ADR-158): jednotný přehled nálezů bezpečnostních testů, konfigurace serverů (sběrač),
  * zranitelností a zjištění auditů – stejná stupnice závažnosti a stavů, odpovědná osoba, úkol, přijaté riziko.
@@ -55,7 +56,7 @@ export function FindingsPage() {
   const d = query.data;
   return (
     <>
-      <PageHeader title={t("fnd.title")} subtitle={t("fnd.subtitle")} />
+      <PageHeader nav={findingsNav(t)} title={t("fnd.title")} subtitle={t("fnd.subtitle")} />
       <ErrorBox error={query.error} />
       {d && <SourceTiles d={d} active={source} onPick={(s) => setSource(s === source ? "" : s)} />}
       <EscalationCard />

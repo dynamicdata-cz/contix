@@ -9,12 +9,13 @@ export type NavProfile = (typeof NAV_PROFILES)[number];
 
 /** Položky profilu v pořadí – cesty odkazů menu (stejné jako `to` v menu; dostupnost dál podle oprávnění a modulů). */
 export const NAV_PRIMARY: Record<NavProfile, readonly string[]> = {
-  management: ["/leadership", "/management", "/compliance-path", "/risks", "/incidents", "/policies"],
-  manager: ["/isms", "/compliance-path", "/management", "/controls", "/risks", "/findings", "/incidents", "/assets", "/suppliers", "/audits", "/policies", "/infoservice"],
-  auditor: ["/controls", "/controls/coverage", "/controls/monitoring", "/audits", "/findings", "/risks", "/policies", "/exceptions"],
-  soc: ["/soc/{-$tab}", "/incidents", "/assets", "/vulnerabilities", "/findings", "/phishing"],
-  it: ["/assets", "/vulnerabilities", "/findings", "/discovery", "/identity/{-$tab}", "/access", "/incidents", "/security-tests"],
-  privacy: ["/gdpr", "/incidents", "/processes", "/suppliers", "/policies", "/aiact", "/risks"],
+  // klíče = pracovní celky menu (v1.225, ADR-297): /findings, /audits, /docs, /legislation, /identity/{-$tab}, /bia …
+  management: ["/leadership", "/management", "/compliance-path", "/risks", "/incidents", "/docs"],
+  manager: ["/isms", "/compliance-path", "/management", "/controls", "/risks", "/findings", "/incidents", "/assets", "/suppliers", "/audits", "/docs", "/legislation"],
+  auditor: ["/controls", "/audits", "/findings", "/risks", "/docs"],
+  soc: ["/soc/{-$tab}", "/incidents", "/assets", "/findings", "/phishing"],
+  it: ["/assets", "/findings", "/discovery", "/identity/{-$tab}", "/incidents"],
+  privacy: ["/legislation", "/incidents", "/processes", "/suppliers", "/docs", "/risks"],
 };
 
 /** Systémová role → profil menu. Role bez profilu (admin, garant, zaměstnanec, čtenář, vlastní) profil neurčují. */

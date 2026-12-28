@@ -1,3 +1,4 @@
+import { auditNav } from "@/components/moduleNav";
 import { TabRow } from "@/components/ui/tabs";
 import { askConfirm } from "@/components/ui/overlay";
 import { EditActions, FormView } from "@/components/detailView";
@@ -60,7 +61,7 @@ export function AuditsPage() {
   const tx = (on: boolean) => cn("-mb-px border-b-2 px-3 py-2 text-sm font-medium", on ? "border-brand-600 text-brand-700" : "border-transparent text-slate-500 hover:text-slate-800");
   return (
     <>
-      <PageHeader badge={<FrameworkBadge />}
+      <PageHeader nav={auditNav(t)} badge={<FrameworkBadge />}
         title={t("aud.audityKybernetickeBezpecnosti")}
         subtitle={t("aud.16VyhlC4092025")}
         actions={

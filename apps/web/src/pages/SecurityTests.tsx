@@ -1,3 +1,4 @@
+import { findingsNav } from "@/components/moduleNav";
 import { TransferButton } from "@/components/transfer";
 import { TscopixTab } from "./securityTests/TscopixTab";
 import { ProcessGuide } from "@/components/processGuide";
@@ -57,7 +58,7 @@ export function SecurityTestsPage() {
   const open = (findings.data ?? []).filter((f) => f.status === "open");
   return (
     <div data-testid="sectests">
-      <PageHeader title={t("st.title")} subtitle={t("st.subtitle")} />
+      <PageHeader nav={findingsNav(t)} title={t("st.title")} subtitle={t("st.subtitle")} />
       <ProcessGuide id="sectests" />
       <SummaryTiles onFindings={() => setTab("findings")} onRuns={() => setTab("runs")} onProbes={() => setTab("probes")} />
       <Tabs

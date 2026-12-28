@@ -1,3 +1,4 @@
+import { regulationNav } from "@/components/moduleNav";
 import { useFormGuard } from "@/lib/unsaved";
 import { EditActions, FormView } from "@/components/detailView";
 import { ProcessGuide } from "@/components/processGuide";
@@ -89,7 +90,7 @@ export function CraPage() {
   const overdue = (reps.data ?? []).filter((r) => r.deadlines.some((d) => d.state === "overdue")).length;
   return (
     <>
-      <PageHeader
+      <PageHeader nav={regulationNav(t)}
         title={t("cra.title")}
         subtitle={t("cra.subtitle")}
         actions={

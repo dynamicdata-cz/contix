@@ -1,3 +1,4 @@
+import { continuityNav } from "@/components/moduleNav";
 import { askConfirm } from "@/components/ui/overlay";
 /** Cvičení a tabletop scénáře (ADR-066): seznam, nové ze šablony, příprava, průběh se vstupy scénáře, vyhodnocení, záznam pro audit. */
 import { FrameworkBadge } from "@/components/frameworkBadge";
@@ -24,7 +25,7 @@ export function ExercisesPage() {
   const [creating, setCreating] = useState(false);
   return (
     <>
-      <PageHeader badge={<FrameworkBadge />}
+      <PageHeader nav={continuityNav(t)} badge={<FrameworkBadge />}
         title={t("ex.title")}
         subtitle={t("ex.subtitle")}
         actions={

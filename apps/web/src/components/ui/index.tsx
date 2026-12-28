@@ -275,12 +275,31 @@ export function Facts({ items, className }: { items: FactItem[]; className?: str
   );
 }
 
-export type SubNavItem = { to: string; label: string; icon?: ReactNode; exact?: boolean; /** Záložka jen při zapnutém modulu (v1.210). */ module?: string };
+export type SubNavItem = {
+  to: string;
+  label: string;
+  icon?: ReactNode;
+  exact?: boolean;
+  /** Záložka jen při zapnutém modulu (v1.210); u pole stačí jeden z modulů (v1.225). */
+  module?: string | readonly string[];
+  /** Záložka jen s některým z oprávnění (v1.225) – stejná podmínka jako položka menu. */
+  perm?: readonly string[];
+};
+
+/** Záložky viditelné pro přihlášeného uživatele (moduly a oprávnění) – sdílí záložky i menu (v1.225). */
+export function visibleTabs(all: readonly SubNavItem[], me: { enabledModules: readonly string[]; permissions: readonly string[] } | null): SubNavItem[] {
+  if (!me) return [...all];
+  return all.filter((x) => {
+    const mods = x.module == null ? null : typeof x.module === "string" ? [x.module] : x.module;
+    if (mods && !mods.some((m) => me.enabledModules.includes(m))) return false;
+    return !x.perm || x.perm.some((p) => me.permissions.includes(p));
+  });
+}
 /** Podsekce modulu (Registr · Roční hodnocení · Scénáře…) – odkazy, aktivní podle adresy. */
 export function SubNav({ items: all }: { items: SubNavItem[] }) {
   const t = useT();
   const me = useContext(MeContext);
-  const items = all.filter((x) => !x.module || !me || me.enabledModules.includes(x.module as never));
+  const items = visibleTabs(all, me);
   const ref = useRef<HTMLElement>(null);
   const path = useRouterState({ select: (s) => s.location.pathname });
   useScrollRow(ref, '[aria-current="page"]', path);

@@ -910,7 +910,7 @@ A VM is matched to an asset by MAC address (from the agent or Wazuh inside the V
 `,
   },
   leadership: {
-    title: "Leadership overview and menu by role",
+    title: "Leadership overview, menu by role and work units",
     summary: "Cybersecurity status in plain language for executives and a menu arranged by role.",
     body: `
 ## Leadership overview
@@ -927,6 +927,9 @@ A system role for executives: reads the leadership overview, management report, 
 The top of the menu has a **For your role** section with the items the role works with daily; other available items are under **More** (expand by clicking; the group with the open page is always visible). The profile is derived from the assigned roles – management, cybersecurity manager and CISO, auditor, SOC analyst, IT administrator, data protection officer; with several roles the items are merged. Administrators and roles without a profile see the full menu.
 
 In the user menu (top right) → **Menu by role** the profile can be switched – for example an administrator can preview the executive's menu. Only the arrangement changes; what you may open is still decided by your role's permissions. Favourites (star) and quick search Ctrl+K always work.
+
+## Work units
+Pages that belong to one job are a single menu item with tabs at the top: **Findings** (findings, vulnerabilities, security tests), **Audits and certification** (audits, SOC 2, Trust Center), **Regulations** (legislation, NÚKIB information service, GDPR, AI Act, CRA), **Documentation** (my documents, policies, knowledge base, awareness), **Identities and access** (identities and accounts, access requests), **Continuity** (BIA and plans, exercises). **Controls** also has the Regulation coverage tab and **Risks** the Exceptions tab. The menu item opens the first tab you may see and stays highlighted on all its tabs; you only see tabs your permissions and enabled modules allow. Page addresses did not change and favourites of former items move to their unit.
 `,
   },
   "log-coverage": {

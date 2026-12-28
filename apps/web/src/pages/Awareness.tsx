@@ -1,3 +1,4 @@
+import { docsNav } from "@/components/moduleNav";
 import { askConfirm } from "@/components/ui/overlay";
 import { EditActions, FormView } from "@/components/detailView";
 import { ProcessGuide } from "@/components/processGuide";
@@ -73,7 +74,7 @@ export function AwarenessPage() {
   };
   return (
     <>
-      <PageHeader
+      <PageHeader nav={docsNav(t)}
         title={t("awr.bezpecnostniPovedomiASkoleni")}
         subtitle={t("awr.planRozvojeBezpecnostnihoPovedomi10")}
         actions={

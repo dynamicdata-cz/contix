@@ -1,3 +1,4 @@
+import { accessNav } from "@/components/moduleNav";
 import { TabRow } from "@/components/ui/tabs";
 import { RegisterCard } from "@/components/registers";
 import { askConfirm } from "@/components/ui/overlay";
@@ -84,7 +85,7 @@ export function IdentityPage() {
 
   return (
     <>
-      <PageHeader
+      <PageHeader nav={accessNav(t)}
         title={t("idn.identityAPristupy")}
         subtitle={t("idn.kontrolyUctuVActiveDirectory")}
       />

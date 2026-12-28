@@ -1,3 +1,4 @@
+import { docsNav } from "@/components/moduleNav";
 import { Tabs, useTab } from "@/components/ui/tabs";
 import { EditActions, FormView } from "@/components/detailView";
 import { ProcessGuide } from "@/components/processGuide";
@@ -87,7 +88,7 @@ export function PoliciesPage() {
   const gaps = (list.data ?? []).filter((p) => p.gaps.length).length;
   return (
     <>
-      <PageHeader badge={<FrameworkBadge />}
+      <PageHeader nav={docsNav(t)} badge={<FrameworkBadge />}
         title={t("pol.rizenaDokumentace")}
         subtitle={t("pol.bezpecnostniDokumentace6Vyhl409")}
         actions={

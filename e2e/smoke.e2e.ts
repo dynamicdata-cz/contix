@@ -2370,7 +2370,7 @@ test("jazyk ovládání: přepnutí do angličtiny v profilu a zpět", async () 
   await page.goto("/profile");
   await page.getByRole("button", { name: "English" }).click();
   await expect(page.getByRole("heading", { name: "My profile" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Legislation" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Regulations/ })).toBeVisible();
   await page.goto("/legislation");
   await expect(page.getByRole("heading", { name: "Legislation" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add regulation" })).toBeVisible();
@@ -3900,11 +3900,12 @@ test("hardening zařízení jako záložka Aktiv a uspořádání menu podle rol
   await page.getByRole("button", { name: "Uživatelská nabídka" }).click();
   await page.getByRole("menuitem", { name: "Menu podle role" }).click();
   await page.getByTestId("nav-preset-it").click();
-  await expect(page.getByTestId("nav-role")).toContainText("Zranitelnosti");
+  await expect(page.getByTestId("nav-role")).toContainText("Nálezy");
+  await expect(page.getByTestId("nav-role")).not.toContainText("Zranitelnosti");
   await expect(page.getByTestId("nav-more")).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator("aside button[aria-expanded]", { hasText: "Regulace" })).toBeHidden();
+  await expect(page.locator("aside button[aria-expanded]", { hasText: "Dokumentace a předpisy" })).toBeHidden();
   await page.getByTestId("nav-more").click();
-  await expect(page.locator("aside button[aria-expanded]", { hasText: "Regulace" })).toBeVisible();
+  await expect(page.locator("aside button[aria-expanded]", { hasText: "Dokumentace a předpisy" })).toBeVisible();
   await page.getByTestId("nav-more").click();
   await page.getByRole("button", { name: "Uživatelská nabídka" }).click();
   await page.getByRole("menuitem", { name: "Menu podle role" }).click();
@@ -3919,7 +3920,7 @@ test("hardening zařízení jako záložka Aktiv a uspořádání menu podle rol
   // admin = celé menu bez sekce role
   await expect(page.getByTestId("nav-role")).toHaveCount(0);
   await expect(page.getByTestId("nav-more")).toHaveCount(0);
-  await expect(page.locator("aside button[aria-expanded]", { hasText: "Regulace" })).toBeVisible();
+  await expect(page.locator("aside button[aria-expanded]", { hasText: "Dokumentace a předpisy" })).toBeVisible();
   expect(errors, errors.join("\n")).toEqual([]);
 });
 

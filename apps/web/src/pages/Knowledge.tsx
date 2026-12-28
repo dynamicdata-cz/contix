@@ -1,3 +1,4 @@
+import { docsNav } from "@/components/moduleNav";
 import { TargetCompanyField, useTargetCompany } from "@/components/company";
 import { Markdown } from "@/components/markdown";
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorBox, Field, Input, PageHeader, Select, Textarea } from "@/components/ui";
@@ -23,7 +24,7 @@ export function KnowledgePage() {
   const list = useQuery({ queryKey: ["knowledge", dq], queryFn: () => api.knowledge.list(dq || undefined) });
   return (
     <>
-      <PageHeader
+      <PageHeader nav={docsNav(t)}
         title={t("kb.title")}
         subtitle={t("kb.subtitle")}
         actions={
