@@ -1,3 +1,5 @@
+import { ensureFrameworks } from "../frameworks/routes";
+import { ensureBundledForProfiles } from "../frameworks/bundled";
 import {
   validateModules, validateBounds,
   GroupInput,
@@ -359,6 +361,7 @@ export function adminRoutes(deps: { db: Db; config: Config }) {
           await db.update(companies).set({ ...identity, updatedAt: new Date() }).where(eq(companies.id, ROOT_COMPANY_ID));
           invalidateCompanies();
           if (pack && pack !== prevPack && !rest.riskPolicy) await switchRiskMethodology(db, prevPack, pack);
+          if (pack || regime) await ensureBundledForProfiles(db, ensureFrameworks);
         }
         await updateSettings(db, rest);
         const s = companySettings(await getSettings(db), await getCompanies(db), ROOT_COMPANY_ID);

@@ -1,3 +1,5 @@
+import { ensureBundledForProfiles } from "../frameworks/bundled";
+import { ensureFrameworks } from "../frameworks/routes";
 import {
   BUILTIN_RISK_METHODOLOGY,
   regulatoryPack,
@@ -85,6 +87,7 @@ export function companyRoutes(db: Db) {
           .values({ ...input, ...(input.pack === "generic" ? { regime: "none" } : {}), parentId, ico: input.ico || null })
           .returning();
         invalidateCompanies();
+        if (input.pack) await ensureBundledForProfiles(db, ensureFrameworks);
         await audit(db, { c, user: currentUser(c), action: "company.created", entityType: "company", entityId: row!.id, details: { name: row!.name } });
         return c.json(dto(await getCompanies(db)).find((x) => x.id === row!.id), 201);
       })
@@ -110,6 +113,8 @@ export function companyRoutes(db: Db) {
         await db.update(companies).set({ ...input, updatedAt: new Date() }).where(eq(companies.id, id));
         if (id === ROOT_COMPANY_ID && input.pack && input.pack !== prev.pack) await switchRiskMethodology(db, prev.pack, input.pack);
         invalidateCompanies();
+        // rámec napevno podle profilu (SK → vyhláška 227/2025, v1.222)
+        if (input.pack || input.regime) await ensureBundledForProfiles(db, ensureFrameworks);
         await audit(db, { c, user: currentUser(c), action: "company.updated", entityType: "company", entityId: id, details: input });
         return c.json(dto(await getCompanies(db)).find((x) => x.id === id));
       })

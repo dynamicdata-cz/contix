@@ -1,7 +1,7 @@
 /** Regulatorní profil společnosti (ADR-080): balíček země, úroveň povinností a hlavní rámec z knihovny. */
 import { Checkbox, Field, Select } from "@/components/ui";
 import { useT } from "@/lib/i18n";
-import { DORA_AUTHORITY, FRAMEWORKS, getMethodology, profileOf, regulatoryPack, REGULATORY_PACKS, type PackId } from "@contix/shared";
+import { DORA_AUTHORITY, FRAMEWORKS, getMethodology, hasFixedPrimary, missingBundledPrimary, profileOf, regulatoryPack, REGULATORY_PACKS, type PackId } from "@contix/shared";
 
 export interface ProfileValue {
   pack: PackId;
@@ -14,7 +14,10 @@ export function ProfilePicker({ value, onChange, disabled }: { value: ProfileVal
   const t = useT();
   const pack = regulatoryPack(value.pack);
   const p = profileOf(value);
-  const needsPrimary = !pack.levels.find((l) => l.key === value.regime)?.primary || pack.id !== "cz";
+  // CZ vyhlášky a SK 227/2025 jsou napevno podle úrovně (v1.222) – hlavní rámec se volí jen u ostatních balíčků
+  const fixed = hasFixedPrimary(value);
+  const needsPrimary = !fixed;
+  const pending = missingBundledPrimary(value);
   const candidates = FRAMEWORKS.filter((f) => f.uses.includes("gap") && !["cz409", "cz410", "zkb"].includes(f.id));
   return (
     <div className="space-y-3 rounded-md border border-slate-200 p-3" data-testid="profile-picker">
@@ -60,9 +63,9 @@ export function ProfilePicker({ value, onChange, disabled }: { value: ProfileVal
           </Field>
         )}
       </div>
-      {!!pack.recommendedFrameworks?.length && !pack.recommendedFrameworks.includes(value.primaryFramework ?? "") && value.regime !== "none" && (
-        <p className="text-xs text-amber-700" data-testid="profile-recommended">
-          {pack.recommendedFrameworks.some((id) => FRAMEWORKS.some((f) => f.id === id)) ? t("prf.recommendedChoose") : t("prf.recommendedInstall")}
+      {fixed && pack.id !== "cz" && (
+        <p className={pending ? "text-xs text-amber-700" : "text-xs text-slate-600"} data-testid="profile-fixed">
+          {pending ? t("prf.fixedPending") : t("prf.fixed", { name: FRAMEWORKS.find((f) => f.id === p.primary)?.name ?? p.primary ?? "" })}
         </p>
       )}
       <Checkbox

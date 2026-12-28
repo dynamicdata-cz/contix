@@ -4,10 +4,10 @@ import { api } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { fmtDate } from "@/lib/utils";
-import { TI_FEEDS, TI_LABELS, type TiCustomList, type TiFeed, type TiStatusDto } from "@contix/shared";
+import { TI_FEEDS, TI_LABELS, defang, type TiCustomList, type TiFeed, type TiStatusDto } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Plus, RefreshCw, Settings2, Trash2, Upload } from "lucide-react";
+import { Plus, RefreshCw, Search, Settings2, Trash2, Upload } from "lucide-react";
 import { useState } from "react";
 
 export function ThreatIntelCard() {
@@ -89,6 +89,7 @@ export function ThreatIntelCard() {
               </tbody>
             </table>
           </div>
+          <TiLookup names={Object.fromEntries(rows.map((r) => [r.key, r.name]))} />
           <div className="space-y-1 border-t border-slate-100 px-4 py-3 text-xs text-slate-600">
             <div>
               {s.lastHunt ? t("soc.ti.lastHunt", { at: fmtDate(s.lastHunt.at), hits: s.lastHunt.hits, alerts: s.lastHunt.alerts }) : t("soc.ti.noHunt")}
@@ -175,5 +176,67 @@ function SettingsModal({ s, onClose, onSaved }: { s: TiStatusDto; onClose: () =>
       </div>
       <ErrorBox error={m.error} />
     </Modal>
+  );
+}
+
+/** Vyhledání hodnot ve stažených zdrojích (v1.221) – IP, domény, URL, hashe; přijme i „defanged“ zápis. */
+function TiLookup({ names }: { names: Record<string, string> }) {
+  const t = useT();
+  const [q, setQ] = useState("");
+  const run = useMutation({ mutationFn: (text: string) => api.soc.lookupThreatIntel(text) });
+  const r = run.data;
+  return (
+    <div className="space-y-3 border-t border-slate-100 px-4 py-3" data-testid="ti-lookup">
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (q.trim()) run.mutate(q);
+        }}
+      >
+        <Field label={t("soc.ti.lookup")} hint={t("soc.ti.lookupHint")} className="min-w-72 flex-1">
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="203.0.113.7, evil[.]example, hxxp://…" data-testid="ti-lookup-q" />
+        </Field>
+        <Button type="submit" disabled={run.isPending || !q.trim()} data-testid="ti-lookup-run">
+          <Search size={15} /> {t("soc.ti.lookupRun")}
+        </Button>
+      </form>
+      <ErrorBox error={run.error} />
+      {r && (
+        <div className="space-y-2 text-sm" data-testid="ti-lookup-result">
+          {r.invalid.length > 0 && <p className="text-xs text-amber-800">{t("soc.ti.lookupInvalid", { list: r.invalid.join(", ") })}</p>}
+          {r.items.map((it) => (
+            <div key={`${it.type}|${it.value}`} className="rounded-lg border border-slate-200 px-3 py-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-xs">{defang(it.type, it.value)}</span>
+                <Badge tone="slate">{it.type}</Badge>
+                {it.hits.some((h) => h.match === "exact") ? (
+                  <Badge tone="red">{t("soc.ti.lookupFound", { n: String(it.hits.filter((h) => h.match === "exact").length) })}</Badge>
+                ) : it.hits.length ? (
+                  <Badge tone="amber">{t("soc.ti.lookupHostOnly")}</Badge>
+                ) : (
+                  <Badge tone="green">{t("soc.ti.lookupClean")}</Badge>
+                )}
+                {it.ownIoc && <Badge tone="violet">{t("soc.ti.lookupOwnIoc", { action: it.ownIoc.action })}</Badge>}
+              </div>
+              {it.hits.length > 0 && (
+                <ul className="mt-1 space-y-0.5 text-xs text-slate-700">
+                  {it.hits.map((h, i) => (
+                    <li key={i}>
+                      <span className="font-medium">{names[h.source] ?? h.source}</span>
+                      {h.match === "host" && <span className="text-slate-500"> · {defang("url", h.value)}</span>}
+                      {h.threat && <span> · {h.threat}</span>}
+                      {h.confidence != null && <span className="text-slate-500"> · {t("soc.ti.lookupConf", { n: String(h.confidence) })}</span>}
+                      {h.firstSeen && <span className="text-slate-500"> · {t("soc.ti.lookupFirst", { at: fmtDate(h.firstSeen) })}</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+          <p className="text-xs text-slate-500">{t("soc.ti.lookupNote", { n: r.indicators.toLocaleString() })}</p>
+        </div>
+      )}
+    </div>
   );
 }

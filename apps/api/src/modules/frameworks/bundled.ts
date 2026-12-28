@@ -1,4 +1,7 @@
-import { packFromNative, validatePack, type BundledFrameworkPackInfo, type FrameworkImportPreview, type FrameworkPack } from "@contix/shared";
+import { frameworkExists, packFromNative, regulatoryPack, validatePack, type BundledFrameworkPackInfo, type FrameworkImportPreview, type FrameworkPack } from "@contix/shared";
+import { audit } from "../../auth/service";
+import type { Db } from "../../db/client";
+import { companies, customFrameworks } from "../../db/schema";
 import sk227 from "./packs/sk227.json";
 
 /* ============================================================
@@ -52,4 +55,29 @@ export function bundledList(installed: Map<string, string>): BundledFrameworkPac
       } satisfies BundledFrameworkPackInfo,
     ];
   });
+}
+
+/**
+ * Doinstaluje dodávané balíčky, které regulatorní profil některé společnosti potřebuje jako rámec napevno
+ * (SK → vyhláška 227/2025, v1.222). Volá se po startu a po změně profilu; nic nepřepisuje, jen doplní chybějící.
+ * `ensureFrameworks` se předá zvenku (jinak by vznikl kruhový import s routes.ts).
+ */
+export async function ensureBundledForProfiles(db: Db, ensureFrameworks: (db: Db, force?: boolean) => Promise<unknown>): Promise<string[]> {
+  const packs = new Set((await db.selectDistinct({ pack: companies.pack }).from(companies)).map((r) => r.pack));
+  const needed = new Set<string>();
+  for (const p of packs) for (const l of regulatoryPack(p).levels) if (l.fallback && l.primary && !frameworkExists(l.primary)) needed.add(l.primary);
+  const installed: string[] = [];
+  for (const def of BUNDLED) {
+    const b = bundledPack(def.key);
+    const id = b?.preview.meta?.id;
+    if (!b?.pack || !id || !needed.has(id) || b.preview.existing) continue;
+    await db
+      .insert(customFrameworks)
+      .values({ id, name: b.pack.name, pack: b.pack as unknown as Record<string, unknown>, requirementCount: b.pack.requirements.length, importedBy: null })
+      .onConflictDoNothing();
+    installed.push(id);
+    await audit(db, { email: "system", action: "framework.imported", entityType: "framework", entityId: id, details: { name: b.pack.name, format: "bundled", bundled: def.key, auto: true, requirements: b.pack.requirements.length } });
+  }
+  if (installed.length) await ensureFrameworks(db, true);
+  return installed;
 }

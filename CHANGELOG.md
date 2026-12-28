@@ -2,6 +2,21 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.222.0
+
+Slovensko: vyhláška NBÚ 227/2025 jako regulatorní rámec napevno (doplnění ADR-290). Bez migrace databáze.
+
+- **Profil Slovensko (PKZS i PZS):** vyhláška 227/2025 je regulatorní rámec napevno, stejně jako vyhlášky 409/410 u českého profilu. Volba „Hlavní rámec“ se u Slovenska už nenabízí. Podle vyhlášky se řídí SoA, audity a přehledy.
+- **Dodávaný balíček se instaluje sám:** po uložení slovenského profilu (společnost i nastavení organizace) a při spuštění CONTIXu, pokud ho některá společnost potřebuje. Do auditního logu se zapíše jako `framework.imported` s příznakem `auto`. Dokud nainstalovaný není, používá se NIS2 + 2024/2690.
+- **Změna pro stávající slovenské společnosti:** dříve zvolený hlavní rámec (NIS2, ISO 27001…) se u Slovenska už nepoužije. Další standardy přidejte jako sledované rámce, každý má vlastní prohlášení o aplikovatelnosti.
+
+## 1.221.0
+
+Vyhledávání ve zdrojích hrozeb. Bez migrace databáze.
+
+- **SOC → Zdroje → Vyhledat ve zdrojích:** až 50 IP, domén, URL nebo hashů naráz, přijme i zápis evil[.]com a hxxp://. Ke každé hodnotě ukáže, ve kterém zdroji je (abuse.ch, vlastní seznamy, MISP), s jakým malwarem, důvěrou a kdy byla poprvé viděna. U domén, IP a URL ukáže i jiné škodlivé URL na stejném hostiteli a jestli je hodnota mezi vlastními IOC. Hodí se pro adresy z varování NÚKIB a jiných CERTů.
+- API `POST /api/soc/threat-intel/lookup` (oprávnění Čtení SOC). Původní dotaz na jednu hodnotu (`GET …/lookup?value=`) zůstává.
+
 ## 1.220.0
 
 Oprava HTTP 502 u dlouhých ručních akcí. Bez migrace databáze.

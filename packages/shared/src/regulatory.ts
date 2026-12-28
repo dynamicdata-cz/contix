@@ -19,6 +19,11 @@ export interface PackLevel {
   primary: FrameworkId | null;
   /** Zákon, který se sleduje vždy s hlavním rámcem. */
   law: FrameworkId | null;
+  /**
+   * Náhradní hlavní rámec, dokud `primary` není v registru (dodávaný balíček knihovny se ještě nenainstaloval,
+   * v1.222). Úroveň s `fallback` má regulatorní rámec napevno stejně jako CZ – volba hlavního rámce se nenabízí.
+   */
+  fallback?: FrameworkId;
 }
 
 export interface RegulatoryPack {
@@ -66,8 +71,9 @@ export const REGULATORY_PACKS: RegulatoryPack[] = [
       "Prevádzkovateľ kritickej základnej služby (§ 18) alebo prevádzkovateľ základnej služby (§ 17) – registrácia u NBÚ do 60 dní; bezpečnostné opatrenia § 20 v rozsahu prílohy č. 1 vyhlášky 227/2025 (rámec SK 227/2025 v knižnici rámcov); hlásenie incidentov § 24 a vyhláška 226/2025 cez jednotný informačný systém kybernetickej bezpečnosti; audit § 29 a vyhláška 493/2022.",
     authority: "NBÚ / SK-CERT",
     levels: [
-      { key: "higher", name: "Prevádzkovateľ kritickej základnej služby", primary: "nis2", law: null },
-      { key: "lower", name: "Prevádzkovateľ základnej služby", primary: "nis2", law: null },
+      // vyhláška NBÚ 227/2025 napevno jako u CZ (v1.222) – dodávaný balíček se instaluje sám; do té doby NIS2 + 2024/2690
+      { key: "higher", name: "Prevádzkovateľ kritickej základnej služby", primary: "x-sk227" as FrameworkId, law: null, fallback: "nis2" },
+      { key: "lower", name: "Prevádzkovateľ základnej služby", primary: "x-sk227" as FrameworkId, law: null, fallback: "nis2" },
       { key: "none", name: "Mimo pôsobnosti zákona", primary: null, law: null },
     ],
     riskMethodology: "matrix_5x5",
@@ -180,7 +186,9 @@ export function profileOf(s: { regime?: string | null; pack?: string | null; pri
   const chosen = s.primaryFramework && frameworkExists(s.primaryFramework) ? (s.primaryFramework as FrameworkId) : null;
   // CZ: vyhláška podle režimu pevně; ostatní balíčky: zvolený rámec z knihovny (např. importovaný národní zákon) má přednost před NIS2
   // finanční subjekt bez národní vyhlášky: hlavním rámcem je DORA (nezvolil-li jiný)
-  const primary = pack.id === "cz" ? (level.primary ?? chosen ?? (dora ? "dora" : null)) : (chosen ?? (dora ? "dora" : level.primary));
+  // SK (v1.222): vyhláška 227/2025 napevno (je-li nainstalovaná), jinak náhradní NIS2 – volba z knihovny se nepoužije
+  const fixed = level.fallback ? (level.primary && frameworkExists(level.primary) ? level.primary : level.fallback) : null;
+  const primary = fixed ?? (pack.id === "cz" ? (level.primary ?? chosen ?? (dora ? "dora" : null)) : (chosen ?? (dora ? "dora" : level.primary)));
   return {
     pack: pack.id,
     jurisdiction: pack.jurisdiction,
@@ -216,6 +224,20 @@ export function profileOf(s: { regime?: string | null; pack?: string | null; pri
 }
 
 /** Rámce, které profil sleduje vždy (zákon + hlavní rámec). */
+/** Úroveň profilu má regulatorní rámec napevno (CZ vyhlášky, SK 227/2025) – hlavní rámec se nevolí (v1.222). */
+export const hasFixedPrimary = (s: { pack?: string | null; regime?: string | null }): boolean => {
+  const pack = regulatoryPack(s.pack);
+  const level = pack.levels.find((l) => l.key === s.regime) ?? pack.levels[0]!;
+  return (pack.id === "cz" && !!level.primary) || !!level.fallback;
+};
+
+/** Dodávaný balíček knihovny, který profil potřebuje a zatím není v registru (instaluje se sám, v1.222). */
+export const missingBundledPrimary = (s: { pack?: string | null; regime?: string | null }): string | null => {
+  const pack = regulatoryPack(s.pack);
+  const level = pack.levels.find((l) => l.key === s.regime) ?? pack.levels[0]!;
+  return level.fallback && level.primary && !frameworkExists(level.primary) ? level.primary : null;
+};
+
 export const baseFrameworks = (p: RegulatoryProfile): FrameworkId[] => [...new Set([p.law, p.primary, p.sector].filter((x): x is FrameworkId => !!x))];
 
 /** Dozorový orgán finančního trhu podle země (adresát hlášení podle DORA). */

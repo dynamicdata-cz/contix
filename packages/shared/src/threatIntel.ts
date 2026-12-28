@@ -199,3 +199,60 @@ export const TI_LABELS = {
   feed: { urlhaus: "abuse.ch URLhaus (škodlivé URL)", threatfox: "abuse.ch ThreatFox (IOC malwaru)", feodo: "abuse.ch Feodo Tracker (C2 botnetů)" } as Record<TiFeed, string>,
   misp: "MISP (atributy událostí)",
 };
+
+/* ---------- vyhledávání ve zdrojích (v1.221) ---------- */
+
+export const TI_LOOKUP_MAX = 50;
+export const TiLookupInput = z.object({ q: z.string().trim().min(1).max(20_000) });
+
+export interface TiLookupCandidate {
+  input: string;
+  type: SocIocType;
+  value: string;
+  /** Hostitel z URL / zadaná doména nebo IP – hledá se i mezi URL zdrojů na tomto hostiteli. */
+  host: string | null;
+}
+
+/**
+ * Hodnoty k vyhledání z volného textu: oddělené mezerou, čárkou, středníkem nebo řádkem; přijme i „defanged“ zápis
+ * (evil[.]com, hxxp://). Nerozpoznané položky vrátí zvlášť. Nejvýš TI_LOOKUP_MAX hodnot.
+ */
+export function tiLookupCandidates(text: string): { candidates: TiLookupCandidate[]; invalid: string[] } {
+  const candidates: TiLookupCandidate[] = [];
+  const invalid: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of text.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean)) {
+    const type = detectIocType(raw);
+    const value = type ? normalizeIoc(type, raw) : null;
+    if (!type || !value) {
+      if (invalid.length < 20) invalid.push(raw.slice(0, 100));
+      continue;
+    }
+    if (seen.has(`${type}|${value}`)) continue;
+    seen.add(`${type}|${value}`);
+    const host = type === "url" ? (value.replace(/^https?:\/\//i, "").split(/[/:?#]/)[0] ?? "").toLowerCase() || null : type === "domain" || type === "ip" ? value : null;
+    candidates.push({ input: raw.slice(0, 200), type, value, host });
+    if (candidates.length >= TI_LOOKUP_MAX) break;
+  }
+  return { candidates, invalid };
+}
+
+export interface TiLookupHit {
+  source: string;
+  type: SocIocType;
+  value: string;
+  threat: string | null;
+  confidence: number | null;
+  firstSeen: string | null;
+  reference: string | null;
+  fetchedAt: string;
+  /** exact = stejná hodnota; host = URL zdroje na zadaném hostiteli / doméně. */
+  match: "exact" | "host";
+}
+
+export interface TiLookupResultDto {
+  items: { input: string; type: SocIocType; value: string; hits: TiLookupHit[]; ownIoc: { id: string; action: string; note: string } | null }[];
+  invalid: string[];
+  /** Kolik indikátorů je ve zdrojích celkem (aby bylo zřejmé, proti čemu se hledalo). */
+  indicators: number;
+}

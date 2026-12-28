@@ -5,7 +5,11 @@ import {
   SOC_OPEN_STATUSES,
   TI_FEEDS,
   TI_FEED_DEFAULTS,
+  TiLookupInput,
   TiSettingsInput,
+  tiLookupCandidates,
+  type TiLookupHit,
+  type TiLookupResultDto,
   iocCandidatesOf,
   isPrivateIp,
   normalizeIoc,
@@ -20,16 +24,17 @@ import {
   type TiStatusDto,
 } from "@contix/shared";
 import { zValidator } from "@hono/zod-validator";
-import { and, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { gunzipSync } from "node:zlib";
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { decrypt, encrypt } from "../../auth/crypto";
 import { currentUser, requireModule, requirePerm } from "../../auth/middleware";
+import { targetCompany } from "../../auth/scope";
 import { audit, type AppEnv } from "../../auth/service";
 import { appSecret, type Config } from "../../config";
 import type { Db } from "../../db/client";
-import { alertSuggestions, appSettings, assets, assetSources, threatIntel } from "../../db/schema";
+import { alertSuggestions, appSettings, assets, assetSources, socIocs, threatIntel } from "../../db/schema";
 import { safeUnzip } from "../../lib/zip";
 import { assetForAgent, indexersFor, type WazuhConn } from "../connections/wazuh";
 import type { FetchLike } from "../discovery/connectors/wazuh";
@@ -349,6 +354,55 @@ export async function processThreatIntel(d: Deps, now = new Date()) {
   await pollEnrichments(d).catch(() => {});
 }
 
+/**
+ * Vyhledání hodnot ve stažených zdrojích (v1.221): přesná shoda a u domény / IP / URL i URL zdrojů na stejném hostiteli.
+ * Zdroje jsou společné celé instanci; vlastní IOC jen aktivní společnosti.
+ */
+export async function lookupThreatIntel(db: Db, companyId: string, text: string): Promise<TiLookupResultDto> {
+  const { candidates, invalid } = tiLookupCandidates(text);
+  const [{ n } = { n: 0 }] = await db.select({ n: sql<number>`count(*)::int` }).from(threatIntel);
+  if (!candidates.length) return { items: [], invalid, indicators: n };
+  const exact = await db
+    .select()
+    .from(threatIntel)
+    .where(or(...candidates.map((c) => and(eq(threatIntel.type, c.type), eq(threatIntel.value, c.value))))!)
+    .limit(500);
+  const hosts = [...new Set(candidates.map((c) => c.host).filter((h): h is string => !!h))];
+  // hostitel URL bez schématu, cesty a portu – sekvenční průchod URL zdrojů (stovky tisíc řádků, jen při ručním hledání)
+  const byHost = hosts.length
+    ? await db
+        .select({ row: threatIntel, host: sql<string>`lower(split_part(split_part(split_part(${threatIntel.value}, '://', 2), '/', 1), ':', 1))` })
+        .from(threatIntel)
+        .where(and(eq(threatIntel.type, "url"), inArray(sql`lower(split_part(split_part(split_part(${threatIntel.value}, '://', 2), '/', 1), ':', 1))`, hosts)))
+        .limit(500)
+    : [];
+  const own = await db
+    .select({ id: socIocs.id, type: socIocs.type, value: socIocs.value, action: socIocs.action, note: socIocs.note })
+    .from(socIocs)
+    .where(and(eq(socIocs.companyId, companyId), isNull(socIocs.revokedAt), or(...candidates.map((c) => and(eq(socIocs.type, c.type), eq(socIocs.value, c.value))))!));
+  const hit = (r: typeof threatIntel.$inferSelect, match: "exact" | "host"): TiLookupHit => ({
+    source: r.source,
+    type: r.type as SocIocType,
+    value: r.value,
+    threat: r.threat,
+    confidence: r.confidence,
+    firstSeen: r.firstSeen?.toISOString() ?? null,
+    reference: r.reference,
+    fetchedAt: r.fetchedAt.toISOString(),
+    match,
+  });
+  return {
+    indicators: n,
+    invalid,
+    items: candidates.map((c) => {
+      const ex = exact.filter((r) => r.type === c.type && r.value === c.value).map((r) => hit(r, "exact"));
+      const hs = c.host ? byHost.filter((x) => x.host === c.host && !(c.type === "url" && x.row.value === c.value)).map((x) => hit(x.row, "host")) : [];
+      const o = own.find((x) => x.type === c.type && x.value === c.value);
+      return { input: c.input, type: c.type, value: c.value, hits: [...ex, ...hs.slice(0, 20)], ownIoc: o ? { id: o.id, action: o.action, note: o.note } : null };
+    }),
+  };
+}
+
 /** Klíč úlohy ručního stahování zdrojů (jedna najednou). */
 const TI_JOB = "threat-intel-refresh";
 
@@ -385,6 +439,7 @@ export function threatIntelRoutes(deps: Deps) {
       });
       return c.json(await threatIntelStatus(db), r.done ? 200 : 202);
     })
+    .post("/threat-intel/lookup", requirePerm("soc:read"), zValidator("json", TiLookupInput), async (c) => c.json(await lookupThreatIntel(db, targetCompany(c), c.req.valid("json").q)))
     .post("/threat-intel/upload", requirePerm("admin:settings"), async (c) => {
       const body = await c.req.parseBody();
       const source = typeof body.source === "string" ? body.source : "";

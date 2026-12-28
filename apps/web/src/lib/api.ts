@@ -1683,6 +1683,7 @@ export const api = {
     runHunt: (id: string, dryRun: boolean) => post<{ run: SocHuntRun; hunt: SocHuntDto }>(`/soc/hunts/${id}/run?dryRun=${dryRun ? 1 : 0}`),
     saveThreatIntel: (data: TiSettingsInput) => put<TiStatusDto>("/soc/threat-intel/settings", data),
     refreshThreatIntel: () => post<TiStatusDto>("/soc/threat-intel/refresh"),
+    lookupThreatIntel: (q: string) => post<import("@contix/shared").TiLookupResultDto>("/soc/threat-intel/lookup", { q }),
     uploadThreatIntel: (source: string, file: File) => {
       const fd = new FormData();
       fd.append("source", source);

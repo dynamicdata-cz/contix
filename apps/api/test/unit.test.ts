@@ -2072,6 +2072,14 @@ test("regulatorní profil: balíčky, hlavní rámec, rozsah a metodika rizik (A
   expect(sh.profileOf({ pack: "sk", regime: "lower" })).toMatchObject({ level: "lower", levelName: "Prevádzkovateľ základnej služby", primary: "nis2", incidentRegime: "sk" });
   expect(sh.profileOf({ pack: "sk", regime: "higher" })).toMatchObject({ level: "higher", levelName: "Prevádzkovateľ kritickej základnej služby" });
   expect(sh.regulatoryPack("sk").recommendedFrameworks).toEqual(["x-sk227"]);
+  // v1.222: SK má regulatorní rámec napevno – bez nainstalované 227/2025 náhradní NIS2, volba z knihovny se nepoužije
+  expect(sh.profileOf({ pack: "sk", regime: "lower", primaryFramework: "iso27001" }).primary).toBe("nis2");
+  expect(sh.hasFixedPrimary({ pack: "sk", regime: "higher" })).toBe(true);
+  expect(sh.hasFixedPrimary({ pack: "sk", regime: "none" })).toBe(false);
+  expect(sh.hasFixedPrimary({ pack: "cz", regime: "lower" })).toBe(true);
+  expect(sh.hasFixedPrimary({ pack: "pl", regime: "higher" })).toBe(false);
+  expect(sh.missingBundledPrimary({ pack: "sk", regime: "lower" })).toBe("x-sk227");
+  expect(sh.profileOf({ pack: "pl", regime: "higher", primaryFramework: "iso27001" }).primary).toBe("iso27001");
   expect(sh.profileOf({ pack: "at", regime: "none" })).toMatchObject({ incidentRegime: "none", primary: null });
   expect(sh.profileOf({ pack: "pl", regime: "higher", primaryFramework: "iso27001" }).primary).toBe("iso27001");
   expect(sh.REGULATORY_PACKS.map((p) => p.id)).toEqual(["cz", "sk", "pl", "de", "at", "generic"]);
@@ -6299,5 +6307,21 @@ describe("dlouhé akce na pozadí (v1.220)", () => {
     // chyba úlohy se vrátí volajícímu, když doběhne včas
     await expect(runWithin("t-err", async () => { throw new Error("x"); }, 500)).rejects.toThrow("x");
     expect(backgroundStartedAt("t-err")).toBeNull();
+  });
+});
+
+describe("vyhledávání ve zdrojích hrozeb (v1.221)", () => {
+  test("hodnoty z volného textu, refang, hostitel, duplicity a strop", async () => {
+    const { tiLookupCandidates, TI_LOOKUP_MAX } = await import("@contix/shared");
+    const r = tiLookupCandidates("hxxps://evil[.]example/x?a=1; 203.0.113.7,203.0.113.7\nEVIL.example  ??? d41d8cd98f00b204e9800998ecf8427e");
+    expect(r.candidates.map((c) => [c.type, c.value, c.host])).toEqual([
+      ["url", "https://evil.example/x?a=1", "evil.example"],
+      ["ip", "203.0.113.7", "203.0.113.7"],
+      ["domain", "evil.example", "evil.example"],
+      ["hash", "d41d8cd98f00b204e9800998ecf8427e", null],
+    ]);
+    expect(r.invalid).toEqual(["???"]);
+    const many = Array.from({ length: 80 }, (_, i) => `198.51.100.${i + 1}`).join(" ");
+    expect(tiLookupCandidates(many).candidates.length).toBe(TI_LOOKUP_MAX);
   });
 });

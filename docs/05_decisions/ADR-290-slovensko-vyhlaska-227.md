@@ -37,3 +37,11 @@ ADR-079 a ADR-082 předpokládají, že plná znění národních předpisů se 
 - Vzor bezpečnostní dokumentace a vzor smlouvy podle § 7 odst. 3 vyhl. 227 a bezpečnostní metodika NBÚ (§ 5 odst. 1 písm. c) – zveřejňuje NBÚ, nestaženo.
 - Konsolidované znění zákona 69/2018 použito ve verzi účinné od 1. 1. 2026.
 - Sektorová bezpečnostní opatření (§ 3 odst. 1 písm. b) vyhl. 227, např. vyhl. 111/2026 pro dopravu) – mimo rozsah.
+
+## Doplnění v1.222.0 – rámec napevno
+
+Na základě zkušenosti z provozu: volitelný hlavní rámec u Slovenska (výchozí NIS2, 227/2025 jen po ruční instalaci a výběru) působil nelogicky vedle českého profilu, kde je vyhláška daná režimem.
+
+- Úrovně `higher` / `lower` balíčku `sk` mají `primary: "x-sk227"` a `fallback: "nis2"`. `profileOf` vrací vyhlášku napevno, je-li v registru, jinak náhradní NIS2. `primaryFramework` se u úrovně s `fallback` nepoužije (`hasFixedPrimary`).
+- `ensureBundledForProfiles` (`modules/frameworks/bundled.ts`) doinstaluje chybějící dodávaný balíček, který profil některé společnosti potřebuje. Volá se při startu API a po změně balíčku nebo úrovně (společnosti, nastavení organizace). Nic nepřepisuje a smazaný balíček se při dalším uložení profilu nebo startu vrátí, protože je rámcem napevno.
+- `recommendedFrameworks` zůstává jen jako informace pro přehled dodávaných balíčků.

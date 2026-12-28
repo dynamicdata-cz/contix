@@ -2783,6 +2783,9 @@ describe.skipIf(!url)("API (integrace)", () => {
 
     // balíček Slovensko (v1.215, ADR-291): závažný incident podle § 24 ods. 2 zákona 69/2018 a příl. 1 vyhl. 226/2025, prahy PZS / PKZS
     expect((await admin.json(`/api/companies/${co.body.id}`, { method: "PATCH", json: { pack: "sk", regime: "lower", primaryFramework: null } })).body).toMatchObject({ pack: "sk", regime: "lower" });
+    // v1.222: vyhláška 227/2025 se se slovenským profilem nainstalovala sama (rámec napevno)
+    expect(((await admin.json("/api/frameworks/bundled")).body as any[]).find((b) => b.id === "x-sk227")).toMatchObject({ installedVersion: expect.any(String), upToDate: true });
+    expect(((await admin.json("/api/admin/audit-log?q=framework.imported")).body as any[]).some((l) => l.entityId === "x-sk227" && l.details?.auto === true)).toBe(true);
     const detSk = new Date(Date.now() - 3600_000).toISOString();
     const incSk = await admin.json("/api/incidents", { method: "POST", headers: H, json: { title: "Výpadok služby", kind: "incident", category: "dos", detectedAt: detSk, skCriteria: { outageMinutes: 50, degradedMinutes: 120 } } });
     expect(incSk.body).toMatchObject({ regime: "sk", reportable: false, deadlines: [], sk: { severe: false, met: [], limits: [60, 180] } });
@@ -8528,6 +8531,14 @@ describe.skipIf(!url)("API (integrace)", () => {
       expect(again.lastHunt.alerts).toBe(0);
       // dotaz na hodnotu a ruční nahrání (server bez internetu)
       expect(((await admin.json("/api/soc/threat-intel/lookup?value=198.51.100.200")).body as any[])[0]).toMatchObject({ source: "threatfox", threat: "QakBot" });
+      // v1.221: vyhledání víc hodnot naráz, „defanged“ zápis, nerozpoznané položky, čistá hodnota
+      const lk = (await admin.json("/api/soc/threat-intel/lookup", { method: "POST", json: { q: "198[.]51[.]100[.]200, 192.0.2.250 nesmysl!!" } })).body;
+      expect(lk.items.map((x: any) => x.value)).toEqual(["198.51.100.200", "192.0.2.250"]);
+      expect(lk.items[0].hits[0]).toMatchObject({ source: "threatfox", threat: "QakBot", confidence: 90, match: "exact" });
+      expect(lk.items[1].hits).toEqual([]);
+      expect(lk.invalid).toEqual(["nesmysl!!"]);
+      expect(lk.indicators).toBeGreaterThan(0);
+      expect((await admin.json("/api/soc/threat-intel/lookup", { method: "POST", json: { q: "" } })).status).toBe(400);
       const fd = new FormData();
       fd.append("source", "feodo");
       fd.append("file", new File(["# offline\n192.0.2.66\n"], "ipblocklist.txt"));
