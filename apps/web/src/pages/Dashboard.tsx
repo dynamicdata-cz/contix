@@ -67,6 +67,7 @@ import {
 import type { ReactElement, ReactNode } from "react";
 import { ObligationList } from "./My";
 import { WeekCard } from "./Calendar";
+import { BriefingCard } from "@/components/briefing";
 
 /* ============================================================
  * Úvodní přehled: co hoří (povinnosti po termínu), stav shody a souhrn každé oblasti.
@@ -181,6 +182,9 @@ function DashboardMain() {
   const showSecTests = mod("sectests") && can("sectests:read");
   // technické karty (testy, monitoring a zóny, TLS, SOC, SCA, provoz) jedním dotazem (v1.102, ADR-196)
   const tech = useQuery({ queryKey: ["dashboard", "tech"], queryFn: api.dashboardTech, staleTime: 60_000 });
+  // varování NÚKIB pro rekapitulaci – stejný dotaz (a cache) jako odznak v menu
+  const infoOn = can("legislation:read") && mod("legislation");
+  const info = useQuery({ queryKey: ["infoservice"], queryFn: api.infoService.get, enabled: infoOn, staleTime: 300_000 });
   const secTests = { data: tech.data?.sectests ?? undefined };
   const hosts = useQuery({ queryKey: ["hosts"], queryFn: api.hosts.list, enabled: showAssets, staleTime: 60_000 });
   // monitoring a zóny, certifikáty TLS, SOC a konfigurace serverů (v1.99)
@@ -781,6 +785,21 @@ function DashboardMain() {
       />
       <ErrorBox error={dash.error} />
       <SetupBanner />
+      {/* uvítání a rekapitulace „co hoří“ (v1.229, ADR-301) */}
+      {!group && (
+        <BriefingCard
+          company={company?.name ?? null}
+          loading={dash.isLoading || tech.isLoading}
+          input={{
+            dashboard: dash.data ?? null,
+            tech: tech.data ?? null,
+            vulns: showVulns ? (vulns.data ?? null) : null,
+            risks: showRisks ? (risks.data ?? null) : null,
+            infoWarnings: infoOn ? (info.data?.counts.warningsOpen ?? null) : null,
+            mine: can("obligations:self") ? (mine.data ?? null) : null,
+          }}
+        />
+      )}
       {/* souhrnná čísla hned nahoře, ne až pod ohybem obrazovky (v1.197) */}
       {!group && (showRisks || showControls) && <KpiStrip className="mb-6" />}
       {!group && can("obligations:self") && <WeekCard className="mb-6" />}

@@ -6411,3 +6411,27 @@ describe("profily menu upravené organizací (v1.228)", () => {
     expect(navKeyHiddenFor("/assets", soc, MODULE_KEYS)).toEqual([]);
   });
 });
+
+describe("rekapitulace stavu na Přehledu (v1.229)", () => {
+  test("co hoří, co vyžaduje pozornost, nesledované oblasti se nepočítají", async () => {
+    const { buildBriefing, greetingKey } = await import("@contix/shared");
+    expect(buildBriefing({})).toEqual({ items: [], fire: 0, warn: 0, checked: 0, ok: 0 });
+    const b = buildBriefing({
+      vulns: { kevOpen: 2, overdue: 5 },
+      risks: { untreated: 0, reviewDue: 0 },
+      infoWarnings: 0,
+      mine: [{ urgency: "overdue" }, { urgency: "today" }, { urgency: "later" }],
+    });
+    expect(b.items.map((x) => [x.key, x.tone, x.n])).toEqual([
+      ["mine-overdue", "fire", 1],
+      ["vuln-kev", "fire", 2],
+      ["mine-today", "warn", 1],
+      ["vuln-overdue", "warn", 5],
+    ]);
+    expect([b.fire, b.warn, b.checked, b.ok]).toEqual([2, 2, 4, 2]);
+    expect(b.items.find((x) => x.key === "vuln-kev")!.link).toBe("/vulnerabilities");
+    expect(greetingKey(7)).toBe("brief.hello.morning");
+    expect(greetingKey(13)).toBe("brief.hello.day");
+    expect(greetingKey(21)).toBe("brief.hello.evening");
+  });
+});

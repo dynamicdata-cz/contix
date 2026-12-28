@@ -96,6 +96,9 @@ U lokálního účtu zadejte současné a nové heslo. Po změně budete odhlá�
     routes: ["/"],
     summary: "Co ukazují dlaždice na úvodní obrazovce a jak z nich přejít k řešení.",
     body: `
+## Jak jsme na tom
+Nahoře na Přehledu vás CONTIX pozdraví a shrne stav: **co hoří** (například neposouzené bezpečnostní události, kritické alerty SOC, zneužívané zranitelnosti z katalogu KEV, neposouzená varování NÚKIB, vypršelé certifikáty, závažné neshody z auditu, vaše úkoly po termínu) a **co vyžaduje pozornost** (otevřené incidenty, zranitelnosti po termínu opravy, nepřijatelná rizika bez ošetření, rizika k přehodnocení…). Každá položka je odkaz na příslušný seznam. Hodnotí se jen oblasti, které smíte vidět a které jsou zapnuté; když nic nehoří, uvidíte, že je vše v pořádku.
+
 ## Dlaždice oblastí
 Úvodní **Přehled** shrnuje stav všech zapnutých oblastí: aktiva a zranitelnosti (kritické, bez podpory OS, v červeném stavu), rizika (nad hranicí bez ošetření, k přehodnocení, akce plánu po termínu), opatření a shoda (míra shody, neúčinné testy, prošlé důkazy), incidenty (otevřené události, hlášení po termínu), audity, dokumentace, školení, kontinuita, dodavatelé a GDPR. Z dlaždic se proklikem dostanete k příslušným záznamům. Oblasti jsou rozdělené na **Technickou bezpečnost** (aktiva, zranitelnosti, incidenty, identity, **bezpečnostní testy**, **servery ze sběrače**) a **Řízení a shodu**; barevný proužek a štítek ukazují stav (*V pořádku*, *Pozor*, *Vyžaduje řešení*) a u nadpisu sekce je počet oblastí, které vyžadují pozornost. Oblasti, které ještě nemají žádná data, jsou shrnuté v kartě **Zatím nevyplněné oblasti** – kliknutím začnete. Míru shody ukazuje prstenec s rozpadem splněno / částečně / nesplněno / neposouzeno.
 

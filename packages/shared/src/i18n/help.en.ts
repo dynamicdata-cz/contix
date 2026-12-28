@@ -91,6 +91,9 @@ For a local account, enter your current and new password. After the change you a
     title: "Overview: cybersecurity status",
     summary: "What the tiles on the home screen show and how to get from them to the fix.",
     body: `
+## Where we stand
+At the top of the Overview CONTIX greets you and sums up the status: **what is on fire** (for example unassessed security events, critical SOC alerts, exploited vulnerabilities from the KEV catalogue, unassessed NÚKIB warnings, expired certificates, major audit nonconformities, your overdue tasks) and **what needs attention** (open incidents, vulnerabilities past their fix deadline, unacceptable risks without treatment, risks due for review…). Each item links to the relevant list. Only areas you may see and that are enabled are evaluated; when nothing is on fire you see that everything is in order.
+
 ## Area tiles
 The home **Overview** summarises the status of all enabled areas: assets and vulnerabilities (critical, unsupported OS, red status), risks (above the threshold without treatment, due for reassessment, overdue plan actions), controls and compliance (compliance level, ineffective tests, expired evidence), incidents (open events, overdue reports), audits, documentation, training, continuity, suppliers and GDPR. Click a tile to go to the relevant records. Areas are split into **Technical security** (assets, vulnerabilities, incidents, identities, **security tests**, **collector servers**) and **Governance and compliance**; a coloured strip and label show the status (*OK*, *Attention*, *Needs action*) and the section heading shows how many areas need attention. Areas without any data yet are grouped in the **Areas not started yet** card – click to start. The compliance level is shown as a ring with a breakdown of compliant / partially / non-compliant / not assessed.
 

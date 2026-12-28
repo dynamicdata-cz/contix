@@ -3982,6 +3982,20 @@ test("administrace: úprava menu podle role (v1.228)", async () => {
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("uvítání a rekapitulace stavu na Přehledu (v1.229)", async () => {
+  await page.goto("/");
+  const card = page.getByTestId("briefing");
+  await expect(card).toContainText(/Dobré ráno|Dobrý den|Dobrý večer/);
+  await expect(page.getByTestId("briefing-summary")).toHaveText(/Hoří|pozornost|Nic nehoří/);
+  const first = card.getByRole("link").first();
+  if (await first.count()) {
+    const href = await first.getAttribute("href");
+    await first.click();
+    await expect(page).toHaveURL(new RegExp(`${href}$`));
+  }
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("záložky modulu se šipkami, když se nevejdou (v1.203.6)", async () => {
   const vp = page.viewportSize();
   await page.setViewportSize({ width: 900, height: 800 });

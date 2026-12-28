@@ -137,6 +137,7 @@ export * from "./logCoverage";
 export * from "./logQueries";
 export * from "./navProfiles";
 export * from "./navItems";
+export * from "./briefing";
 export * from "./hardeningAdvice";
 export * from "./integrationMap";
 export * from "./zones";

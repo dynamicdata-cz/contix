@@ -2,6 +2,15 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.229.0
+
+Uvítání a rekapitulace stavu na Přehledu (ADR-301). Bez migrace databáze.
+
+- **Jak jsme na tom:** nahoře na Přehledu pozdrav, datum a jedna věta o stavu („Hoří 2 věci, 3 vyžadují pozornost. Ostatních 8 sledovaných oblastí je v pořádku.“) a pod ní seznam s odkazy:
+  - **hoří:** vaše úkoly po termínu, neposouzené bezpečnostní události (běží lhůty pro hlášení), kritické alerty SOC a alerty po lhůtě, neposouzená varování NÚKIB, zneužívané zranitelnosti (KEV), kritické nálezy identit a monitoringu, vypršelé certifikáty, selhané kontroly provozu, závažné neshody z auditu;
+  - **pozor:** úkoly na dnešek, otevřené incidenty, alerty bez řešitele, zranitelnosti po termínu opravy, nepřijatelná rizika bez ošetření, rizika k přehodnocení, brzy končící certifikáty a další.
+- Hodnotí se jen oblasti, které uživatel smí vidět a které jsou zapnuté. Když nic nehoří, karta to řekne. Data jsou ta, která Přehled už načítá, nic dalšího se nestahuje ani neukládá.
+
 ## 1.228.0
 
 Menu podle role upravitelné v Administraci (ADR-300). Bez migrace databáze.
