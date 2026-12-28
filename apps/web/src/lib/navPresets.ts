@@ -1,40 +1,47 @@
-/**
- * Uspořádání menu podle role (v1.196): které skupiny menu jsou rozbalené. Uživatel si skupiny dál rozbaluje sám;
- * skupina s otevřenou stránkou je rozbalená vždy. Ukládá se v prohlížeči (stejné klíče jako ruční rozbalení).
- */
-export const NAV_GROUPS = ["manage", "records", "riskfind", "compliance", "operations", "regulation", "docs", "tools"] as const;
-export type NavGroupId = (typeof NAV_GROUPS)[number];
+import { NAV_PROFILES, navPrimaryFor, navProfilesForRoles, type NavProfile } from "@contix/shared";
+import { useEffect, useState } from "react";
+import { useMe } from "./auth";
 
-export const NAV_PRESETS = ["all", "ciso", "it", "auditor", "compact"] as const;
+/**
+ * Menu podle role (v1.224, ADR-296; navazuje na předvolby z v1.196). Volba se ukládá v prohlížeči:
+ * auto = podle rolí uživatele, all = celé menu bez sekce „Pro vaši roli“, jinak jeden profil (i admin si tak
+ * prohlédne, jak menu vypadá pro jinou roli – jen uspořádání, oprávnění se nemění).
+ */
+export const NAV_PRESETS = ["auto", "all", ...NAV_PROFILES] as const;
 export type NavPreset = (typeof NAV_PRESETS)[number];
 
-const OPEN: Record<NavPreset, readonly NavGroupId[]> = {
-  all: NAV_GROUPS,
-  ciso: ["manage", "records", "riskfind", "compliance", "regulation", "docs"],
-  it: ["records", "riskfind", "operations"],
-  auditor: ["riskfind", "compliance", "docs"],
-  compact: [],
-};
-
 export const NAV_PRESET_KEY = "contix.nav.preset";
+const LEGACY: Record<string, NavPreset> = { ciso: "manager", it: "it", auditor: "auditor", compact: "auto", all: "all" };
 
-export function currentNavPreset(): NavPreset | null {
+export function currentNavPreset(): NavPreset {
   try {
-    const v = localStorage.getItem(NAV_PRESET_KEY);
-    return (NAV_PRESETS as readonly string[]).includes(v ?? "") ? (v as NavPreset) : null;
+    const v = localStorage.getItem(NAV_PRESET_KEY) ?? "auto";
+    if ((NAV_PRESETS as readonly string[]).includes(v)) return v as NavPreset;
+    return LEGACY[v] ?? "auto";
   } catch {
-    return null;
+    return "auto";
   }
 }
 
-/** Nastaví rozbalení skupin podle předvolby a dá vědět menu (událost contix:navpreset). */
 export function applyNavPreset(p: NavPreset) {
-  const open = new Set<string>(OPEN[p]);
   try {
-    for (const g of NAV_GROUPS) localStorage.setItem(`contix.nav.${g}`, open.has(g) ? "1" : "0");
     localStorage.setItem(NAV_PRESET_KEY, p);
   } catch {
     /* úložiště nedostupné – platí jen do obnovení stránky */
   }
-  window.dispatchEvent(new CustomEvent("contix:navpreset", { detail: [...open] }));
+  window.dispatchEvent(new CustomEvent("contix:navpreset", { detail: p }));
+}
+
+/** Profily menu pro přihlášeného uživatele (prázdné = celé menu) a položky sekce „Pro vaši roli“. */
+export function useNavProfiles(): { profiles: NavProfile[]; primary: string[]; preset: NavPreset } {
+  const me = useMe();
+  const [preset, setPreset] = useState<NavPreset>(currentNavPreset);
+  useEffect(() => {
+    const on = (e: Event) => setPreset((e as CustomEvent<NavPreset>).detail ?? currentNavPreset());
+    window.addEventListener("contix:navpreset", on);
+    return () => window.removeEventListener("contix:navpreset", on);
+  }, []);
+  const roleKeys = (me.user.roles ?? []).map((r) => r.key);
+  const profiles: NavProfile[] = preset === "auto" ? navProfilesForRoles(roleKeys) : preset === "all" ? [] : [preset];
+  return { profiles, primary: navPrimaryFor(profiles), preset };
 }

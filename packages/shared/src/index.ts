@@ -135,6 +135,7 @@ export * from "./deviceChecks";
 export * from "./virtualization";
 export * from "./logCoverage";
 export * from "./logQueries";
+export * from "./navProfiles";
 export * from "./hardeningAdvice";
 export * from "./integrationMap";
 export * from "./zones";

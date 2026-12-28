@@ -909,6 +909,26 @@ The libvirt settings from agent 0.9 are evaluated by the hardening catalog in th
 A VM is matched to an asset by MAC address (from the agent or Wazuh inside the VM). A matched VM gets a **runs on** link to the host – the asset graph and impact analysis show which VMs and services a host outage affects. When a VM moves to another host the link is rewritten; manually entered links are not changed.
 `,
   },
+  leadership: {
+    title: "Leadership overview and menu by role",
+    summary: "Cybersecurity status in plain language for executives and a menu arranged by role.",
+    body: `
+## Leadership overview
+A page for executives and members of the statutory body who are responsible for cybersecurity but are not specialists. It uses the same data as the **Management report**, only for the last 30 days and in plain language:
+- the **overall status** (0–100) and areas that need a management decision,
+- **Awaiting your approval** – documents and other items approved by management,
+- **What it means** – regulatory compliance, risks, incidents, treatment plan, audits and deadlines in plain words, each with why it matters,
+- download the Management report as PDF or Word for the meeting.
+
+## Management / statutory body role
+A system role for executives: reads the leadership overview, management report, risks, incidents, control status and documents, approves documents and sees their obligations. It has no technical modules (SOC, assets, vulnerabilities). A user with only this role lands directly on the Leadership overview after sign-in. The role's permissions can be adjusted under Administration → Roles.
+
+## Menu by role
+The top of the menu has a **For your role** section with the items the role works with daily; other available items are under **More** (expand by clicking; the group with the open page is always visible). The profile is derived from the assigned roles – management, cybersecurity manager and CISO, auditor, SOC analyst, IT administrator, data protection officer; with several roles the items are merged. Administrators and roles without a profile see the full menu.
+
+In the user menu (top right) → **Menu by role** the profile can be switched – for example an administrator can preview the executive's menu. Only the arrangement changes; what you may open is still decided by your role's permissions. Favourites (star) and quick search Ctrl+K always work.
+`,
+  },
   "log-coverage": {
     title: "Logging coverage",
     summary: "Do technical assets send logs to Wazuh as expected? Expectations by type and criticality, reality from Wazuh and the CONTIX agent.",

@@ -949,6 +949,29 @@ VM se spáruje s aktivem podle MAC adresy (z agenta nebo Wazuhu uvnitř VM). U s
 `,
   },
   {
+    id: "leadership",
+    title: "Přehled pro vedení a menu podle role",
+    audience: ["manager", "admin"],
+    routes: ["/leadership"],
+    summary: "Stav kybernetické bezpečnosti srozumitelně pro jednatele a menu uspořádané podle role.",
+    body: `
+## Přehled pro vedení
+Stránka pro jednatele a členy statutárního orgánu, kteří nesou odpovědnost za kybernetickou bezpečnost, ale nejsou odborníci. Vychází ze stejných dat jako **Zpráva pro vedení**, jen za posledních 30 dní a srozumitelně:
+- **celkový stav** (0–100) a oblasti, které vyžadují rozhodnutí vedení,
+- **Čeká na vaše schválení** – dokumenty a další položky, které schvaluje vedení,
+- **Co to znamená** – plnění předpisu, rizika, incidenty, plán opatření, audity a termíny lidskou řečí, u každé oblasti proč na ní záleží,
+- Zprávu pro vedení stáhnete jako PDF nebo Word na jednání.
+
+## Role Vedení / statutární orgán
+Systémová role pro jednatele: čte přehled pro vedení, zprávu pro vedení, rizika, incidenty, plnění opatření a dokumenty, schvaluje dokumenty a vidí své povinnosti. Technické moduly (SOC, aktiva, zranitelnosti) nemá. Uživatel jen s touto rolí se po přihlášení dostane rovnou na Přehled pro vedení. Oprávnění role lze upravit v Administrace → Role.
+
+## Menu podle role
+Nahoře v menu je sekce **Pro vaši roli** s položkami, se kterými role denně pracuje; ostatní dostupné položky jsou pod **Další** (rozbalíte kliknutím, skupina s otevřenou stránkou je vidět vždy). Profil se odvozuje z přidělených rolí – vedení, manažer kybernetické bezpečnosti a CISO, auditor, SOC analytik, správce IT, pověřenec pro ochranu osobních údajů; s více rolemi se položky sloučí. Administrátor a role bez profilu vidí celé menu.
+
+V uživatelské nabídce (vpravo nahoře) → **Menu podle role** lze profil přepnout – například administrátor si tak prohlédne, jak menu vypadá pro jednatele. Mění se jen uspořádání, co smíte otevřít, určují dál oprávnění role. Oblíbené položky (hvězdička) a rychlé hledání Ctrl+K fungují vždy.
+`,
+  },
+  {
     id: "log-coverage",
     title: "Pokrytí logováním",
     audience: ["manager", "admin"],

@@ -60,7 +60,7 @@ test("přihlášení administrátora a přehled", async () => {
   await page.getByRole("button", { name: "Další" }).click();
   await page.getByRole("button", { name: "Přeskočit" }).click();
   await expect(page.getByRole("dialog", { name: "Úvodní prohlídka" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Přehled" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Přehled", exact: true })).toBeVisible();
   await expect(page.getByText("Administrátor").first()).toBeVisible();
 });
 
@@ -665,7 +665,7 @@ test("identity a přístupy: připojení AD, synchronizace, výjimka (testovací
 
 test("všechny položky menu se otevřou bez chyby", async () => {
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "Přehled" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Přehled", exact: true })).toBeVisible();
   await expect(page.getByTestId("today-card")).toContainText("Dnes pro vás");
   // řídicí panel pro vedení (v1.38)
   await page.goto("/management");
@@ -3896,15 +3896,30 @@ test("hardening zařízení jako záložka Aktiv a uspořádání menu podle rol
   // stará adresa z v1.196 přesměruje na záložku
   await page.goto("/servers");
   await expect(page).toHaveURL(/\/assets\/hardening$/);
+  // menu podle role (v1.224): „Pro vaši roli“ nahoře, ostatní pod „Další“; admin si prohlédne menu jiné role
   await page.getByRole("button", { name: "Uživatelská nabídka" }).click();
-  await page.getByRole("menuitem", { name: "Uspořádání menu" }).click();
+  await page.getByRole("menuitem", { name: "Menu podle role" }).click();
   await page.getByTestId("nav-preset-it").click();
-  await expect(page.locator("aside button[aria-expanded]", { hasText: "Regulace" })).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator("aside button[aria-expanded]", { hasText: "Bezpečnostní provoz" })).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByTestId("nav-role")).toContainText("Zranitelnosti");
+  await expect(page.getByTestId("nav-more")).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("aside button[aria-expanded]", { hasText: "Regulace" })).toBeHidden();
+  await page.getByTestId("nav-more").click();
+  await expect(page.locator("aside button[aria-expanded]", { hasText: "Regulace" })).toBeVisible();
+  await page.getByTestId("nav-more").click();
   await page.getByRole("button", { name: "Uživatelská nabídka" }).click();
-  await page.getByRole("menuitem", { name: "Uspořádání menu" }).click();
-  await page.getByTestId("nav-preset-all").click();
-  await expect(page.locator("aside button[aria-expanded]", { hasText: "Regulace" })).toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("menuitem", { name: "Menu podle role" }).click();
+  await page.getByTestId("nav-preset-management").click();
+  await page.getByTestId("nav-role").getByRole("link", { name: "Přehled pro vedení" }).click();
+  await expect(page.getByRole("heading", { name: "Přehled pro vedení", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("lead-plain")).toBeVisible();
+  await expect(page.getByTestId("lead-compliance")).toBeVisible();
+  await page.getByRole("button", { name: "Uživatelská nabídka" }).click();
+  await page.getByRole("menuitem", { name: "Menu podle role" }).click();
+  await page.getByTestId("nav-preset-auto").click();
+  // admin = celé menu bez sekce role
+  await expect(page.getByTestId("nav-role")).toHaveCount(0);
+  await expect(page.getByTestId("nav-more")).toHaveCount(0);
+  await expect(page.locator("aside button[aria-expanded]", { hasText: "Regulace" })).toBeVisible();
   expect(errors, errors.join("\n")).toEqual([]);
 });
 

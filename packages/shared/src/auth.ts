@@ -185,6 +185,14 @@ export const SYSTEM_ROLES: { key: string; name: string; description: string; per
     description: "Odpovídá za svěřená aktiva, upravuje jen ta svá",
     permissions: ["projects:read", "access:request", "assets:read", "assets:write_own", "org:read", "processes:read", "risks:read", "controls:read", "bia:read", "suppliers:read", "isms:read", "audits:read", "incidents:report", "policies:read", "obligations:self", "actions:read"],
   },
+  {
+    // v1.224 (ADR-296): jednatel / statutární orgán – nese odpovědnost (§ 14 zákona 264/2025), bezpečnosti nemusí rozumět;
+    // vidí přehled pro vedení, rozhoduje a schvaluje, technické moduly (SOC, aktiva, zranitelnosti) nemá
+    key: "management",
+    name: "Vedení / statutární orgán",
+    description: "Jednatel nebo člen statutárního orgánu – přehled pro vedení, schvalování dokumentů, rizika, incidenty a zpráva pro vedení; bez technických detailů",
+    permissions: ["isms:read", "risks:read", "controls:read", "incidents:read", "incidents:report", "audits:read", "policies:read", "documents:approve", "bia:read", "suppliers:read", "obligations:self", "actions:read", "access:request", "ai:use"],
+  },
   { key: "external_auditor", name: "Externí auditor", description: "Auditor mimo organizaci – vidí jen audity, ke kterým je přidělen (požadavky na podklady a sdílené důkazy)", permissions: ["audits:external"] },
   { key: "employee", name: "Zaměstnanec", description: "Běžný uživatel – platné dokumenty, seznámení, školení, hlášení událostí", permissions: ["access:request", "obligations:self", "incidents:report"] },
   { key: "viewer", name: "Čtenář", description: "Pouze čtení", permissions: ["projects:read", "access:request", "assets:read", "org:read", "processes:read", "risks:read", "controls:read", "bia:read", "suppliers:read", "isms:read", "audits:read", "incidents:report", "policies:read", "obligations:self", "actions:read"] },

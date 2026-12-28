@@ -120,6 +120,7 @@ const SetupWizardPage = lazyRouteComponent(() => import("./pages/SetupWizard"), 
 const AssetDetailPage = lazyRouteComponent(() => import("./pages/AssetDetail"), "AssetDetailPage");
 const AssetsPage = lazyRouteComponent(() => import("./pages/Assets"), "AssetsPage");
 const Dashboard = lazyRouteComponent(() => import("./pages/Dashboard"), "Dashboard");
+const LeadershipPage = lazyRouteComponent(() => import("./pages/Leadership"), "LeadershipPage");
 const CalendarPage = lazyRouteComponent(() => import("./pages/Calendar"), "CalendarPage");
 const SecurityTestsPage = lazyRouteComponent(() => import("./pages/SecurityTests"), "SecurityTestsPage");
 const SecurityTestRunPage = lazyRouteComponent(() => import("./pages/SecurityTests"), "SecurityTestRunPage");
@@ -428,6 +429,7 @@ const routeTree = root.addChildren([
     r("/awareness/$courseId", CourseDetailPage),
     r("/group", GroupPage),
     r("/management", ManagementPage),
+    r("/leadership", LeadershipPage),
     r("/ask", AskPage),
     r("/docs", DocsPage),
     r("/docs/$docId", DocDetailPage),

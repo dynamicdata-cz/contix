@@ -2,6 +2,23 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.224.0
+
+Menu podle role, role Vedení a Přehled pro vedení (ADR-296). Bez migrace databáze.
+
+- **Menu podle role:** nahoře sekce „Pro vaši roli“ s položkami, se kterými role denně pracuje. Ostatní dostupné položky jsou pod „Další“ a skupina s otevřenou stránkou je vidět vždy. Profil se odvozuje z rolí:
+  - vedení;
+  - manažer KB / CISO / architekt;
+  - auditor;
+  - SOC analytik;
+  - správce IT;
+  - pověřenec.
+
+  S více rolemi se položky sloučí. Administrátor a vlastní role mají celé menu. Oprávnění se nemění.
+- **Uživatelská nabídka → Menu podle role** (dříve „Uspořádání menu“): podle mých rolí, celé menu nebo konkrétní profil. Administrátor si tak prohlédne, jak menu vypadá pro jinou roli. Předvolby z 1.196 se převedou.
+- **Nová systémová role „Vedení / statutární orgán“** pro jednatele: přehled, zpráva pro vedení, rizika, incidenty, plnění opatření, dokumenty a jejich schvalování, vlastní povinnosti. Technické moduly ani zápis nemá. U stávajících instalací se doplní sama.
+- **Přehled pro vedení** (Řízení → Přehled pro vedení): stav za posledních 30 dní srozumitelně. Ukazuje celkový stav, co rozhodnout, co čeká na schválení a shrnutí plnění předpisu, rizik, incidentů, plánu opatření, auditů a termínů. U každé oblasti je vysvětleno, proč na ní záleží. Zprávu pro vedení jde stáhnout jako PDF nebo Word. Uživatel jen s rolí Vedení se sem dostane rovnou po přihlášení.
+
 ## 1.223.0
 
 Samostatná prohlášení o aplikovatelnosti pro každý rámec a převzetí z regulatorního rámce (ADR-295). Bez migrace databáze.

@@ -10,6 +10,7 @@ const PAGES: [string, MsgKey][] = [
   ["/my", "nav.myObligations"],
   ["/calendar", "cal.title"],
   ["/management", "nav.managementReport"],
+  ["/leadership", "nav.leadership"],
   ["/compliance-path", "nav.compliancePath"],
   ["/compliance-path/audit", "gd.audit.title"],
   ["/ask", "nav.askAi"],

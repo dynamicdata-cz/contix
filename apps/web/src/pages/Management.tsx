@@ -312,7 +312,7 @@ function ComplianceStack({ c }: { c: { applicable: number; compliant: number; pa
   );
 }
 
-function ExecutivePanel({ kpis }: { kpis: Kpi[] }) {
+export function ExecutivePanel({ kpis }: { kpis: Kpi[] }) {
   const t = useT();
   const can = useCan();
   const score = managementHealthScore(kpis);

@@ -1,3 +1,4 @@
+import { useNavProfiles } from "@/lib/navPresets";
 import { DataFlowCard } from "@/components/integrationMap";
 import { FrameworkBadge } from "@/components/frameworkBadge";
 import { useT } from "@/lib/i18n";
@@ -105,7 +106,14 @@ const levelOf = (metrics: Metric[]): Exclude<OpsLevel, "off"> =>
       ? "warning"
       : "ok";
 
+/** Úvodní stránka; vedení (profil menu „Vedení“) přesměruje na Přehled pro vedení (v1.224, ADR-296). */
 export function Dashboard() {
+  const nav = useNavProfiles();
+  if (nav.preset === "auto" && nav.profiles.length === 1 && nav.profiles[0] === "management") return <Navigate to="/leadership" />;
+  return <DashboardMain />;
+}
+
+function DashboardMain() {
   const t = useT();
   const mod = useModule();
   const can = useCan();

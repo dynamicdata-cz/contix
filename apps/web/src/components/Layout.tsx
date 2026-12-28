@@ -11,9 +11,10 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { WhatsNewBanner } from "@/components/whatsNew";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { Children, isValidElement, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { Children, createContext, isValidElement, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { useNavProfiles } from "@/lib/navPresets";
 import { frameworkRegistryVersion, registerCustomFrameworks } from "@contix/shared";
-import { Activity, ShieldCheck,
+import { Activity, Gauge, ShieldCheck,
   BookText,
   FileSpreadsheet,
   FileText,
@@ -81,6 +82,24 @@ export function Layout() {
   // oblíbené položky menu (v1.36): jen pohodlí v prohlížeči; registr položek plní skupiny menu při vykreslení
   const fav = useFavorites();
   const reg = useRef(new Map<string, ReactElement>()).current;
+  // menu podle role (v1.224, ADR-296): „Pro vaši roli“ nahoře, ostatní dostupné položky pod „Další“
+  const navProfiles = useNavProfiles();
+  const [moreOpen, setMoreOpen] = useState(() => {
+    try {
+      return localStorage.getItem("contix.nav.more") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggleMore = () => {
+    setMoreOpen(!moreOpen);
+    try {
+      localStorage.setItem("contix.nav.more", moreOpen ? "0" : "1");
+    } catch {
+      /* úložiště nedostupné */
+    }
+  };
+  const focus: NavFocus = { primary: new Set(navProfiles.primary), on: navProfiles.primary.length > 0, moreOpen };
   const accessSum = useQuery({ queryKey: ["access", "summary"], queryFn: api.access.summary, enabled: (can("access:request") || can("access:manage")) && mod("access"), staleTime: 60_000 });
   const toApprove = accessSum.data?.toApprove ?? 0;
   if (fwCatalog.data && fwRegistered.current !== fwCatalog.data) {
@@ -112,6 +131,7 @@ export function Layout() {
         <div className="sm:hidden">
           <CompanySwitcher />
         </div>
+        <NavFocusCtx.Provider value={focus}>
         <nav className="flex flex-1 flex-col overflow-y-auto p-3">
           <div className="order-1 space-y-0.5">
             <Link to="/" activeOptions={{ exact: true }} className={linkCls} activeProps={activeCls}>
@@ -153,6 +173,11 @@ export function Layout() {
             {can("assets:read", "risks:read", "controls:read", "processes:read", "suppliers:read", "actions:read", "sectests:read") && (
               <Link to="/quality" className={linkCls} activeProps={activeCls}>
                 <ClipboardList size={17} /> {t("nav.quality")}
+              </Link>
+            )}
+            {can("isms:read", "risks:read", "controls:read") && (
+              <Link to="/leadership" className={linkCls} activeProps={activeCls}>
+                <Gauge size={17} /> {t("nav.leadership")}
               </Link>
             )}
             {can("isms:read", "risks:read", "controls:read") && (
@@ -376,8 +401,22 @@ export function Layout() {
               </Link>
             )}
           </NavGroup>
+          {focus.on && (
+            <button
+              type="button"
+              onClick={toggleMore}
+              className="order-3 mt-5 flex w-full items-center gap-2 border-t border-slate-100 px-3 pt-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500 hover:text-slate-700"
+              aria-expanded={moreOpen}
+              data-testid="nav-more"
+            >
+              <span className="flex-1">{t("nav.more")}</span>
+              <ChevronDown size={13} className={cn("shrink-0 transition-transform", !moreOpen && "-rotate-90")} />
+            </button>
+          )}
+          <RoleNav reg={reg} />
           <Favorites reg={reg} fav={fav} />
         </nav>
+        </NavFocusCtx.Provider>
         <div className="border-t border-slate-100 px-3 py-2">
           <AboutLine />
         </div>
@@ -401,8 +440,11 @@ export function Layout() {
 /** Sbalitelná skupina menu; prázdná (bez oprávnění / modulů) se nezobrazí. Stav sbalení si pamatuje prohlížeč. */
 function NavGroup({ id, title, children, reg, fav }: { id: string; title: string; children: ReactNode; reg: Map<string, ReactElement>; fav: Fav }) {
   const t = useT();
-  const items = Children.toArray(children).filter(Boolean);
-  for (const c of items) if (isValidElement<{ to?: string }>(c) && c.props.to) reg.set(c.props.to, c);
+  const focus = useContext(NavFocusCtx);
+  const all = Children.toArray(children).filter(Boolean);
+  for (const c of all) if (isValidElement<{ to?: string }>(c) && c.props.to) reg.set(c.props.to, c);
+  // položky ze sekce „Pro vaši roli“ se ve skupinách neopakují (v1.224)
+  const items = focus.on ? all.filter((c) => !(isValidElement<{ to?: string }>(c) && c.props.to && focus.primary.has(c.props.to))) : all;
   const key = `contix.nav.${id}`;
   const [open, setOpen] = useState(() => {
     try {
@@ -411,12 +453,6 @@ function NavGroup({ id, title, children, reg, fav }: { id: string; title: string
       return true;
     }
   });
-  // předvolba uspořádání menu (v1.196) – rozbalí jen skupiny zvolené role
-  useEffect(() => {
-    const on = (e: Event) => setOpen(((e as CustomEvent<string[]>).detail ?? []).includes(id));
-    window.addEventListener("contix:navpreset", on);
-    return () => window.removeEventListener("contix:navpreset", on);
-  }, [id]);
   const path = useRouterState({ select: (st) => st.location.pathname });
   const hrefs = items.map((c) => (isValidElement<{ to?: string }>(c) ? c.props.to : undefined)).filter((x): x is string => !!x);
   const containsActive = hrefs.some((h) => path === h || path.startsWith(`${h}/`));
@@ -430,8 +466,10 @@ function NavGroup({ id, title, children, reg, fav }: { id: string; title: string
       /* úložiště nedostupné */
     }
   };
+  // s profilem role jsou skupiny pod „Další“ – sbalené skryté, ale v DOM (rychlé hledání); skupina s otevřenou stránkou je vidět
+  const underMore = focus.on && !focus.moreOpen && !containsActive;
   return (
-    <div className="order-3 mt-4">
+    <div className="order-3 mt-4" hidden={underMore}>
       <button onClick={toggle} className="flex w-full items-center gap-2 px-3 pb-1 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-600" aria-expanded={shown} title={title}>
         <span className="min-w-0 flex-1 truncate">{title}</span>
         <ChevronDown size={13} className={cn("shrink-0 transition-transform", !shown && "-rotate-90")} />
@@ -487,6 +525,31 @@ function useFavorites(): Fav {
     }
   };
   return { list, toggle };
+}
+
+interface NavFocus {
+  primary: Set<string>;
+  on: boolean;
+  moreOpen: boolean;
+}
+const NavFocusCtx = createContext<NavFocus>({ primary: new Set(), on: false, moreOpen: true });
+
+/** Sekce „Pro vaši roli“ (v1.224) – položky profilu v pořadí, jen ty, které role smí (registr plní skupiny). */
+function RoleNav({ reg }: { reg: Map<string, ReactElement> }) {
+  const t = useT();
+  const focus = useContext(NavFocusCtx);
+  const items = [...focus.primary].map((to) => reg.get(to)).filter((x): x is ReactElement => !!x);
+  if (!focus.on || !items.length) return null;
+  return (
+    <div className="order-2 mt-4" data-testid="nav-role">
+      <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{t("nav.forRole")}</div>
+      <div className="space-y-0.5">
+        {items.map((c, i) => (
+          <div key={i}>{c}</div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 /** Oblíbené (připnuté) položky – vykreslují se za skupinami (registr už je naplněný), zobrazí se nad nimi (CSS order). */

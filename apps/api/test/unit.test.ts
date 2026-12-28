@@ -6327,3 +6327,20 @@ describe("vyhledávání ve zdrojích hrozeb (v1.221)", () => {
     expect(tiLookupCandidates(many).candidates.length).toBe(TI_LOOKUP_MAX);
   });
 });
+
+describe("menu podle role (v1.224)", () => {
+  test("profily z rolí, admin celé menu, sjednocení položek, role Vedení", async () => {
+    const { navProfilesForRoles, navPrimaryFor, NAV_PRIMARY, SYSTEM_ROLES } = await import("@contix/shared");
+    expect(navProfilesForRoles(["admin", "ciso"])).toEqual([]);
+    expect(navProfilesForRoles(["employee"])).toEqual([]);
+    expect(navProfilesForRoles(["soc_l2", "ciso", "soc_l1"])).toEqual(["manager", "soc"]);
+    expect(navProfilesForRoles(["management"])).toEqual(["management"]);
+    const both = navPrimaryFor(["manager", "soc"]);
+    expect(both.slice(0, NAV_PRIMARY.manager.length)).toEqual([...NAV_PRIMARY.manager]);
+    expect(both).toContain("/soc/{-$tab}");
+    expect(new Set(both).size).toBe(both.length);
+    const m = SYSTEM_ROLES.find((r) => r.key === "management")!;
+    expect(m.permissions).toEqual(expect.arrayContaining(["documents:approve", "risks:read", "incidents:read", "isms:read"]));
+    for (const p of ["soc:read", "assets:read", "admin:users", "risks:write"]) expect(m.permissions).not.toContain(p);
+  });
+});
