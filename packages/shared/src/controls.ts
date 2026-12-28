@@ -229,6 +229,30 @@ export interface ControlCrosswalkResult {
   applied: boolean;
 }
 
+/**
+ * Převzetí do samostatného prohlášení o aplikovatelnosti jiného rámce (v1.223): z regulatorního rámce společnosti
+ * se podle mapování navrhnou vazby opatření a neaplikovatelnost se zdůvodněním. Bez `apply` jen náhled; nic se
+ * nepřepisuje – výslovná posouzení cílového rámce mají přednost.
+ */
+export const SoaPrefillInput = z.object({
+  framework: FrameworkIdSchema,
+  apply: z.boolean().default(false),
+});
+export type SoaPrefillInput = z.input<typeof SoaPrefillInput>;
+export interface SoaPrefillResult {
+  /** Zdrojový (regulatorní) rámec. */
+  source: FrameworkId;
+  framework: FrameworkId;
+  /** Navržené vazby opatření → požadavky cílového rámce. */
+  links: ControlCrosswalkResult["items"];
+  linkCount: number;
+  /** Požadavky cílového rámce bez posouzení, jejichž všechny namapované požadavky zdroje jsou neaplikovatelné. */
+  notApplicable: { requirementId: string; ref: string; text: string; justification: string }[];
+  /** Požadavky cílového rámce bez jakékoli vazby na zdroj (je třeba posoudit ručně). */
+  unmapped: number;
+  applied: boolean;
+}
+
 export const GenerateControlsInput = z.object({
   regime: z.enum(["higher", "lower"]),
   /** Přidat mapování na příbuzné požadavky ISO 27001 / DORA / ZKB. */

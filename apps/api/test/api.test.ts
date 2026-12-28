@@ -1946,6 +1946,18 @@ describe.skipIf(!url)("API (integrace)", () => {
     const pcis = (await admin.json("/api/controls/crosswalk", { method: "POST", json: { frameworks: ["cis8"] } })).body;
     expect(pcis.items.find((i: any) => i.code === "V-08").add.map((r: any) => r.id)).toEqual(["cis8:7.1"]);
 
+    // v1.223: převzetí do samostatného SoA jiného rámce – vazby podle mapování a neaplikovatelnost z regulatorního rámce
+    expect((await admin.json("/api/controls/soa-prefill", { method: "POST", json: { framework: "cz409" } })).status).toBe(400);
+    const pf = (await admin.json("/api/controls/soa-prefill", { method: "POST", json: { framework: "cis8" } })).body;
+    expect(pf).toMatchObject({ source: "cz409", framework: "cis8", applied: false });
+    expect(pf.linkCount).toBeGreaterThan(0);
+    expect(pf.unmapped).toBeGreaterThanOrEqual(0);
+    expect(Array.isArray(pf.notApplicable)).toBe(true);
+    const pfa = (await admin.json("/api/controls/soa-prefill", { method: "POST", json: { framework: "cis8", apply: true } })).body;
+    expect(pfa).toMatchObject({ applied: true, linkCount: pf.linkCount });
+    expect(((await admin.json("/api/controls/soa-prefill", { method: "POST", json: { framework: "cis8" } })).body).linkCount).toBe(0);
+    expect(((await admin.json("/api/admin/audit-log?q=soa.prefilled")).body as any[]).length).toBeGreaterThan(0);
+
     // export SoA – CSV se středníky, BOM a ochranou proti vzorcům
     const csv = await admin.req("/api/controls/soa.csv?framework=cz409");
     expect(csv.headers.get("content-type")).toContain("text/csv");

@@ -8,6 +8,8 @@ import { profileOf, allRequirements,
   catalogRelated,
   mappedRequirements,
   ControlCrosswalkInput,
+  SoaPrefillInput,
+  type SoaPrefillResult,
   type ControlCrosswalkResult,
   complianceScore,
   mergeSignals,
@@ -206,6 +208,40 @@ const csvCell = (v: unknown) => {
   const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
   return `"${safe.replace(/"/g, '""')}"`;
 };
+
+/**
+ * Navržené vazby opatření na požadavky vybraných rámců (jen chybějící): u výchozího katalogu (V-xx / N-xx) podle
+ * crosswalku vyhlášky, u všech opatření podle mapování z knihovny rámců (ADR-079). Sdílí /crosswalk a /soa-prefill.
+ */
+async function crosswalkItems(db: Db, companyId: string, frameworks: readonly string[], viaDecree = false): Promise<ControlCrosswalkResult["items"]> {
+  const want = new Set<string>(frameworks);
+  const list = await db.select({ id: controls.id, code: controls.code, name: controls.name }).from(controls).where(eq(controls.companyId, companyId));
+  const links = list.length ? await db.select().from(controlRequirements).where(inArray(controlRequirements.controlId, list.map((x) => x.id))) : [];
+  const items: ControlCrosswalkResult["items"] = [];
+  for (const ctl of list.sort((a, b) => (a.code ?? a.name).localeCompare(b.code ?? b.name))) {
+    const have = new Set(links.filter((l) => l.controlId === ctl.id).map((l) => l.requirementId));
+    const catalog = /^[VN]-\d{2}$/.test(ctl.code ?? "") ? catalogRelated(ctl.code!.startsWith("V") ? "cz409" : "cz410", String(Number(ctl.code!.slice(2)))) : [];
+    // mapování z knihovny; pro převzetí do SoA (v1.223) i crosswalk vyhlášek podle požadavků, které opatření pokrývá
+    const viaMapping = [...have].flatMap((id) => (viaDecree ? relatedOfRequirement(id) : mappedRequirements(id)));
+    const seen = new Set<string>();
+    const add = [...catalog, ...viaMapping]
+      .filter((r) => want.has(r.framework) && !have.has(r.id) && !seen.has(r.id) && (seen.add(r.id), true))
+      .map((r) => ({ id: r.id, framework: r.framework, ref: r.ref, text: r.text.slice(0, 200) }));
+    if (add.length) items.push({ controlId: ctl.id, code: ctl.code ?? "", name: ctl.name, add });
+  }
+  return items;
+}
+
+/** Příbuzné požadavky jiných rámců: mapování z knihovny + u vyhlášek 409/410 crosswalk podle § (v1.223). */
+function relatedOfRequirement(id: string) {
+  const r = requirementById(id);
+  const out = [...mappedRequirements(id)];
+  if (r && (r.framework === "cz409" || r.framework === "cz410")) {
+    const par = r.section.replace(/^§\s*/, "").trim();
+    if (/^\d+$/.test(par)) out.push(...catalogRelated(r.framework, par));
+  }
+  return out;
+}
 
 export function controlRoutes(db: Db) {
   async function canEdit(c: Ctx, ctl: { ownerPositionId: string | null }) {
@@ -443,27 +479,62 @@ export function controlRoutes(db: Db) {
       .post("/crosswalk", requirePerm("controls:write"), zValidator("json", ControlCrosswalkInput), async (c) => {
         const { frameworks, apply } = c.req.valid("json");
         const companyId = soleCompany(c);
-        const want = new Set<string>(frameworks);
-        // výchozí katalog (V-xx / N-xx) podle crosswalku vyhlášky; všechna opatření podle mapování z knihovny rámců (ADR-079)
-        const list = await db.select({ id: controls.id, code: controls.code, name: controls.name }).from(controls).where(eq(controls.companyId, companyId));
-        const links = list.length ? await db.select().from(controlRequirements).where(inArray(controlRequirements.controlId, list.map((x) => x.id))) : [];
-        const items: ControlCrosswalkResult["items"] = [];
-        for (const ctl of list.sort((a, b) => (a.code ?? a.name).localeCompare(b.code ?? b.name))) {
-          const have = new Set(links.filter((l) => l.controlId === ctl.id).map((l) => l.requirementId));
-          const catalog = /^[VN]-\d{2}$/.test(ctl.code ?? "") ? catalogRelated(ctl.code!.startsWith("V") ? "cz409" : "cz410", String(Number(ctl.code!.slice(2)))) : [];
-          const viaMapping = [...have].flatMap((id) => mappedRequirements(id));
-          const seen = new Set<string>();
-          const add = [...catalog, ...viaMapping]
-            .filter((r) => want.has(r.framework) && !have.has(r.id) && !seen.has(r.id) && (seen.add(r.id), true))
-            .map((r) => ({ id: r.id, framework: r.framework, ref: r.ref, text: r.text.slice(0, 200) }));
-          if (add.length) items.push({ controlId: ctl.id, code: ctl.code ?? "", name: ctl.name, add });
-        }
+        const items = await crosswalkItems(db, companyId, frameworks);
         const total = items.reduce((n, i) => n + i.add.length, 0);
         if (apply && total) {
           for (const i of items) await db.insert(controlRequirements).values(i.add.map((r) => ({ controlId: i.controlId, requirementId: r.id }))).onConflictDoNothing();
           await audit(db, { c, user: currentUser(c), action: "control.crosswalk_applied", details: { frameworks, controls: items.length, requirements: total } });
         }
         return c.json({ items, total, applied: apply && total > 0 } satisfies ControlCrosswalkResult);
+      })
+
+      /**
+       * Převzetí do samostatného prohlášení jiného rámce (v1.223): vazby opatření podle mapování z regulatorního
+       * rámce a neaplikovatelnost tam, kde jsou všechny namapované požadavky zdroje neaplikovatelné. Nic nepřepisuje.
+       */
+      .post("/soa-prefill", requirePerm("controls:write"), zValidator("json", SoaPrefillInput), async (c) => {
+        const { framework, apply } = c.req.valid("json");
+        const companyId = soleCompany(c);
+        const source = profileOf(await settingsFor(db, null, companyId)).defaultFramework;
+        if (framework === source) throw new HTTPException(400, { message: "Regulatorní rámec se nepřebírá sám ze sebe." });
+        const items = await crosswalkItems(db, companyId, [framework], true);
+        const target = requirementsOf(framework);
+        const srcReqs = requirementsOf(source);
+        // inverze: požadavek cíle → namapované požadavky zdroje
+        const back = new Map<string, string[]>();
+        for (const sr of srcReqs) for (const tr of relatedOfRequirement(sr.id)) if (tr.framework === framework) (back.get(tr.id) ?? back.set(tr.id, []).get(tr.id)!).push(sr.id);
+        const assessed = await db
+          .select({ id: requirementAssessments.requirementId, applicable: requirementAssessments.applicable, justification: requirementAssessments.justification })
+          .from(requirementAssessments)
+          .where(and(eq(requirementAssessments.companyId, companyId), inArray(requirementAssessments.requirementId, [...target.map((r) => r.id), ...srcReqs.map((r) => r.id)])));
+        const aMap = new Map(assessed.map((a) => [a.id, a]));
+        const srcName = FRAMEWORKS.find((f) => f.id === source)?.shortName ?? source;
+        const notApplicable: SoaPrefillResult["notApplicable"] = [];
+        let unmapped = 0;
+        for (const tr of target) {
+          const srcs = [...new Set(back.get(tr.id) ?? [])];
+          if (!srcs.length) {
+            unmapped++;
+            continue;
+          }
+          if (aMap.has(tr.id)) continue; // výslovné posouzení cíle má přednost
+          if (srcs.every((id) => aMap.get(id)?.applicable === false)) {
+            const why = srcs.map((id) => `${requirementById(id)?.ref ?? id}${aMap.get(id)?.justification ? ` – ${aMap.get(id)!.justification}` : ""}`).join("; ");
+            notApplicable.push({ requirementId: tr.id, ref: tr.ref, text: tr.text.slice(0, 200), justification: `Neaplikovatelné podle prohlášení ${srcName}: ${why}`.slice(0, 2000) });
+          }
+        }
+        const linkCount = items.reduce((n, i) => n + i.add.length, 0);
+        const applied = apply && (linkCount > 0 || notApplicable.length > 0);
+        if (applied) {
+          for (const i of items) await db.insert(controlRequirements).values(i.add.map((r) => ({ controlId: i.controlId, requirementId: r.id }))).onConflictDoNothing();
+          if (notApplicable.length)
+            await db
+              .insert(requirementAssessments)
+              .values(notApplicable.map((n) => ({ companyId, requirementId: n.requirementId, applicable: false, justification: n.justification, updatedById: currentUser(c).id })))
+              .onConflictDoNothing();
+          await audit(db, { c, user: currentUser(c), action: "soa.prefilled", details: { framework, source, links: linkCount, notApplicable: notApplicable.length } });
+        }
+        return c.json({ source, framework, links: items, linkCount, notApplicable, unmapped, applied } satisfies SoaPrefillResult);
       })
 
       /** Vytvoří výchozí katalog opatření – jedno opatření na každý § vyhlášky (existující se přeskočí dle kódu). */

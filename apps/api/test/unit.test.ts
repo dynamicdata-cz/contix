@@ -2069,16 +2069,18 @@ test("regulatorní profil: balíčky, hlavní rámec, rozsah a metodika rizik (A
   // balíčky států EU (ADR-082): kategorie subjektu, NIS2 jako výchozí hlavní rámec, národní ustanovení o hlášení
   const de = sh.profileOf({ pack: "de", regime: "lower" });
   expect(de).toMatchObject({ jurisdiction: "DE", levelName: "Wichtige Einrichtung", primary: "nis2", law: null, incidentRegime: "nis2", incidentLegalRef: "§ 32 BSIG", czLegalRefs: false, riskMethodology: "matrix_5x5" });
-  expect(sh.profileOf({ pack: "sk", regime: "lower" })).toMatchObject({ level: "lower", levelName: "Prevádzkovateľ základnej služby", primary: "nis2", incidentRegime: "sk" });
+  // SK 227/2025 je rámec napevno (v1.222); v registru je jen po instalaci balíčku (v CI ho zaregistrují dřívější testy API)
+  const sk227 = sh.frameworkExists("x-sk227");
+  expect(sh.profileOf({ pack: "sk", regime: "lower" })).toMatchObject({ level: "lower", levelName: "Prevádzkovateľ základnej služby", primary: sk227 ? "x-sk227" : "nis2", incidentRegime: "sk" });
   expect(sh.profileOf({ pack: "sk", regime: "higher" })).toMatchObject({ level: "higher", levelName: "Prevádzkovateľ kritickej základnej služby" });
   expect(sh.regulatoryPack("sk").recommendedFrameworks).toEqual(["x-sk227"]);
   // v1.222: SK má regulatorní rámec napevno – bez nainstalované 227/2025 náhradní NIS2, volba z knihovny se nepoužije
-  expect(sh.profileOf({ pack: "sk", regime: "lower", primaryFramework: "iso27001" }).primary).toBe("nis2");
+  expect(sh.profileOf({ pack: "sk", regime: "lower", primaryFramework: "iso27001" }).primary).toBe(sk227 ? "x-sk227" : "nis2");
   expect(sh.hasFixedPrimary({ pack: "sk", regime: "higher" })).toBe(true);
   expect(sh.hasFixedPrimary({ pack: "sk", regime: "none" })).toBe(false);
   expect(sh.hasFixedPrimary({ pack: "cz", regime: "lower" })).toBe(true);
   expect(sh.hasFixedPrimary({ pack: "pl", regime: "higher" })).toBe(false);
-  expect(sh.missingBundledPrimary({ pack: "sk", regime: "lower" })).toBe("x-sk227");
+  expect(sh.missingBundledPrimary({ pack: "sk", regime: "lower" })).toBe(sk227 ? null : "x-sk227");
   expect(sh.profileOf({ pack: "pl", regime: "higher", primaryFramework: "iso27001" }).primary).toBe("iso27001");
   expect(sh.profileOf({ pack: "at", regime: "none" })).toMatchObject({ incidentRegime: "none", primary: null });
   expect(sh.profileOf({ pack: "pl", regime: "higher", primaryFramework: "iso27001" }).primary).toBe("iso27001");

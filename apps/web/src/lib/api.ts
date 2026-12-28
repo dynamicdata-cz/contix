@@ -1481,6 +1481,7 @@ export const api = {
     update: (id: string, data: Partial<ControlInput>) => patch<ControlDetail>(`/controls/${id}`, data),
     remove: (id: string) => del(`/controls/${id}`),
     crosswalk: (data: ControlCrosswalkInput) => post<ControlCrosswalkResult>("/controls/crosswalk", data),
+    soaPrefill: (data: import("@contix/shared").SoaPrefillInput) => post<import("@contix/shared").SoaPrefillResult>("/controls/soa-prefill", data),
     generate: (regime: "higher" | "lower", includeCrosswalk = true) => post<{ created: number; skipped: number }>("/controls/generate", { regime, includeCrosswalk }),
   },
   monitors: {

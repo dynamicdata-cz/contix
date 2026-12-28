@@ -489,6 +489,7 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Hardening serverů – skóre (agent CONTIX)": "Server hardening – score (CONTIX agent)",
   "lbl:Hardening serverů – vybrané kontroly (agent CONTIX)": "Server hardening – selected checks (CONTIX agent)",
   "lbl:Pokrytí logováním (Wazuh)": "Logging coverage (Wazuh)",
+  "lbl:Regulatorní rámec se nepřebírá sám ze sebe.": "The regulatory framework cannot take over from itself.",
   "lbl:Kontroly hardeningu": "Hardening checks",
   "lbl:Nesplněný průběžný monitor": "Failing continuous monitor",
   "lbl:Monitor neproběhl (chyba zdroje dat)": "Monitor did not run (data source error)",

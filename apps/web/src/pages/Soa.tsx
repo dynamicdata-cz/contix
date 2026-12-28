@@ -1,5 +1,5 @@
 import { controlsNav } from "@/components/moduleNav";
-import { FrameworkOptions } from "@/components/frameworkOptions";
+import { FrameworkOptions, useTrackedFrameworks } from "@/components/frameworkOptions";
 import { FrameworkBadge } from "@/components/frameworkBadge";
 import { useT } from "@/lib/i18n";
 import { useDecree } from "@/lib/regime";
@@ -24,7 +24,7 @@ import {
 } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { Download } from "lucide-react";
+import { Download, Wand2 } from "lucide-react";
 import { useMemo, useState } from "react";
 
 export function SoaPage() {
@@ -85,10 +85,12 @@ function SoaInner() {
         }
       />
       <ErrorBox error={reqs.error} />
+      <SoaTabs framework={framework} primary={decree} onPick={(f) => setSearch({ framework: f, section: undefined })} />
+      {framework !== decree && <SoaPrefillBanner framework={framework} source={decree} />}
       <DocumentVersions kind="soa" framework={framework} writePerm="controls:write" />
       <Card className="mb-4 p-4">
         <div className="flex flex-wrap items-center gap-3">
-          <Select className="w-64" value={framework} onChange={(e) => setSearch({ framework: e.target.value as FrameworkId, section: undefined })}>
+          <Select className="w-64" value={framework} onChange={(e) => setSearch({ framework: e.target.value as FrameworkId, section: undefined })} aria-label={t("soa.tabs.other")}>
             <FrameworkOptions label="name" />
           </Select>
           <Select className="w-64" value={section} onChange={(e) => setSearch({ section: e.target.value || undefined })}>
@@ -351,5 +353,126 @@ function AssessModal({ row, onClose, framework }: { row: RequirementRow; onClose
       </fieldset>
       {framework === "cz410" && <Badge tone="blue">{t("soa.prehledBezpecnostnichOpatreniUchovavejte")}</Badge>}
     </Modal>
+  );
+}
+
+/**
+ * Záložky samostatných prohlášení (v1.223): regulatorní rámec první, pak sledované standardy. Každý rámec má vlastní
+ * aplikovatelnost, zdůvodnění a export; stojí na stejných opatřeních.
+ */
+function SoaTabs({ framework, primary, onPick }: { framework: FrameworkId; primary: FrameworkId; onPick: (f: FrameworkId) => void }) {
+  const t = useT();
+  const tracked = useTrackedFrameworks();
+  const list = [primary, ...FRAMEWORKS.filter((f) => tracked.has(f.id) && f.id !== primary).map((f) => f.id)];
+  if (!list.includes(framework)) list.push(framework);
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-2" role="tablist" data-testid="soa-tabs">
+      {list.map((id) => {
+        const f = FRAMEWORKS.find((x) => x.id === id);
+        const on = id === framework;
+        return (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={on}
+            onClick={() => onPick(id)}
+            data-testid={`soa-tab-${id}`}
+            className={`rounded-full border px-3 py-1.5 text-sm ${on ? "border-brand-600 bg-brand-600 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}
+          >
+            {f?.shortName ?? id}
+            {id === primary && <span className={`ml-1.5 text-xs ${on ? "text-brand-100" : "text-slate-500"}`}>{t("soa.tabs.regulatory")}</span>}
+          </button>
+        );
+      })}
+      <Link to="/admin/settings" className="ml-1 text-xs text-brand-700 hover:underline">
+        {t("soa.tabs.add")}
+      </Link>
+    </div>
+  );
+}
+
+/** Převzetí z regulatorního rámce do prohlášení jiného rámce – náhled a potvrzení (v1.223). */
+function SoaPrefillBanner({ framework, source }: { framework: FrameworkId; source: FrameworkId }) {
+  const t = useT();
+  const can = useCan();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const preview = useMutation({ mutationFn: () => api.controls.soaPrefill({ framework, apply: false }) });
+  const apply = useMutation({
+    mutationFn: () => api.controls.soaPrefill({ framework, apply: true }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["controls"] });
+      setOpen(false);
+    },
+  });
+  const srcName = FRAMEWORKS.find((f) => f.id === source)?.shortName ?? source;
+  const fwName = FRAMEWORKS.find((f) => f.id === framework)?.shortName ?? framework;
+  const p = preview.data;
+  return (
+    <Card className="mb-4 flex flex-wrap items-center gap-3 p-4" data-testid="soa-prefill">
+      <p className="flex-1 text-sm text-slate-700">{t("soa.prefill.intro", { fw: fwName, src: srcName })}</p>
+      {can("controls:write") && (
+        <Button
+          variant="secondary"
+          onClick={() => {
+            setOpen(true);
+            preview.mutate();
+          }}
+          data-testid="soa-prefill-open"
+        >
+          <Wand2 size={16} /> {t("soa.prefill.button", { src: srcName })}
+        </Button>
+      )}
+      {open && (
+        <Modal
+          open
+          onClose={() => setOpen(false)}
+          title={t("soa.prefill.title", { fw: fwName, src: srcName })}
+          footer={
+            <Button onClick={() => apply.mutate()} disabled={!p || (!p.linkCount && !p.notApplicable.length) || apply.isPending} data-testid="soa-prefill-apply">
+              {t("soa.prefill.apply")}
+            </Button>
+          }
+        >
+          <ErrorBox error={preview.error ?? apply.error} />
+          {!p ? (
+            <p className="text-sm text-slate-500">{t("soa.prefill.loading")}</p>
+          ) : (
+            <div className="space-y-3 text-sm" data-testid="soa-prefill-preview">
+              <p>{t("soa.prefill.summary", { links: String(p.linkCount), controls: String(p.links.length), na: String(p.notApplicable.length), unmapped: String(p.unmapped) })}</p>
+              {p.links.length > 0 && (
+                <div>
+                  <div className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-500">{t("soa.prefill.links")}</div>
+                  <ul className="max-h-56 space-y-1 overflow-y-auto text-xs">
+                    {p.links.map((l) => (
+                      <li key={l.controlId}>
+                        <span className="font-medium">
+                          {l.code} {l.name}
+                        </span>{" "}
+                        → {l.add.map((a) => a.ref).join(", ")}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {p.notApplicable.length > 0 && (
+                <div>
+                  <div className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-500">{t("soa.prefill.na")}</div>
+                  <ul className="max-h-40 space-y-1 overflow-y-auto text-xs">
+                    {p.notApplicable.map((n) => (
+                      <li key={n.requirementId}>
+                        <span className="font-medium">{n.ref}</span> – {n.justification}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <p className="text-xs text-slate-500">{t("soa.prefill.note")}</p>
+            </div>
+          )}
+        </Modal>
+      )}
+    </Card>
   );
 }

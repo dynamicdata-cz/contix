@@ -2,6 +2,19 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.223.0
+
+Samostatná prohlášení o aplikovatelnosti pro každý rámec a převzetí z regulatorního rámce (ADR-295). Bez migrace databáze.
+
+- **Prohlášení o aplikovatelnosti → záložky:** první je regulatorní rámec (vyhláška 409/410, SK 227/2025…), za ním sledované standardy (ISO/IEC 27001, DORA, SOC 2…). Každá záložka je samostatné prohlášení s vlastní aplikovatelností, zdůvodněním a exportem. Všechny stojí na stejných opatřeních. Výběr ostatních rámců zůstává.
+- **Převzít z regulatorního rámce:** u standardu navrhne podle mapování vazby opatření a neaplikovatelnost se zdůvodněním (všechny namapované požadavky jsou neaplikovatelné). Ukáže i počet požadavků bez vazby k ručnímu posouzení. Nejdřív náhled, po potvrzení se jen doplní chybějící. Nic se nepřepisuje a výslovná posouzení mají přednost. Zapíše se do auditního logu (`soa.prefilled`).
+- API `POST /api/controls/soa-prefill`. Doplnění mapování opatření (`/controls/crosswalk`) se nemění.
+## 1.222.1
+
+Oprava CI vydání 1.222.0.
+
+- **Opraven jednotkový test regulatorního profilu Slovensko.** Očekával náhradní NIS2, ale v CI běží jednotkové testy ve stejném procesu po integračních testech, které už balíček vyhlášky 227/2025 zaregistrovaly. Hlavním rámcem tak byla správně 227/2025. Test teď ověřuje obě situace podle toho, zda je balíček v registru. Chování aplikace se nemění.
+
 ## 1.222.0
 
 Slovensko: vyhláška NBÚ 227/2025 jako regulatorní rámec napevno (doplnění ADR-290). Bez migrace databáze.
