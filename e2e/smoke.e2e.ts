@@ -3924,6 +3924,20 @@ test("hardening zařízení jako záložka Aktiv a uspořádání menu podle rol
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("pracovní celek menu si pamatuje poslední záložku (v1.226)", async () => {
+  await page.goto("/findings");
+  await expect(page.locator("aside nav").getByRole("link", { name: "Nálezy", exact: true })).toHaveAttribute("href", "/findings");
+  await page.getByTestId("subnav").getByRole("link", { name: "Bezpečnostní testy" }).click();
+  await expect(page).toHaveURL(/\/security-tests$/);
+  await expect(page.locator("aside nav").getByRole("link", { name: "Nálezy", exact: true })).toHaveAttribute("href", "/security-tests");
+  await page.goto("/assets");
+  await page.locator("aside nav").getByRole("link", { name: "Nálezy", exact: true }).click();
+  await expect(page).toHaveURL(/\/security-tests$/);
+  await page.getByTestId("subnav").getByRole("link", { name: "Nálezy", exact: true }).click();
+  await expect(page).toHaveURL(/\/findings$/);
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("záložky modulu se šipkami, když se nevejdou (v1.203.6)", async () => {
   const vp = page.viewportSize();
   await page.setViewportSize({ width: 900, height: 800 });

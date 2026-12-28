@@ -2,6 +2,7 @@
  * Minimální UI primitiva ve stylu shadcn/ui.
  * Plnohodnotné shadcn komponenty lze kdykoli doplnit: `bunx shadcn@latest add button dialog table …`
  */
+import { navRuleOk } from "@contix/shared";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { setPageTitle } from "@/lib/pageTitle";
@@ -289,11 +290,8 @@ export type SubNavItem = {
 /** Záložky viditelné pro přihlášeného uživatele (moduly a oprávnění) – sdílí záložky i menu (v1.225). */
 export function visibleTabs(all: readonly SubNavItem[], me: { enabledModules: readonly string[]; permissions: readonly string[] } | null): SubNavItem[] {
   if (!me) return [...all];
-  return all.filter((x) => {
-    const mods = x.module == null ? null : typeof x.module === "string" ? [x.module] : x.module;
-    if (mods && !mods.some((m) => me.enabledModules.includes(m))) return false;
-    return !x.perm || x.perm.some((p) => me.permissions.includes(p));
-  });
+  // stejné vyhodnocení jako menu (navRuleOk, shared/navItems.ts)
+  return all.filter((x) => navRuleOk({ perm: x.perm, module: x.module == null ? undefined : typeof x.module === "string" ? [x.module] : x.module }, me));
 }
 /** Podsekce modulu (Registr · Roční hodnocení · Scénáře…) – odkazy, aktivní podle adresy. */
 export function SubNav({ items: all }: { items: SubNavItem[] }) {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { HELP_TOPICS } from "@contix/shared";
+import { HELP_TOPICS, NAV_UNITS } from "@contix/shared";
 import { EN_LABELS } from "../../../packages/shared/src/i18n/en.labels";
 import { HELP_EN } from "../../../packages/shared/src/i18n/help.en";
 
@@ -315,18 +315,13 @@ describe("záložky modulů na všech jejich stránkách", () => {
     ["components/moduleNav.tsx", "assetsNav", /export const assetsNav = [\s\S]*?\n\];/],
     ["components/moduleNav.tsx", "controlsNav", /export const controlsNav = [\s\S]*?\n\];/],
     ["components/riskNav.tsx", "useRiskNav", /[\s\S]*/],
-    // pracovní celky menu (v1.225, ADR-297)
-    ["components/moduleNav.tsx", "findingsNav", /export const findingsNav = [\s\S]*?\n\];/],
-    ["components/moduleNav.tsx", "auditNav", /export const auditNav = [\s\S]*?\n\];/],
-    ["components/moduleNav.tsx", "regulationNav", /export const regulationNav = [\s\S]*?\n\];/],
-    ["components/moduleNav.tsx", "docsNav", /export const docsNav = [\s\S]*?\n\];/],
-    ["components/moduleNav.tsx", "accessNav", /export const accessNav = [\s\S]*?\n\];/],
-    ["components/moduleNav.tsx", "continuityNav", /export const continuityNav = [\s\S]*?\n\];/],
   ];
-  for (const [file, fn, block] of navs)
+  // pracovní celky menu (v1.225, ADR-297): záložky v NAV_UNITS (shared/navItems.ts, v1.226)
+  const unitFn: Record<string, string> = { "/findings": "findingsNav", "/audits": "auditNav", "/legislation": "regulationNav", "/docs": "docsNav", "/identity/{-$tab}": "accessNav", "/bia": "continuityNav" };
+  const cases: [string, string[]][] = navs.map(([file, fn, block]) => [fn, [...readFileSync(join(web, file), "utf8").match(block)![0].matchAll(/to: "([^"]+)"/g)].map((m) => m[1]!)]);
+  for (const [unit, tabs] of Object.entries(NAV_UNITS)) cases.push([unitFn[unit] ?? `neznámý celek ${unit}`, tabs.map((x) => x.to)]);
+  for (const [fn, targets] of cases)
     test(fn, () => {
-      const src = readFileSync(join(web, file), "utf8").match(block)![0];
-      const targets = [...src.matchAll(/to: "([^"]+)"/g)].map((m) => m[1]!);
       expect(targets.length).toBeGreaterThan(1);
       const missing = targets.filter((to) => {
         const comp = route.get(to);

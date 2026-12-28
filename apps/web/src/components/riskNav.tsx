@@ -1,4 +1,5 @@
 import type { SubNavItem } from "@/components/ui";
+import { NAV_EXCEPTIONS_TAB } from "@contix/shared";
 import { useT } from "@/lib/i18n";
 
 /** Podsekce modulu Rizika (v1.36, ADR-133) – stejný řádek v registru i na podstránkách. */
@@ -22,6 +23,6 @@ export function riskNavItems(t: ReturnType<typeof useT>): SubNavItem[] {
     { to: "/risks/plan", label: t("rsk.planZvladani") },
     { to: "/risks/catalog", label: t("rsk.katalogHrozebAZranitelnosti") },
     // pracovní celek Rizika (v1.225, ADR-297): výjimky a přijatá rizika ze všech modulů
-    { to: "/exceptions", label: t("nav.exceptions"), module: ["identity", "vulnerabilities", "risks", "controls"], perm: ["identity:read", "assets:read", "risks:read", "controls:read"] },
+    { ...NAV_EXCEPTIONS_TAB, label: t(NAV_EXCEPTIONS_TAB.label) },
   ];
 }

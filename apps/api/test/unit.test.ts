@@ -6344,3 +6344,27 @@ describe("menu podle role (v1.224)", () => {
     for (const p of ["soc:read", "assets:read", "admin:users", "risks:write"]) expect(m.permissions).not.toContain(p);
   });
 });
+
+describe("pravidla menu a profily rolí (v1.226)", () => {
+  test("každá systémová role vidí celý svůj profil menu (všechny moduly zapnuté)", async () => {
+    const { NAV_PRIMARY, NAV_KEYS, ROLE_NAV_PROFILE, SYSTEM_ROLES, MODULE_KEYS, navKeyVisible } = await import("@contix/shared");
+    for (const keys of Object.values(NAV_PRIMARY)) for (const k of keys) expect(NAV_KEYS, `neznámý klíč profilu ${k}`).toContain(k);
+    const missing: string[] = [];
+    for (const [role, profile] of Object.entries(ROLE_NAV_PROFILE)) {
+      const def = SYSTEM_ROLES.find((r) => r.key === role)!;
+      const ctx = { permissions: def.permissions, enabledModules: MODULE_KEYS };
+      for (const k of NAV_PRIMARY[profile]) if (!navKeyVisible(k, ctx)) missing.push(`${role}: ${k}`);
+    }
+    expect(missing).toEqual([]);
+  });
+  test("záložky celku: podle oprávnění a modulů, klíč = první záložka", async () => {
+    const { NAV_UNITS, navUnitTabs, navKeyVisible } = await import("@contix/shared");
+    for (const [key, tabs] of Object.entries(NAV_UNITS)) expect(tabs[0]!.to as string).toBe(key);
+    const ctx = { permissions: ["gdpr:read", "aiact:read"], enabledModules: ["gdpr", "legislation"] };
+    expect(navUnitTabs("/legislation", ctx).map((x) => x.to)).toEqual(["/gdpr"]);
+    expect(navKeyVisible("/legislation", ctx)).toBe(true);
+    expect(navKeyVisible("/audits", ctx)).toBe(false);
+    expect(navKeyVisible("/neexistuje", ctx)).toBe(false);
+    expect(navKeyVisible("/assets", { permissions: ["assets:read"], enabledModules: [] })).toBe(false);
+  });
+});

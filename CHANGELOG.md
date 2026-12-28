@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.226.0
+
+Sdílená pravidla menu a poslední záložka celku (ADR-298). Bez migrace databáze.
+
+- **Celek si pamatuje poslední záložku:** kdo pracuje hlavně se zranitelnostmi, klikne na Nálezy a otevřou se mu rovnou Zranitelnosti. Platí pro všechny pracovní celky. Pamatuje si to prohlížeč; když záložku uživatel přestane smět vidět, otevře se první dostupná.
+- **Incidenty v menu podle role i pro ty, kdo je jen hlásí:** správce IT měl v profilu Incidenty, ale protože incidenty jen hlásí, položka se mu v „Pro vaši roli“ neukázala. Teď tam má „Nahlásit událost“.
+- Pravidla, kdo kterou položku menu a záložku uvidí, jsou na jednom místě. Automatický test hlídá, že každá systémová role vidí celé své menu podle role.
+
 ## 1.225.1
 
 Oprávnění systémových rolí podle jejich menu (ADR-297, doplněk). Bez migrace databáze.

@@ -13,6 +13,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { Children, createContext, isValidElement, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { useNavProfiles } from "@/lib/navPresets";
+import { rememberUnitTab, tabForPath, unitTarget } from "@/lib/unitTabs";
+import { NAV_ITEMS, navRuleOk, type NavItemKey } from "@contix/shared";
 import { accessNav, auditNav, continuityNav, docsNav, findingsNav, regulationNav } from "@/components/moduleNav";
 import { visibleTabs, type SubNavItem } from "@/components/ui";
 import { riskNavItems } from "@/components/riskNav";
@@ -74,6 +76,8 @@ export function Layout() {
   };
   // pracovní celky menu (v1.225, ADR-297): záložky viditelné pro uživatele (moduly + oprávnění)
   const vis = (tabs: SubNavItem[]) => visibleTabs(tabs, me);
+  // samostatné položky menu: pravidla jen v NAV_ITEMS (shared/navItems.ts, v1.226)
+  const show = (key: NavItemKey) => navRuleOk(NAV_ITEMS[key], me);
   const focus: NavFocus = { primary: new Set(navProfiles.primary), on: navProfiles.primary.length > 0, moreOpen };
   const accessSum = useQuery({ queryKey: ["access", "summary"], queryFn: api.access.summary, enabled: (can("access:request") || can("access:manage")) && mod("access"), staleTime: 60_000 });
   const toApprove = accessSum.data?.toApprove ?? 0;
@@ -135,27 +139,27 @@ export function Layout() {
             )}
           </div>
           <NavGroup id="manage" title={t("nav.group.manage")} reg={reg} fav={fav}>
-            {can("isms:read") && mod("isms") && (
+            {show("/isms") && (
               <Link to="/isms" className={linkCls} activeProps={activeCls}>
                 <Target size={17} /> {t("nav.isms")}
               </Link>
             )}
-            {can("isms:read", "risks:read", "controls:read", "incidents:read", "suppliers:read", "audits:read", "bia:read", "gdpr:read") && (
+            {show("/compliance-path") && (
               <Link to="/compliance-path" className={linkCls} activeProps={activeCls}>
                 <Milestone size={17} /> {t("nav.compliancePath")}
               </Link>
             )}
-            {can("assets:read", "risks:read", "controls:read", "processes:read", "suppliers:read", "actions:read", "sectests:read") && (
+            {show("/quality") && (
               <Link to="/quality" className={linkCls} activeProps={activeCls}>
                 <ClipboardList size={17} /> {t("nav.quality")}
               </Link>
             )}
-            {can("isms:read", "risks:read", "controls:read") && (
+            {show("/leadership") && (
               <Link to="/leadership" className={linkCls} activeProps={activeCls}>
                 <Gauge size={17} /> {t("nav.leadership")}
               </Link>
             )}
-            {can("isms:read", "risks:read", "controls:read") && (
+            {show("/management") && (
               <Link to="/management" className={linkCls} activeProps={activeCls}>
                 <Presentation size={17} /> {t("nav.managementReport")}
               </Link>
@@ -165,42 +169,42 @@ export function Layout() {
                 <Network size={17} /> {t("nav.groupOverview")}
               </Link>
             )}
-            {can("projects:read") && mod("projects") && (
+            {show("/projects") && (
               <Link to="/projects" className={linkCls} activeProps={activeCls}>
                 <FolderKanban size={17} /> {t("nav.projects")}
               </Link>
             )}
           </NavGroup>
           <NavGroup id="records" title={t("nav.group.records")} reg={reg} fav={fav}>
-            {can("org:read") && mod("organization") && (
+            {show("/organization") && (
               <Link to="/organization" className={linkCls} activeProps={activeCls}>
                 <Building2 size={17} /> {t("nav.organization")}
               </Link>
             )}
-            {can("processes:read") && mod("processes") && (
+            {show("/processes") && (
               <Link to="/processes" className={linkCls} activeProps={activeCls}>
                 <GitBranch size={17} /> {t("nav.processes")}
               </Link>
             )}
-            {can("assets:read") && mod("assets") && (
+            {show("/assets") && (
               <Link to="/assets" className={linkCls} activeProps={activeCls}>
                 <Server size={17} /> {t("nav.assets")}
               </Link>
             )}
             {/* hardening zařízení, mapy, zóny a lokality jsou záložky Aktiv (v1.196, v1.198) */}
-            {can("suppliers:read") && mod("suppliers") && (
+            {show("/suppliers") && (
               <Link to="/suppliers" className={linkCls} activeProps={activeCls}>
                 <Truck size={17} /> {t("nav.suppliers")}
               </Link>
             )}
-            {(can("assets:read") || can("risks:read") || can("suppliers:read")) && (
+            {show("/tags") && (
               <Link to="/tags" className={linkCls} activeProps={activeCls}>
                 <Tags size={17} /> {t("nav.tags")}
               </Link>
             )}
           </NavGroup>
           <NavGroup id="riskfind" title={t("nav.group.riskFindings")} reg={reg} fav={fav}>
-            {can("risks:read") && mod("risks") ? (
+            {show("/risks") ? (
               <UnitLink to="/risks" tabs={[{ to: "/risks", label: "" }, ...vis(riskExceptionsTab(t))]} icon={<ShieldAlert size={17} />} label={t("nav.risks")} />
             ) : (
               vis(riskExceptionsTab(t)).length > 0 && (
@@ -212,7 +216,7 @@ export function Layout() {
             {vis(findingsNav(t)).length > 0 && <UnitLink to="/findings" tabs={vis(findingsNav(t))} icon={<SearchCheck size={17} />} label={t("nav.findings")} />}
           </NavGroup>
           <NavGroup id="compliance" title={t("nav.group.compliance")} reg={reg} fav={fav}>
-            {can("controls:read") && mod("controls") && (
+            {show("/controls") && (
               <Link to="/controls" className={linkCls} activeProps={activeCls}>
                 <FileCheck2 size={17} /> {t("nav.controls")}
               </Link>
@@ -225,17 +229,13 @@ export function Layout() {
             )}
           </NavGroup>
           <NavGroup id="operations" title={t("nav.group.operations")} reg={reg} fav={fav}>
-            {mod("incidents") && (can("incidents:read") || can("incidents:report")) && (
-              <Link to={can("incidents:read") ? "/incidents" : "/incidents/new"} className={linkCls} activeProps={activeCls}>
-                <Siren size={17} /> {can("incidents:read") ? t("nav.incidents") : t("nav.reportEvent")}
-              </Link>
-            )}
-            {mod("soc") && can("incidents:report") && (
+            {show("/incidents") && <IncidentsLink to="/incidents" />}
+            {show("/phishing") && (
               <Link to="/phishing" className={linkCls} activeProps={activeCls}>
                 <Fish size={17} /> {t("nav.reportPhishing")}
               </Link>
             )}
-            {can("soc:read") && mod("soc") && (
+            {show("/soc/{-$tab}") && (
               <Link to="/soc/{-$tab}" className={linkCls} activeProps={activeCls}>
                 <Radar size={17} /> {t("nav.soc")}
               </Link>
@@ -249,7 +249,7 @@ export function Layout() {
                 badge={toApprove > 0 ? { n: toApprove, tone: "amber", title: t("acc.toApprove") } : undefined}
               />
             )}
-            {can("assets:read") && mod("discovery") && (
+            {show("/discovery") && (
               <Link to="/discovery" className={linkCls} activeProps={activeCls}>
                 <Radar size={17} /> {t("nav.discovery")}
               </Link>
@@ -269,7 +269,7 @@ export function Layout() {
             )}
           </NavGroup>
           <NavGroup id="tools" title={t("nav.group.tools")} reg={reg} fav={fav}>
-            {can("assets:write", "risks:write", "processes:write", "controls:write", "suppliers:write") && (
+            {show("/import") && (
               <Link to="/import" className={linkCls} activeProps={activeCls}>
                 <FileSpreadsheet size={17} /> {t("nav.import")}
               </Link>
@@ -417,14 +417,15 @@ const riskExceptionsTab = (t: ReturnType<typeof useT>): SubNavItem[] => riskNavI
  * Položka menu za pracovní celek (v1.225, ADR-297): vede na první dostupnou záložku a je aktivní na kterékoli z nich.
  * `to` je stálý klíč celku (oblíbené, menu podle role); skutečný cíl je první viditelná záložka.
  */
-function UnitLink({ tabs, icon, label, badge }: { to: string; tabs: SubNavItem[]; icon: ReactNode; label: string; badge?: { n: number; tone: "red" | "amber"; title: string } }) {
+function UnitLink({ to: unit, tabs, icon, label, badge }: { to: string; tabs: SubNavItem[]; icon: ReactNode; label: string; badge?: { n: number; tone: "red" | "amber"; title: string } }) {
   const path = useRouterState({ select: (st) => st.location.pathname });
-  const target = tabs[0]!.to;
-  const base = (to: string) => to.replace(/\/\{-\$\w+\}$/, "");
-  const active = tabs.some((x) => {
-    const b = base(x.to);
-    return path === b || path.startsWith(`${b}/`);
-  });
+  const current = tabForPath(tabs, path);
+  const active = current != null;
+  // poslední záložka celku (v1.226)
+  useEffect(() => {
+    if (current) rememberUnitTab(unit, current);
+  }, [unit, current]);
+  const target = current ?? unitTarget(unit, tabs);
   return (
     <Link to={target as never} className={cn(linkCls, active && activeCls.className)} aria-current={active ? "page" : undefined}>
       {icon} {label}
@@ -433,6 +434,18 @@ function UnitLink({ tabs, icon, label, badge }: { to: string; tabs: SubNavItem[]
           {badge.n}
         </span>
       )}
+    </Link>
+  );
+}
+
+/** Incidenty: stálý klíč „/incidents“ (profily, oblíbené); kdo jen hlásí, má „Nahlásit událost“ (v1.226). */
+function IncidentsLink(_: { to: "/incidents" }) {
+  const t = useT();
+  const can = useCan();
+  const full = can("incidents:read");
+  return (
+    <Link to={full ? "/incidents" : "/incidents/new"} className={linkCls} activeProps={activeCls}>
+      <Siren size={17} /> {full ? t("nav.incidents") : t("nav.reportEvent")}
     </Link>
   );
 }
