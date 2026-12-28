@@ -121,6 +121,7 @@ async function applyPermissionUpgrades(db: Db) {
   for (const up of PERMISSION_UPGRADES) {
     if (applied.has(up.version)) continue;
     for (const def of SYSTEM_ROLES) {
+      if (up.roles && !up.roles.includes(def.key)) continue;
       const add = def.permissions.filter((p) => up.permissions.includes(p));
       if (!add.length) continue;
       const [r] = await db.select().from(roles).where(eq(roles.key, def.key));

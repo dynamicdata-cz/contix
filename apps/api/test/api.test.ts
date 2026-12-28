@@ -826,6 +826,23 @@ describe.skipIf(!url)("API (integrace)", () => {
 
   /* ============ Přihlášení ============ */
 
+  test("doplnění oprávnění při aktualizaci jen vyjmenovaným rolím (v1.225.1)", async () => {
+    const perms = async (key: string) => (await db.select().from(schema.roles).where(eq(schema.roles.key, key)))[0]!.permissions as string[];
+    const setPerms = (key: string, p: string[]) => db.update(schema.roles).set({ permissions: p }).where(eq(schema.roles.key, key));
+    expect(await perms("architect")).toContain("legislation:read");
+    expect(await perms("privacy_officer")).toContain("risks:read");
+    // starší instalace: architekt bez čtení předpisů, správce odebral CISO čtení rizik
+    const [arch, ciso, upg] = [await perms("architect"), await perms("ciso"), (await db.select().from(schema.appSettings).where(eq(schema.appSettings.key, "perm.upgrades")))[0]!.value as string[]];
+    await setPerms("architect", arch.filter((x) => x !== "legislation:read"));
+    await setPerms("ciso", ciso.filter((x) => x !== "risks:read" && x !== "legislation:read"));
+    await db.update(schema.appSettings).set({ value: upg.filter((v) => !v.startsWith("1.225.1")) }).where(eq(schema.appSettings.key, "perm.upgrades"));
+    await ensureSystemRoles(db);
+    expect(await perms("architect")).toContain("legislation:read");
+    expect(await perms("ciso")).not.toContain("risks:read");
+    expect(await perms("ciso")).not.toContain("legislation:read");
+    await setPerms("ciso", ciso);
+  });
+
   test("health je veřejný, API bez přihlášení vrací 401", async () => {
     const health = await app.request("/api/health");
     expect(health.status).toBe(200);

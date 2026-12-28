@@ -147,7 +147,7 @@ export const SYSTEM_ROLES: { key: string; name: string; description: string; per
     key: "architect",
     name: "Architekt kybernetické bezpečnosti",
     description: "Návrh a správa bezpečnostní architektury, vazby aktiv",
-    permissions: ["projects:read", "projects:write", "access:request", "assets:read", "assets:write", "discovery:run", "org:read", "processes:read", "processes:write", "risks:read", "risks:write", "controls:read", "controls:write", "controls:test", "bia:read", "suppliers:read", "isms:read", "isms:write", "incidents:report", "incidents:read", "incidents:write", "audits:read", "policies:read", "awareness:read", "obligations:self", "ai:use", "api:tokens", "actions:read", "actions:write", "soc:read", "knowledge:read", "sectests:read", "sectests:run"],
+    permissions: ["legislation:read", "projects:read", "projects:write", "access:request", "assets:read", "assets:write", "discovery:run", "org:read", "processes:read", "processes:write", "risks:read", "risks:write", "controls:read", "controls:write", "controls:test", "bia:read", "suppliers:read", "isms:read", "isms:write", "incidents:report", "incidents:read", "incidents:write", "audits:read", "policies:read", "awareness:read", "obligations:self", "ai:use", "api:tokens", "actions:read", "actions:write", "soc:read", "knowledge:read", "sectests:read", "sectests:run"],
   },
   {
     key: "soc_l1",
@@ -171,7 +171,7 @@ export const SYSTEM_ROLES: { key: string; name: string; description: string; per
     key: "privacy_officer",
     name: "Pověřenec pro ochranu osobních údajů",
     description: "Záznamy o činnostech zpracování a DPIA; čtení procesů, aktiv, dodavatelů, dokumentace a incidentů",
-    permissions: ["projects:read", "access:request", "gdpr:read", "gdpr:write", "aiact:read", "processes:read", "assets:read", "suppliers:read", "policies:read", "incidents:read", "incidents:report", "obligations:self", "knowledge:read"],
+    permissions: ["risks:read", "projects:read", "access:request", "gdpr:read", "gdpr:write", "aiact:read", "processes:read", "assets:read", "suppliers:read", "policies:read", "incidents:read", "incidents:report", "obligations:self", "knowledge:read"],
   },
   {
     key: "auditor",
@@ -198,8 +198,11 @@ export const SYSTEM_ROLES: { key: string; name: string; description: string; per
   { key: "viewer", name: "Čtenář", description: "Pouze čtení", permissions: ["projects:read", "access:request", "assets:read", "org:read", "processes:read", "risks:read", "controls:read", "bia:read", "suppliers:read", "isms:read", "audits:read", "incidents:report", "policies:read", "obligations:self", "actions:read"] },
 ];
 
-/** Oprávnění přidaná v jednotlivých verzích – při aktualizaci se doplní systémovým rolím (dle jejich výchozí sady). */
-export const PERMISSION_UPGRADES: { version: string; permissions: Permission[] }[] = [
+/**
+ * Oprávnění přidaná v jednotlivých verzích – při aktualizaci se doplní systémovým rolím (dle jejich výchozí sady).
+ * `roles` omezí doplnění na vyjmenované role (oprávnění, které jiné role mají už dávno a správce jim ho mohl odebrat).
+ */
+export const PERMISSION_UPGRADES: { version: string; permissions: Permission[]; roles?: string[] }[] = [
   { version: "0.5", permissions: ["org:read", "org:write", "processes:read", "processes:write", "risks:read", "risks:write", "risks:catalog"] },
   { version: "0.6", permissions: ["controls:read", "controls:write", "bia:read", "bia:write"] },
   { version: "0.7", permissions: ["suppliers:read", "suppliers:write", "documents:approve"] },
@@ -224,6 +227,9 @@ export const PERMISSION_UPGRADES: { version: string; permissions: Permission[] }
   { version: "1.26", permissions: ["access:request", "access:manage"] },
   { version: "1.31", permissions: ["projects:read", "projects:write"] },
   { version: "1.56", permissions: ["sectests:read", "sectests:run", "sectests:approve"] },
+  // menu podle role (v1.225.1): architekt čte předpisy, pověřenec rizika
+  { version: "1.225.1-architect", permissions: ["legislation:read"], roles: ["architect"] },
+  { version: "1.225.1-privacy", permissions: ["risks:read"], roles: ["privacy_officer"] },
 ];
 
 /* ============================================================

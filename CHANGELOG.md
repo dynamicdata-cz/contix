@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.225.1
+
+Oprávnění systémových rolí podle jejich menu (ADR-297, doplněk). Bez migrace databáze.
+
+- **Architekt kybernetické bezpečnosti** nově čte předpisy (legislativa, Informační servis NÚKIB). Měl je v menu podle role, ale bez oprávnění se položka nezobrazila.
+- **Pověřenec pro ochranu osobních údajů** nově čte rizika. Měl je v menu podle role, ale viděl jen výjimky.
+- U stávajících instalací se oprávnění doplní jen těmto dvěma rolím a jen jednou. Ostatním rolím se nic nevrací, ani když jim správce dříve oprávnění odebral.
+
 ## 1.225.0
 
 Pracovní celky menu (ADR-297). Bez migrace databáze.

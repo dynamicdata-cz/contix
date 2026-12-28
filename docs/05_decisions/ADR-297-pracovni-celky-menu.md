@@ -35,3 +35,11 @@ o přístup; BIA a cvičení kontinuity; pokrytí předpisu a průběžné monit
 - Nová stránka patřící k celku se přidá jako záložka do jeho rodiny v `moduleNav.tsx` s `module`/`perm`
   a stránka musí rodinu vykreslit (`nav={…}` v `PageHeader`) – hlídá to test v `review.test.ts`.
 - Pořadí záložek určuje i to, kam vede položka celku. První záložka celku by měla být ta nejčastější.
+
+## Doplněk (v1.225.1)
+
+Kontrola menu všech systémových rolí ukázala dvě položky profilu, které role neuvidí kvůli chybějícímu oprávnění:
+architekt neměl `legislation:read` (profil manager má Předpisy) a pověřenec neměl `risks:read` (profil privacy
+má Rizika). Oprávnění jsme rolím doplnili. `PERMISSION_UPGRADES` má nově nepovinné `roles`, které omezí
+jednorázové doplnění na vyjmenované role. Bez něj by se oprávnění, které má výchozí sada mnoha rolí, vrátilo
+i rolím, kterým ho správce záměrně odebral.
