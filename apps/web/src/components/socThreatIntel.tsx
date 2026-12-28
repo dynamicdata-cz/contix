@@ -14,7 +14,8 @@ export function ThreatIntelCard() {
   const t = useT();
   const can = useCan();
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["soc", "threat-intel"], queryFn: api.soc.threatIntel });
+  // stahování na pozadí (v1.220): dokud běží, stav se načítá každé 3 s
+  const q = useQuery({ queryKey: ["soc", "threat-intel"], queryFn: api.soc.threatIntel, refetchInterval: (qq) => (qq.state.data?.refreshingSince ? 3000 : false) });
   const [settings, setSettings] = useState(false);
   const refresh = useMutation({ mutationFn: api.soc.refreshThreatIntel, onSuccess: (r) => (qc.setQueryData(["soc", "threat-intel"], r), qc.invalidateQueries({ queryKey: ["soc", "alerts"] })) });
   const upload = useMutation({ mutationFn: (d: { source: string; file: File }) => api.soc.uploadThreatIntel(d.source, d.file), onSuccess: () => qc.invalidateQueries({ queryKey: ["soc", "threat-intel"] }) });
@@ -37,14 +38,19 @@ export function ThreatIntelCard() {
               </Button>
             )}
             {can("soc:write") && (
-              <Button variant="secondary" onClick={() => refresh.mutate()} disabled={refresh.isPending}>
-                <RefreshCw size={15} className={refresh.isPending ? "animate-spin" : ""} /> {t("soc.ti.refresh")}
+              <Button variant="secondary" onClick={() => refresh.mutate()} disabled={refresh.isPending || !!s?.refreshingSince}>
+                <RefreshCw size={15} className={refresh.isPending || s?.refreshingSince ? "animate-spin" : ""} /> {t("soc.ti.refresh")}
               </Button>
             )}
           </div>
         }
       />
       <ErrorBox error={q.error ?? refresh.error ?? upload.error} />
+      {s?.refreshingSince && (
+        <p className="border-b border-slate-100 bg-brand-50 px-4 py-2 text-sm text-brand-800" data-testid="ti-running">
+          {t("soc.ti.running", { at: fmtDate(s.refreshingSince) })}
+        </p>
+      )}
       {s && (
         <>
           <div className="overflow-x-auto">

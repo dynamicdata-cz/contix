@@ -6274,3 +6274,30 @@ describe("pokrytí logováním (v1.217)", () => {
     expect(logReasonTextCs({ code: "central_missing", level: "red" })).toBe("žádné události ve Wazuhu");
   });
 });
+
+describe("dlouhé akce na pozadí (v1.220)", () => {
+  test("rychlá úloha vrátí výsledek, pomalá doběhne na pozadí a další volání se připojí", async () => {
+    const { runWithin, backgroundStartedAt } = await import("../src/lib/background");
+    expect(await runWithin("t-fast", async () => 42, 500)).toEqual({ done: true, value: 42 });
+    let runs = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const job = async () => {
+      runs++;
+      await gate;
+      return "ok";
+    };
+    const a = await runWithin("t-slow", job, 30);
+    expect(a.done).toBe(false);
+    expect(backgroundStartedAt("t-slow")).toBeTruthy();
+    const b = await runWithin("t-slow", job, 30);
+    expect(b.done).toBe(false);
+    expect(runs).toBe(1); // druhé kliknutí nespustí druhou úlohu
+    release();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(backgroundStartedAt("t-slow")).toBeNull();
+    // chyba úlohy se vrátí volajícímu, když doběhne včas
+    await expect(runWithin("t-err", async () => { throw new Error("x"); }, 500)).rejects.toThrow("x");
+    expect(backgroundStartedAt("t-err")).toBeNull();
+  });
+});

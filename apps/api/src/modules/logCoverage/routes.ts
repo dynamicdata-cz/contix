@@ -12,6 +12,7 @@ import { listWazuh } from "../connections/wazuh";
 import type { FetchLike } from "../discovery/connectors/wazuh";
 import { LogQueryError, runLogQuery } from "./queries";
 import { logCoverage, setAssetLogging, syncLogSources } from "./service";
+import { runWithin } from "../../lib/background";
 
 /* Pokrytí logováním – /api/log-coverage (v1.217, ADR-293). Vše v aktivní společnosti. */
 
@@ -22,18 +23,23 @@ export function logCoverageRoutes(deps: { db: Db; config: Config; fetchImpl?: Fe
       c.json(await logCoverage(db, targetCompany(c), { assetId: c.req.valid("query").assetId })),
     )
     // ruční načtení souhrnů ze všech Wazuhů s indexerem (jinak jednou za hodinu se synchronizací alertů)
+    // po 8 s doběhne na pozadí (v1.220) – výsledek je pak vidět v přehledu (čas souhrnů)
     .post("/refresh", requirePerm("assets:write"), async (c) => {
-      const out: { connection: string; agents?: number; syslog?: number; error?: string }[] = [];
-      for (const w of await listWazuh(db, config, { enabledOnly: true })) {
-        try {
-          const r = await syncLogSources(db, w, (deps.fetchImpl ?? fetch) as FetchLike);
-          if (!("skipped" in r)) out.push({ connection: w.name, agents: r.agents, syslog: r.syslog });
-        } catch (e) {
-          out.push({ connection: w.name, error: (e as Error).message.slice(0, 300) });
+      const user = currentUser(c);
+      const r = await runWithin("log-sources-refresh", async () => {
+        const out: { connection: string; agents?: number; syslog?: number; error?: string }[] = [];
+        for (const w of await listWazuh(db, config, { enabledOnly: true })) {
+          try {
+            const r = await syncLogSources(db, w, (deps.fetchImpl ?? fetch) as FetchLike);
+            if (!("skipped" in r)) out.push({ connection: w.name, agents: r.agents, syslog: r.syslog });
+          } catch (e) {
+            out.push({ connection: w.name, error: (e as Error).message.slice(0, 300) });
+          }
         }
-      }
-      await audit(db, { c, user: currentUser(c), action: "log_coverage.refreshed", details: { connections: out } });
-      return c.json({ connections: out });
+        await audit(db, { c, user, action: "log_coverage.refreshed", details: { connections: out } });
+        return out;
+      });
+      return r.done ? c.json({ connections: r.value, running: false }) : c.json({ connections: [], running: true }, 202);
     })
     // knihovna dotazů do Wazuhu (v1.219, ADR-294) – jen pevné dotazy, jen čtení, každý běh v auditním logu
     .get("/queries", requirePerm("assets:read"), (c) => c.json(LOG_QUERIES))

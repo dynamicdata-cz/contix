@@ -1,4 +1,5 @@
 import { alertsSearch } from "../connections/wazuhAdapter";
+import { backgroundStartedAt, runWithin } from "../../lib/background";
 import {
   ATTACK_ID_RE,
   SOC_OPEN_STATUSES,
@@ -348,6 +349,9 @@ export async function processThreatIntel(d: Deps, now = new Date()) {
   await pollEnrichments(d).catch(() => {});
 }
 
+/** Klíč úlohy ručního stahování zdrojů (jedna najednou). */
+const TI_JOB = "threat-intel-refresh";
+
 export async function threatIntelStatus(db: Db): Promise<TiStatusDto> {
   const s = await load(db);
   const totals = (await db
@@ -356,7 +360,7 @@ export async function threatIntelStatus(db: Db): Promise<TiStatusDto> {
     .groupBy(threatIntel.source, threatIntel.type)) as TiStatusDto["totals"];
   const [m] = await db.select({ n: sql<number>`count(*)::int` }).from(alertSuggestions).where(and(isNotNull(alertSuggestions.intel), inArray(alertSuggestions.status, [...SOC_OPEN_STATUSES])));
   const integ = await loadIntegrations(db);
-  return { ...publicOf(s), state: s.state, totals, lastHunt: s.lastHunt, matchedAlerts: m?.n ?? 0, mispEnabled: integ.misp.enabled && integ.misp.pull.enabled };
+  return { ...publicOf(s), state: s.state, totals, lastHunt: s.lastHunt, matchedAlerts: m?.n ?? 0, mispEnabled: integ.misp.enabled && integ.misp.pull.enabled, refreshingSince: backgroundStartedAt(TI_JOB) };
 }
 
 export function threatIntelRoutes(deps: Deps) {
@@ -371,11 +375,15 @@ export function threatIntelRoutes(deps: Deps) {
       await audit(db, { c, user: currentUser(c), action: "soc.threatintel_settings_updated", details: { ...input, authKey: authKey === undefined ? "beze změny" : authKey ? "nastaven" : "smazán" } });
       return c.json(await threatIntelStatus(db));
     })
+    // stahování trvá i minuty – po 8 s doběhne na pozadí a stránka se ptá na stav (v1.220, dřív HTTP 502)
     .post("/threat-intel/refresh", requirePerm("soc:write"), async (c) => {
-      const r = await refreshThreatIntel(deps);
-      const h = (await load(db)).hunt ? await huntThreatIntel(deps) : null;
-      await audit(db, { c, user: currentUser(c), action: "soc.threatintel_refreshed", details: { feeds: Object.fromEntries(Object.entries(r.state).map(([k, v]) => [k, v.error ?? v.count])), matched: r.matched, huntAlerts: h?.alerts ?? null } });
-      return c.json(await threatIntelStatus(db));
+      const user = currentUser(c);
+      const r = await runWithin(TI_JOB, async () => {
+        const r = await refreshThreatIntel(deps);
+        const h = (await load(db)).hunt ? await huntThreatIntel(deps) : null;
+        await audit(db, { c, user, action: "soc.threatintel_refreshed", details: { feeds: Object.fromEntries(Object.entries(r.state).map(([k, v]) => [k, v.error ?? v.count])), matched: r.matched, huntAlerts: h?.alerts ?? null } });
+      });
+      return c.json(await threatIntelStatus(db), r.done ? 200 : 202);
     })
     .post("/threat-intel/upload", requirePerm("admin:settings"), async (c) => {
       const body = await c.req.parseBody();

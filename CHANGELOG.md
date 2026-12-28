@@ -2,6 +2,13 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.220.0
+
+Oprava HTTP 502 u dlouhých ručních akcí. Bez migrace databáze.
+
+- **Opraveno: HTTP 502 při „Stáhnout nyní“ u zdrojů hrozeb.** Server API zavíral spojení po 10 sekundách nečinnosti (výchozí hodnota Bunu) a proxy pak vrátila 502. Stahování URLhausu a ThreatFoxu s hledáním ve Wazuhu ale trvá i minuty. Limit je nově 255 s, což je strop Bunu.
+- **Dlouhé ruční akce běží na pozadí:** stahování zdrojů hrozeb (SOC → Zdroje) a načtení souhrnů z Wazuhu (Aktiva → Pokrytí logováním). Když akce do 8 s neskončí, doběhne na pozadí a stránka ukáže, že běží, a stav průběžně obnovuje. Opakované kliknutí nespustí druhé stahování.
+
 ## 1.219.0
 
 Knihovna pevných dotazů do Wazuhu jen pro čtení (ADR-294). Bez migrace databáze.

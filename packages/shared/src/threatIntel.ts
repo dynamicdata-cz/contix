@@ -55,6 +55,8 @@ export interface TiStatusDto extends TiSettingsDto {
   matchedAlerts: number;
   /** Stahování z MISP zapnuto (ADR-073) – zdroj „misp“. */
   mispEnabled: boolean;
+  /** Ruční stahování běží na pozadí od (v1.220); null = neběží. */
+  refreshingSince: string | null;
 }
 
 const httpsUrl = z

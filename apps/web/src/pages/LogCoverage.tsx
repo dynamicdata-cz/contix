@@ -35,7 +35,11 @@ export function LogCoveragePage() {
   const [edit, setEdit] = useState<LogCoverageItemDto | null>(null);
   const refresh = useMutation({
     mutationFn: api.logCoverage.refresh,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["log-coverage"] }),
+    onSuccess: (r) => {
+      void qc.invalidateQueries({ queryKey: ["log-coverage"] });
+      // doběhne na pozadí (v1.220) – přehled se znovu načte za 20 a 60 s
+      if (r.running) for (const ms of [20_000, 60_000]) setTimeout(() => void qc.invalidateQueries({ queryKey: ["log-coverage"] }), ms);
+    },
   });
   const d = q.data;
   const shown = d ? d.items.filter((i) => (filter === "all" ? i.result.status !== "na" : i.result.status === filter)) : [];
@@ -57,7 +61,7 @@ export function LogCoveragePage() {
       <ErrorBox error={q.error ?? refresh.error} />
       {refresh.data && (
         <p className="mb-3 text-sm text-slate-600" data-testid="lc-refreshed">
-          {t("lc.refreshed", { n: String(refresh.data.connections.length) })}
+          {refresh.data.running ? t("lc.running") : t("lc.refreshed", { n: String(refresh.data.connections.length) })}
           {refresh.data.connections
             .filter((c) => c.error)
             .map((c) => (

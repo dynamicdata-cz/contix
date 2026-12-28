@@ -21,4 +21,6 @@ export default {
   fetch: app.fetch,
   // Bun má výchozí strop 128 MB; skutečné limity hlídá API (app.ts, ADR-165)
   maxRequestBodySize: 170 * 1024 * 1024,
+  // výchozí 10 s zavíralo spojení u delších akcí (proxy pak vrátila HTTP 502); 255 s je strop Bunu (v1.220)
+  idleTimeout: 255,
 };
