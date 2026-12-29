@@ -249,6 +249,7 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Alert SOC": "SOC alert",
   "lbl:Alert je už uzavřený nebo eskalovaný.": "The alert is already closed or escalated.",
   "lbl:Alert nenalezen": "Alert not found",
+  "lbl:Jen pro nahlášený phishing.": "Only for a reported phishing e-mail.",
   "lbl:Alerty SOC": "SOC alerts",
   "lbl:Alerty a případy SOC po lhůtě": "SOC alerts and cases past their deadline",
   "lbl:Alerty musí patřit do stejné společnosti jako případ.": "Alerts must belong to the same company as the case.",

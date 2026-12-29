@@ -1,10 +1,10 @@
 /** Nahlášení podezřelého e-mailu zaměstnancem (ADR-052) – volitelně s .eml; do SOC jdou jen hlavičky a odkazy. */
-import { Button, Card, ErrorBox, Field, Input, PageHeader, SuccessBox, Textarea } from "@/components/ui";
+import { Badge, Button, Card, CardHeader, ErrorBox, Field, Input, PageHeader, SuccessBox, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { PHISHING_EML_MAX_BYTES } from "@contix/shared";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Fish, Send } from "lucide-react";
 import { useState } from "react";
@@ -70,6 +70,39 @@ export function PhishingReportPage() {
           </div>
         </Card>
       )}
+      <MyPhishingReports />
     </>
+  );
+}
+
+/** Moje hlášení a co s nimi bezpečnostní tým udělal (v1.235, ADR-307). */
+export function MyPhishingReports() {
+  const t = useT();
+  const q = useQuery({ queryKey: ["soc", "phishing", "mine"], queryFn: api.soc.myPhishing });
+  if (!q.data?.length) return null;
+  return (
+    <Card className="mt-6 max-w-3xl" data-testid="phish-mine">
+      <CardHeader title={t("phs.mineTitle")} subtitle={t("phs.mineSub")} />
+      <ul className="divide-y divide-slate-100 text-sm">
+        {q.data.map((r) => (
+          <li key={r.alertId} className="px-5 py-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium text-slate-900">{r.subject}</span>
+              <span className="text-xs text-slate-500">{new Date(r.reportedAt).toLocaleDateString()}</span>
+              {r.reports > 1 && <Badge>{t("phs.others", { n: r.reports - 1 })}</Badge>}
+              <Badge tone={r.closed ? "green" : "blue"}>{r.closed ? t("phs.closed") : t("phs.open")}</Badge>
+            </div>
+            {r.sweep && <p className="mt-1 text-slate-700">{r.sweep.blocked ? t("phs.mineBlocked", { n: r.sweep.blocked }) : t("phs.mineChecked")}</p>}
+            {r.feedback && (
+              <p className="mt-1 text-slate-700">
+                <b>{t(`phs.verdict.${r.feedback.verdict}`)}</b>
+                {r.feedback.text ? ` – ${r.feedback.text}` : ""}
+              </p>
+            )}
+            {!r.sweep && !r.feedback && <p className="mt-1 text-slate-500">{t("phs.mineWaiting")}</p>}
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }

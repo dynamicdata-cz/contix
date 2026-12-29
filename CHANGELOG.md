@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.235.0
+
+Phishing jedním krokem a zpětná vazba zaměstnancům (ADR-307). Bez migrace databáze.
+
+- **Prověřit phishing jedním krokem** v detailu nahlášeného phishingu (SOC): převezme všechny IOC z hlášení (odesílatel, server odesílatele, domény a odkazy) k blokaci nebo sledování, prohledá logy ve Wazuh Indexeru, jestli na odkaz někdo neklikl, a výsledek zapíše k alertu. Ukáže i stroje s nálezy. Opakované prověření nevytváří duplicity.
+- **Zpětná vazba zaměstnancům:** analytik vybere verdikt (phishing, nevyžádaná pošta, legitimní e-mail) a napíše krátký text. Uvidí ho všichni, kdo e-mail nahlásili.
+- **Vaše hlášení** pod formulářem Nahlásit phishing: zaměstnanec vidí, zda bylo hlášení prověřeno, kolik škodlivých adres bezpečnostní tým zablokoval a jeho zpětnou vazbu.
+
 ## 1.234.0
 
 Měsíční prohlášení vedení (ADR-306). **Migrace databáze 0175** (prohlášení vedení).

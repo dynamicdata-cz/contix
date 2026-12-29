@@ -70,6 +70,11 @@ import type {
   LeadershipStatementDto,
   LeadershipStatementListItem,
   LeadershipAckInput,
+  SocPhishingSweepInput,
+  SocPhishingSweep,
+  SocPhishingFeedbackInput,
+  PhishingFeedback,
+  PhishingMyReport,
   InspectionListItem,
   InspectionInput,
   InspectionItemPatch,
@@ -1730,6 +1735,10 @@ export const api = {
     pullSource: (id: string) => post<{ result: { fetched: number; created: number; updated: number; error: string | null }; source: SocSourceDto }>(`/soc/sources/${id}/pull`),
     rotateSource: (id: string) => post<SocSourceSecret>(`/soc/sources/${id}/rotate`),
     deleteSource: (id: string) => del(`/soc/sources/${id}`),
+    /** Phishing jedním krokem a zpětná vazba (v1.235). */
+    phishingSweep: (alertId: string, data: SocPhishingSweepInput) => post<SocPhishingSweep | { running: true; iocs: number; created: number }>(`/soc/alerts/${alertId}/phishing-sweep`, data),
+    phishingFeedback: (alertId: string, data: SocPhishingFeedbackInput) => post<PhishingFeedback>(`/soc/alerts/${alertId}/phishing-feedback`, data),
+    myPhishing: () => request<PhishingMyReport[]>("/soc/phishing/mine"),
     reportPhishing: (data: { file?: File | null; note?: string; from?: string; subject?: string }) => {
       const fd = new FormData();
       if (data.file) fd.append("file", data.file);

@@ -189,3 +189,49 @@ export const SOC_IOC_LABELS = {
   reason: { srcip: "zdrojová IP", sender: "odesílatel", link: "odkaz", link_domain: "doména odkazu", origin: "server odesílatele", hash: "hash", dstip: "cílová IP" } as Record<SocIocCandidate["reason"], string>,
   rejected: { invalid: "neplatná hodnota", private_ip: "interní adresu nelze blokovat" } as Record<SocIocCreateResult["rejected"][number]["reason"], string>,
 };
+
+/* ---------- phishing jedním krokem (v1.235, ADR-307) ---------- */
+
+export const SocPhishingSweepInput = z.object({
+  action: z.enum(["block", "monitor"]).default("block"),
+  days: z.number().int().min(1).max(90).default(14),
+});
+export type SocPhishingSweepInput = z.input<typeof SocPhishingSweepInput>;
+
+export interface SocPhishingSweep {
+  at: string;
+  byName: string;
+  action: "block" | "monitor";
+  days: number;
+  iocs: number;
+  created: number;
+  /** Nálezy v logu (Wazuh Indexer) za `days` dní. */
+  hits: number;
+  hosts: { name: string; count: number }[];
+  errors: string[];
+}
+
+export const PHISHING_VERDICTS = ["phishing", "spam", "legit"] as const;
+export type PhishingVerdict = (typeof PHISHING_VERDICTS)[number];
+export const SocPhishingFeedbackInput = z.object({ verdict: z.enum(PHISHING_VERDICTS), text: z.string().trim().max(1000).default("") });
+export type SocPhishingFeedbackInput = z.input<typeof SocPhishingFeedbackInput>;
+
+export interface PhishingFeedback {
+  at: string;
+  byName: string;
+  verdict: PhishingVerdict;
+  text: string;
+}
+
+/** Hlášení phishingu očima zaměstnance, který ho nahlásil. */
+export interface PhishingMyReport {
+  alertId: string;
+  subject: string;
+  reportedAt: string;
+  reports: number;
+  /** Probíhá / vyřízeno. */
+  closed: boolean;
+  /** Výsledek prověření bez technických detailů. */
+  sweep: { at: string; blocked: number; foundInLogs: boolean } | null;
+  feedback: PhishingFeedback | null;
+}

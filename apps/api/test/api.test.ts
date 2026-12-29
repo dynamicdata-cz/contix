@@ -8359,6 +8359,34 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect((await admin.json("/api/soc/coverage?days=3")).status).toBe(400);
   });
 
+  test("phishing jedním krokem: IOC, prohledání logů, zpětná vazba a moje hlášení (v1.235)", async () => {
+    const fd = new FormData();
+    fd.append("file", new File([["From: <info@sweep-evil.example>", "Received: from x (unknown [198.51.100.77]) by mx", "Subject: Sweep test", "Content-Type: text/plain", "", "Klikni: https://login.sweep-evil.example/a", ""].join("\r\n")], "s.eml"));
+    const ph = (await admin.json("/api/soc/phishing", { method: "POST", body: fd })).body;
+    const a0 = (await admin.json(`/api/soc/alerts/${ph.alertId}`)).body;
+    expect(a0.sample.reporters.length).toBe(1);
+    const r = await admin.json(`/api/soc/alerts/${ph.alertId}/phishing-sweep`, { method: "POST", json: { action: "block", days: 14 } });
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ action: "block", days: 14, iocs: 4, created: 4 });
+    expect(Array.isArray(r.body.hosts)).toBe(true);
+    const list = (await admin.json("/api/soc/iocs")).body as any[];
+    expect(list.filter((x) => x.sourceAlertId === ph.alertId && x.action === "block").length).toBe(4);
+    const a = (await admin.json(`/api/soc/alerts/${ph.alertId}`)).body;
+    expect(a.sample.sweep).toMatchObject({ iocs: 4 });
+    expect(a.notes.at(-1).text).toContain("Phishing prověřen");
+    // opakované prověření nevytvoří duplicitní IOC
+    expect((await admin.json(`/api/soc/alerts/${ph.alertId}/phishing-sweep`, { method: "POST", json: { action: "block", days: 7 } })).body).toMatchObject({ iocs: 4, created: 0 });
+    const fb = await admin.json(`/api/soc/alerts/${ph.alertId}/phishing-feedback`, { method: "POST", json: { verdict: "phishing", text: "Děkujeme, odkazy jsme zablokovali." } });
+    expect(fb.status).toBe(200);
+    const mine = (await admin.json("/api/soc/phishing/mine")).body as any[];
+    expect(mine.find((x) => x.alertId === ph.alertId)).toMatchObject({ subject: "Sweep test", sweep: { blocked: 4 }, feedback: { verdict: "phishing", text: "Děkujeme, odkazy jsme zablokovali." } });
+    // jen pro phishing
+    const [other] = (await db.execute(sql`select id from alert_suggestions where source <> 'phishing' limit 1`)) as any[];
+    if (other) expect((await admin.json(`/api/soc/alerts/${other.id}/phishing-sweep`, { method: "POST", json: {} })).status).toBe(400);
+    // úklid: IOC z tohoto testu nesmí ovlivnit feedy dalších testů
+    await db.execute(sql`delete from soc_iocs where source_alert_id = ${ph.alertId}`);
+  });
+
   test("SOC VIII: IOC – kandidáti z phishingu, evidence, zpětné hledání ve Wazuhu, export a feed k blokaci", async () => {
     const { detectIocType, normalizeIoc, defang, isPrivateIp } = await import("@contix/shared");
     expect(detectIocType("hxxps://evil[.]example/x")).toBe("url");

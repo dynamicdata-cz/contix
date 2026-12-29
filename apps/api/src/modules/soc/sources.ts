@@ -10,9 +10,13 @@ import {
   type SocSourceDto,
   type SocSourcePreset,
   type SocSourceSecret,
+  SOC_OPEN_STATUSES,
+  type PhishingFeedback,
+  type PhishingMyReport,
+  type SocPhishingSweep,
 } from "@contix/shared";
 import { zValidator } from "@hono/zod-validator";
-import { desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { randomBytes } from "node:crypto";
@@ -20,7 +24,7 @@ import { currentUser, requireModule, requirePerm } from "../../auth/middleware";
 import { assertScope, hasPermIn, scopeOf, targetCompany } from "../../auth/scope";
 import { audit, getSettings, type AppEnv } from "../../auth/service";
 import type { Db } from "../../db/client";
-import { companies, socSources } from "../../db/schema";
+import { alertSuggestions, companies, socSources } from "../../db/schema";
 import { hashToken } from "../suppliers/questionnaires";
 import { ingestEvents, normalizeEvents, parseEvents } from "./ingest";
 import { pullConfigOf, pullDto, pullSource } from "./pull";
@@ -150,6 +154,29 @@ export function socSourceRoutes(deps: { db: Db; config: Config; mailer?: Mailer;
         return c.json({ ok: true });
       })
       /* ---------- hlášení phishingu zaměstnancem ---------- */
+      /** Moje hlášení phishingu a co s nimi SOC udělal (v1.235, ADR-307) – bez technických detailů. */
+      .get("/phishing/mine", requirePerm("incidents:report"), async (c) => {
+        const me = currentUser(c).id;
+        const rows = await db
+          .select({ id: alertSuggestions.id, title: alertSuggestions.title, sample: alertSuggestions.sample, firstSeen: alertSuggestions.firstSeen, status: alertSuggestions.status, createdById: alertSuggestions.createdById })
+          .from(alertSuggestions)
+          .where(and(eq(alertSuggestions.source, "phishing"), or(eq(alertSuggestions.createdById, me), sql`${alertSuggestions.sample}->'reporters' ? ${me}`)))
+          .orderBy(desc(alertSuggestions.firstSeen))
+          .limit(50);
+        const out: PhishingMyReport[] = rows.map((r) => {
+          const x = (r.sample ?? {}) as { subject?: string; reports?: number; sweep?: SocPhishingSweep; feedback?: PhishingFeedback };
+          return {
+            alertId: r.id,
+            subject: x.subject ?? r.title ?? "—",
+            reportedAt: r.firstSeen.toISOString(),
+            reports: x.reports ?? 1,
+            closed: !(SOC_OPEN_STATUSES as readonly string[]).includes(r.status),
+            sweep: x.sweep ? { at: x.sweep.at, blocked: x.sweep.action === "block" ? x.sweep.iocs : 0, foundInLogs: x.sweep.hits > 0 } : null,
+            feedback: x.feedback ?? null,
+          };
+        });
+        return c.json(out);
+      })
       .post("/phishing", requirePerm("incidents:report"), async (c) => {
         const user = currentUser(c);
         const companyId = targetCompany(c, undefined, "incidents:report");

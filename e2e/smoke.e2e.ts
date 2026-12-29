@@ -4059,6 +4059,21 @@ test("měsíční prohlášení vedení – potvrzení seznámení (v1.234)", as
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("phishing jedním krokem a moje hlášení (v1.235)", async () => {
+  await page.goto("/phishing");
+  await page.getByLabel("Odesílatel").fill("podpora@e2e-sweep.example");
+  await page.getByLabel("Předmět").fill("E2E sweep");
+  await page.getByRole("button", { name: "Nahlásit", exact: true }).click();
+  await page.getByRole("button", { name: "Otevřít alert v SOC" }).click();
+  await expect(page.getByTestId("phish-sweep")).toBeVisible();
+  await page.getByTestId("phish-sweep-run").click();
+  await expect(page.getByTestId("phish-sweep-result")).toContainText("Prověřeno");
+  await page.getByTestId("phish-feedback-send").click();
+  await page.goto("/phishing");
+  await expect(page.getByTestId("phish-mine")).toContainText("E2E sweep");
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("záložky modulu se šipkami, když se nevejdou (v1.203.6)", async () => {
   const vp = page.viewportSize();
   await page.setViewportSize({ width: 900, height: 800 });

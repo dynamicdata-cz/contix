@@ -6,6 +6,9 @@ import {
   SocIocFeedInput,
   SocIocInput,
   SocIocPatch,
+  SocPhishingFeedbackInput,
+  SocPhishingSweepInput,
+  type SocPhishingSweep,
   defang,
   detectIocType,
   iocCandidatesOf,
@@ -36,6 +39,7 @@ import { alertSuggestions, socIocFeeds, socIocs, users } from "../../db/schema";
 import { indexersFor } from "../connections/wazuh";
 import type { FetchLike } from "../discovery/connectors/wazuh";
 import { hashToken } from "../suppliers/questionnaires";
+import { runWithin } from "../../lib/background";
 
 /* ============================================================
  * Indikátory kompromitace (ADR-054): evidence, kandidáti z alertu (potvrzuje analytik), zpětné vyhledání
@@ -226,6 +230,80 @@ export function socIocRoutes(deps: { db: Db; config: Config; fetchImpl?: FetchLi
         await db.update(socIocs).set({ lastHunt: h as unknown as Record<string, unknown>, updatedAt: new Date() }).where(eq(socIocs.id, r.id));
         await audit(db, { c, user: currentUser(c), action: "soc.ioc_hunt", entityType: "soc_ioc", entityId: r.id, details: { days: h.days, total: h.total, contixAlerts: h.contixAlerts } });
         return c.json(await one(r.id));
+      })
+      /**
+       * Phishing jedním krokem (v1.235, ADR-307): převzít všechny IOC z hlášení, prohledat logy a výsledek zapsat
+       * k alertu (vidí ho i zaměstnanci, kteří phishing nahlásili). Hledání běží nejvýš 8 s, pak na pozadí.
+       */
+      .post("/alerts/:id/phishing-sweep", requirePerm("soc:write"), zValidator("json", SocPhishingSweepInput), async (c) => {
+        const [a] = await db.select().from(alertSuggestions).where(eq(alertSuggestions.id, c.req.param("id")));
+        assertScope(c, a?.companyId, "Alert nenalezen");
+        if (!hasPermIn(c, "soc:write", a!.companyId)) throw new HTTPException(403, { message: "Nedostatečná oprávnění" });
+        if (a!.source !== "phishing") throw new HTTPException(400, { message: "Jen pro nahlášený phishing." });
+        const input = c.req.valid("json");
+        const user = currentUser(c);
+        const cands = iocCandidatesOf({ source: a!.source, description: a!.description, sample: a!.sample ?? null }).filter((x) => !(x.type === "ip" && input.action === "block" && isPrivateIp(x.value)));
+        const validUntil = plusDays(SOC_IOC_DEFAULT_DAYS);
+        const ids: string[] = [];
+        let created = 0;
+        for (const x of cands) {
+          const [ex] = await db.select().from(socIocs).where(and(eq(socIocs.companyId, a!.companyId), eq(socIocs.type, x.type), eq(socIocs.value, x.value)));
+          if (ex) {
+            if (ex.revokedAt || ex.action !== input.action) await db.update(socIocs).set({ action: input.action, validUntil, revokedAt: null, revokedById: null, updatedAt: new Date() }).where(eq(socIocs.id, ex.id));
+            ids.push(ex.id);
+          } else {
+            const [r] = await db.insert(socIocs).values({ companyId: a!.companyId, type: x.type, value: x.value, action: input.action, validUntil, note: `Z nahlášeného phishingu: ${a!.title}`.slice(0, 500), sourceAlertId: a!.id, createdById: user.id }).returning({ id: socIocs.id });
+            ids.push(r!.id);
+            created++;
+          }
+        }
+        const run = async (): Promise<SocPhishingSweep> => {
+          const rows = ids.length ? await db.select().from(socIocs).where(inArray(socIocs.id, ids)) : [];
+          let hits = 0;
+          const hosts = new Map<string, number>();
+          const errors = new Set<string>();
+          for (const r of rows) {
+            const h = await huntIoc(db, config, r, input.days, deps.fetchImpl);
+            await db.update(socIocs).set({ lastHunt: h as unknown as Record<string, unknown>, updatedAt: new Date() }).where(eq(socIocs.id, r.id));
+            hits += h.total;
+            for (const g of h.agents) hosts.set(g.name, (hosts.get(g.name) ?? 0) + g.count);
+            if (h.error) errors.add(h.error);
+          }
+          const sweep: SocPhishingSweep = {
+            at: new Date().toISOString(),
+            byName: user.displayName ?? user.email,
+            action: input.action,
+            days: input.days,
+            iocs: ids.length,
+            created,
+            hits,
+            hosts: [...hosts].sort((x, y) => y[1] - x[1]).slice(0, 20).map(([name, count]) => ({ name, count })),
+            errors: [...errors].slice(0, 5),
+          };
+          const [cur] = await db.select({ sample: alertSuggestions.sample, notes: alertSuggestions.notes }).from(alertSuggestions).where(eq(alertSuggestions.id, a!.id));
+          const text = `Phishing prověřen: ${ids.length} IOC (${input.action === "block" ? "k blokaci" : "ke sledování"}), za ${input.days} dní ${hits ? `${hits} nálezů v logu na ${hosts.size} strojích` : "bez nálezů v logu"}${errors.size ? " – hledání v logu selhalo" : ""}.`;
+          await db
+            .update(alertSuggestions)
+            .set({ sample: { ...((cur?.sample ?? {}) as Record<string, unknown>), sweep }, notes: [...(cur?.notes ?? []), { at: sweep.at, userId: user.id, text }], updatedAt: new Date() })
+            .where(eq(alertSuggestions.id, a!.id));
+          return sweep;
+        };
+        await audit(db, { c, user, action: "soc.phishing_sweep", entityType: "soc_alert", entityId: a!.id, details: { iocs: ids.length, created, action: input.action, days: input.days } });
+        const r = await runWithin(`phishing-sweep:${a!.id}`, run, 8000);
+        return r.done ? c.json(r.value) : c.json({ running: true, iocs: ids.length, created }, 202);
+      })
+      /** Zpětná vazba zaměstnancům, kteří phishing nahlásili (zobrazí se jim u jejich hlášení). */
+      .post("/alerts/:id/phishing-feedback", requirePerm("soc:write"), zValidator("json", SocPhishingFeedbackInput), async (c) => {
+        const [a] = await db.select().from(alertSuggestions).where(eq(alertSuggestions.id, c.req.param("id")));
+        assertScope(c, a?.companyId, "Alert nenalezen");
+        if (!hasPermIn(c, "soc:write", a!.companyId)) throw new HTTPException(403, { message: "Nedostatečná oprávnění" });
+        if (a!.source !== "phishing") throw new HTTPException(400, { message: "Jen pro nahlášený phishing." });
+        const user = currentUser(c);
+        const input = c.req.valid("json");
+        const feedback = { at: new Date().toISOString(), byName: user.displayName ?? user.email, verdict: input.verdict, text: input.text };
+        await db.update(alertSuggestions).set({ sample: { ...((a!.sample ?? {}) as Record<string, unknown>), feedback }, updatedAt: new Date() }).where(eq(alertSuggestions.id, a!.id));
+        await audit(db, { c, user, action: "soc.phishing_feedback", entityType: "soc_alert", entityId: a!.id, details: { verdict: input.verdict } });
+        return c.json(feedback);
       })
       /** Kandidáti z alertu + už evidované hodnoty. */
       .get("/alerts/:id/iocs", requirePerm("soc:read"), async (c) => {

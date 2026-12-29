@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { useCan, useMe } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { cn, fmtDate } from "@/lib/utils";
-import { hostKeyOf, ATTACK_ID_RE, isPrivateIp, SOC_LABELS, SOC_SUPPRESSIBLE_SOURCES, type SocAiTriage, SOC_VERDICTS, type SocAlertDetailDto, type SocVerdict } from "@contix/shared";
+import { hostKeyOf, ATTACK_ID_RE, isPrivateIp, SOC_LABELS, SOC_SUPPRESSIBLE_SOURCES, type SocAiTriage, SOC_VERDICTS, type SocAlertDetailDto, type SocVerdict, PHISHING_VERDICTS, type PhishingFeedback, type PhishingVerdict, type SocPhishingSweep } from "@contix/shared";
 import { AlertIocCard } from "@/components/socIoc";
 import { AlertEnrichmentsCard } from "@/components/socEnrich";
 import { AlertActionsCard } from "@/components/socResponse";
@@ -144,6 +144,7 @@ export function SocAlertPage() {
             </dl>
           </Card>
           {a.source === "phishing" && <PhishingCard a={a} />}
+          {a.source === "phishing" && <PhishingSweepCard a={a} />}
           {a.source === "sbom" && <SbomCard a={a} />}
           <MitreCard a={a} onSave={(ids) => update.mutate({ mitreIds: ids })} saving={update.isPending} />
           <AlertPlaybookCard a={a} onChange={(d) => update.mutate(d)} onUpdated={done} />
@@ -587,6 +588,83 @@ function PhishingCard({ a }: { a: SocAlertDetailDto }) {
           </div>
         )}
       </dl>
+    </Card>
+  );
+}
+
+/** Phishing jedním krokem (v1.235, ADR-307): převzít IOC, prohledat logy, dát zaměstnancům zpětnou vazbu. */
+function PhishingSweepCard({ a }: { a: SocAlertDetailDto }) {
+  const t = useT();
+  const can = useCan();
+  const qc = useQueryClient();
+  const x = (a.sample ?? {}) as { sweep?: SocPhishingSweep; feedback?: PhishingFeedback; reporters?: string[] };
+  const [action, setAction] = useState<"block" | "monitor">("block");
+  const [days, setDays] = useState(14);
+  const [verdict, setVerdict] = useState<PhishingVerdict>(x.feedback?.verdict ?? "phishing");
+  const [text, setText] = useState(x.feedback?.text ?? "");
+  const refresh = () => qc.invalidateQueries({ queryKey: ["soc"] });
+  const sweep = useMutation({ mutationFn: () => api.soc.phishingSweep(a.id, { action, days }), onSuccess: refresh });
+  const fb = useMutation({ mutationFn: () => api.soc.phishingFeedback(a.id, { verdict, text }), onSuccess: refresh });
+  const s = x.sweep;
+  const running = sweep.data && "running" in sweep.data;
+  return (
+    <Card className="overflow-hidden" data-testid="phish-sweep">
+      <CardHeader title={t("phs.title")} subtitle={t("phs.sub")} />
+      <div className="space-y-4 p-5 text-sm">
+        {s && (
+          <div className="rounded-md bg-slate-50 p-3" data-testid="phish-sweep-result">
+            <div className="font-medium text-slate-900">{t("phs.done", { at: fmtDate(s.at), by: s.byName })}</div>
+            <div className="text-slate-700">
+              {t("phs.summary", { n: s.iocs, created: s.created, action: t(`phs.action.${s.action}`), days: s.days })}{" "}
+              {s.errors.length ? <span className="text-amber-700">{t("phs.huntFailed")}</span> : s.hits ? <span className="font-medium text-red-700">{t("phs.hits", { n: s.hits, hosts: s.hosts.length })}</span> : <span className="text-emerald-700">{t("phs.noHits")}</span>}
+            </div>
+            {s.hosts.length > 0 && <div className="mt-1 text-xs text-slate-600">{s.hosts.map((h) => `${h.name} (${h.count})`).join(", ")}</div>}
+          </div>
+        )}
+        {can("soc:write") && (
+          <div className="flex flex-wrap items-end gap-2">
+            <Field label={t("phs.actionLabel")}>
+              <Select value={action} onChange={(e) => setAction(e.target.value as "block" | "monitor")}>
+                <option value="block">{t("phs.action.block")}</option>
+                <option value="monitor">{t("phs.action.monitor")}</option>
+              </Select>
+            </Field>
+            <Field label={t("phs.days")}>
+              <Select value={String(days)} onChange={(e) => setDays(Number(e.target.value))}>
+                {[7, 14, 30, 90].map((d) => (
+                  <option key={d} value={d}>
+                    {t("phs.daysN", { n: d })}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Button onClick={() => sweep.mutate()} disabled={sweep.isPending} data-testid="phish-sweep-run">
+              {s ? t("phs.rerun") : t("phs.run")}
+            </Button>
+            {running && <span className="text-xs text-slate-500">{t("phs.running")}</span>}
+          </div>
+        )}
+        <ErrorBox error={sweep.error ?? fb.error} />
+        <div className="border-t border-slate-100 pt-4">
+          <div className="mb-2 font-medium text-slate-900">{t("phs.fbTitle", { n: x.reporters?.length ?? 1 })}</div>
+          {x.feedback && <p className="mb-2 text-slate-700">{t("phs.fbSent", { at: fmtDate(x.feedback.at), verdict: t(`phs.verdict.${x.feedback.verdict}`) })}</p>}
+          {can("soc:write") && (
+            <div className="space-y-2">
+              <Select value={verdict} onChange={(e) => setVerdict(e.target.value as PhishingVerdict)} className="max-w-xs" data-testid="phish-verdict">
+                {PHISHING_VERDICTS.map((v) => (
+                  <option key={v} value={v}>
+                    {t(`phs.verdict.${v}`)}
+                  </option>
+                ))}
+              </Select>
+              <Textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder={t("phs.fbPh")} />
+              <Button variant="secondary" onClick={() => fb.mutate()} disabled={fb.isPending} data-testid="phish-feedback-send">
+                {t("phs.fbSend")}
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
     </Card>
   );
 }

@@ -6575,3 +6575,13 @@ describe("měsíční prohlášení vedení (v1.234)", () => {
     expect(items[0]!.params).toMatchObject({ pct: "45", gaps: "5" });
   });
 });
+
+describe("phishing jedním krokem (v1.235)", () => {
+  test("vstupy prověření a zpětné vazby", async () => {
+    const { SocPhishingSweepInput, SocPhishingFeedbackInput } = await import("@contix/shared");
+    expect(SocPhishingSweepInput.parse({})).toEqual({ action: "block", days: 14 });
+    expect(SocPhishingSweepInput.safeParse({ days: 365 }).success).toBe(false);
+    expect(SocPhishingFeedbackInput.parse({ verdict: "spam" })).toEqual({ verdict: "spam", text: "" });
+    expect(SocPhishingFeedbackInput.safeParse({ verdict: "nevim" }).success).toBe(false);
+  });
+});

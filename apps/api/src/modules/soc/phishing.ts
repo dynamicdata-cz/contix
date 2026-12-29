@@ -142,7 +142,14 @@ export async function reportPhishing(
     const sample = (open.sample ?? {}) as Record<string, unknown>;
     await db
       .update(alertSuggestions)
-      .set({ count: open.count + 1, lastSeen: now, notes: [...open.notes, ...note], sample: { ...sample, reports: Number(sample.reports ?? 1) + 1 }, updatedAt: now })
+      .set({
+        count: open.count + 1,
+        lastSeen: now,
+        notes: [...open.notes, ...note],
+        // kdo všechno nahlásil – zpětná vazba se jim ukáže u jejich hlášení (v1.235)
+        sample: { ...sample, reports: Number(sample.reports ?? 1) + 1, reporters: [...new Set([...(Array.isArray(sample.reporters) ? (sample.reporters as string[]) : []), input.userId])].slice(-200) },
+        updatedAt: now,
+      })
       .where(eq(alertSuggestions.id, open.id));
     return { alertId: open.id, duplicate: true, info };
   }
@@ -182,6 +189,7 @@ export async function reportPhishing(
         from,
         subject,
         reports: 1,
+        reporters: [input.userId],
         ...(info ? { replyTo: info.replyTo, returnPath: info.returnPath, date: info.date, messageId: info.messageId, auth: info.auth, hops: info.hops, urls: info.urls, domains: info.domains, attachments: info.attachments } : {}),
         ...(info?.originIp ? { srcip: info.originIp } : {}),
       },
