@@ -44,6 +44,7 @@ export const NAV_UNITS = {
     { to: "/soc2", label: "nav.soc2", module: ["soc2"], perm: ["audits:read"] },
     { to: "/trust/{-$tab}", label: "nav.trust", module: ["trust"], perm: ["trust:read"] },
     { to: "/inspections", label: "nav.inspections", module: ["controls"], perm: ["controls:read"] },
+    { to: "/history", label: "nav.history", module: ["controls", "risks", "policies"], perm: ["controls:read", "risks:read", "policies:read"] },
   ],
   "/legislation": [
     { to: "/legislation", label: "nav.legislation", module: ["legislation"], perm: ["legislation:read"] },

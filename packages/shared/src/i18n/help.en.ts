@@ -912,6 +912,17 @@ The libvirt settings from agent 0.9 are evaluated by the hardening catalog in th
 A VM is matched to an asset by MAC address (from the agent or Wazuh inside the VM). A matched VM gets a **runs on** link to the host – the asset graph and impact analysis show which VMs and services a host outage affects. When a VM moves to another host the link is rewritten; manually entered links are not changed.
 `,
   },
+  history: {
+    title: "Time machine",
+    summary: "The state of risks, controls, statement of applicability and documents on any day and what has changed since.",
+    body: `
+## State as of a date
+**Audits → Time machine** shows how it was on the selected day – auditors and inspectors ask "how was it then", not "how is it now". For risks (level, residual risk, status, treatment), controls (status, effectiveness) and the statement of applicability of the main framework (applicability, compliance) it compares the snapshot with today and highlights what was added, removed or changed. Compliance then and now is shown at the top.
+
+## Where the data comes from
+Risks, controls and SoA come from **daily snapshots** that CONTIX stores since version 1.233 (the audit log stores only new values, not the original state, so an older state cannot be reliably reconstructed). Snapshots of the last 400 days stay daily, older ones only from the first day of the month. **Documents** come exactly from version history – even before deployment: the version approved and effective on the day versus the version valid today.
+`,
+  },
   inspection: {
     title: "Mock inspection",
     summary: "A rehearsal before a NÚKIB inspection or an audit – random requirements, evidence, findings and a report.",

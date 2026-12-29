@@ -66,6 +66,7 @@ import type {
   ImpactDto,
   ExerciseDraft,
   InspectionDto,
+  TimeMachineDto,
   InspectionListItem,
   InspectionInput,
   InspectionItemPatch,
@@ -1456,6 +1457,8 @@ export const api = {
     createSnapshot: (data: CoverageSnapshotInput) => post<CoverageSnapshotDto>("/coverage/snapshots", data),
     exportUrl: (framework: FrameworkId, snapshot?: string | null) => withCompany(`/api/coverage/export?framework=${framework}${snapshot ? `&snapshot=${snapshot}` : ""}`),
   },
+  /** Stroj času (v1.233). */
+  history: { at: (date: string) => request<TimeMachineDto>(`/history?date=${date}`) },
   /** Zkušební kontrola (v1.232). */
   inspections: {
     list: () => request<InspectionListItem[]>("/inspections"),

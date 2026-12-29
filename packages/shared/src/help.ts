@@ -952,6 +952,20 @@ VM se spáruje s aktivem podle MAC adresy (z agenta nebo Wazuhu uvnitř VM). U s
 `,
   },
   {
+    id: "history",
+    title: "Stroj času",
+    audience: ["manager", "admin"],
+    routes: ["/history"],
+    summary: "Stav rizik, opatření, prohlášení o aplikovatelnosti a dokumentů k libovolnému dni a co se od té doby změnilo.",
+    body: `
+## Stav k datu
+**Audity → Stroj času** ukáže, jak to bylo k vybranému dni – auditor i kontrolor se ptají „jak to bylo tehdy“, ne „jak to je dnes“. Pro rizika (úroveň, zbytkové riziko, stav, ošetření), opatření (stav, účinnost) a prohlášení o aplikovatelnosti hlavního rámce (použitelnost, míra shody) porovná stav ze snímku s dneškem a zvýrazní, co přibylo, ubylo nebo se změnilo. Nahoře je míra shody tehdy a dnes.
+
+## Odkud data jsou
+Rizika, opatření a SoA pocházejí z **denních snímků**, které CONTIX ukládá od nasazení verze 1.233 (auditní log ukládá jen nové hodnoty, ne původní stav, takže starší stav nejde spolehlivě dopočítat). Snímky z posledních 400 dní zůstávají denní, starší jen z prvního dne v měsíci. **Dokumenty** jsou přesně z historie verzí – i zpětně před nasazením: verze schválená a účinná k danému dni proti dnes platné verzi.
+`,
+  },
+  {
     id: "inspection",
     title: "Zkušební kontrola",
     audience: ["manager", "admin"],

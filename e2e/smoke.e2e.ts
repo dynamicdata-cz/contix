@@ -4038,6 +4038,15 @@ test("zkušební kontrola NÚKIB (v1.232)", async () => {
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("stroj času (v1.233)", async () => {
+  await page.goto("/history");
+  await expect(page.getByTestId("tm-basis")).toBeVisible();
+  await page.getByTestId("tm-date").fill(new Date().toISOString().slice(0, 10));
+  await expect(page.getByRole("tab", { name: "Dokumenty" })).toBeVisible();
+  await page.getByRole("tab", { name: "Dokumenty" }).click();
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("záložky modulu se šipkami, když se nevejdou (v1.203.6)", async () => {
   const vp = page.viewportSize();
   await page.setViewportSize({ width: 900, height: 800 });

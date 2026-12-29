@@ -498,6 +498,8 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Ukončenou zkušební kontrolu už nelze měnit.": "A finished mock inspection cannot be changed.",
   "lbl:Položka kontroly nenalezena": "Inspection item not found",
   "lbl:Zkušební kontrola už je ukončená.": "The mock inspection is already finished.",
+  "lbl:Datum nesmí být v budoucnosti.": "The date must not be in the future.",
+  "lbl:Vyberte společnost.": "Select a company.",
   "lbl:Profil menu musí mít aspoň jednu položku.": "A menu profile must have at least one item.",
   "lbl:Položka je v profilu menu dvakrát.": "An item is in the menu profile twice.",
   "lbl:Neznámá položka menu.": "Unknown menu item.",

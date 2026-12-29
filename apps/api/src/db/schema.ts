@@ -2028,6 +2028,21 @@ export const exercises = pgTable(
   (t) => [index("exercises_company_idx").on(t.companyId, t.status)],
 );
 
+/** Stroj času (v1.233, ADR-305): denní snímek stavu společnosti (rizika, opatření, SoA hlavního rámce). */
+export const stateSnapshots = pgTable(
+  "state_snapshots",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    data: jsonb("data").$type<import("@contix/shared").StateSnapshotData>().notNull(),
+    takenAt: timestamp("taken_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("state_snapshots_company_day_uq").on(t.companyId, t.day)],
+);
+
 /** Zkušební kontrola (v1.232, ADR-304): výběr požadavků a zjištění uložené při založení. */
 export const inspections = pgTable(
   "inspections",

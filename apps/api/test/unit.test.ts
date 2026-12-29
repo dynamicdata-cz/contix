@@ -6539,3 +6539,28 @@ describe("zkušební kontrola (v1.232)", () => {
     expect(inspectRequirement({ controls: ctl, docs: doc("draft"), docState: "unscored", compliance: "compliant", findingsSerious: 1 }, [{ id: "e", title: "Log", validUntil: null }], today)).toMatchObject({ verdict: "partial", reasons: ["draft_document", "serious_findings"] });
   });
 });
+
+describe("stroj času (v1.233)", () => {
+  test("rozdíl stavu, míra shody, retence snímků", async () => {
+    const { diffState, countKinds, complianceRate, keepSnapshotDay } = await import("@contix/shared");
+    const then = [
+      { id: "a", status: "open", score: 9 },
+      { id: "b", status: "open", score: 4 },
+      { id: "c", status: "closed", score: 1 },
+    ];
+    const now = [
+      { id: "a", status: "open", score: 6 },
+      { id: "b", status: "open", score: 4 },
+      { id: "d", status: "open", score: 2 },
+    ];
+    const d = diffState(then, now, ["status", "score"]);
+    expect(d.map((x) => [x.kind, (x.now ?? x.then)!.id])).toEqual([["changed", "a"], ["added", "d"], ["removed", "c"], ["same", "b"]]);
+    expect(d[0]!.fields).toEqual(["score"]);
+    expect(countKinds(d)).toEqual({ added: 1, removed: 1, changed: 1, same: 1 });
+    expect(complianceRate([{ id: "1", ref: "x", applicable: true, compliance: "compliant" }, { id: "2", ref: "y", applicable: true, compliance: "partial" }, { id: "3", ref: "z", applicable: false, compliance: "not_assessed" }])).toBe(75);
+    expect(complianceRate([])).toBeNull();
+    expect(keepSnapshotDay("2026-12-01", "2026-12-29")).toBe(true);
+    expect(keepSnapshotDay("2025-03-15", "2026-12-29")).toBe(false);
+    expect(keepSnapshotDay("2025-03-01", "2026-12-29")).toBe(true);
+  });
+});

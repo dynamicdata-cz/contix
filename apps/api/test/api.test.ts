@@ -9284,6 +9284,30 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(await pr.text()).toContain(`Protokol o zkušební kontrole ${fin.body.code}`);
   });
 
+  test("stroj času: denní snímek, stav k datu a rozdíl proti dnešku (v1.233)", async () => {
+    const { processStateSnapshots } = await import("../src/modules/history/routes");
+    const [rk] = (await db.execute(sql`select id, company_id, treatment from risks order by created_at limit 1`)) as any[];
+    const H = { "x-contix-company": rk.company_id };
+    const today = new Date().toISOString().slice(0, 10);
+    // bez snímku: jen dokumenty
+    const before = (await admin.json(`/api/history?date=${today}`, { headers: H })).body;
+    expect(before.snapshotDay).toBeNull();
+    expect(before.risks).toEqual([]);
+    expect(await processStateSnapshots(db)).toEqual([]);
+    const [n] = (await db.execute(sql`select count(*)::int as n from state_snapshots where day = ${today}`)) as any[];
+    expect(n.n).toBeGreaterThan(0);
+    // změna po snímku → rozdíl
+    await db.execute(sql`update risks set name = name || ' (upraveno)' where id = ${rk.id}`);
+    const r = (await admin.json(`/api/history?date=${today}`, { headers: H })).body;
+    expect(r).toMatchObject({ date: today, snapshotDay: today, firstSnapshotDay: today });
+    const ch = r.risks.find((x: any) => (x.now ?? x.then).id === rk.id);
+    expect(ch).toMatchObject({ kind: "changed", fields: ["name"] });
+    expect(r.summary.risks.changed).toBeGreaterThan(0);
+    expect(typeof r.summary.complianceNow === "number" || r.summary.complianceNow === null).toBe(true);
+    await db.execute(sql`update risks set name = replace(name, ' (upraveno)', '') where id = ${rk.id}`);
+    expect((await admin.json(`/api/history?date=2999-01-01`, { headers: H })).status).toBe(400);
+  });
+
   test("cvičení: šablona ransomware, průběh s injecty, vyhodnocení → test plánu a úkoly, záznam pro audit", async () => {
     const [pl] = (await db.execute(sql`select id, company_id from continuity_plans order by created_at limit 1`)) as any[];
     const H = { "x-contix-company": pl.company_id };

@@ -1219,6 +1219,13 @@
       "when": 1798530015252,
       "tag": "0173_inspections",
       "breakpoints": true
+    },
+    {
+      "idx": 174,
+      "version": "7",
+      "when": 1798531429547,
+      "tag": "0174_state_snapshots",
+      "breakpoints": true
     }
   ]
 }

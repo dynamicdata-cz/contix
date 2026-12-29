@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.233.0
+
+Stroj času (ADR-305). **Migrace databáze 0174** (denní snímky stavu).
+
+- **Audity → Stroj času:** jak to bylo k vybranému dni. U rizik (úroveň, zbytkové riziko, stav, ošetření), opatření (stav, účinnost) a prohlášení o aplikovatelnosti hlavního rámce (použitelnost, míra shody) ukáže stav k datu proti dnešku a zvýrazní, co přibylo, ubylo nebo se změnilo. Nahoře je míra shody tehdy a dnes.
+- **Dokumenty** jsou přesně z historie verzí, i zpětně: verze schválená a účinná k danému dni proti dnes platné.
+- CONTIX nově ukládá **denní snímek stavu** každé společnosti. Historie rizik, opatření a SoA proto začíná touto verzí, protože auditní log ukládá jen nové hodnoty, ne původní stav. Snímky z posledních 400 dní zůstávají denní, starší jen z prvního dne v měsíci.
+
 ## 1.232.0
 
 Zkušební kontrola (ADR-304). **Migrace databáze 0173** (tabulka zkušebních kontrol).

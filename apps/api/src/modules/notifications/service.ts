@@ -20,6 +20,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import nodemailer from "nodemailer";
 import { processTrendSnapshots, pruneTrendSnapshots } from "../trends/service";
+import { processStateSnapshots } from "../history/routes";
 import { processRecordIndex } from "../search/records";
 import { decrypt, encrypt } from "../../auth/crypto";
 import { getCompanies, permissionsByCompany } from "../../auth/scope";
@@ -673,6 +674,13 @@ export function startNotificationScheduler(db: Db, config: Config, intervalMs = 
         }
       });
       await pruneTrendSnapshots(db).catch(() => {});
+      // stroj času – denní snímek stavu (v1.233, ADR-305)
+      await processStateSnapshots(db).then((errs) => {
+        if (errs.length) {
+          error = `Stroj času: ${errs.join("; ")}`;
+          console.error(error);
+        }
+      });
       await runNotifications({ db, config });
       await recordSchedulerRun(db, error);
     } catch (e) {
