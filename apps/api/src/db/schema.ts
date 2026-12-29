@@ -2028,6 +2028,22 @@ export const exercises = pgTable(
   (t) => [index("exercises_company_idx").on(t.companyId, t.status)],
 );
 
+/** Měsíční prohlášení vedení (v1.234, ADR-306): neměnný stav za měsíc a potvrzení seznámení. */
+export const leadershipStatements = pgTable(
+  "leadership_statements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+    period: varchar("period", { length: 7 }).notNull(),
+    report: jsonb("report").$type<import("@contix/shared").ManagementReport>().notNull(),
+    acks: jsonb("acks").$type<import("@contix/shared").LeadershipAck[]>().notNull().default([]),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("leadership_statements_company_period_uq").on(t.companyId, t.period)],
+);
+
 /** Stroj času (v1.233, ADR-305): denní snímek stavu společnosti (rizika, opatření, SoA hlavního rámce). */
 export const stateSnapshots = pgTable(
   "state_snapshots",

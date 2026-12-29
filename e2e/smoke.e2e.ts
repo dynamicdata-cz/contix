@@ -4047,6 +4047,18 @@ test("stroj času (v1.233)", async () => {
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("měsíční prohlášení vedení – potvrzení seznámení (v1.234)", async () => {
+  await page.goto("/leadership");
+  const card = page.getByTestId("lead-statement");
+  await expect(card).toContainText("Měsíční prohlášení vedení");
+  if (await page.getByTestId("ls-ack").count()) {
+    await page.getByTestId("ls-note").fill("E2E potvrzení");
+    await page.getByTestId("ls-ack").click();
+  }
+  await expect(page.getByTestId("ls-done")).toBeVisible();
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("záložky modulu se šipkami, když se nevejdou (v1.203.6)", async () => {
   const vp = page.viewportSize();
   await page.setViewportSize({ width: 900, height: 800 });

@@ -68,6 +68,7 @@ import { planRoutes } from "./modules/continuity/plans";
 import { exerciseRoutes } from "./modules/continuity/exercises";
 import { inspectionRoutes } from "./modules/inspections/routes";
 import { historyRoutes } from "./modules/history/routes";
+import { leadershipRoutes } from "./modules/leadership/routes";
 import { documentRoutes } from "./modules/documents/routes";
 import { supplierRoutes } from "./modules/suppliers/routes";
 import { netSegmentRoutes, type NetScanDeps } from "./modules/discovery/segments";
@@ -222,6 +223,7 @@ export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams
     .route("/exercises", exerciseRoutes(db))
     .route("/inspections", inspectionRoutes(db))
     .route("/history", historyRoutes(db))
+    .route("/leadership", leadershipRoutes(db))
     .route("/documents", documentRoutes(db))
     .route("/pbc", auditRequestRoutes(db))
     .route("/suppliers/dora", doraRoutes(db, { fetchImpl: deps.fxFetch ?? deps.fetchImpl }))

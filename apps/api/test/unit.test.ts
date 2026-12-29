@@ -6564,3 +6564,14 @@ describe("stroj času (v1.233)", () => {
     expect(keepSnapshotDay("2025-03-01", "2026-12-29")).toBe(true);
   });
 });
+
+describe("měsíční prohlášení vedení (v1.234)", () => {
+  test("shrnutí lidskou řečí je ve sdílené knihovně a období je měsíc", async () => {
+    const { plainItems, statementPeriod } = await import("@contix/shared");
+    expect(statementPeriod(new Date("2026-12-29T10:00:00Z"))).toBe("2026-12");
+    const r: any = { compliance: [{ score: 45, name: "Vyhláška", nonCompliant: 3, notAssessed: 2 }], risks: { unacceptable: 1, untreated: 0, total: 10 }, incidents: null, plan: null, audits: null, obligations: { overdue: 0, soon: 1 } };
+    const items = plainItems(r);
+    expect(items.map((i) => [i.key, i.tone])).toEqual([["compliance", "bad"], ["risks", "bad"], ["obligations", "ok"]]);
+    expect(items[0]!.params).toMatchObject({ pct: "45", gaps: "5" });
+  });
+});

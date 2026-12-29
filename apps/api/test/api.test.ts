@@ -9308,6 +9308,27 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect((await admin.json(`/api/history?date=2999-01-01`, { headers: H })).status).toBe(400);
   });
 
+  test("měsíční prohlášení vedení: vznik, potvrzení seznámení, archiv, tisk (v1.234)", async () => {
+    const cur = await admin.json("/api/leadership/statements/current");
+    expect(cur.status).toBe(200);
+    const s = cur.body;
+    expect(s.period).toBe(new Date().toISOString().slice(0, 7));
+    expect(s.acknowledgedByMe).toBe(false);
+    expect(s.report.kpis).toBeDefined();
+    // druhé čtení – stejné prohlášení
+    expect((await admin.json("/api/leadership/statements/current")).body.id).toBe(s.id);
+    const a = await admin.json(`/api/leadership/statements/${s.id}/ack`, { method: "POST", json: { note: "Projednáno na poradě" } });
+    expect(a.status).toBe(200);
+    expect(a.body.acknowledgedByMe).toBe(true);
+    expect(a.body.acks[0]).toMatchObject({ note: "Projednáno na poradě", roles: expect.any(Array) });
+    expect((await admin.json(`/api/leadership/statements/${s.id}/ack`, { method: "POST", json: {} })).status).toBe(409);
+    const list = (await admin.json("/api/leadership/statements")).body as any[];
+    expect(list.find((x) => x.id === s.id)).toMatchObject({ acknowledgedByMe: true, acks: [expect.objectContaining({ note: "Projednáno na poradě" })] });
+    const pr = await admin.req(`/api/leadership/statements/${s.id}/print.html`);
+    expect(pr.status).toBe(200);
+    expect(await pr.text()).toContain("Projednáno na poradě");
+  });
+
   test("cvičení: šablona ransomware, průběh s injecty, vyhodnocení → test plánu a úkoly, záznam pro audit", async () => {
     const [pl] = (await db.execute(sql`select id, company_id from continuity_plans order by created_at limit 1`)) as any[];
     const H = { "x-contix-company": pl.company_id };

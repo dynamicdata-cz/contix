@@ -21,6 +21,7 @@ import { createHash } from "node:crypto";
 import nodemailer from "nodemailer";
 import { processTrendSnapshots, pruneTrendSnapshots } from "../trends/service";
 import { processStateSnapshots } from "../history/routes";
+import { processLeadershipStatements } from "../leadership/routes";
 import { processRecordIndex } from "../search/records";
 import { decrypt, encrypt } from "../../auth/crypto";
 import { getCompanies, permissionsByCompany } from "../../auth/scope";
@@ -678,6 +679,13 @@ export function startNotificationScheduler(db: Db, config: Config, intervalMs = 
       await processStateSnapshots(db).then((errs) => {
         if (errs.length) {
           error = `Stroj času: ${errs.join("; ")}`;
+          console.error(error);
+        }
+      });
+      // měsíční prohlášení vedení (v1.234, ADR-306)
+      await processLeadershipStatements(db).then((errs) => {
+        if (errs.length) {
+          error = `Prohlášení vedení: ${errs.join("; ")}`;
           console.error(error);
         }
       });

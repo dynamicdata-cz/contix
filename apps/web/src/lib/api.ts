@@ -67,6 +67,9 @@ import type {
   ExerciseDraft,
   InspectionDto,
   TimeMachineDto,
+  LeadershipStatementDto,
+  LeadershipStatementListItem,
+  LeadershipAckInput,
   InspectionListItem,
   InspectionInput,
   InspectionItemPatch,
@@ -1456,6 +1459,12 @@ export const api = {
     snapshot: (id: string) => request<CoverageSnapshotDetail>(`/coverage/snapshots/${id}`),
     createSnapshot: (data: CoverageSnapshotInput) => post<CoverageSnapshotDto>("/coverage/snapshots", data),
     exportUrl: (framework: FrameworkId, snapshot?: string | null) => withCompany(`/api/coverage/export?framework=${framework}${snapshot ? `&snapshot=${snapshot}` : ""}`),
+  },
+  /** Měsíční prohlášení vedení (v1.234). */
+  leadership: {
+    current: () => request<LeadershipStatementDto>("/leadership/statements/current"),
+    list: () => request<LeadershipStatementListItem[]>("/leadership/statements"),
+    ack: (id: string, data: LeadershipAckInput) => post<LeadershipStatementDto>(`/leadership/statements/${id}/ack`, data),
   },
   /** Stroj času (v1.233). */
   history: { at: (date: string) => request<TimeMachineDto>(`/history?date=${date}`) },

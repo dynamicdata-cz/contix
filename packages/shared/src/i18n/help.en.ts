@@ -948,6 +948,9 @@ A page for executives and members of the statutory body who are responsible for 
 - **What it means** – regulatory compliance, risks, incidents, treatment plan, audits and deadlines in plain words, each with why it matters,
 - download the Management report as PDF or Word for the meeting.
 
+## Monthly management statement
+At the top of the Leadership overview there is the **monthly statement**: the cybersecurity status captured on the day of creation (the first day of the month or on first opening). A member of management reads it and confirms with a button – name, role, date and an optional note are stored. The statement content does not change after creation. The **archive** shows all statements with confirmations and a printable version – ongoing evidence that management knows the status and exercises its responsibility under the law.
+
 ## Management / statutory body role
 A system role for executives: reads the leadership overview, management report, risks, incidents, control status and documents, approves documents and sees their obligations. It has no technical modules (SOC, assets, vulnerabilities). A user with only this role lands directly on the Leadership overview after sign-in. The role's permissions can be adjusted under Administration → Roles.
 

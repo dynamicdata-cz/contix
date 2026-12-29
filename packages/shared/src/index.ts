@@ -102,6 +102,7 @@ export * from "./impact";
 export * from "./exerciseGen";
 export * from "./inspection";
 export * from "./timeMachine";
+export * from "./leadership";
 export * from "./exercises";
 export * from "./incidentReport";
 export * from "./dora";

@@ -4,7 +4,8 @@ import { api } from "@/lib/api";
 import { useCan } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { ExecutivePanel } from "@/pages/Management";
-import type { ManagementReport } from "@contix/shared";
+import { plainItems } from "@contix/shared";
+import { LeadershipStatementCard } from "@/components/leadershipStatement";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { FileDown, Printer } from "lucide-react";
@@ -58,6 +59,7 @@ export function LeadershipPage() {
           <Skeleton className="h-64" />
         ) : (
           <div className="space-y-6">
+            <LeadershipStatementCard />
             <ExecutivePanel kpis={r.kpis} />
             <Card data-testid="lead-plain">
               <CardHeader title={t("lead.plainTitle")} subtitle={t("lead.plainSub")} />
@@ -90,34 +92,5 @@ export function LeadershipPage() {
   );
 }
 
-interface PlainItem {
-  key: "compliance" | "risks" | "incidents" | "plan" | "audits" | "obligations";
-  tone: Tone;
-  state: "ok" | "warn" | "bad" | "none";
-  params: Record<string, string>;
-  link: string | null;
-}
-
-/** Shrnutí lidskou řečí z dat zprávy pro vedení (čistá funkce – stejné prahy jako ukazatele zprávy). */
-export function plainItems(r: ManagementReport): PlainItem[] {
-  const out: PlainItem[] = [];
-  const c = r.compliance[0];
-  if (c) {
-    const s = Math.round(c.score);
-    out.push({ key: "compliance", tone: s >= 80 ? "ok" : s >= 50 ? "warn" : "bad", state: s >= 80 ? "ok" : s >= 50 ? "warn" : "bad", params: { pct: String(s), fw: c.name, gaps: String(c.nonCompliant + c.notAssessed) }, link: "/compliance-path" });
-  } else out.push({ key: "compliance", tone: "none", state: "none", params: {}, link: "/compliance-path" });
-  if (r.risks) {
-    const bad = r.risks.unacceptable;
-    const untreated = r.risks.untreated;
-    out.push({ key: "risks", tone: bad ? "bad" : untreated ? "warn" : "ok", state: bad ? "bad" : untreated ? "warn" : "ok", params: { n: String(bad), u: String(untreated), total: String(r.risks.total) }, link: "/risks" });
-  }
-  if (r.incidents) {
-    const sig = r.incidents.significant;
-    const over = r.incidents.overdueReports;
-    out.push({ key: "incidents", tone: over ? "bad" : sig ? "warn" : "ok", state: over ? "bad" : sig ? "warn" : "ok", params: { sig: String(sig), over: String(over), all: String(r.incidents.events + r.incidents.incidents) }, link: "/incidents" });
-  }
-  if (r.plan) out.push({ key: "plan", tone: r.plan.overdue ? "warn" : "ok", state: r.plan.overdue ? "warn" : "ok", params: { over: String(r.plan.overdue), open: String(r.plan.open) }, link: "/risks" });
-  if (r.audits) out.push({ key: "audits", tone: r.audits.overdueFindings ? "warn" : "ok", state: r.audits.overdueFindings ? "warn" : "ok", params: { over: String(r.audits.overdueFindings), open: String(r.audits.openFindings) }, link: "/audits" });
-  out.push({ key: "obligations", tone: r.obligations.overdue ? "warn" : "ok", state: r.obligations.overdue ? "warn" : "ok", params: { over: String(r.obligations.overdue), soon: String(r.obligations.soon) }, link: null });
-  return out;
-}
+/** Shrnutí lidskou řečí – sdílené se serverem (tisk měsíčního prohlášení, v1.234). */
+export { plainItems };

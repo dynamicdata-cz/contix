@@ -997,6 +997,9 @@ Stránka pro jednatele a členy statutárního orgánu, kteří nesou odpovědno
 - **Co to znamená** – plnění předpisu, rizika, incidenty, plán opatření, audity a termíny lidskou řečí, u každé oblasti proč na ní záleží,
 - Zprávu pro vedení stáhnete jako PDF nebo Word na jednání.
 
+## Měsíční prohlášení vedení
+Nahoře na Přehledu pro vedení je **měsíční prohlášení**: stav kybernetické bezpečnosti zachycený v den vzniku (první den v měsíci nebo při prvním otevření). Člen vedení se s ním seznámí a potvrdí to tlačítkem – uloží se jméno, role, datum a případná poznámka. Obsah prohlášení se po vzniku nemění. **Archiv** ukazuje všechna prohlášení s potvrzeními a tiskovou podobu – průběžný důkaz, že vedení o stavu ví a odpovědnost podle zákona vykonává.
+
 ## Role Vedení / statutární orgán
 Systémová role pro jednatele: čte přehled pro vedení, zprávu pro vedení, rizika, incidenty, plnění opatření a dokumenty, schvaluje dokumenty a vidí své povinnosti. Technické moduly (SOC, aktiva, zranitelnosti) nemá. Uživatel jen s touto rolí se po přihlášení dostane rovnou na Přehled pro vedení. Oprávnění role lze upravit v Administrace → Role.
 

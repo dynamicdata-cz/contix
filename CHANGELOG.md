@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.234.0
+
+Měsíční prohlášení vedení (ADR-306). **Migrace databáze 0175** (prohlášení vedení).
+
+- **Měsíční prohlášení** nahoře na Přehledu pro vedení: stav kybernetické bezpečnosti srozumitelně, zachycený první den v měsíci (nebo při prvním otevření). Obsah se po vzniku nemění.
+- Člen vedení se s prohlášením seznámí a potvrdí to jedním tlačítkem, případně s poznámkou. Uloží se jméno, role a datum.
+- **Archiv** prohlášení s potvrzeními a tiskovou podobou je průběžný důkaz, že vedení o stavu ví a vykonává svou odpovědnost podle zákona 264/2025.
+
 ## 1.233.0
 
 Stroj času (ADR-305). **Migrace databáze 0174** (denní snímky stavu).
