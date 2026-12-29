@@ -9256,6 +9256,34 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect((await admin.json("/api/exercises/generate", { method: "POST", headers: H, json: { kind: "outage" } })).status).toBe(400);
   });
 
+  test("zkušební kontrola: výběr požadavků, zjištění, odpovědi, ukončení s úkoly, protokol (v1.232)", async () => {
+    const cr = await admin.json("/api/inspections", { method: "POST", json: { sampleSize: 8, focus: "weak" } });
+    expect(cr.status).toBe(201);
+    const d = cr.body;
+    expect(d).toMatchObject({ code: expect.stringMatching(/^ZK-\d{3}$/), status: "running", focus: "weak" });
+    expect(d.items.length).toBe(8);
+    expect(new Set(d.items.map((i: any) => i.requirementId)).size).toBe(8);
+    for (const i of d.items) expect(["fulfilled", "partial", "not_fulfilled", "not_evidenced"]).toContain(i.auto.verdict);
+    const first = d.items[0];
+    const a = await admin.json(`/api/inspections/${d.id}/items/${first.id}`, { method: "PATCH", json: { verdict: "not_evidenced", answer: "Záznam zatím nemáme" } });
+    expect(a.status).toBe(200);
+    expect(a.body.items[0]).toMatchObject({ verdict: "not_evidenced", answer: "Záznam zatím nemáme" });
+    expect(a.body.summary.answered).toBe(1);
+    expect(((await admin.json("/api/inspections")).body as any[]).some((x) => x.id === d.id)).toBe(true);
+    const fin = await admin.json(`/api/inspections/${d.id}/finish`, { method: "POST", json: { createTasks: true, note: "Doplnit důkazy" } });
+    expect(fin.status).toBe(200);
+    expect(fin.body.status).toBe("done");
+    expect(fin.body.items.every((i: any) => i.verdict != null)).toBe(true);
+    const bad = fin.body.items.filter((i: any) => ["not_fulfilled", "not_evidenced"].includes(i.verdict)).length;
+    expect(fin.body.tasksCreated).toBe(bad);
+    const [tk] = (await db.execute(sql`select count(*)::int as n from tasks where source_kind = 'inspection' and source_id = ${d.id}`)) as any[];
+    expect(tk.n).toBe(bad);
+    expect((await admin.json(`/api/inspections/${d.id}/items/${first.id}`, { method: "PATCH", json: { verdict: "fulfilled" } })).status).toBe(409);
+    const pr = await admin.req(`/api/inspections/${d.id}/protocol.html`);
+    expect(pr.status).toBe(200);
+    expect(await pr.text()).toContain(`Protokol o zkušební kontrole ${fin.body.code}`);
+  });
+
   test("cvičení: šablona ransomware, průběh s injecty, vyhodnocení → test plánu a úkoly, záznam pro audit", async () => {
     const [pl] = (await db.execute(sql`select id, company_id from continuity_plans order by created_at limit 1`)) as any[];
     const H = { "x-contix-company": pl.company_id };

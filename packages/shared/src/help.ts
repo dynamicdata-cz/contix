@@ -952,6 +952,24 @@ VM se spáruje s aktivem podle MAC adresy (z agenta nebo Wazuhu uvnitř VM). U s
 `,
   },
   {
+    id: "inspection",
+    title: "Zkušební kontrola",
+    audience: ["manager", "admin"],
+    routes: ["/inspections"],
+    module: "controls",
+    summary: "Generálka před kontrolou NÚKIB nebo auditem – náhodné požadavky, důkazy, zjištění a protokol.",
+    body: `
+## K čemu slouží
+**Zkušební kontrola** (Audity → Zkušební kontrola) nacvičí kontrolu NÚKIB nebo audit. CONTIX se zachová jako kontrolor: náhodně vybere požadavky vyhlášky podle režimu společnosti (rovnoměrně z oddílů, *přísný* kontrolor míří nejdřív na slabá místa) a ke každému chce důkaz. Výběr i automatická zjištění se uloží v den založení, stejně jako u skutečné kontroly.
+
+## Průběh
+U každé otázky vidíte znění požadavku a co CONTIX k požadavku eviduje: **opatření**, **dokumentaci** (schválenou i návrhy) a **důkazy** s platností. Kontrolor navrhne zjištění (*splněno*, *částečně*, *nesplněno*, *nedoloženo*) a uvede proč – například chybí důkaz, dokument je jen v návrhu nebo je k opatření otevřený závažný nález. Zapíšete, co byste kontrolorovi předložili, a zjištění potvrdíte nebo změníte. Barevný pruh ukazuje stav všech otázek.
+
+## Ukončení a protokol
+Po ukončení převezmou nerozhodnuté otázky návrh kontrolora a výsledek se už nemění. K nesplněným a nedoloženým požadavkům můžete rovnou vytvořit **úkoly**. **Protokol** je k tisku a obsahuje skóre, zjištění, odůvodnění a co bylo předloženo. Zkušební kontrola je interní nácvik – nenahrazuje kontrolu NÚKIB ani audit.
+`,
+  },
+  {
     id: "leadership",
     title: "Přehled pro vedení, menu podle role a pracovní celky",
     audience: ["manager", "admin"],

@@ -65,6 +65,11 @@ import type {
   ResilienceDto,
   ImpactDto,
   ExerciseDraft,
+  InspectionDto,
+  InspectionListItem,
+  InspectionInput,
+  InspectionItemPatch,
+  InspectionFinishInput,
   ExerciseGenKind,
   DoraRecurringGroup,
   ScopeOverview,
@@ -1450,6 +1455,15 @@ export const api = {
     snapshot: (id: string) => request<CoverageSnapshotDetail>(`/coverage/snapshots/${id}`),
     createSnapshot: (data: CoverageSnapshotInput) => post<CoverageSnapshotDto>("/coverage/snapshots", data),
     exportUrl: (framework: FrameworkId, snapshot?: string | null) => withCompany(`/api/coverage/export?framework=${framework}${snapshot ? `&snapshot=${snapshot}` : ""}`),
+  },
+  /** Zkušební kontrola (v1.232). */
+  inspections: {
+    list: () => request<InspectionListItem[]>("/inspections"),
+    get: (id: string) => request<InspectionDto>(`/inspections/${id}`),
+    create: (data: InspectionInput) => post<InspectionDto>("/inspections", data),
+    answer: (id: string, itemId: string, data: InspectionItemPatch) => patch<InspectionDto>(`/inspections/${id}/items/${itemId}`, data),
+    finish: (id: string, data: InspectionFinishInput) => post<InspectionDto & { tasksCreated: number }>(`/inspections/${id}/finish`, data),
+    remove: (id: string) => del(`/inspections/${id}`),
   },
   exercises: {
     list: () => request<ExerciseDto[]>("/exercises"),

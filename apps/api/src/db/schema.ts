@@ -2028,6 +2028,30 @@ export const exercises = pgTable(
   (t) => [index("exercises_company_idx").on(t.companyId, t.status)],
 );
 
+/** Zkušební kontrola (v1.232, ADR-304): výběr požadavků a zjištění uložené při založení. */
+export const inspections = pgTable(
+  "inspections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyRef(),
+    seq: serial("seq").notNull(),
+    title: varchar("title", { length: 300 }).notNull(),
+    framework: varchar("framework", { length: 20 }).notNull(),
+    focus: varchar("focus", { length: 10 }).notNull().default("all"),
+    seed: integer("seed").notNull(),
+    status: varchar("status", { length: 20 }).notNull().default("running"),
+    items: jsonb("items")
+      .$type<{ id: string; order: number; requirementId: string; auto: { verdict: string; reasons: string[] }; verdict: string | null; answer: string; answeredById: string | null; answeredAt: string | null }[]>()
+      .notNull()
+      .default([]),
+    note: text("note"),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [index("inspections_company_idx").on(t.companyId, t.createdAt)],
+);
+
 export const exercisePlans = pgTable(
   "exercise_plans",
   {

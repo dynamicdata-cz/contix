@@ -912,6 +912,20 @@ The libvirt settings from agent 0.9 are evaluated by the hardening catalog in th
 A VM is matched to an asset by MAC address (from the agent or Wazuh inside the VM). A matched VM gets a **runs on** link to the host – the asset graph and impact analysis show which VMs and services a host outage affects. When a VM moves to another host the link is rewritten; manually entered links are not changed.
 `,
   },
+  inspection: {
+    title: "Mock inspection",
+    summary: "A rehearsal before a NÚKIB inspection or an audit – random requirements, evidence, findings and a report.",
+    body: `
+## What it is for
+**Mock inspection** (Audits → Mock inspection) rehearses a NÚKIB inspection or an audit. CONTIX acts as the inspector: it randomly picks decree requirements for the company's regime (evenly across sections, a *strict* inspector targets weak spots first) and asks for evidence for each. The selection and automatic findings are stored on the day of creation, as in a real inspection.
+
+## Course
+For each question you see the requirement text and what CONTIX records for it: **controls**, **documentation** (approved and drafts) and **evidence** with validity. The inspector suggests a finding (*met*, *partial*, *not met*, *not evidenced*) and says why – for example evidence is missing, the document is only a draft or there is an open serious finding on the control. You record what you would present to the inspector and confirm or change the finding. A coloured strip shows the state of all questions.
+
+## Finishing and report
+After finishing, undecided questions take the inspector's suggestion and the result no longer changes. You can create **tasks** for requirements not met or not evidenced right away. The **report** is printable and contains the score, findings, reasoning and what was presented. A mock inspection is an internal rehearsal – it does not replace a NÚKIB inspection or an audit.
+`,
+  },
   leadership: {
     title: "Leadership overview, menu by role and work units",
     summary: "Cybersecurity status in plain language for executives and a menu arranged by role.",

@@ -4022,6 +4022,22 @@ test("cvičení z vlastních dat (v1.231)", async () => {
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("zkušební kontrola NÚKIB (v1.232)", async () => {
+  await page.goto("/inspections");
+  await page.getByTestId("insp-new").click();
+  await page.getByTestId("insp-start").click();
+  await expect(page).toHaveURL(/\/inspections\/[0-9a-f-]+$/);
+  await expect(page.getByTestId("insp-item")).toContainText("Prokažte");
+  await expect(page.getByTestId("insp-auto")).toContainText("Návrh zjištění kontrolora");
+  await page.getByTestId("insp-answer").fill("Ukážeme záznam ze zálohování");
+  await page.getByTestId("insp-v-partial").click();
+  await expect(page.getByText("Rozhodnuto 1 z 15")).toBeVisible();
+  await page.getByTestId("insp-finish").click();
+  await page.getByTestId("insp-finish-confirm").click();
+  await expect(page.getByText("Ukončit kontrolu")).toHaveCount(0);
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("záložky modulu se šipkami, když se nevejdou (v1.203.6)", async () => {
   const vp = page.viewportSize();
   await page.setViewportSize({ width: 900, height: 800 });

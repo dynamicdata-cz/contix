@@ -2,6 +2,15 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.232.0
+
+Zkušební kontrola (ADR-304). **Migrace databáze 0173** (tabulka zkušebních kontrol).
+
+- **Audity → Zkušební kontrola:** generálka před kontrolou NÚKIB nebo auditem. CONTIX se zachová jako kontrolor: náhodně vybere požadavky vyhlášky podle režimu společnosti, rovnoměrně ze všech oddílů. Přísný kontrolor míří nejdřív na slabá místa.
+- U každé otázky ukáže, co k požadavku eviduje (opatření, dokumentaci, důkazy s platností), a navrhne zjištění s odůvodněním: splněno, částečně, nesplněno, nedoloženo. Důvodem může být třeba chybějící nebo prošlý důkaz, dokument jen v návrhu nebo otevřený závažný nález.
+- Zapíšete, co byste kontrolorovi předložili, a zjištění potvrdíte nebo změníte. Po ukončení je výsledek neměnný. K nesplněným a nedoloženým požadavkům můžete rovnou vytvořit úkoly.
+- **Protokol** k tisku se skóre, zjištěními a odůvodněním. Výběr a zjištění se ukládají v den založení, stejně jako u skutečné kontroly.
+
 ## 1.231.0
 
 Cvičení z vlastních dat (ADR-303). Bez migrace databáze.

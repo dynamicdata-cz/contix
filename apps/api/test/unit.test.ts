@@ -6509,3 +6509,33 @@ describe("cvičení z vlastních dat (v1.231)", () => {
     expect(ExerciseInput.safeParse({ title: d.title, exerciseType: d.exerciseType, scenarioKey: d.scenarioKey, scenario: d.scenario, objectives: d.objectives, injects: d.injects, planIds: d.planIds }).success).toBe(true);
   });
 });
+
+describe("zkušební kontrola (v1.232)", () => {
+  test("výběr požadavků: rovnoměrně z oddílů, opakovatelný ze semínka, přísný kontrolor míří na mezery", async () => {
+    const { sampleRequirements } = await import("@contix/shared");
+    const rows = [
+      ...["a1", "a2", "a3", "a4"].map((id) => ({ id, section: "A", applicable: true, gaps: [] as any[] })),
+      ...["b1", "b2"].map((id) => ({ id, section: "B", applicable: true, gaps: id === "b2" ? ["no_control"] : [] as any })),
+      { id: "c1", section: "C", applicable: false, gaps: [] as any[] },
+    ];
+    const s1 = sampleRequirements(rows, 3, 42);
+    expect(s1).toEqual(sampleRequirements(rows, 3, 42));
+    expect(s1).not.toContain("c1");
+    expect(new Set(s1.slice(0, 2).map((x) => x[0]))).toEqual(new Set(["a", "b"]));
+    expect(sampleRequirements(rows, 10, 1).length).toBe(6);
+    for (const seed of [1, 2, 3, 4, 5]) expect(sampleRequirements(rows, 2, seed, "weak")).toContain("b2");
+  });
+  test("návrh zjištění kontrolora", async () => {
+    const { inspectRequirement } = await import("@contix/shared");
+    const ctl = [{ id: "c", code: "C1", name: "Zálohy", status: "implemented" as any }];
+    const doc = (status: "active" | "draft") => [{ id: "d", code: "D1", title: "Směrnice", status, via: "link" as const, ai: null, aiStale: false, aiReason: null, aiAt: null }];
+    const today = "2026-12-29";
+    expect(inspectRequirement({ controls: [], docs: [], docState: "none", compliance: "not_assessed", findingsSerious: 0 }, [], today).verdict).toBe("not_evidenced");
+    expect(inspectRequirement({ controls: ctl, docs: doc("active"), docState: "unscored", compliance: "non_compliant", findingsSerious: 0 }, [], today).verdict).toBe("not_fulfilled");
+    const ok = inspectRequirement({ controls: ctl, docs: doc("active"), docState: "covered", compliance: "compliant", findingsSerious: 0 }, [{ id: "e", title: "Log záloh", validUntil: "2027-06-30" }], today);
+    expect(ok).toEqual({ verdict: "fulfilled", reasons: ["ok_controls", "ok_documents", "ok_evidence"] });
+    const expired = inspectRequirement({ controls: ctl, docs: doc("active"), docState: "covered", compliance: "compliant", findingsSerious: 0 }, [{ id: "e", title: "Log", validUntil: "2026-01-01" }], today);
+    expect(expired).toMatchObject({ verdict: "partial", reasons: ["evidence_expired"] });
+    expect(inspectRequirement({ controls: ctl, docs: doc("draft"), docState: "unscored", compliance: "compliant", findingsSerious: 1 }, [{ id: "e", title: "Log", validUntil: null }], today)).toMatchObject({ verdict: "partial", reasons: ["draft_document", "serious_findings"] });
+  });
+});

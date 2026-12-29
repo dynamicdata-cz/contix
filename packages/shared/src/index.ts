@@ -100,6 +100,7 @@ export * from "./sca";
 export * from "./resilience";
 export * from "./impact";
 export * from "./exerciseGen";
+export * from "./inspection";
 export * from "./exercises";
 export * from "./incidentReport";
 export * from "./dora";
