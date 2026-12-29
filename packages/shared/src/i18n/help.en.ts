@@ -363,6 +363,9 @@ A new version creates a **change to assess** with a due date (14 days); the resp
 ## Tasks
 You create tasks for a change (e.g. update a directive), optionally linked to a document or a requirement, with a responsible position and a due date. A change can be **closed** once its tasks are done or cancelled. All tasks are listed on the **Tasks** tab.
 
+## Tasks for owners of affected parts and impact across companies
+The **Create tasks** button below the review tasks creates, in one step, a task for the **owner of every affected control and document** (their position) with a reference to the changed requirements and the chosen due date. Controls or documents that already have a task from this review are skipped, so the button can be used repeatedly. If you can see several companies (consultant, holding), the **Impact across companies** card shows how the same change affects each of them – review status, impact level, number of affected controls and documents and open tasks – and tasks for owners can be created directly from a company's row.
+
 ## Document score against requirements
 In the document detail (Document management), the AI function **Document score against requirements and improvement suggestions** compares the document text with the linked requirements, computes a coverage score and suggests improvements; accepted suggestions are recorded as comments on the document.
 `,

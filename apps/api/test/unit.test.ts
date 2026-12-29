@@ -6585,3 +6585,26 @@ describe("phishing jedním krokem (v1.235)", () => {
     expect(SocPhishingFeedbackInput.safeParse({ verdict: "nevim" }).success).toBe(false);
   });
 });
+
+describe("úkoly vlastníkům dotčených částí změny předpisu (v1.236)", () => {
+  test("planLegalBulkTasks přiřadí vlastníky a přeskočí položky s existujícím úkolem", async () => {
+    const { planLegalBulkTasks, LegalBulkTasksInput } = await import("@contix/shared");
+    const affected = {
+      requirements: [{ id: "cz409:6/1", ref: "§ 6 odst. 1", text: "…", framework: "cz409", fragmentKeys: [] }],
+      controls: [
+        { id: "c1", code: "A.5.19", name: "Dodavatelé" },
+        { id: "c2", code: null, name: "Bez kódu" },
+      ],
+      policies: [{ id: "p1", code: "SM-01", title: "Směrnice o dodavatelích", via: "A.5.19" }],
+    };
+    const plan = planLegalBulkTasks("409/2025 Sb.", affected, { controls: { c1: "pos-1" }, policies: { p1: "pos-2" } }, { controlIds: ["c2"], policyIds: [] });
+    expect(plan).toHaveLength(2);
+    expect(plan[0]).toMatchObject({ controlId: "c1", policyId: null, ownerPositionId: "pos-1", title: "Změna 409/2025 Sb.: ověřit opatření A.5.19 Dodavatelé" });
+    expect(plan[0]!.description).toContain("§ 6 odst. 1");
+    expect(plan[1]).toMatchObject({ controlId: null, policyId: "p1", ownerPositionId: "pos-2" });
+    expect(plan[1]!.title).toContain("aktualizovat dokument SM-01");
+    expect(planLegalBulkTasks("X", affected, { controls: {}, policies: {} }, { controlIds: ["c1", "c2"], policyIds: ["p1"] })).toEqual([]);
+    expect(planLegalBulkTasks("X", { ...affected, policies: [] }, { controls: {}, policies: {} }, { controlIds: [], policyIds: [] }).every((t) => t.ownerPositionId === null)).toBe(true);
+    expect(LegalBulkTasksInput.safeParse({ dueDate: "zítra" }).success).toBe(false);
+  });
+});

@@ -712,6 +712,83 @@ export function LegalActPage() {
 
 /* ---------- posouzení změny ---------- */
 
+/* ---------- dopad změny napříč společnostmi a hromadné úkoly (v1.236, ADR-308) ---------- */
+
+/** Úkoly vlastníkům všech dotčených opatření a dokumentů jedním krokem; opakované spuštění nezakládá duplicity. */
+function BulkTasks({ reviewId, dueDate, onDone, compact }: { reviewId: string; dueDate: string | null; onDone: () => void; compact?: boolean }) {
+  const t = useT();
+  const [due, setDue] = useState(dueDate ?? "");
+  const run = useMutation({ mutationFn: () => api.legislation.bulkTasks(reviewId, { dueDate: due || null }), onSuccess: onDone });
+  if (compact)
+    return (
+      <Button variant="secondary" className="px-2.5 py-1 text-xs" data-testid="leg-bulk-row" disabled={run.isPending} onClick={() => run.mutate()} title={run.error ? String((run.error as Error).message) : undefined}>
+        {run.data ? t("legb.createdShort", { n: run.data.created }) : t("legb.rowAction")}
+      </Button>
+    );
+  return (
+    <div className="space-y-2 border-t border-slate-100 bg-slate-50/60 p-5" data-testid="leg-bulk">
+      <div className="text-sm font-medium text-slate-800">{t("legb.title")}</div>
+      <p className="text-xs text-slate-500">{t("legb.hint")}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input type="date" className="w-44" value={due} onChange={(e) => setDue(e.target.value)} aria-label={t("legb.due")} />
+        <Button data-testid="leg-bulk-run" disabled={run.isPending} onClick={() => run.mutate()}>
+          <ListChecks size={15} /> {t("legb.run")}
+        </Button>
+      </div>
+      <ErrorBox error={run.error} />
+      {run.data && (
+        <div data-testid="leg-bulk-result">
+          <SuccessBox>{t("legb.result", { created: run.data.created, skipped: run.data.skipped })}</SuccessBox>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Jak se táž změna předpisu dotýká všech společností, které uživatel vidí. */
+function CompanyImpactCard({ r }: { r: LegalReviewDetail }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["legislation", "review", r.id, "companies"], queryFn: () => api.legislation.reviewCompanies(r.id) });
+  const rows = q.data ?? [];
+  if (rows.length < 2) return null;
+  const refresh = () => qc.invalidateQueries({ queryKey: ["legislation"] });
+  return (
+    <Card className="overflow-hidden" data-testid="leg-companies">
+      <CardHeader title={t("legb.companies")} subtitle={t("legb.companiesSub", { n: rows.length })} />
+      <table className="w-full text-sm">
+        <thead className="bg-slate-50 text-left text-xs text-slate-500">
+          <tr>
+            <th className="px-4 py-2 font-medium">{t("legb.company")}</th>
+            <th className="px-2 py-2 font-medium">{t("legb.state")}</th>
+            <th className="px-2 py-2 text-right font-medium">{t("leg.review.controls")}</th>
+            <th className="px-2 py-2 text-right font-medium">{t("leg.review.documents")}</th>
+            <th className="px-2 py-2 text-right font-medium">{t("legb.openTasks")}</th>
+            <th className="px-4 py-2" />
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {rows.map((x) => (
+            <tr key={x.reviewId} className={cn(x.reviewId === r.id && "bg-brand-50/40")}>
+              <td className="px-4 py-2 font-medium text-slate-800">{x.companyName}</td>
+              <td className="px-2 py-2">
+                <Badge tone={reviewTone[x.status]}>{LL(t, "reviewStatus", x.status)}</Badge> {x.impact && <Badge tone={impactTone[x.impact]}>{LL(t, "impact", x.impact)}</Badge>}
+              </td>
+              <td className={cn("px-2 py-2 text-right tabular-nums", !x.controls && "text-slate-300")}>{x.controls}</td>
+              <td className={cn("px-2 py-2 text-right tabular-nums", !x.policies && "text-slate-300")}>{x.policies}</td>
+              <td className={cn("px-2 py-2 text-right tabular-nums", !x.openTasks && "text-slate-300")}>{x.openTasks}</td>
+              <td className="px-4 py-2 text-right">
+                {x.reviewId !== r.id && x.status !== "closed" && x.controls + x.policies > 0 && <BulkTasks compact reviewId={x.reviewId} dueDate={null} onDone={refresh} />}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="px-4 py-2 text-xs text-slate-500">{t("legb.companiesFoot")}</p>
+    </Card>
+  );
+}
+
 export function LegalReviewPage() {
   const { reviewId } = useParams({ strict: false }) as { reviewId: string };
   const q = useQuery({ queryKey: ["legislation", "review", reviewId], queryFn: () => api.legislation.review(reviewId) });
@@ -948,9 +1025,12 @@ function ReviewEditor({ r }: { r: LegalReviewDetail }) {
             )}
           </Card>
 
+          <CompanyImpactCard r={r} />
+
           <Card className="overflow-hidden">
             <CardHeader title={t("leg.review.tasks", { n: r.tasks.length })} />
             <TaskList tasks={r.tasks} canEdit={r.canEdit} />
+            {edit && r.affected.controls.length + r.affected.policies.length > 0 && <BulkTasks reviewId={r.id} dueDate={r.dueDate} onDone={refresh} />}
             {edit && (
               <div className="space-y-2 border-t border-slate-100 p-5">
                 <Input placeholder={t("leg.review.newTask")} value={task.title} onChange={(e) => setTask({ ...task, title: e.target.value })} />

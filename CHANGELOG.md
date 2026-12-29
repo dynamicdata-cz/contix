@@ -2,6 +2,13 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.236.0
+
+Dopad změny předpisu napříč společnostmi a úkoly vlastníkům jedním krokem (ADR-308). Bez migrace databáze.
+
+- **Vytvořit úkoly** v posouzení změny předpisu: každé dotčené opatření a dokument dostane úkol pro svého vlastníka (pozici) s odkazem na změněné požadavky a zvoleným termínem. Co už úkol z tohoto posouzení má, se přeskočí, takže tlačítko lze použít opakovaně.
+- **Dopad ve společnostech:** vidíte-li víc společností (konzultant, holding), karta v posouzení ukáže, jak se táž změna dotýká každé z nich – stav posouzení, míru dopadu, počet dotčených opatření a dokumentů a otevřené úkoly. Úkoly vlastníkům lze založit přímo z řádku společnosti.
+
 ## 1.235.0
 
 Phishing jedním krokem a zpětná vazba zaměstnancům (ADR-307). Bez migrace databáze.

@@ -5,6 +5,7 @@ import {
   EU_SUGGESTED,
   euStaleUrl,
   LEGAL_SUGGESTED,
+  LegalBulkTasksInput,
   LegalManualActInput,
   LegalManualVersionInput,
   LegalReviewPatch,
@@ -13,10 +14,13 @@ import {
   LegalWatchInput,
   LegalWatchPatch,
   LEGAL_REVIEW_STATUSES,
+  planLegalBulkTasks,
   requirementById,
   staleUrlOf,
   type LegalActDetail,
   type LegalActDto,
+  type LegalBulkTasksResult,
+  type LegalReviewCompanyImpact,
   type LegalReviewDetail,
   type LegalReviewDto,
   type LegalTaskDto,
@@ -33,7 +37,7 @@ import { assertScope, hasPermIn, inScope, scopeOf, targetCompany } from "../../a
 import { audit, getSettings, type AppEnv } from "../../auth/service";
 import type { Config } from "../../config";
 import type { Db } from "../../db/client";
-import { controls, legalActs, legalChanges, legalReviews, legalTasks, legalVersions, legalWatch, policies, positionHolders, positions, users } from "../../db/schema";
+import { companies, controls, legalActs, legalChanges, legalReviews, legalTasks, legalVersions, legalWatch, policies, positionHolders, positions, users } from "../../db/schema";
 import { officeText } from "../policies/convert";
 import { esbirkaConfigured, type FetchLike } from "./esbirka";
 import { eurlexEnabled, LEGAL_SOURCE_LABEL, legalSourceKind } from "./source";
@@ -116,7 +120,7 @@ export function legislationRoutes(db: Db, config: Config, deps: { fetchImpl?: Fe
       .sort((x, y) => x.code.localeCompare(y.code, "cs", { numeric: true }));
   }
 
-  async function reviewDtos(c: Ctx, where: ReturnType<typeof and>): Promise<(LegalReviewDto & { _act: typeof legalActs.$inferSelect; _change: typeof legalChanges.$inferSelect })[]> {
+  async function reviewDtos(c: Ctx, where: ReturnType<typeof and>, companyIds?: string[]): Promise<(LegalReviewDto & { _act: typeof legalActs.$inferSelect; _change: typeof legalChanges.$inferSelect })[]> {
     const fromV = alias(legalVersions, "legal_from");
     const toV = alias(legalVersions, "legal_to");
     const rows = await db
@@ -128,7 +132,7 @@ export function legislationRoutes(db: Db, config: Config, deps: { fetchImpl?: Fe
       .leftJoin(fromV, eq(fromV.id, legalChanges.fromVersionId))
       .leftJoin(positions, eq(positions.id, legalReviews.ownerPositionId))
       .leftJoin(assessor, eq(assessor.id, legalReviews.assessedById))
-      .where(and(inScope(c, legalReviews.companyId), where))
+      .where(and(companyIds ? (companyIds.length ? inArray(legalReviews.companyId, companyIds) : sql`false`) : inScope(c, legalReviews.companyId), where))
       .orderBy(desc(legalChanges.detectedAt));
     return rows.map(({ r, ch, a, f, t, posName, by }) => ({
       id: r.id,
@@ -183,6 +187,13 @@ export function legislationRoutes(db: Db, config: Config, deps: { fetchImpl?: Fe
 
   async function reviewRow(c: Ctx, id: string) {
     const [r] = await reviewDtos(c, eq(legalReviews.id, id));
+    if (!r) throw new ApiError(404, "err.leg.reviewNotFound");
+    return r;
+  }
+  /** Společnosti, kde uživatel smí číst legislativu – i mimo aktivní společnost (přehled dopadu, v1.236). */
+  const legalCompanies = (c: Ctx) => scopeOf(c).accessible.filter((id) => hasPermIn(c, "legislation:read", id));
+  async function reviewRowAny(c: Ctx, id: string) {
+    const [r] = await reviewDtos(c, eq(legalReviews.id, id), legalCompanies(c));
     if (!r) throw new ApiError(404, "err.leg.reviewNotFound");
     return r;
   }
@@ -370,6 +381,40 @@ export function legislationRoutes(db: Db, config: Config, deps: { fetchImpl?: Fe
         const out: LegalReviewDetail = { ...r, diff: diff.slice(0, DIFF_MAX), diffTotal: diff.length, affected, tasks, canEdit: await canEditReview(c, r) };
         return c.json(out);
       })
+      /** Dopad téže změny ve všech společnostech, které uživatel vidí (v1.236, ADR-308). */
+      .get("/reviews/:id/companies", requirePerm("legislation:read"), async (c) => {
+        const { _act, _change } = await reviewRowAny(c, c.req.param("id"));
+        const diff = await changeDiff(db, _change, _act);
+        const all = await reviewDtos(c, eq(legalReviews.changeId, _change.id), legalCompanies(c));
+        const ids = all.map((r) => r.companyId);
+        const [names, open] = await Promise.all([
+          db.select({ id: companies.id, name: companies.name }).from(companies).where(inArray(companies.id, ids)),
+          db
+            .select({ reviewId: legalTasks.reviewId, n: count() })
+            .from(legalTasks)
+            .where(and(inArray(legalTasks.reviewId, all.map((r) => r.id)), eq(legalTasks.status, "open")))
+            .groupBy(legalTasks.reviewId),
+        ]);
+        const nameOf = new Map(names.map((x) => [x.id, x.name]));
+        const openOf = new Map(open.map((x) => [x.reviewId, x.n]));
+        const out: LegalReviewCompanyImpact[] = [];
+        for (const r of all) {
+          const aff = await affectedOf(db, r.companyId, _act, diff);
+          out.push({
+            reviewId: r.id,
+            companyId: r.companyId,
+            companyName: nameOf.get(r.companyId) ?? "—",
+            status: r.status,
+            impact: r.impact,
+            requirements: aff.requirements.length,
+            controls: aff.controls.length,
+            policies: aff.policies.length,
+            openTasks: openOf.get(r.id) ?? 0,
+          });
+        }
+        out.sort((a, b) => b.controls + b.policies - (a.controls + a.policies) || a.companyName.localeCompare(b.companyName, "cs"));
+        return c.json(out);
+      })
       .patch("/reviews/:id", requirePerm("legislation:read"), zValidator("json", LegalReviewPatch), async (c) => {
         const r = await reviewRow(c, c.req.param("id"));
         if (!(await canEditReview(c, r))) throw new ApiError(403, "err.leg.reviewEditor");
@@ -405,6 +450,33 @@ export function legislationRoutes(db: Db, config: Config, deps: { fetchImpl?: Fe
         const [t] = await db.insert(legalTasks).values({ ...input, companyId: r.companyId, reviewId: r.id, createdById: currentUser(c).id, doneAt: input.status === "done" ? new Date() : null }).returning();
         await audit(db, { c, user: currentUser(c), action: "legislation.task_created", entityType: "legal_task", entityId: t!.id, details: { title: t!.title, review: r.id } });
         return c.json((await taskDtos(c, eq(legalTasks.id, t!.id)))[0], 201);
+      })
+      /** Úkoly vlastníkům všech dotčených opatření a dokumentů jedním krokem, bez duplicit (v1.236, ADR-308). */
+      .post("/reviews/:id/tasks/bulk", requirePerm("legislation:read"), zValidator("json", LegalBulkTasksInput), async (c) => {
+        const r = await reviewRowAny(c, c.req.param("id"));
+        if (!(await canEditReview(c, r))) throw new ApiError(403, "err.leg.taskCreator");
+        if (r.status === "closed") throw new ApiError(409, "err.leg.reviewClosed");
+        const { dueDate } = c.req.valid("json");
+        const diff = await changeDiff(db, r._change, r._act);
+        const aff = await affectedOf(db, r.companyId, r._act, diff);
+        const ctlIds = aff.controls.map((x) => x.id);
+        const polIds = aff.policies.map((x) => x.id);
+        const [ctl, pol, existing] = await Promise.all([
+          ctlIds.length ? db.select({ id: controls.id, owner: controls.ownerPositionId }).from(controls).where(inArray(controls.id, ctlIds)) : Promise.resolve([]),
+          polIds.length ? db.select({ id: policies.id, owner: policies.ownerPositionId }).from(policies).where(inArray(policies.id, polIds)) : Promise.resolve([]),
+          db.select({ controlId: legalTasks.controlId, policyId: legalTasks.policyId }).from(legalTasks).where(eq(legalTasks.reviewId, r.id)),
+        ]);
+        const plan = planLegalBulkTasks(
+          r.act.code,
+          aff,
+          { controls: Object.fromEntries(ctl.map((x) => [x.id, x.owner])), policies: Object.fromEntries(pol.map((x) => [x.id, x.owner])) },
+          { controlIds: existing.flatMap((x) => (x.controlId ? [x.controlId] : [])), policyIds: existing.flatMap((x) => (x.policyId ? [x.policyId] : [])) },
+        );
+        const me = currentUser(c).id;
+        if (plan.length) await db.insert(legalTasks).values(plan.map((t) => ({ ...t, companyId: r.companyId, reviewId: r.id, dueDate: dueDate ?? null, status: "open" as const, createdById: me })));
+        await audit(db, { c, user: currentUser(c), action: "legislation.tasks_bulk_created", entityType: "legal_review", entityId: r.id, details: { created: plan.length, act: r.act.code } });
+        const out: LegalBulkTasksResult = { created: plan.length, skipped: ctlIds.length + polIds.length - plan.length };
+        return c.json(out, 201);
       })
       .patch("/tasks/:id", requirePerm("legislation:read"), zValidator("json", LegalTaskPatch), async (c) => {
         const [t] = await db.select().from(legalTasks).where(eq(legalTasks.id, c.req.param("id")));

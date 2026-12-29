@@ -306,6 +306,9 @@ Při novém znění vznikne **změna k posouzení** s termínem (14 dní) a odpo
 ## Úkoly
 Ke změně zakládáte úkoly (např. upravit směrnici), volitelně s vazbou na dokument nebo požadavek, odpovědným místem a termínem. Změnu lze **uzavřít**, až jsou úkoly splněné nebo zrušené. Přehled všech úkolů je v záložce **Úkoly**.
 
+## Úkoly vlastníkům dotčených částí a dopad ve společnostech
+Tlačítko **Vytvořit úkoly** pod úkoly posouzení založí jedním krokem úkol pro **vlastníka každého dotčeného opatření a dokumentu** (jeho pozici) s odkazem na změněné požadavky a zvoleným termínem. Opatření nebo dokument, které už úkol z tohoto posouzení mají, se přeskočí, takže tlačítko lze použít opakovaně. Vidíte-li víc společností (konzultant, holding), karta **Dopad ve společnostech** ukáže, jak se táž změna dotýká každé z nich – stav posouzení, míru dopadu, počet dotčených opatření a dokumentů a otevřené úkoly – a úkoly vlastníkům lze založit přímo z řádku společnosti.
+
 ## Skóre dokumentu vůči požadavkům
 V detailu dokumentu (Správa dokumentace) funkce AI **Skóre dokumentu vůči požadavkům a náměty ke zlepšení** porovná text dokumentu s navázanými požadavky, spočítá skóre pokrytí a navrhne zlepšení; přijaté náměty se zapíší jako připomínky k dokumentu.
 `,

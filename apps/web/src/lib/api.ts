@@ -239,6 +239,9 @@ import type {
   LegalReviewPatch,
   LegalTaskDto,
   LegalTaskInput,
+  LegalBulkTasksInput,
+  LegalBulkTasksResult,
+  LegalReviewCompanyImpact,
   DocImportOptions,
   DocImportPreviewDto,
   DocImportResultDto,
@@ -1162,6 +1165,8 @@ export const api = {
     updateReview: (id: string, data: LegalReviewPatch) => patch<{ ok: true }>(`/legislation/reviews/${id}`, data),
     tasks: (all?: boolean) => request<LegalTaskDto[]>(`/legislation/tasks${all ? "?all=1" : ""}`),
     addTask: (reviewId: string, data: LegalTaskInput) => post<LegalTaskDto>(`/legislation/reviews/${reviewId}/tasks`, data),
+    reviewCompanies: (id: string) => request<LegalReviewCompanyImpact[]>(`/legislation/reviews/${id}/companies`),
+    bulkTasks: (reviewId: string, data: LegalBulkTasksInput) => post<LegalBulkTasksResult>(`/legislation/reviews/${reviewId}/tasks/bulk`, data),
     updateTask: (id: string, data: Partial<LegalTaskInput>) => patch<LegalTaskDto>(`/legislation/tasks/${id}`, data),
   },
   identity: {

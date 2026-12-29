@@ -9766,6 +9766,23 @@ describe.skipIf(!url)("API (integrace)", () => {
     // ruční úkol s vazbou na dokument
     const t2 = await admin.json(`/api/legislation/reviews/${rv.id}/tasks`, { method: "POST", headers: H, json: { title: "Proškolit gestory", policyId: pol.id } });
     expect(t2.status).toBe(201);
+    // v1.236: úkoly vlastníkům dotčených opatření a dokumentů – bez duplicit při opakování; dopad ve společnostech
+    const affPol = (await admin.json("/api/policies", { method: "POST", headers: H, json: { code: "LEG-02", title: "Směrnice o dodavatelích", ownerPositionId: owner, requirementIds: ["cz409:6/1"] } })).body;
+    const det3 = (await admin.json(`/api/legislation/reviews/${rv.id}`, { headers: H })).body;
+    expect(det3.affected.policies.map((x: any) => x.id)).toContain(affPol.id);
+    const nAff = det3.affected.controls.length + det3.affected.policies.length;
+    const b1 = await admin.json(`/api/legislation/reviews/${rv.id}/tasks/bulk`, { method: "POST", headers: H, json: { dueDate: "2030-06-30" } });
+    expect(b1.status).toBe(201);
+    expect(b1.body.created).toBeGreaterThanOrEqual(1);
+    expect(b1.body.created + b1.body.skipped).toBe(nAff);
+    const bt = ((await admin.json(`/api/legislation/reviews/${rv.id}`, { headers: H })).body.tasks as any[]).find((x) => x.policy?.id === affPol.id);
+    expect(bt).toMatchObject({ ownerPositionId: owner, dueDate: "2030-06-30", status: "open" });
+    expect(bt.title).toContain("LEG-02");
+    const b2 = (await admin.json(`/api/legislation/reviews/${rv.id}/tasks/bulk`, { method: "POST", headers: H, json: {} })).body;
+    expect(b2).toEqual({ created: 0, skipped: nAff });
+    const coImp = (await admin.json(`/api/legislation/reviews/${rv.id}/companies`, { headers: H })).body as any[];
+    expect(coImp.find((x) => x.reviewId === rv.id)).toMatchObject({ companyId: root.id, controls: det3.affected.controls.length, policies: det3.affected.policies.length });
+    expect((await admin.json(`/api/legislation/reviews/00000000-0000-4000-8000-000000000000/companies`, { headers: H })).status).toBe(404);
     // posouzení: bez dopadu a zdůvodnění nelze potvrdit; uzavřít nelze s otevřenými úkoly
     expect((await admin.json(`/api/legislation/reviews/${rv.id}`, { method: "PATCH", headers: H, json: { status: "assessed" } })).status).toBe(400);
     const ok = await admin.json(`/api/legislation/reviews/${rv.id}`, { method: "PATCH", headers: H, json: { status: "assessed", impact: "medium", assessment: "Doplnit politiku o dodavatele." } });

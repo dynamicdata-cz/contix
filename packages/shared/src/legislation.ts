@@ -431,3 +431,76 @@ export function legalReviewDue(detectedAt: string, days = 14): string {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
+
+/* ---------- dopad změny napříč společnostmi a hromadné úkoly (v1.236, ADR-308) ---------- */
+
+/** Jedna společnost v přehledu dopadu změny předpisu. */
+export interface LegalReviewCompanyImpact {
+  reviewId: string;
+  companyId: string;
+  companyName: string;
+  status: LegalReviewStatus;
+  impact: LegalImpact | null;
+  requirements: number;
+  controls: number;
+  policies: number;
+  openTasks: number;
+}
+
+export const LegalBulkTasksInput = z.object({
+  dueDate: z.string().date().nullable().optional(),
+});
+export type LegalBulkTasksInput = z.input<typeof LegalBulkTasksInput>;
+
+export interface LegalBulkTasksResult {
+  created: number;
+  /** Opatření a dokumenty, které už úkol z tohoto posouzení mají. */
+  skipped: number;
+}
+
+export interface LegalBulkTaskPlanItem {
+  title: string;
+  description: string;
+  ownerPositionId: string | null;
+  controlId: string | null;
+  policyId: string | null;
+}
+
+/**
+ * Úkoly vlastníkům dotčených opatření a dokumentů. Opatření nebo dokument, který už úkol
+ * z posouzení má, se přeskočí – opakované spuštění nevytvoří duplicity.
+ */
+export function planLegalBulkTasks(
+  actCode: string,
+  affected: LegalAffected,
+  owners: { controls: Record<string, string | null>; policies: Record<string, string | null> },
+  existing: { controlIds: Iterable<string>; policyIds: Iterable<string> },
+): LegalBulkTaskPlanItem[] {
+  const haveC = new Set(existing.controlIds);
+  const haveP = new Set(existing.policyIds);
+  const refs = affected.requirements.map((q) => q.ref);
+  const reqText = refs.length ? `${refs.slice(0, 10).join(", ")}${refs.length > 10 ? ` a dalších ${refs.length - 10}` : ""}` : "—";
+  const label = (code: string | null, name: string) => (code ? `${code} ${name}` : name);
+  const out: LegalBulkTaskPlanItem[] = [];
+  for (const x of affected.controls) {
+    if (haveC.has(x.id)) continue;
+    out.push({
+      title: `Změna ${actCode}: ověřit opatření ${label(x.code, x.name)}`.slice(0, 300),
+      description: `Změna předpisu se týká požadavků ${reqText}. Ověřte, zda opatření odpovídá novému znění, a případně ho upravte.`,
+      ownerPositionId: owners.controls[x.id] ?? null,
+      controlId: x.id,
+      policyId: null,
+    });
+  }
+  for (const x of affected.policies) {
+    if (haveP.has(x.id)) continue;
+    out.push({
+      title: `Změna ${actCode}: aktualizovat dokument ${label(x.code, x.title)}`.slice(0, 300),
+      description: `Dokument souvisí se změněným předpisem (${x.via}). Ověřte jeho znění a případně připravte novou verzi.`,
+      ownerPositionId: owners.policies[x.id] ?? null,
+      controlId: null,
+      policyId: x.id,
+    });
+  }
+  return out;
+}
