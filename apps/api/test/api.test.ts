@@ -15149,6 +15149,37 @@ describe.skipIf(!url)("API (integrace)", () => {
     await admin.req(`/api/admin/consultant/clients/${id}`, { method: "DELETE" });
   });
 
+  test("konzultant (v1.237): anonymní srovnání klientů – medián, rozpětí, bez názvů ostatních", async () => {
+    const co = (name: string, profile: string, compliance: number, overdue: number) => ({ name, profile, framework: "cz410", compliance, maturity: { current: 2, target: 3, assessedOn: "2026-01-01" }, obligations: { overdue, soon: 0, byKind: {} }, risks: { total: 10, untreated: overdue, unacceptable: 0 }, plan: { open: 4, overdue: 1 }, incidents: null, evidence: null, nextDeadlines: [] });
+    const rep = (companies: unknown[]) => ({ schema: 1 as const, instance: "KB", version: "1.237.0", generatedAt: new Date().toISOString(), companies });
+    const mk = async (name: string, companies: unknown[]) => {
+      const cr = (await admin.json("/api/admin/consultant/clients", { method: "POST", json: { name } })).body;
+      const r = await app.request("/api/public/consultant/report", { method: "POST", headers: { authorization: `Bearer ${cr.token}`, "content-type": "application/json" }, body: JSON.stringify(rep(companies)) });
+      expect(r.status).toBe(201);
+      return cr.client.id as string;
+    };
+    const me = await mk("KB Srovnávaný a.s.", [co("KB Srovnávaný", "Nižší povinnosti", 70, 1)]);
+    const others = [await mk("KB Peer 1", [co("Tajný peer 1", "Nižší povinnosti", 50, 4)]), await mk("KB Peer 2", [co("Tajný peer 2", "nižší povinnosti ", 60, 2)]), await mk("KB Peer 3", [co("Tajný peer 3", "Nižší povinnosti", 80, 0)])];
+    const b = (await admin.json(`/api/admin/consultant/clients/${me}/benchmark`)).body;
+    expect(b.client).toBe("KB Srovnávaný a.s.");
+    const c0 = b.companies[0];
+    expect(c0).toMatchObject({ name: "KB Srovnávaný", group: "profile" });
+    expect(c0.peers).toBeGreaterThanOrEqual(3);
+    const compl = c0.metrics.find((m: any) => m.key === "compliance");
+    expect(compl.value).toBe(70);
+    expect(compl.median).not.toBeNull();
+    expect(compl.betterThan).toBeGreaterThan(0);
+    expect(JSON.stringify(b)).not.toContain("Tajný peer");
+    expect(JSON.stringify(b)).not.toContain("KB Peer");
+    const page = await admin.req(`/api/admin/consultant/clients/${me}/benchmark.html`);
+    expect(page.status).toBe(200);
+    const htmlText = await page.text();
+    expect(htmlText).toContain("Srovnání s ostatními klienty");
+    expect(htmlText).not.toContain("Tajný peer");
+    expect((await admin.json("/api/admin/consultant/clients/00000000-0000-4000-8000-000000000000/benchmark")).status).toBe(404);
+    for (const id of [me, ...others]) await admin.req(`/api/admin/consultant/clients/${id}`, { method: "DELETE" });
+  });
+
   test("alert z kontroly SBOM (v1.132): nová zranitelnost → alert SOC, KEV → hlášení CRA, VEX zavře alert", async () => {
     const CO = (await admin.json("/api/companies", { method: "POST", json: { name: "SA SBOM alerty s.r.o." } })).body.id as string;
     const H = { [COMPANY_HEADER]: CO };

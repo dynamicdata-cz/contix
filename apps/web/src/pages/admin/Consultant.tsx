@@ -3,7 +3,7 @@ import { askConfirm } from "@/components/ui/overlay";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { fmtDay } from "@/lib/utils";
-import { CONSULTANT_STATE_LABELS, OBLIGATION_LABELS, type ConsultantClientDto, type ConsultantHistoryPoint, type ConsultantState, type ObligationKind } from "@contix/shared";
+import { CONSULTANT_BENCH_METRICS, CONSULTANT_BENCH_MIN_PEERS, CONSULTANT_STATE_LABELS, OBLIGATION_LABELS, type ConsultantBenchMetric, type ConsultantClientDto, type ConsultantHistoryPoint, type ConsultantState, type ObligationKind } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -128,6 +128,7 @@ function ClientRow({ c, open, onToggle, onRotate, onRevoke, onRemove }: { c: Con
           <td colSpan={8} className="bg-slate-50 px-5 py-3">
             {c.note && <p className="mb-2 text-xs text-slate-600">{c.note}</p>}
             <History id={c.id} />
+            {r && <Benchmark id={c.id} />}
             {!r ? (
               <p className="text-sm text-slate-500">{t("cons.noReport", { prefix: c.tokenPrefix })}</p>
             ) : (
@@ -169,6 +170,65 @@ function ClientRow({ c, open, onToggle, onRotate, onRevoke, onRemove }: { c: Con
         </tr>
       )}
     </>
+  );
+}
+
+/** Anonymní srovnání klienta s ostatními klienty (v1.237, ADR-309). */
+function Benchmark({ id }: { id: string }) {
+  const t = useT();
+  const q = useQuery({ queryKey: ["consultant", "benchmark", id], queryFn: () => api.consultant.benchmark(id) });
+  const b = q.data;
+  if (!b) return null;
+  const fmt = (v: number | null, unit: string) => (v == null ? "—" : `${String(v).replace(".", ",")}${unit ? ` ${unit}` : ""}`);
+  const tone = (m: ConsultantBenchMetric): Tone => (m.betterThan == null ? "slate" : m.betterThan >= 75 ? "green" : m.betterThan <= 25 ? "red" : "slate");
+  return (
+    <div className="mb-3 rounded-lg border border-slate-200 bg-white p-3" data-testid="consultant-benchmark">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <div className="text-sm font-medium text-slate-800">{t("cbench.title")}</div>
+          <div className="text-xs text-slate-500">{t("cbench.basis", { companies: b.basis.companies, clients: b.basis.clients, min: CONSULTANT_BENCH_MIN_PEERS })}</div>
+        </div>
+        <a className="text-xs font-medium text-brand-700 hover:underline" href={api.consultant.benchmarkUrl(id)} target="_blank" rel="noreferrer" data-testid="consultant-benchmark-print">
+          {t("cbench.print")}
+        </a>
+      </div>
+      <div className="space-y-3">
+        {b.companies.map((co) => (
+          <div key={co.name}>
+            <div className="text-xs font-medium text-slate-700">
+              {co.name} <span className="font-normal text-slate-500">· {co.group === "profile" ? t("cbench.groupProfile", { n: co.peers }) : co.group === "all" ? t("cbench.groupAll", { n: co.peers }) : t("cbench.groupNone")}</span>
+            </div>
+            {co.group && (
+              <table className="mt-1 w-full text-xs">
+                <thead className="text-left text-slate-500">
+                  <tr>
+                    <th className="py-1 font-medium">{t("cbench.metric")}</th>
+                    <th className="py-1 text-right font-medium">{t("cbench.value")}</th>
+                    <th className="py-1 text-right font-medium">{t("cbench.median")}</th>
+                    <th className="py-1 text-right font-medium">{t("cbench.range")}</th>
+                    <th className="py-1 text-right font-medium">{t("cbench.rank")}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {co.metrics.map((m) => {
+                    const def = CONSULTANT_BENCH_METRICS.find((x) => x.key === m.key)!;
+                    return (
+                      <tr key={m.key}>
+                        <td className="py-1 text-slate-700">{t.lbl(def.label)}</td>
+                        <td className="py-1 text-right tabular-nums">{fmt(m.value, def.unit)}</td>
+                        <td className="py-1 text-right tabular-nums text-slate-600">{fmt(m.median, def.unit)}</td>
+                        <td className="py-1 text-right tabular-nums text-slate-500">{m.p25 == null ? "—" : `${fmt(m.p25, def.unit)} – ${fmt(m.p75, def.unit)}`}</td>
+                        <td className="py-1 text-right">{m.betterThan == null ? <span className="text-slate-400">—</span> : <Badge tone={tone(m)}>{t("cbench.betterThan", { n: m.betterThan })}</Badge>}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 

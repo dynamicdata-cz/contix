@@ -1897,6 +1897,9 @@ A consultant running CONTIX for several customers sees in one table where action
 ## At the consultant
 **Add client** → name → a **token** is shown (only once). Hand it to the customer administrator securely. **New token** invalidates the old one, **Disconnect** stops accepting summaries.
 
+## Anonymous comparison of clients
+The client detail contains **Anonymous comparison with other clients**: for each of its companies the compliance, maturity, overdue obligations, share of untreated risks, overdue plan tasks and late incident reports against the **median and typical range** (25th–75th percentile) of companies with the same profile at other clients. If there are fewer than three, all companies of other clients are used; a metric with fewer than three values is not compared. Names or data of individual clients are never shown. **One-page output for the client** opens a printable version (save as PDF from the browser).
+
 ## At the customer
 In **Sending summary to the consultant** enter the consultant instance address and the token, check **Preview data to be sent**, enable sending and **Save**. The summary is sent once a day and with **Send now**; only the customer instance connects outwards.
 

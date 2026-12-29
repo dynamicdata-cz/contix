@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.237.0
+
+Anonymní srovnání klientů pro konzultanta (ADR-309). Bez migrace databáze.
+
+- **Správa → Konzultantský přehled → detail klienta:** anonymní srovnání každé jeho společnosti s ostatními klienty – míra shody, zralost, povinnosti po termínu, podíl neošetřených rizik, úkoly plánu po termínu a hlášení incidentů po lhůtě proti mediánu a běžnému rozpětí (25.–75. percentil) a „lepší než X %“.
+- Srovnává se se společnostmi stejného profilu u jiných klientů; je-li jich méně než tři, se všemi společnostmi ostatních klientů. Ukazatel s méně než třemi hodnotami se nesrovnává, názvy ani údaje jednotlivých klientů se nikde neukazují.
+- **Jednostránkový výstup pro klienta** k tisku nebo uložení do PDF.
+
 ## 1.236.0
 
 Dopad změny předpisu napříč společnostmi a úkoly vlastníkům jedním krokem (ADR-308). Bez migrace databáze.

@@ -134,3 +134,115 @@ export interface ConsultantPushDto {
 
 /** Prefix tokenu klienta (rozlišení od jiných tokenů CONTIXu). */
 export const CONSULTANT_TOKEN_PREFIX = "cxc_";
+
+/* ---------- anonymní srovnání klientů (v1.237, ADR-309) ---------- */
+
+/** Ukazatele srovnání; `higher` = vyšší hodnota je lepší. */
+export const CONSULTANT_BENCH_METRICS = [
+  { key: "compliance", label: "Míra shody hlavního rámce", unit: "%", higher: true },
+  { key: "maturity", label: "Stávající zralost", unit: "", higher: true },
+  { key: "overdue", label: "Povinnosti po termínu", unit: "", higher: false },
+  { key: "untreatedRisks", label: "Neošetřená rizika (podíl)", unit: "%", higher: false },
+  { key: "planOverdue", label: "Úkoly plánu po termínu", unit: "", higher: false },
+  { key: "incidentReports", label: "Hlášení incidentů po lhůtě", unit: "", higher: false },
+] as const;
+export type ConsultantBenchKey = (typeof CONSULTANT_BENCH_METRICS)[number]["key"];
+/** Nejmenší počet srovnatelných společností – při menším počtu by šlo poznat konkrétního klienta. */
+export const CONSULTANT_BENCH_MIN_PEERS = 3;
+
+export interface ConsultantBenchMetric {
+  key: ConsultantBenchKey;
+  value: number | null;
+  /** Počet srovnatelných společností s hodnotou ukazatele. */
+  peers: number;
+  median: number | null;
+  p25: number | null;
+  p75: number | null;
+  /** Podíl srovnatelných společností, kterým je společnost lepší (0–100); null = málo dat. */
+  betterThan: number | null;
+}
+
+export interface ConsultantBenchCompany {
+  name: string;
+  profile: string | null;
+  /** Skupina srovnání: stejný profil, všichni klienti, nebo nedostatek dat. */
+  group: "profile" | "all" | null;
+  peers: number;
+  metrics: ConsultantBenchMetric[];
+}
+
+export interface ConsultantBenchmark {
+  client: string;
+  generatedAt: string;
+  reportAt: string | null;
+  /** Počet klientů a společností, ze kterých srovnání vychází (bez názvů). */
+  basis: { clients: number; companies: number };
+  companies: ConsultantBenchCompany[];
+}
+
+const round1 = (v: number) => Math.round(v * 10) / 10;
+
+export function benchValue(c: ConsultantCompanySummary, key: ConsultantBenchKey): number | null {
+  switch (key) {
+    case "compliance":
+      return c.compliance;
+    case "maturity":
+      return c.maturity?.current ?? null;
+    case "overdue":
+      return c.obligations.overdue;
+    case "untreatedRisks":
+      return c.risks && c.risks.total > 0 ? round1((c.risks.untreated / c.risks.total) * 100) : null;
+    case "planOverdue":
+      return c.plan ? c.plan.overdue : null;
+    case "incidentReports":
+      return c.incidents ? c.incidents.overdueReports : null;
+  }
+}
+
+/** Kvantil s lineární interpolací (q 0–1) ze seřazených hodnot. */
+export function benchQuantile(sorted: number[], q: number): number | null {
+  if (!sorted.length) return null;
+  const pos = (sorted.length - 1) * q;
+  const lo = Math.floor(pos);
+  const hi = Math.ceil(pos);
+  return round1(sorted[lo]! + (sorted[hi]! - sorted[lo]!) * (pos - lo));
+}
+
+const profileKey = (p: string | null) => (p ?? "").trim().toLocaleLowerCase("cs");
+
+/**
+ * Anonymní srovnání společností jednoho klienta s ostatními klienty. Srovnává se se společnostmi
+ * stejného profilu u JINÝCH klientů; je-li jich méně než CONSULTANT_BENCH_MIN_PEERS, se všemi ostatními klienty,
+ * a ani tak ne, srovnání se nevytvoří. Výstup neobsahuje názvy ostatních klientů ani jejich společností.
+ */
+export function buildConsultantBenchmark(
+  client: { id: string; name: string; report: ConsultantReport | null },
+  others: { id: string; report: ConsultantReport | null }[],
+  now = new Date(),
+): ConsultantBenchmark {
+  const pool = others.filter((o) => o.id !== client.id && o.report).flatMap((o) => o.report!.companies);
+  const clients = others.filter((o) => o.id !== client.id && o.report?.companies.length).length;
+  const companies = (client.report?.companies ?? []).map((co): ConsultantBenchCompany => {
+    const same = pool.filter((p) => profileKey(p.profile) === profileKey(co.profile) && profileKey(co.profile) !== "");
+    const group: ConsultantBenchCompany["group"] = same.length >= CONSULTANT_BENCH_MIN_PEERS ? "profile" : pool.length >= CONSULTANT_BENCH_MIN_PEERS ? "all" : null;
+    const peers = group === "profile" ? same : group === "all" ? pool : [];
+    const metrics = CONSULTANT_BENCH_METRICS.map(({ key, higher }): ConsultantBenchMetric => {
+      const value = benchValue(co, key);
+      const vals = peers.map((p) => benchValue(p, key)).filter((x): x is number => x != null).sort((a, b) => a - b);
+      if (vals.length < CONSULTANT_BENCH_MIN_PEERS) return { key, value, peers: vals.length, median: null, p25: null, p75: null, betterThan: null };
+      const worse = value == null ? 0 : vals.filter((v) => (higher ? v < value : v > value)).length;
+      const equal = value == null ? 0 : vals.filter((v) => v === value).length;
+      return {
+        key,
+        value,
+        peers: vals.length,
+        median: benchQuantile(vals, 0.5),
+        p25: benchQuantile(vals, 0.25),
+        p75: benchQuantile(vals, 0.75),
+        betterThan: value == null ? null : Math.round(((worse + equal / 2) / vals.length) * 100),
+      };
+    });
+    return { name: co.name, profile: co.profile, group, peers: peers.length, metrics };
+  });
+  return { client: client.name, generatedAt: now.toISOString(), reportAt: client.report?.generatedAt ?? null, basis: { clients, companies: pool.length }, companies };
+}

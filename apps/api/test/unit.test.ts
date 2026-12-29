@@ -6608,3 +6608,36 @@ describe("úkoly vlastníkům dotčených částí změny předpisu (v1.236)", (
     expect(LegalBulkTasksInput.safeParse({ dueDate: "zítra" }).success).toBe(false);
   });
 });
+
+describe("anonymní srovnání klientů (v1.237)", () => {
+  test("buildConsultantBenchmark: skupina podle profilu, náhradní skupina, minimum srovnatelných, směr ukazatele", async () => {
+    const { buildConsultantBenchmark, benchQuantile } = await import("@contix/shared");
+    expect(benchQuantile([1, 2, 3, 4], 0.5)).toBe(2.5);
+    expect(benchQuantile([], 0.5)).toBeNull();
+    const co = (name: string, profile: string | null, compliance: number | null, overdue: number) => ({ name, profile, framework: null, compliance, maturity: null, obligations: { overdue, soon: 0, byKind: {} }, risks: null, plan: null, incidents: null, evidence: null, nextDeadlines: [] });
+    const rep = (companies: ReturnType<typeof co>[]) => ({ schema: 1 as const, instance: "x", version: "1", generatedAt: "2026-12-01T00:00:00.000Z", companies });
+    const me = { id: "me", name: "Klient", report: rep([co("A", "Vyšší", 70, 1), co("B", "Jiný", 40, 5)]) };
+    const others = [
+      { id: "o1", report: rep([co("P1", "vyšší", 50, 4)]) },
+      { id: "o2", report: rep([co("P2", "Vyšší", 60, 2)]) },
+      { id: "o3", report: rep([co("P3", "Vyšší", 80, 0)]) },
+      { id: "o4", report: null },
+      me,
+    ];
+    const b = buildConsultantBenchmark(me, others, new Date("2026-12-29T00:00:00Z"));
+    expect(b.basis).toEqual({ clients: 3, companies: 3 });
+    const a = b.companies[0]!;
+    expect(a).toMatchObject({ group: "profile", peers: 3 });
+    const comp = a.metrics.find((m) => m.key === "compliance")!;
+    expect(comp).toMatchObject({ value: 70, median: 60, p25: 55, p75: 70, betterThan: 67 });
+    const ov = a.metrics.find((m) => m.key === "overdue")!;
+    expect(ov).toMatchObject({ value: 1, median: 2, betterThan: 67 }); // nižší je lepší
+    expect(a.metrics.find((m) => m.key === "maturity")).toMatchObject({ value: null, betterThan: null, median: null });
+    // profil „Jiný“ nemá srovnatelné → všichni ostatní klienti
+    expect(b.companies[1]).toMatchObject({ group: "all", peers: 3 });
+    // málo ostatních → bez srovnání
+    const few = buildConsultantBenchmark(me, others.slice(0, 2));
+    expect(few.companies.every((c) => c.group === null && c.metrics.every((m) => m.betterThan === null))).toBe(true);
+    expect(JSON.stringify(b)).not.toContain("P1");
+  });
+});

@@ -2160,6 +2160,9 @@ Konzultant, který vede CONTIX u více zákazníků, vidí v jedné tabulce, kde
 ## U konzultanta
 **Přidat klienta** → název → zobrazí se **token** (jen jednou). Token předejte správci zákazníka bezpečnou cestou. **Nový token** starý zneplatní, **Odpojit** přestane přijímat souhrny.
 
+## Anonymní srovnání klientů
+V detailu klienta je **Anonymní srovnání s ostatními klienty**: u každé jeho společnosti míra shody, zralost, povinnosti po termínu, podíl neošetřených rizik, úkoly plánu a hlášení incidentů po lhůtě proti **mediánu a běžnému rozpětí** (25.–75. percentil) společností stejného profilu u ostatních klientů. Je-li jich méně než tři, srovná se se všemi společnostmi ostatních klientů; ukazatel s méně než třemi hodnotami se nesrovnává. Nikde se neukazují názvy ani údaje jednotlivých klientů. **Jednostránkový výstup pro klienta** otevře tiskovou verzi (uložení do PDF z prohlížeče).
+
 ## U zákazníka
 V části **Odesílání souhrnu konzultantovi** vyplňte adresu instance konzultanta a token, zkontrolujte **Náhled odesílaných dat**, zapněte odesílání a **Uložit**. Souhrn odchází jednou denně a tlačítkem **Odeslat teď**; spojení navazuje jen instance zákazníka směrem ven.
 

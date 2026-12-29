@@ -1,10 +1,14 @@
 import {
+  buildConsultantBenchmark,
+  CONSULTANT_BENCH_METRICS,
+  CONSULTANT_BENCH_MIN_PEERS,
   CONSULTANT_SCHEMA,
   CONSULTANT_TOKEN_PREFIX,
   CONTIX_VERSION,
   ConsultantClientInput,
   ConsultantPushInput,
   ConsultantReport,
+  type ConsultantBenchmark,
   consultantMaturity,
   consultantState,
   consultantTotals,
@@ -30,6 +34,7 @@ import { appSettings, consultantClientHistory, consultantClients } from "../../d
 import { collectObligations, kindsForModules } from "../notifications/obligations";
 import { getNotificationSettings, sendSocNotices, type Mailer } from "../notifications/service";
 import { managementReport } from "../reports/routes";
+import { html as h, printPage } from "../documents/render";
 
 /* ============================================================
  * Konzultantský přehled (v1.124, ADR-215).
@@ -200,6 +205,14 @@ export async function checkConsultantAlerts(db: Db, config: Config, mailer?: Mai
 export function consultantAdminRoutes(deps: { db: Db; config: Config; fetchImpl?: ConsultantFetch }) {
   const { db, config } = deps;
   const newToken = () => `${CONSULTANT_TOKEN_PREFIX}${randomToken(32)}`;
+  async function benchmarkFor(id: string): Promise<ConsultantBenchmark> {
+    const rows = await db.select().from(consultantClients);
+    const me = rows.find((r) => r.id === id);
+    if (!me) throw new HTTPException(404, { message: "Klient nenalezen" });
+    const dto = clientDto(me);
+    const others = rows.filter((r) => !r.revokedAt).map((r) => clientDto(r));
+    return buildConsultantBenchmark(dto, others);
+  }
   return (
     new Hono<AppEnv>()
       /* ---------- konzultant: klienti ---------- */
@@ -226,6 +239,14 @@ export function consultantAdminRoutes(deps: { db: Db; config: Config; fetchImpl?
         if (!r) throw new HTTPException(404, { message: "Klient nenalezen" });
         await audit(db, { c, user: currentUser(c), action: "consultant.client_updated", entityType: "consultant_client", entityId: id, details: input });
         return c.json(clientDto(r));
+      })
+      /** Anonymní srovnání klienta s ostatními klienty (v1.237, ADR-309). */
+      .get("/clients/:id/benchmark", requirePerm("admin:settings"), async (c) => c.json(await benchmarkFor(c.req.param("id"))))
+      /** Jednostránkový výstup srovnání pro klienta (tisk / PDF z prohlížeče). */
+      .get("/clients/:id/benchmark.html", requirePerm("admin:settings"), async (c) => {
+        const b = await benchmarkFor(c.req.param("id"));
+        c.header("content-type", "text/html; charset=utf-8");
+        return c.body(benchmarkHtml(b));
       })
       /** Vývoj klienta v čase (v1.130). */
       .get("/clients/:id/history", requirePerm("admin:settings"), async (c) => {
@@ -297,4 +318,30 @@ export function publicConsultantRoutes(db: Db) {
     await audit(db, { c: c as never, action: "consultant.report_received", entityType: "consultant_client", entityId: cl.id, details: { companies: parsed.data.companies.length, version: parsed.data.version } });
     return c.json({ ok: true }, 201);
   });
+}
+
+/** Jednostránkové srovnání pro klienta – bez názvů ostatních klientů (v1.237, ADR-309). */
+export function benchmarkHtml(b: ConsultantBenchmark): string {
+  const fmt = (v: number | null, unit: string) => (v == null ? "—" : `${String(v).replace(".", ",")}${unit ? ` ${unit}` : ""}`);
+  const groupText = (co: ConsultantBenchmark["companies"][number]) =>
+    co.group === "profile" ? `srovnání se ${co.peers} společnostmi stejného profilu` : co.group === "all" ? `srovnání se všemi ${co.peers} společnostmi ostatních klientů (stejného profilu je méně než ${CONSULTANT_BENCH_MIN_PEERS})` : "málo dat pro srovnání";
+  const verdict = (m: ConsultantBenchmark["companies"][number]["metrics"][number]) =>
+    m.betterThan == null ? "—" : m.betterThan >= 75 ? `lepší než ${m.betterThan} %` : m.betterThan <= 25 ? `<b>lepší jen než ${m.betterThan} %</b>` : `lepší než ${m.betterThan} %`;
+  const sections = b.companies
+    .map((co) => {
+      const rows = co.metrics
+        .map((m) => {
+          const def = CONSULTANT_BENCH_METRICS.find((x) => x.key === m.key)!;
+          return `<tr><td>${h.esc(def.label)}</td><td>${fmt(m.value, def.unit)}</td><td>${fmt(m.median, def.unit)}</td><td>${m.p25 == null ? "—" : `${fmt(m.p25, def.unit)} – ${fmt(m.p75, def.unit)}`}</td><td>${verdict(m)}</td></tr>`;
+        })
+        .join("");
+      return `<h2>${h.esc(co.name)}</h2><p>${h.esc(co.profile ?? "profil neuveden")} · ${h.esc(groupText(co))}</p>
+<table><thead><tr><th>Ukazatel</th><th>Vaše hodnota</th><th>Medián</th><th>Běžné rozpětí (25.–75. percentil)</th><th>Pořadí</th></tr></thead><tbody>${rows}</tbody></table>`;
+    })
+    .join("");
+  const body = `<h1>Srovnání s ostatními klienty – ${h.esc(b.client)}</h1>
+<p>Stav k ${h.esc((b.reportAt ?? b.generatedAt).slice(0, 10))} · podklad: ${b.basis.companies} společností u ${b.basis.clients} dalších klientů</p>
+${sections || "<p>Klient zatím neposlal souhrn.</p>"}
+<p><small>Srovnání je anonymní: neobsahuje názvy ani údaje jednotlivých klientů, jen medián a rozpětí. Ukazatel se srovnává, jen pokud ho má aspoň ${CONSULTANT_BENCH_MIN_PEERS} srovnatelných společností. „Lepší než X %“ = podíl srovnatelných společností s horší hodnotou (u povinností a úkolů po termínu je lepší nižší číslo).</small></p>`;
+  return printPage(`Srovnání s ostatními klienty – ${b.client}`, body);
 }

@@ -2,6 +2,11 @@ import { hardeningEnLabels } from "../hardening";
 
 /** Anglické překlady hotových českých textů (t.lbl / lbl) – klíč `lbl:<český text>`. Generováno z *_LABELS, MODULES, SECURITY_ROLES, stupnic rizik, map v komponentách a chybových hlášek API. */
 export const EN_LABELS: Record<string, string> = {
+  "lbl:Míra shody hlavního rámce": "Compliance with the main framework",
+  "lbl:Stávající zralost": "Current maturity",
+  "lbl:Neošetřená rizika (podíl)": "Untreated risks (share)",
+  "lbl:Úkoly plánu po termínu": "Overdue plan tasks",
+  "lbl:Hlášení incidentů po lhůtě": "Late incident reports",
   "lbl:Umístěno v": "Placed in",
   "lbl:Prostory (budovy, místnosti, racky)": "Premises (buildings, rooms, racks)",
   "lbl:Lidé a dodavatelé": "People and suppliers",
