@@ -64,6 +64,7 @@ export const NAV_UNITS = {
   "/bia": [
     { to: "/bia", label: "nav.tab.bia", module: ["continuity"], perm: ["bia:read"] },
     { to: "/continuity/exercises", label: "nav.exercises", module: ["continuity"], perm: ["bia:read"] },
+    { to: "/continuity/impact", label: "nav.impact", module: ["assets"], perm: ["assets:read"] },
   ],
 } as const satisfies Record<string, readonly NavTab[]>;
 

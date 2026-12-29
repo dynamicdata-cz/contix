@@ -1,4 +1,5 @@
 import { useUrlBatch, useUrlSort } from "@/lib/urlState";
+import { ImpactPanel } from "@/components/impact";
 import { TagBar } from "@/components/tags";
 import { BulkBar, RowCheck, useSelection } from "@/components/bulk";
 import { ProcessGuide } from "@/components/processGuide";
@@ -254,7 +255,7 @@ function SupplierEditor({ s }: { s: SupplierDetail | null }) {
   /** Detail se otevře jako přehled; formulář až po „Upravit“ (v1.84). */
   const [initialForm] = useState(f);
   const [editing, setEditing] = useState(!s);
-  const [tab, setTab] = useTab(["overview", "contracts", "regulation", "access", "links"] as const, "overview");
+  const [tab, setTab] = useTab(["overview", "contracts", "regulation", "access", "links", "impact"] as const, "overview");
   const processes = useQuery({ queryKey: ["processes", "", ""], queryFn: () => api.processes.list({}), enabled: mod("processes") && can("processes:read") });
   const risks = useQuery({ queryKey: ["risks", "list", "all"], queryFn: () => api.risks.list({ limit: 500 }), enabled: mod("risks") && can("risks:read") });
   const [contract, setContract] = useState<ContractDto | "new" | null>(null);
@@ -358,6 +359,7 @@ function SupplierEditor({ s }: { s: SupplierDetail | null }) {
             { key: "regulation" as const, label: t("sup.tab.regulation") },
             { key: "access" as const, label: t("sup.tab.access"), badge: s.wombat && (s.wombat.manifestPending || s.wombat.undocumented.length || s.wombat.state.status === "error") ? <Badge tone="amber">!</Badge> : undefined },
             { key: "links" as const, label: t("detail.tab.links") },
+            ...(can("assets:read") ? [{ key: "impact" as const, label: t("imp.tab") }] : []),
           ]}
         />
       )}
@@ -579,6 +581,7 @@ function SupplierEditor({ s }: { s: SupplierDetail | null }) {
         </>
       )}
       {s && !editing && tab === "access" && <WombatCard s={s} edit={edit} />}
+      {s && !editing && tab === "impact" && <ImpactPanel supplier={s.id} />}
       {s && !editing && tab === "links" && (
         <>
           <LinkedRecordsCard target="supplier" id={s.id} className="mt-2" />

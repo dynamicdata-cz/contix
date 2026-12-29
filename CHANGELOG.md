@@ -2,6 +2,15 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.230.0
+
+Dosah výpadku (ADR-302). Bez migrace databáze.
+
+- **Co se zastaví, když vypadne…:** nová záložka **Dosah výpadku** u aktiva i dodavatele a stránka **Kontinuita → Dosah výpadku**. Ukáže všechna aktiva, která na vypadlém aktivu (i nepřímo) závisí, s cestou „přes co“, zasažené procesy s RTO a RPO z BIA a jestli je kryje plán kontinuity.
+- **Časová osa:** po kolika hodinách výpadku se překročí RTO kterého procesu.
+- **Závažnost dopadu** (kritický, vysoký, střední, nízký) bere v úvahu kritičnost aktiv, RTO a redundanci. U kritického a vysokého dopadu připomene posouzení hlášení NÚKIB.
+- U dodavatele se počítá s aktivy, která zajišťuje, a procesy, které přímo podporuje.
+
 ## 1.229.0
 
 Uvítání a rekapitulace stavu na Přehledu (ADR-301). Bez migrace databáze.

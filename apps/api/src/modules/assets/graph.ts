@@ -11,6 +11,8 @@ import {
   type Criticality,
   type HealthStatus,
   analyzeResilience,
+  analyzeImpact,
+  type ImpactDto,
   type ResilienceDto,
   type ResilienceNode,
 } from "@contix/shared";
@@ -24,7 +26,7 @@ import { currentUser, hasPerm, requireModule, requirePerm } from "../../auth/mid
 import { hasPermIn, riskPolicies, visibleIds } from "../../auth/scope";
 import { audit, getSettings, type AppEnv } from "../../auth/service";
 import type { Db } from "../../db/client";
-import { alertSuggestions, assetDependencies, assetLinks, assets, assetVulnerabilities, biaAssessments, continuityPlans, planAssets, planProcesses, processAssets, processes, riskAssets, risks, vulnIntel, type AssetRow } from "../../db/schema";
+import { alertSuggestions, assetDependencies, assetLinks, assets, assetVulnerabilities, biaAssessments, continuityPlans, planAssets, planProcesses, processAssets, processes, riskAssets, risks, supplierAssets, supplierProcesses, suppliers, vulnIntel, type AssetRow } from "../../db/schema";
 import { placeAsset } from "../premises/service";
 import { vulnPrioritySql } from "../vulnerabilities/intel";
 
@@ -169,6 +171,13 @@ export function assetGraphRoutes(db: Db) {
       const assetsOf = new Set(r.requirements.filter((x) => x.processes.some((p) => p.id === pid)).map((x) => x.assetId));
       return c.json({ ...r, requirements: r.requirements.filter((x) => assetsOf.has(x.assetId)), findings: r.findings.filter((f) => assetsOf.has(f.nodeId) || f.nodeId === pid) });
     })
+    /** Dosah výpadku (v1.230, ADR-302): co se zastaví, když vypadne aktivum nebo dodavatel. */
+    .get(
+      "/impact",
+      requirePerm("assets:read"),
+      zValidator("query", z.object({ asset: z.string().uuid().optional(), supplier: z.string().uuid().optional() }).refine((q) => !!q.asset !== !!q.supplier, "Zadejte aktivum, nebo dodavatele")),
+      async (c) => c.json(await impactFor(db, c, c.req.valid("query"))),
+    )
     /** Technická závislost: `fromId` závisí na `toId`. */
     .post("/dependencies", requirePerm("assets:write", "assets:write_own"), zValidator("json", AssetDependencyInput), async (c) => {
       const { fromId, toId, kind, note } = c.req.valid("json");
@@ -285,3 +294,78 @@ export async function dependenciesOf(db: Db, id: string) {
   return { dependsOn, dependedBy };
 }
 
+
+/**
+ * Dosah výpadku aktiva nebo dodavatele (v1.230, ADR-302) pro viditelné společnosti.
+ * Procesy a BIA jen s oprávněním bia:read + processes:read a zapnutými moduly (jako analýza odolnosti).
+ */
+export async function impactFor(db: Db, c: Ctx, q: { asset?: string; supplier?: string }): Promise<ImpactDto> {
+  const vis = await visibleIds(db, c);
+  const ids0 = vis.length ? vis : ["00000000-0000-0000-0000-000000000000"];
+  const mods = (await getSettings(db)).enabledModules as string[];
+  const biaOk = mods.includes("continuity") && mods.includes("processes");
+  const list = await db.select().from(assets).where(and(inArray(assets.companyId, ids0), notInArray(assets.lifecycleStatus, ["retired", "disposed"]))).limit(ASSET_GRAPH_MAX_NODES);
+  const ids = list.map((a) => a.id);
+  const none = sql`false`;
+  const inIds = (col: AnyPgColumn) => (ids.length ? inArray(col, ids) : none);
+
+  let source: ImpactDto["source"];
+  let start: string[] = [];
+  let startProcesses: string[] = [];
+  if (q.asset) {
+    const a = list.find((x) => x.id === q.asset);
+    if (!a) throw new HTTPException(404, { message: "Aktivum nenalezeno" });
+    source = { kind: "asset", id: a.id, name: a.name };
+    start = [a.id];
+  } else {
+    if (!mods.includes("suppliers") || !hasPerm(c, "suppliers:read")) throw new HTTPException(403, { message: "Nemáte oprávnění k dodavatelům" });
+    const [s] = await db.select({ id: suppliers.id, name: suppliers.name, companyId: suppliers.companyId }).from(suppliers).where(eq(suppliers.id, q.supplier!));
+    if (!s || !vis.includes(s.companyId)) throw new HTTPException(404, { message: "Dodavatel nenalezen" });
+    source = { kind: "supplier", id: s.id, name: s.name };
+    const [sa, sp] = await Promise.all([
+      db.select({ id: supplierAssets.assetId }).from(supplierAssets).where(eq(supplierAssets.supplierId, s.id)),
+      biaOk ? db.select({ id: supplierProcesses.processId }).from(supplierProcesses).where(eq(supplierProcesses.supplierId, s.id)) : Promise.resolve([]),
+    ]);
+    start = sa.map((x) => x.id).filter((x) => ids.includes(x));
+    startProcesses = sp.map((x) => x.id);
+  }
+
+  const [links, deps, procRows, biaRows, planAssetRows, planProcRows] = await Promise.all([
+    db.select({ from: assetLinks.primaryId, to: assetLinks.supportingId }).from(assetLinks).where(and(inIds(assetLinks.primaryId), inIds(assetLinks.supportingId))),
+    db.select({ from: assetDependencies.fromId, to: assetDependencies.toId }).from(assetDependencies).where(and(inIds(assetDependencies.fromId), inIds(assetDependencies.toId))),
+    biaOk
+      ? db.selectDistinct({ processId: processes.id, code: processes.code, name: processes.name, companyId: processes.companyId, assetId: processAssets.assetId }).from(processes).leftJoin(processAssets, eq(processAssets.processId, processes.id)).where(inArray(processes.companyId, ids0))
+      : Promise.resolve([]),
+    biaOk ? db.select({ processId: biaAssessments.processId, companyId: biaAssessments.companyId, rto: biaAssessments.rtoHours, rpo: biaAssessments.rpoHours }).from(biaAssessments).where(inArray(biaAssessments.companyId, ids0)) : Promise.resolve([]),
+    biaOk ? db.select({ assetId: planAssets.assetId, rto: continuityPlans.rtoTargetHours }).from(planAssets).innerJoin(continuityPlans, eq(continuityPlans.id, planAssets.planId)).where(inIds(planAssets.assetId)) : Promise.resolve([]),
+    biaOk ? db.select({ processId: planProcesses.processId, rto: continuityPlans.rtoTargetHours }).from(planProcesses).innerJoin(continuityPlans, eq(continuityPlans.id, planProcesses.planId)).where(inArray(continuityPlans.companyId, ids0)) : Promise.resolve([]),
+  ]);
+  const canBia = (companyId: string) => hasPermIn(c, "bia:read", companyId) && hasPermIn(c, "processes:read", companyId);
+  const bia = new Map<string, { rto: number | null; rpo: number | null }>();
+  for (const b of biaRows) if (canBia(b.companyId)) bia.set(b.processId, { rto: b.rto, rpo: b.rpo });
+  const edges = [...links, ...deps];
+  const procs = new Map<string, { id: string; name: string; rtoHours: number | null; rpoHours: number | null }>();
+  for (const p of procRows) {
+    if (!canBia(p.companyId)) continue;
+    if (!procs.has(p.processId)) procs.set(p.processId, { id: p.processId, name: `${p.code ? `${p.code} ` : ""}${p.name}`, rtoHours: bia.get(p.processId)?.rto ?? null, rpoHours: bia.get(p.processId)?.rpo ?? null });
+    if (p.assetId && ids.includes(p.assetId)) edges.push({ from: p.processId, to: p.assetId });
+  }
+  const plans = new Map<string, number | null>();
+  const setPlan = (id: string, rto: number | null) => {
+    const cur = plans.get(id);
+    plans.set(id, !plans.has(id) ? rto : cur == null ? rto : rto == null ? cur : Math.min(cur, rto));
+  };
+  for (const r of planAssetRows) setPlan(r.assetId, r.rto);
+  for (const r of planProcRows) if (procs.has(r.processId)) setPlan(r.processId, r.rto);
+  return analyzeImpact(
+    {
+      assets: list.map((a) => ({ id: a.id, name: a.name, criticality: a.criticality as Criticality, redundant: a.redundant })),
+      processes: [...procs.values()],
+      edges,
+      start: [...start, ...startProcesses.filter((p) => procs.has(p))],
+      plans,
+    },
+    source,
+    !biaOk || !hasPerm(c, "bia:read") || !hasPerm(c, "processes:read"),
+  );
+}

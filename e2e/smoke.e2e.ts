@@ -3996,6 +3996,17 @@ test("uvítání a rekapitulace stavu na Přehledu (v1.229)", async () => {
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("dosah výpadku aktiva (v1.230)", async () => {
+  await page.goto("/continuity/impact");
+  await expect(page.getByTestId("subnav")).toContainText("Dosah výpadku");
+  const pick = page.getByTestId("impact-pick");
+  const first = await pick.locator("option").nth(1).getAttribute("value");
+  await pick.selectOption(first!);
+  await expect(page.getByTestId("impact")).toContainText("Když vypadne");
+  await expect(page.getByTestId("impact")).toContainText("Zasažená aktiva");
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("záložky modulu se šipkami, když se nevejdou (v1.203.6)", async () => {
   const vp = page.viewportSize();
   await page.setViewportSize({ width: 900, height: 800 });

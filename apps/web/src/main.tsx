@@ -185,6 +185,7 @@ const ResiliencePage = lazyRouteComponent(() => import("./pages/Resilience"), "R
 const AssetScopePage = lazyRouteComponent(() => import("./pages/AssetScope"), "AssetScopePage");
 const ExerciseDetailPage = lazyRouteComponent(() => import("./pages/Exercises"), "ExerciseDetailPage");
 const ExercisesPage = lazyRouteComponent(() => import("./pages/Exercises"), "ExercisesPage");
+const ImpactPage = lazyRouteComponent(() => import("./pages/Impact"), "ImpactPage");
 const ScaPage = lazyRouteComponent(() => import("./pages/Sca"), "ScaPage");
 const MonitoringPage = lazyRouteComponent(() => import("./pages/Monitoring"), "MonitoringPage");
 const AdminLanguagesPage = lazyRouteComponent(() => import("./pages/admin/Languages"), "AdminLanguagesPage");
@@ -383,6 +384,7 @@ const routeTree = root.addChildren([
     r("/bia/$biaId", BiaDetailPage),
     r("/continuity/plans", PlansPage),
     r("/continuity/exercises", ExercisesPage),
+    r("/continuity/impact", ImpactPage),
     r("/continuity/exercises/$exerciseId", ExerciseDetailPage),
     planNew,
     r("/continuity/plans/$planId", PlanDetailPage),

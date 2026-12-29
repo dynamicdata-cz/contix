@@ -63,6 +63,7 @@ import type {
   ExerciseLogInput,
   ExerciseCompleteInput,
   ResilienceDto,
+  ImpactDto,
   DoraRecurringGroup,
   ScopeOverview,
   ScaOverviewDto,
@@ -887,6 +888,8 @@ export const api = {
     unlink: (primaryId: string, supportingId: string) => del(`/assets/links?${qs({ primaryId, supportingId })}`),
     graph: (retired: boolean) => request<AssetGraphDto>(`/assets/graph?retired=${retired ? 1 : 0}`),
     resilience: () => request<ResilienceDto>("/assets/resilience"),
+    /** Dosah výpadku aktiva nebo dodavatele (v1.230). */
+    impact: (q: { asset: string } | { supplier: string }) => request<ImpactDto>(`/assets/impact?${new URLSearchParams(q as Record<string, string>)}`),
     /** Stanovený rozsah (§ 12 zákona, v1.138). */
     scope: () => request<ScopeOverview>("/assets/scope"),
     scopeUrl: (fmt: "html" | "docx") => withCompany(`/api/assets/scope/print.${fmt}`),

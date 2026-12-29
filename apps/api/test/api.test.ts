@@ -9218,6 +9218,28 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(rp.requirements.map((x: any) => x.assetId).sort()).toEqual([svc.id, app.id, srv.id].sort());
   });
 
+  test("dosah výpadku: aktivum a dodavatel → zasažená aktiva, procesy s RTO, plán, časová osa (v1.230)", async () => {
+    const [srv] = (await db.execute(sql`select id, company_id from assets where name = 'Odol-Server'`)) as any[];
+    const H = { "x-contix-company": srv.company_id };
+    const r = (await admin.json(`/api/assets/impact?asset=${srv.id}`, { headers: H })).body;
+    expect(r.source).toMatchObject({ kind: "asset", name: "Odol-Server" });
+    expect(r.assets.map((a: any) => [a.name, a.depth])).toEqual([["Odol-Server", 0], ["Odol-Aplikace", 1], ["Odol-Služba", 2]]);
+    expect(r.assets.find((a: any) => a.name === "Odol-Služba").via).toBe("Odol-Aplikace");
+    const p = r.processes.find((x: any) => x.name.includes("Odol-Proces výplat"));
+    expect(p).toMatchObject({ rtoHours: 4, plan: true, mitigated: true });
+    expect(r.timeline[0]).toMatchObject({ hours: 4, processIds: [p.id] });
+    // server je redundantní → kritický dopad zmírněn o stupeň
+    expect(r.summary).toMatchObject({ assets: 3, processes: 1, minRtoHours: 4, withoutPlan: 0, severity: "high", reportHint: true });
+    expect(r.biaHidden).toBe(false);
+    // dodavatel provozující server
+    const sup = (await admin.json("/api/suppliers", { method: "POST", headers: H, json: { companyId: srv.company_id, name: "Odol-Hosting s.r.o.", assetIds: [srv.id] } })).body;
+    const rs = (await admin.json(`/api/assets/impact?supplier=${sup.id}`, { headers: H })).body;
+    expect(rs.source).toMatchObject({ kind: "supplier", name: "Odol-Hosting s.r.o." });
+    expect(rs.assets.length).toBe(3);
+    expect((await admin.json(`/api/assets/impact`, { headers: H })).status).toBe(400);
+    expect((await admin.json(`/api/assets/impact?asset=00000000-0000-0000-0000-000000000000`, { headers: H })).status).toBe(404);
+  });
+
   test("cvičení: šablona ransomware, průběh s injecty, vyhodnocení → test plánu a úkoly, záznam pro audit", async () => {
     const [pl] = (await db.execute(sql`select id, company_id from continuity_plans order by created_at limit 1`)) as any[];
     const H = { "x-contix-company": pl.company_id };

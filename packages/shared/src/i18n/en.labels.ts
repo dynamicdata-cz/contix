@@ -491,6 +491,7 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Pokrytí logováním (Wazuh)": "Logging coverage (Wazuh)",
   "lbl:Regulatorní rámec se nepřebírá sám ze sebe.": "The regulatory framework cannot take over from itself.",
   "lbl:Neznámý profil menu": "Unknown menu profile",
+  "lbl:Nemáte oprávnění k dodavatelům": "You do not have permission for suppliers",
   "lbl:Profil menu musí mít aspoň jednu položku.": "A menu profile must have at least one item.",
   "lbl:Položka je v profilu menu dvakrát.": "An item is in the menu profile twice.",
   "lbl:Neznámá položka menu.": "Unknown menu item.",

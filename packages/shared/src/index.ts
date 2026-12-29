@@ -98,6 +98,7 @@ export * from "./socHosts";
 export * from "./assetGraph";
 export * from "./sca";
 export * from "./resilience";
+export * from "./impact";
 export * from "./exercises";
 export * from "./incidentReport";
 export * from "./dora";

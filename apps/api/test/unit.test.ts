@@ -6435,3 +6435,40 @@ describe("rekapitulace stavu na Přehledu (v1.229)", () => {
     expect(greetingKey(21)).toBe("brief.hello.evening");
   });
 });
+
+describe("dosah výpadku (v1.230)", () => {
+  test("tranzitivně závislá aktiva a procesy, nejbližší cesta, časová osa RTO, plán, redundance", async () => {
+    const { analyzeImpact } = await import("@contix/shared");
+    const a = (id: string, criticality: any = "medium", redundant = false) => ({ id, name: id.toUpperCase(), criticality, redundant });
+    const input = {
+      assets: [a("srv"), a("app"), a("db", "critical"), a("web")],
+      processes: [
+        { id: "p1", name: "Fakturace", rtoHours: 8, rpoHours: 4 },
+        { id: "p2", name: "Mzdy", rtoHours: 72, rpoHours: 24 },
+        { id: "p3", name: "Jiné", rtoHours: 2, rpoHours: 1 },
+      ],
+      edges: [
+        { from: "app", to: "srv" },
+        { from: "db", to: "srv" },
+        { from: "web", to: "app" },
+        { from: "p1", to: "app" },
+        { from: "p2", to: "db" },
+      ],
+      start: ["srv"],
+      plans: new Map<string, number | null>([["db", 24]]),
+    };
+    const r = analyzeImpact(input, { kind: "asset", id: "srv", name: "SRV" });
+    expect(r.assets.map((x) => [x.id, x.depth])).toEqual([["srv", 0], ["db", 1], ["app", 1], ["web", 2]]);
+    expect(r.processes.map((p) => p.id)).toEqual(["p1", "p2"]);
+    expect(r.processes.find((p) => p.id === "p2")).toMatchObject({ plan: true, planRtoHours: 24, via: "DB" });
+    expect(r.processes.find((p) => p.id === "p1")!.plan).toBe(false);
+    expect(r.timeline).toEqual([{ hours: 8, processIds: ["p1"] }, { hours: 72, processIds: ["p2"] }]);
+    expect(r.summary).toMatchObject({ assets: 4, criticalAssets: 1, processes: 2, minRtoHours: 8, withoutPlan: 1, severity: "critical", reportHint: true });
+    // redundantní zdroj zmírní dopad o stupeň
+    const red = analyzeImpact({ ...input, assets: [a("srv", "medium", true), a("app"), a("db"), a("web")] }, { kind: "asset", id: "srv", name: "SRV" });
+    expect(red.assets.every((x) => x.mitigated)).toBe(true);
+    expect(red.summary.severity).toBe("medium");
+    // nic nezávisí
+    expect(analyzeImpact({ ...input, start: ["web"] }, { kind: "asset", id: "web", name: "WEB" }).summary).toMatchObject({ assets: 1, processes: 0, severity: "low", reportHint: false });
+  });
+});

@@ -1,4 +1,5 @@
 import { Tabs, useTab } from "@/components/ui/tabs";
+import { ImpactPanel } from "@/components/impact";
 import { HostInventoryCard } from "@/components/hostInventory";
 import { AssetSecTestsCard } from "@/pages/SecurityTests";
 import { AssetFindingsCard } from "@/pages/Findings";
@@ -41,7 +42,7 @@ export function AssetDetailPage() {
   const mod = useModule();
   const can = useCan();
   const [linking, setLinking] = useState(false);
-  const [tab, setTab] = useTab(["overview", "vulns", "governance", "security", "tasks"] as const, "overview");
+  const [tab, setTab] = useTab(["overview", "vulns", "governance", "security", "tasks", "impact"] as const, "overview");
   const { data: a, error } = useQuery({ queryKey: ["asset", assetId], queryFn: () => api.assets.get(assetId) });
   const del = useMutation({
     mutationFn: () => api.assets.remove(assetId),
@@ -120,6 +121,7 @@ export function AssetDetailPage() {
           { key: "governance" as const, label: t("detail.tab.governance") },
           { key: "security" as const, label: t("detail.tab.security") },
           { key: "tasks" as const, label: t("ast.tab.findingsTasks") },
+          { key: "impact" as const, label: t("imp.tab") },
         ]}
       />
       {tab === "governance" && (
@@ -137,6 +139,7 @@ export function AssetDetailPage() {
           <AssetInfoItemsCard assetId={a.id} />
         </div>
       )}
+      {tab === "impact" && <ImpactPanel asset={a.id} />}
       {tab === "tasks" && (
         <div className="space-y-6">
           {(can("sectests:read") || can("assets:read") || can("audits:read")) && <AssetFindingsCard assetId={a.id} />}

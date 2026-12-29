@@ -1519,6 +1519,9 @@ Externí auditor dostane účet s rolí **Externí auditor** (Administrace → U
 ## Cvičení a tabletop scénáře
 **Cvičení** prověří plány kontinuity a reakce na incidenty. Nové cvičení založíte ze **šablony scénáře** (ransomware, výpadek cloudového dodavatele, výpadek napájení, únik osobních údajů, kompromitace účtu vedení) nebo prázdné. V **přípravě** upravíte scénář, cíle, účastníky, facilitátora a **vstupy scénáře** s časem od zahájení. Po **zahájení** facilitátor vkládá vstupy (CONTIX hlídá čas) a zapisuje rozhodnutí, poznámky a problémy s časem a autorem. **Vyhodnocení** zaznamená výsledek, dosažené RTO, splnění cílů, zjištění a poučení; nápravná opatření vzniknou jako **úkoly** a výsledek se zapíše jako **test do navázaných plánů**. **Záznam pro audit** je k tisku i ve Wordu. Naplánované cvičení se objeví v povinnostech facilitátora.
 
+## Dosah výpadku
+**Kontinuita → Dosah výpadku** (a záložka **Dosah výpadku** u aktiva i dodavatele) ukáže, co se zastaví, když aktivum nebo dodavatel vypadne: všechna aktiva, která na něm i nepřímo závisí (s cestou „přes co“), zasažené procesy s RTO a RPO z BIA, **časovou osu** (po kolika hodinách se překročí RTO kterého procesu) a zda proces kryje plán kontinuity a s jakou dobou obnovy. Redundantní aktivum na cestě dopad zmírní. Při kritickém dopadu CONTIX připomene posouzení hlášení NÚKIB. Výsledek je jen tak dobrý jako evidované vazby – chybí-li závislost aktiv nebo aktiva procesu, doplňte je.
+
 ## Analýza dopadů (BIA)
 BIA se dělá pro procesy: dopady výpadku v čase (finanční, provozní, právní, reputační) určí **MTPD**, z něj **RTO** a **RPO**. Požadavky na dostupnost se promítnou do podpůrných aktiv procesu. Pravidelné přezkoumání BIA probíhá v hodnotícím cyklu.
 
