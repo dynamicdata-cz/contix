@@ -3987,6 +3987,8 @@ test("uvítání a rekapitulace stavu na Přehledu (v1.229)", async () => {
   const card = page.getByTestId("briefing");
   await expect(card).toContainText(/Dobré ráno|Dobrý den|Dobrý večer/);
   await expect(page.getByTestId("briefing-summary")).toHaveText(/Hoří|pozornost|Nic nehoří/);
+  // všechny dotazy Přehledu doběhnou, jinak se pořadí položek může ještě změnit
+  await page.waitForLoadState("networkidle");
   const first = card.getByRole("link").first();
   if (await first.count()) {
     const href = await first.getAttribute("href");
@@ -4004,6 +4006,19 @@ test("dosah výpadku aktiva (v1.230)", async () => {
   await pick.selectOption(first!);
   await expect(page.getByTestId("impact")).toContainText("Když vypadne");
   await expect(page.getByTestId("impact")).toContainText("Zasažená aktiva");
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
+test("cvičení z vlastních dat (v1.231)", async () => {
+  await page.goto("/continuity/exercises");
+  await page.getByTestId("ex-generate").click();
+  const target = page.getByTestId("exg-target");
+  const first = await target.locator("option").nth(1).getAttribute("value");
+  await target.selectOption(first!);
+  await page.getByTestId("exg-preview").click();
+  await expect(page.getByTestId("exg-draft")).toContainText("Výpadek:");
+  await expect(page.getByTestId("exg-draft")).toContainText("Vstupy scénáře");
+  await page.getByRole("button", { name: "Zrušit" }).click();
   expect(errors, errors.join("\n")).toEqual([]);
 });
 

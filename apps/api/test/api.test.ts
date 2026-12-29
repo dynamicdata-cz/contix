@@ -9240,6 +9240,22 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect((await admin.json(`/api/assets/impact?asset=00000000-0000-0000-0000-000000000000`, { headers: H })).status).toBe(404);
   });
 
+  test("cvičení z vlastních dat: doporučená aktiva a návrh scénáře (v1.231)", async () => {
+    const [srv] = (await db.execute(sql`select id, company_id from assets where name = 'Odol-Server'`)) as any[];
+    const H = { "x-contix-company": srv.company_id };
+    const sug = (await admin.json("/api/exercises/suggest", { headers: H })).body as any[];
+    expect(sug.some((x) => x.assetId === srv.id && x.rtoHours === 4)).toBe(true);
+    const d = (await admin.json("/api/exercises/generate", { method: "POST", headers: H, json: { kind: "outage", asset: srv.id } })).body;
+    expect(d.title).toBe("Výpadek: Odol-Server");
+    expect(d.scenario).toContain("Odol-Proces výplat");
+    expect(d.planIds.length).toBeGreaterThan(0);
+    expect(d.basis).toMatchObject({ assets: 3, processes: 1 });
+    const cr = await admin.json("/api/exercises", { method: "POST", headers: H, json: { companyId: srv.company_id, title: d.title, exerciseType: d.exerciseType, scenarioKey: d.scenarioKey, scenario: d.scenario, objectives: d.objectives, injects: d.injects, planIds: d.planIds } });
+    expect(cr.status).toBe(201);
+    expect(cr.body.scenarioKey).toBe("gen_outage");
+    expect((await admin.json("/api/exercises/generate", { method: "POST", headers: H, json: { kind: "outage" } })).status).toBe(400);
+  });
+
   test("cvičení: šablona ransomware, průběh s injecty, vyhodnocení → test plánu a úkoly, záznam pro audit", async () => {
     const [pl] = (await db.execute(sql`select id, company_id from continuity_plans order by created_at limit 1`)) as any[];
     const H = { "x-contix-company": pl.company_id };

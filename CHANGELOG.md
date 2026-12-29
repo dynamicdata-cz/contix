@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.231.0
+
+Cvičení z vlastních dat (ADR-303). Bez migrace databáze.
+
+- **Navrhnout z vlastních dat** v Kontinuita → Cvičení: vyberete typ scénáře (výpadek aktiva, ransomware, výpadek dodavatele) a aktivum nebo dodavatele. CONTIX navrhne scénář, cíle a časované vstupy ze skutečných vazeb: co na výpadku závisí, které procesy se zastaví a kdy se překročí jejich RTO, jaké plány kontinuity existují, které procesy plán nemají a jaké zneužívané zranitelnosti (KEV) jsou na zasažených aktivech.
+- Nahoře v nabídce jsou doporučená aktiva, jejichž výpadek nejvíc bolí (nejkratší RTO, nejvíc závislostí).
+- Návrh se před uložením zobrazí. Vytvoří se z něj běžné cvičení s navázanými plány a dál ho upravíte jako každé jiné.
+
 ## 1.230.0
 
 Dosah výpadku (ADR-302). Bez migrace databáze.

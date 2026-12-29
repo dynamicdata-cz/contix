@@ -6472,3 +6472,40 @@ describe("dosah výpadku (v1.230)", () => {
     expect(analyzeImpact({ ...input, start: ["web"] }, { kind: "asset", id: "web", name: "WEB" }).summary).toMatchObject({ assets: 1, processes: 0, severity: "low", reportHint: false });
   });
 });
+
+describe("cvičení z vlastních dat (v1.231)", () => {
+  test("scénář z dosahu výpadku: reálné názvy, RTO, plány, KEV, lhůta hlášení", async () => {
+    const { analyzeImpact, buildExerciseDraft, ExerciseInput } = await import("@contix/shared");
+    const impact = analyzeImpact(
+      {
+        assets: [
+          { id: "srv", name: "Server ERP", criticality: "high", redundant: false },
+          { id: "erp", name: "ERP", criticality: "critical", redundant: false },
+        ],
+        processes: [
+          { id: "p1", name: "Fakturace", rtoHours: 4, rpoHours: 1 },
+          { id: "p2", name: "Sklad", rtoHours: 48, rpoHours: 8 },
+        ],
+        edges: [
+          { from: "erp", to: "srv" },
+          { from: "p1", to: "erp" },
+          { from: "p2", to: "erp" },
+        ],
+        start: ["srv"],
+        plans: new Map([["p1", 2]]),
+      },
+      { kind: "asset", id: "srv", name: "Server ERP" },
+    );
+    const d = buildExerciseDraft({ kind: "ransomware", impact, kev: [{ cveId: "CVE-2024-0001", assetName: "Server ERP", ransomware: true }], plans: [{ id: "3f2c1a9e-5b7d-4c8e-9f10-2a3b4c5d6e7f", name: "Plán obnovy ERP", rtoHours: 2 }] });
+    expect(d.title).toBe("Ransomware: Server ERP");
+    expect(d.scenario).toContain("CVE-2024-0001");
+    expect(d.scenario).toContain("Fakturace (RTO 4 h)");
+    expect(d.objectives.map((o) => o.text)).toEqual(expect.arrayContaining(["Obnovit proces Fakturace do RTO 4 h", "Ověřit postup podle plánu Plán obnovy ERP", "Najít náhradní postup pro proces Sklad, který nemá plán kontinuity"]));
+    expect(d.injects.map((x) => x.offsetMin)).toEqual([...d.injects.map((x) => x.offsetMin)].sort((a, b) => a - b));
+    expect(d.injects.some((x) => x.offsetMin === 240 && x.text.includes("Fakturace"))).toBe(true);
+    expect(d.injects.some((x) => x.text.includes("významný incident"))).toBe(true);
+    expect(d.planIds).toEqual(["3f2c1a9e-5b7d-4c8e-9f10-2a3b4c5d6e7f"]);
+    // návrh projde validací vstupu cvičení
+    expect(ExerciseInput.safeParse({ title: d.title, exerciseType: d.exerciseType, scenarioKey: d.scenarioKey, scenario: d.scenario, objectives: d.objectives, injects: d.injects, planIds: d.planIds }).success).toBe(true);
+  });
+});

@@ -64,6 +64,8 @@ import type {
   ExerciseCompleteInput,
   ResilienceDto,
   ImpactDto,
+  ExerciseDraft,
+  ExerciseGenKind,
   DoraRecurringGroup,
   ScopeOverview,
   ScaOverviewDto,
@@ -1452,6 +1454,9 @@ export const api = {
   exercises: {
     list: () => request<ExerciseDto[]>("/exercises"),
     templates: () => request<ExerciseTemplate[]>("/exercises/templates"),
+    /** Cvičení z vlastních dat (v1.231). */
+    suggest: () => request<{ assetId: string; name: string; rtoHours: number | null; dependents: number; processes: number }[]>("/exercises/suggest"),
+    generate: (q: { kind: ExerciseGenKind; asset?: string; supplier?: string }) => post<ExerciseDraft>("/exercises/generate", q),
     get: (id: string) => request<ExerciseDto>(`/exercises/${id}`),
     create: (data: ExerciseInput) => post<ExerciseDto>("/exercises", data),
     update: (id: string, data: ExercisePatch) => patch<ExerciseDto>(`/exercises/${id}`, data),

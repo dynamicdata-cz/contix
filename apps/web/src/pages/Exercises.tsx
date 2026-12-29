@@ -5,14 +5,15 @@ import { FrameworkBadge } from "@/components/frameworkBadge";
 import { PositionSelect } from "@/components/pickers";
 import { Badge, Button, Card, CardHeader, Checkbox, EmptyState, ErrorBox, Field, Input, Modal, PageHeader, Select, Textarea, type Tone } from "@/components/ui";
 import { api } from "@/lib/api";
-import { useCan } from "@/lib/auth";
+import { useCan, useModule } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { cn, fmtDate, fmtDay } from "@/lib/utils";
 import { BCM_LABELS, EXERCISE_LABELS, TASK_LABELS, TEST_TYPES, deliveredInjects, type ExerciseDto, type ExerciseLogKind, type ExerciseStatus, type TaskStatus, type TestResult, type TestType } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { FileDown, Play, Plus, Printer, Send, Square, Trash2 } from "lucide-react";
+import { FileDown, Play, Plus, Printer, Send, Sparkles, Square, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { EXERCISE_GEN_KINDS, type ExerciseGenKind } from "@contix/shared";
 
 const statusTone: Record<ExerciseStatus, Tone> = { planned: "blue", running: "amber", completed: "green", cancelled: "slate" };
 const resultTone: Record<TestResult, Tone> = { passed: "green", partial: "amber", failed: "red" };
@@ -23,6 +24,7 @@ export function ExercisesPage() {
   const can = useCan();
   const q = useQuery({ queryKey: ["exercises"], queryFn: api.exercises.list });
   const [creating, setCreating] = useState(false);
+  const [generating, setGenerating] = useState(false);
   return (
     <>
       <PageHeader nav={continuityNav(t)} badge={<FrameworkBadge />}
@@ -30,9 +32,16 @@ export function ExercisesPage() {
         subtitle={t("ex.subtitle")}
         actions={
           can("bia:write") && (
-            <Button onClick={() => setCreating(true)}>
-              <Plus size={16} /> {t("ex.new")}
-            </Button>
+            <>
+              {can("assets:read") && (
+                <Button variant="secondary" onClick={() => setGenerating(true)} data-testid="ex-generate">
+                  <Sparkles size={16} /> {t("exg.open")}
+                </Button>
+              )}
+              <Button onClick={() => setCreating(true)}>
+                <Plus size={16} /> {t("ex.new")}
+              </Button>
+            </>
           )
         }
       />
@@ -74,6 +83,7 @@ export function ExercisesPage() {
         )}
       </Card>
       {creating && <NewModal onClose={() => setCreating(false)} />}
+      {generating && <GenerateExercise onClose={() => setGenerating(false)} />}
     </>
   );
 }
@@ -541,6 +551,141 @@ function CompleteModal({ e, onClose, onDone }: { e: ExerciseDto; onClose: () => 
       </div>
       <p className="text-xs text-slate-500">{t("ex.completeHint")}</p>
       <ErrorBox error={m.error} />
+    </Modal>
+  );
+}
+
+/** Cvičení z vlastních dat (v1.231, ADR-303): návrh scénáře z dosahu výpadku, plánů a hrozeb. */
+function GenerateExercise({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  const nav = useNavigate();
+  const can = useCan();
+  const mod = useModule();
+  const [kind, setKind] = useState<ExerciseGenKind>("outage");
+  const [target, setTarget] = useState("");
+  const suggest = useQuery({ queryKey: ["exercises", "suggest"], queryFn: api.exercises.suggest });
+  const assets = useQuery({ queryKey: ["assets", "impact-pick"], queryFn: () => api.assets.list({ sort: "risk", limit: 500 }) });
+  const supOn = mod("suppliers") && can("suppliers:read");
+  const sups = useQuery({ queryKey: ["suppliers", "impact-pick"], queryFn: () => api.suppliers.list({}), enabled: supOn && kind === "supplier" });
+  const gen = useMutation({ mutationFn: () => api.exercises.generate(kind === "supplier" ? { kind, supplier: target } : { kind, asset: target }) });
+  const create = useMutation({
+    mutationFn: () => {
+      const d = gen.data!;
+      return api.exercises.create({ title: d.title, exerciseType: d.exerciseType, scenarioKey: d.scenarioKey, scenario: d.scenario, objectives: d.objectives, injects: d.injects, planIds: d.planIds });
+    },
+    onSuccess: (e) => nav({ to: "/continuity/exercises/$exerciseId", params: { exerciseId: e.id } }),
+  });
+  const d = gen.data;
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      wide
+      title={t("exg.title")}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            {t("common.cancelAction")}
+          </Button>
+          {!d ? (
+            <Button onClick={() => gen.mutate()} disabled={!target || gen.isPending} data-testid="exg-preview">
+              {t("exg.preview")}
+            </Button>
+          ) : (
+            <Button onClick={() => create.mutate()} disabled={create.isPending} data-testid="exg-create">
+              {t("ex.create")}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <p className="text-sm text-slate-600">{t("exg.intro")}</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label={t("exg.kind")}>
+          <Select
+            value={kind}
+            onChange={(e) => {
+              setKind(e.target.value as ExerciseGenKind);
+              setTarget("");
+              gen.reset();
+            }}
+            data-testid="exg-kind"
+          >
+            {EXERCISE_GEN_KINDS.filter((k) => k !== "supplier" || supOn).map((k) => (
+              <option key={k} value={k}>
+                {t(`exg.kind.${k}`)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label={kind === "supplier" ? t("exg.supplier") : t("exg.asset")}>
+          <Select
+            value={target}
+            onChange={(e) => {
+              setTarget(e.target.value);
+              gen.reset();
+            }}
+            data-testid="exg-target"
+          >
+            <option value="">{t("exg.pick")}</option>
+            {kind === "supplier" ? (
+              (sups.data ?? []).map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))
+            ) : (
+              <>
+                {(suggest.data ?? []).length > 0 && (
+                  <optgroup label={t("exg.suggested")}>
+                    {suggest.data!.map((x) => (
+                      <option key={`s${x.assetId}`} value={x.assetId}>
+                        {x.name}
+                        {x.rtoHours != null ? ` · RTO ${x.rtoHours} h` : ""}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                <optgroup label={t("exg.allAssets")}>
+                  {(assets.data?.items ?? []).map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </optgroup>
+              </>
+            )}
+          </Select>
+        </Field>
+      </div>
+      <ErrorBox error={gen.error ?? create.error} />
+      {d && (
+        <div className="space-y-3 rounded-lg border border-slate-200 p-4 text-sm" data-testid="exg-draft">
+          <div className="font-semibold text-slate-900">{d.title}</div>
+          <p className="text-slate-700">{d.scenario}</p>
+          <div className="text-xs text-slate-500">{t("exg.basis", { a: d.basis.assets, p: d.basis.processes, k: d.basis.kev, pl: d.basis.plans })}</div>
+          <div>
+            <div className="mb-1 font-medium text-slate-800">{t("exg.objectives")}</div>
+            <ul className="list-disc space-y-0.5 pl-5 text-slate-700">
+              {d.objectives.map((o, i) => (
+                <li key={i}>{o.text}</li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <div className="mb-1 font-medium text-slate-800">{t("exg.injects")}</div>
+            <ol className="space-y-1">
+              {d.injects.map((x, i) => (
+                <li key={i} className="flex gap-2">
+                  <span className="w-16 shrink-0 text-xs text-slate-500">T+{x.offsetMin < 60 ? `${x.offsetMin} min` : `${Math.round((x.offsetMin / 60) * 10) / 10} h`}</span>
+                  <span className="text-slate-700">{x.text}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <p className="text-xs text-slate-500">{t("exg.editAfter")}</p>
+        </div>
+      )}
     </Modal>
   );
 }

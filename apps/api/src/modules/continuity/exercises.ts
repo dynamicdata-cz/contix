@@ -1,7 +1,9 @@
 import {
   BCM_LABELS,
   EXERCISE_LABELS,
+  EXERCISE_GEN_KINDS,
   EXERCISE_TEMPLATES,
+  buildExerciseDraft,
   ExerciseCompleteInput,
   ExerciseInput,
   ExerciseLogInput,
@@ -13,14 +15,16 @@ import {
   type Settings,
 } from "@contix/shared";
 import { zValidator } from "@hono/zod-validator";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { currentUser, hasPerm, requireModule, requirePerm } from "../../auth/middleware";
 import { assertScope, getCompanies, inScope, settingsFor, targetCompany } from "../../auth/scope";
 import { audit, type AppEnv } from "../../auth/service";
 import type { Db } from "../../db/client";
-import { continuityPlans, exercisePlans, exercises, orgUnits, planTests, positionHolders, positions, tasks, users } from "../../db/schema";
+import { assetVulnerabilities, continuityPlans, exercisePlans, exercises, orgUnits, planAssets, planProcesses, planTests, positionHolders, positions, tasks, users, vulnIntel } from "../../db/schema";
+import { impactFor, resilienceFor } from "../assets/graph";
+import { z } from "zod";
 import { docxResponse, htmlToDocx } from "../documents/docx";
 import { html as h, printPage } from "../documents/render";
 import { tFor } from "../i18n/service";
@@ -113,6 +117,58 @@ export function exerciseRoutes(db: Db) {
   return new Hono<AppEnv>()
     .use("*", requireModule(db, "continuity"))
     .get("/templates", requirePerm("bia:read"), (c) => c.json(EXERCISE_TEMPLATES))
+    /** Cvičení z vlastních dat (v1.231, ADR-303): aktiva, jejichž výpadek nejvíc bolí (podle analýzy odolnosti). */
+    .get("/suggest", requirePerm("bia:write"), async (c) => {
+      if (!hasPerm(c, "assets:read")) return c.json([]);
+      const r = await resilienceFor(db, c);
+      const top = [...r.requirements]
+        .filter((x) => x.dependents > 0 || x.processes.length > 0)
+        .sort((a, b) => (a.rtoHours ?? Infinity) - (b.rtoHours ?? Infinity) || b.dependents - a.dependents || a.name.localeCompare(b.name, "cs"))
+        .slice(0, 8)
+        .map((x) => ({ assetId: x.assetId, name: x.name, rtoHours: x.rtoHours, dependents: x.dependents, processes: x.processes.length }));
+      return c.json(top);
+    })
+    /** Návrh scénáře z dosahu výpadku, plánů a zneužívaných zranitelností – neukládá se. */
+    .post(
+      "/generate",
+      requirePerm("bia:write"),
+      zValidator("json", z.object({ kind: z.enum(EXERCISE_GEN_KINDS), asset: z.string().uuid().optional(), supplier: z.string().uuid().optional() }).refine((q) => !!q.asset !== !!q.supplier, "Zadejte aktivum, nebo dodavatele")),
+      async (c) => {
+        if (!hasPerm(c, "assets:read")) throw new HTTPException(403, { message: "Návrh cvičení potřebuje oprávnění ke čtení aktiv" });
+        const q = c.req.valid("json");
+        const impact = await impactFor(db, c, { asset: q.asset, supplier: q.supplier });
+        const assetIds = impact.assets.map((a) => a.id);
+        const procIds = impact.processes.map((p) => p.id);
+        const [kevRows, planRows] = await Promise.all([
+          assetIds.length
+            ? db
+                .selectDistinct({ cveId: assetVulnerabilities.cveId, assetId: assetVulnerabilities.assetId, ransomware: vulnIntel.kevRansomware })
+                .from(assetVulnerabilities)
+                .innerJoin(vulnIntel, eq(vulnIntel.cveId, assetVulnerabilities.cveId))
+                .where(and(inArray(assetVulnerabilities.assetId, assetIds), eq(assetVulnerabilities.status, "open"), eq(vulnIntel.kev, true)))
+                .limit(20)
+            : Promise.resolve([]),
+          assetIds.length || procIds.length
+            ? db
+                .selectDistinct({ id: continuityPlans.id, name: continuityPlans.name, rto: continuityPlans.rtoTargetHours })
+                .from(continuityPlans)
+                .leftJoin(planAssets, eq(planAssets.planId, continuityPlans.id))
+                .leftJoin(planProcesses, eq(planProcesses.planId, continuityPlans.id))
+                .where(and(inScope(c, continuityPlans.companyId), or(assetIds.length ? inArray(planAssets.assetId, assetIds) : undefined, procIds.length ? inArray(planProcesses.processId, procIds) : undefined)))
+                .limit(30)
+            : Promise.resolve([]),
+        ]);
+        const name = new Map(impact.assets.map((a) => [a.id, a.name]));
+        return c.json(
+          buildExerciseDraft({
+            kind: q.kind,
+            impact,
+            kev: kevRows.map((k) => ({ cveId: k.cveId, assetName: name.get(k.assetId) ?? "", ransomware: k.ransomware })),
+            plans: planRows.map((p) => ({ id: p.id, name: p.name, rtoHours: p.rto })),
+          }),
+        );
+      },
+    )
     .get("/", requirePerm("bia:read"), async (c) => {
       const rows = await db.select().from(exercises).where(inScope(c, exercises.companyId)).orderBy(desc(exercises.plannedAt), desc(exercises.createdAt)).limit(500);
       return c.json(await Promise.all(rows.map((e) => dto(c, e))));
