@@ -1,16 +1,17 @@
 import { HostList } from "@/components/hostInventory";
 import { useCompanyName, useGroupView } from "@/components/company";
 import { assetsNav } from "@/components/moduleNav";
-import { Badge, Button, Card, CardHeader, EmptyState, ErrorBox, Input, Kpi, PageHeader, Skeleton, SuccessBox } from "@/components/ui";
+import { Badge, Button, Card, CardHeader, Checkbox, EmptyState, ErrorBox, Input, Kpi, PageHeader, Skeleton, SuccessBox, Textarea } from "@/components/ui";
+import { useCan } from "@/lib/auth";
 import { Tabs, useTab } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import { useUrlParam } from "@/lib/urlState";
 import { cn } from "@/lib/utils";
-import { HARDENING_CATEGORY_LABELS, HARDENING_FIX_SLA_DAYS, type HardeningBundle } from "@contix/shared";
+import { CHANGE_LABELS, HARDENING_CATEGORY_LABELS, HARDENING_FIX_SLA_DAYS, type HardeningBundle } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, ChevronRight, Package } from "lucide-react";
+import { ChevronDown, ChevronRight, FileSignature, Package, ShieldOff } from "lucide-react";
 import { useState } from "react";
 
 /**
@@ -97,6 +98,12 @@ function BundleRow({ b }: { b: HardeningBundle }) {
     mutationFn: () => api.hosts.hardeningBundleTasks({ companyId: b.companyId, checkId: b.checkId, dueDate: due || null }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["hosts"] }),
   });
+  const can = useCan();
+  const [exc, setExc] = useState(false);
+  const change = useMutation({
+    mutationFn: () => api.hosts.hardeningBundleChange({ companyId: b.companyId, checkId: b.checkId }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["hosts"] }),
+  });
   return (
     <li data-testid="hfb-row">
       <button type="button" className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-slate-50" onClick={() => setOpen(!open)} aria-expanded={open}>
@@ -167,6 +174,31 @@ function BundleRow({ b }: { b: HardeningBundle }) {
               ))}
             </ul>
           )}
+          <div className="flex flex-wrap items-center gap-3 text-xs" data-testid="hfb-change">
+            {b.change ? (
+              <span>
+                {t("hfb.change.linked")}{" "}
+                <Link to="/isms/changes/$changeId" params={{ changeId: b.change.id }} className="font-medium text-brand-700 hover:underline">
+                  {b.change.code ?? b.change.title}
+                </Link>{" "}
+                ({t.lbl(CHANGE_LABELS.status[b.change.status as keyof typeof CHANGE_LABELS.status] ?? b.change.status)})
+              </span>
+            ) : (
+              b.tasks.length > 0 &&
+              can("isms:write") && (
+                <Button variant="secondary" className="px-2.5 py-1 text-xs" data-testid="hfb-change-create" disabled={change.isPending} onClick={() => change.mutate()}>
+                  <FileSignature size={13} /> {t("hfb.change.create")}
+                </Button>
+              )
+            )}
+            {can("assets:write") && (
+              <Button variant="secondary" className="px-2.5 py-1 text-xs" data-testid="hfb-exc-open" onClick={() => setExc(!exc)}>
+                <ShieldOff size={13} /> {t("hfb.exc.open")}
+              </Button>
+            )}
+          </div>
+          <ErrorBox error={change.error} />
+          {exc && <BundleException b={b} onDone={() => setExc(false)} />}
           {b.unbundled > 0 && (
             <div className="flex flex-wrap items-center gap-2">
               <Input type="date" className="w-44" value={due} onChange={(e) => setDue(e.target.value)} aria-label={t("hfb.due")} />
@@ -185,5 +217,56 @@ function BundleRow({ b }: { b: HardeningBundle }) {
         </div>
       )}
     </li>
+  );
+}
+
+/** Výjimka pro vybrané servery balíčku, když opravu nejde provést (v1.240): důvod, termín, kompenzační opatření. */
+function BundleException({ b, onDone }: { b: HardeningBundle; onDone: () => void }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const [ids, setIds] = useState<string[]>([]);
+  const [reason, setReason] = useState("");
+  const [until, setUntil] = useState(() => new Date(Date.now() + 180 * 86_400_000).toISOString().slice(0, 10));
+  const [note, setNote] = useState("");
+  const save = useMutation({
+    mutationFn: () => api.hosts.hardeningBundleException({ companyId: b.companyId, checkId: b.checkId, findingIds: ids, reason: reason.trim(), until, compensatingNote: note.trim() || null }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["hosts"] });
+      onDone();
+    },
+  });
+  const addNote = (x: string) => setNote((v) => (v.includes(x) ? v : v ? `${v}\n${x}` : x));
+  return (
+    <div className="space-y-3 rounded-lg border border-amber-200 bg-amber-50/50 p-4" data-testid="hfb-exc">
+      <div className="text-sm font-medium text-slate-800">{t("hfb.exc.title")}</div>
+      <p className="text-xs text-slate-600">{t("hfb.exc.hint")}</p>
+      <div className="flex flex-wrap gap-x-4 gap-y-1">
+        {b.hosts.map((h) => (
+          <Checkbox key={h.findingId} checked={ids.includes(h.findingId)} onChange={(v) => setIds((x) => (v ? [...x, h.findingId] : x.filter((y) => y !== h.findingId)))} label={h.hostname} />
+        ))}
+      </div>
+      <Textarea className="min-h-16 w-full" placeholder={t("hfb.exc.reasonPh")} aria-label={t("hfb.exc.reason")} value={reason} onChange={(e) => setReason(e.target.value)} />
+      <div className="text-xs text-slate-600">
+        <div className="mb-1 font-medium">{t("hfb.exc.suggest")}</div>
+        <div className="flex flex-wrap gap-2">
+          {b.compensations.map((x) => (
+            <button key={x} type="button" className="rounded-full border border-slate-300 bg-white px-2.5 py-1 text-left hover:border-brand-500 hover:text-brand-700" onClick={() => addNote(x)}>
+              + {t.lbl(x)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <Textarea className="min-h-16 w-full" placeholder={t("hfb.exc.notePh")} aria-label={t("hfb.exc.note")} value={note} onChange={(e) => setNote(e.target.value)} />
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="text-xs text-slate-600">
+          {t("hfb.exc.until")}{" "}
+          <Input type="date" className="ml-1 inline-block w-44" value={until} onChange={(e) => setUntil(e.target.value)} aria-label={t("hfb.exc.until")} />
+        </label>
+        <Button data-testid="hfb-exc-save" disabled={!ids.length || reason.trim().length < 10 || !until || save.isPending} onClick={() => save.mutate()}>
+          {t("hfb.exc.save", { n: ids.length })}
+        </Button>
+      </div>
+      <ErrorBox error={save.error} />
+    </div>
   );
 }

@@ -3097,6 +3097,17 @@ test("cesta k souladu a panel Jak postupovat v modulech (v1.42)", async () => {
   await hfbRow.getByTestId("hfb-create").click();
   await expect(hfbRow.getByTestId("hfb-result")).toContainText("Vytvořeno úkolů: 1");
   await expect(hfbRow.getByTestId("hfb-tasks")).toBeVisible();
+  // změna v ISMS z balíčku a výjimka s kompenzací (v1.240)
+  await hfbRow.getByTestId("hfb-change-create").click();
+  await expect(hfbRow.getByTestId("hfb-change")).toContainText("Změna v ISMS:");
+  await hfbRow.getByTestId("hfb-exc-open").click();
+  const excBox = hfbRow.getByTestId("hfb-exc");
+  await excBox.getByText("e2e-linux-01", { exact: true }).click();
+  await excBox.getByLabel("Důvod").fill("Správa serveru vyžaduje dočasně přímé přihlášení roota.");
+  await excBox.getByRole("button", { name: /Přístup k SSH jen ze správcovské sítě/ }).click();
+  await expect(excBox.getByLabel("Kompenzační opatření")).toHaveValue(/Přístup k SSH jen ze správcovské sítě/);
+  await excBox.getByTestId("hfb-exc-save").click();
+  await expect(page.getByTestId("hfb-row").filter({ hasText: "Přihlášení roota přes SSH je zakázané" })).toHaveCount(0);
   // bezpečnostní testy (v1.56): sonda v Konektorech, rozsah, schválení, import výstupu nmap, nález
   await page.goto("/admin/connectors");
   await page.getByTestId("probes-admin").getByLabel("Název").fill("Kali E2E");

@@ -333,6 +333,9 @@ import type {
   SupplierThreatReportInput,
   SupplierThreatsDto,
   SupplierThreatSummary,
+  HardeningBundleChangeInput,
+  HardeningBundleExceptionInput,
+  HardeningBundleExceptionResult,
   HardeningBundlesDto,
   HardeningBundleTasksInput,
   HardeningBundleTasksResult,
@@ -2398,6 +2401,8 @@ export const api = {
     findingTasks: (ids: string[]) => post<SecTestTasksResult>("/hosts/findings/tasks", { ids }),
     hardeningBundles: () => request<HardeningBundlesDto>("/hosts/hardening/bundles"),
     hardeningBundleTasks: (data: HardeningBundleTasksInput) => post<HardeningBundleTasksResult>("/hosts/hardening/bundles/tasks", data),
+    hardeningBundleChange: (data: HardeningBundleChangeInput) => post<{ changeId: string; existing: boolean }>("/hosts/hardening/bundles/change", data),
+    hardeningBundleException: (data: HardeningBundleExceptionInput) => post<HardeningBundleExceptionResult>("/hosts/hardening/bundles/exception", data),
     /** AI komentář hardeningu podle role serveru (v1.194, ADR-281). */
     hardeningAdvice: (id: string) => request<{ advice: HardeningAdviceView | null; aiAvailable: boolean }>(`/hosts/${id}/hardening-advice`),
     buildHardeningAdvice: (id: string, profile: string) => post<HardeningAdviceView>(`/hosts/${id}/hardening-advice`, { profile }),

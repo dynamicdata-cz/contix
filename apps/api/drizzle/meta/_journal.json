@@ -1247,6 +1247,13 @@
       "when": 1798622394579,
       "tag": "0177_supplier_threats",
       "breakpoints": true
+    },
+    {
+      "idx": 178,
+      "version": "7",
+      "when": 1798628485077,
+      "tag": "0178_hardening_bundle_change",
+      "breakpoints": true
     }
   ]
 }

@@ -74,6 +74,10 @@ export interface HardeningBundle {
   /** Servery bez otevřeného balíčku (na ty lze vytvořit úkoly). */
   unbundled: number;
   tasks: HardeningBundleTask[];
+  /** Změna v ISMS založená z balíčku (v1.240). */
+  change: { id: string; code: string | null; title: string; status: string } | null;
+  /** Typická kompenzační opatření, když opravu nejde provést (podle oblasti kontroly, v1.240). */
+  compensations: string[];
 }
 
 const DAY = 86_400_000;
@@ -88,7 +92,7 @@ export function groupHardeningFindings(rows: HardeningBundleFindingRow[], now = 
     let b = map.get(key);
     if (!b) {
       const ch = HARDENING_BY_ID.get(r.checkId);
-      b = { companyId: r.companyId, checkId: r.checkId, title: ch?.title.cs ?? r.checkId, category: ch?.cat ?? null, severity: ch?.sev ?? r.severity, hosts: [], weightLost: 0, avgScoreGain: null, oldestDays: 0, unbundled: 0, tasks: [] };
+      b = { companyId: r.companyId, checkId: r.checkId, title: ch?.title.cs ?? r.checkId, category: ch?.cat ?? null, severity: ch?.sev ?? r.severity, hosts: [], weightLost: 0, avgScoreGain: null, oldestDays: 0, unbundled: 0, tasks: [], change: null, compensations: HARDENING_COMPENSATIONS[ch?.cat ?? "services"] };
       map.set(key, b);
     }
     const w = HARDENING_WEIGHT[b.severity];
@@ -190,4 +194,65 @@ export interface HardeningBundleTasksResult {
   unassigned: number;
   /** Dřívější úkoly k jednotlivým nálezům, které balíček nahradil. */
   merged: number;
+}
+
+/* ---------- změna v ISMS z balíčku a výjimka s kompenzací (v1.240, ADR-312) ---------- */
+
+/**
+ * Typická kompenzační opatření podle oblasti kontroly – pevný text (ne AI), nabídne se, když opravu nejde provést
+ * (aplikace vyžaduje starý protokol, výrobce nepodporuje změnu…). Vybírá a doplňuje člověk.
+ */
+export const HARDENING_COMPENSATIONS: Record<HardeningCategory, string[]> = {
+  ssh: ["Přístup k SSH jen ze správcovské sítě nebo přes VPN (firewall, AllowUsers)", "Přihlášení klíčem a MFA na jump serveru", "Sledování přihlášení k SSH ve SIEM (neúspěšné pokusy, přihlášení roota)"],
+  accounts: ["Účet jen pro jmenovité osoby, pravidelná revize přístupů", "Silné heslo v trezoru hesel a jeho změna po každém použití", "Upozornění ve SIEM na přihlášení výjimkového účtu"],
+  network: ["Segmentace – server v oddělené zóně, provoz jen nezbytnými porty", "Filtrování na perimetru a mezi zónami", "Sledování neobvyklého provozu (IDS / SIEM)"],
+  kernel: ["Omezení přístupu na server jen pro správce", "Sledování změn konfigurace (FIM) a integrity", "Přednostní aktualizace jádra v nejbližším servisním okně"],
+  filesystem: ["Sledování integrity souborů (FIM) u dotčených cest", "Omezení oprávnění k adresářům na nezbytné účty", "Pravidelná kontrola oprávnění v rámci revize přístupů"],
+  services: ["Služba dostupná jen z nezbytných sítí (firewall, segmentace)", "Sledování služby ve SIEM a upozornění na neobvyklé chování", "Plán náhrady nebo upgradu služby s termínem"],
+  logging: ["Záznamy ze serveru se odesílají do centrálního SIEM", "Ruční kontrola záznamů v pravidelném intervalu", "Ochrana záznamů před smazáním (oddělené úložiště)"],
+  updates: ["Virtuální záplatování na perimetru (WAF / IPS)", "Segmentace a omezení přístupu k serveru", "Plán aktualizace s termínem a sledování nových zranitelností (KEV)"],
+  mac: ["Omezení oprávnění služeb (systemd sandboxing, nejmenší oprávnění)", "Sledování integrity a změn konfigurace", "Segmentace serveru"],
+  boot: ["Fyzická ochrana serveru a přístup do konzole jen pro správce", "Heslo k BIOS/UEFI a zavaděči uložené v trezoru", "Sledování restartů a změn zavaděče"],
+  containers: ["Kontejner jen v izolované síti, bez přístupu k API hostitele", "Sledování běhu kontejneru (Falco / SIEM)", "Plán úpravy obrazu s termínem"],
+  virtualization: ["Správa hypervizoru jen ze správcovské sítě", "Oddělení VM podle zón a citlivosti", "Sledování událostí hypervizoru ve SIEM"],
+};
+
+/** Návrh změny v ISMS (standardní technická změna) z balíčku oprav – text skládá CONTIX z katalogu, žádná AI. */
+export function bundleChangeDraft(b: { checkId: string; title: string; severity: HardeningSeverity; hosts: { hostname: string; assetName: string | null }[] }): { title: string; description: string; measures: string; riskAssessment: string; rollbackPlan: string } {
+  const ch = HARDENING_BY_ID.get(b.checkId);
+  const n = b.hosts.length;
+  const servers = b.hosts.map((h) => `- ${h.hostname}${h.assetName ? ` (aktivum ${h.assetName})` : ""}`).join("\n");
+  return {
+    title: `Hardening: ${b.title} – ${n} ${n === 1 ? "server" : n < 5 ? "servery" : "serverů"}`.slice(0, 300),
+    description: [`Standardní technická změna z balíčku oprav hardeningu (kontrola ${b.checkId}).`, ch?.why.cs ?? "", `Dotčené servery:\n${servers}`].filter(Boolean).join("\n\n"),
+    measures: [ch?.fix.cs ? `Náprava: ${ch.fix.cs}` : "", ch?.expect.cs ? `Očekávaný stav: ${ch.expect.cs}` : "", "Změnu nejdřív provést a ověřit na jednom méně kritickém serveru, potom na ostatních. Splnění ověří agent CONTIX při dalším hlášení."].filter(Boolean).join("\n"),
+    riskAssessment: `Riziko nesplnění: závažnost ${b.severity === "high" ? "vysoká" : b.severity === "medium" ? "střední" : "nízká"}. Riziko změny: může ovlivnit aplikace, které spoléhají na původní nastavení – proto postupné nasazení a možnost návratu.`,
+    rollbackPlan: "Před změnou uložit původní konfiguraci (záloha souboru, export nastavení nebo snapshot VM). Při problému vrátit původní konfiguraci a službu restartovat; nález se pak v dalším hlášení agenta znovu otevře.",
+  };
+}
+
+export const HardeningBundleChangeInput = z.object({
+  companyId: z.string().uuid(),
+  checkId: z.string().trim().min(1).max(120),
+  plannedAt: z.string().date().nullable().optional(),
+});
+export type HardeningBundleChangeInput = z.input<typeof HardeningBundleChangeInput>;
+
+/** Nejdelší platnost výjimky hardeningu (dny). */
+export const HARDENING_EXCEPTION_MAX_DAYS = 366;
+
+export const HardeningBundleExceptionInput = z.object({
+  companyId: z.string().uuid(),
+  checkId: z.string().trim().min(1).max(120),
+  findingIds: z.array(z.string().uuid()).min(1).max(500),
+  reason: z.string().trim().min(10, "Uveďte důvod, proč opravu nejde provést.").max(2000),
+  until: z.string().date(),
+  compensatingNote: z.string().trim().max(2000).nullable().optional(),
+  controlIds: z.array(z.string().uuid()).max(30).default([]),
+});
+export type HardeningBundleExceptionInput = z.input<typeof HardeningBundleExceptionInput>;
+
+export interface HardeningBundleExceptionResult {
+  accepted: number;
+  bundlesClosed: number;
 }

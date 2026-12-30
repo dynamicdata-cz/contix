@@ -4965,6 +4965,68 @@ describe.skipIf(!url)("API (integrace)", () => {
     await db.delete(schema.connections).where(eq(schema.connections.id, conn.id));
   });
 
+  test("balíčky oprav (v1.240): změna v ISMS z balíčku, výjimka s kompenzací uzavře balíček", async () => {
+    const { syncHostFindings } = await import("../src/modules/collector/findings");
+    const root = ((await admin.json("/api/companies")).body as any[]).find((x) => !x.parentId);
+    const H = { "x-contix-company": root.id };
+    const me = (await admin.json("/api/auth/me")).body;
+    const myId = me.user?.id ?? me.id;
+    const aA = (await admin.json("/api/assets", { method: "POST", headers: H, json: { name: "hfc-srv-a", assetType: "server", technicalOwnerUserId: myId } })).body;
+    const aB = (await admin.json("/api/assets", { method: "POST", headers: H, json: { name: "hfc-srv-b", assetType: "server" } })).body;
+    const conn = (await db.insert(schema.connections).values({ kind: "collector", name: "HFC test", companyId: root.id }).returning())[0]!;
+    const invs: any[] = [];
+    for (const [h, asset] of [["hfc-a", aA], ["hfc-b", aB]] as const)
+      invs.push((await db.insert(schema.hostInventories).values({ connectionId: conn.id, companyId: root.id, assetId: asset.id, hostKey: h, hostname: h, collectedAt: new Date(), data: { host: { hostname: h, ips: [] }, hardening: { "sshd.permitrootlogin": "yes" } } as any }).returning())[0]!);
+    const finding = [{ code: "hardening" as const, severity: "medium" as const, subject: "ssh.root_login" }];
+    for (const inv of invs) await syncHostFindings(db, { id: inv.id, companyId: root.id, assetId: inv.assetId }, finding);
+    // změna bez balíčku nejde
+    expect((await admin.json("/api/hosts/hardening/bundles/change", { method: "POST", headers: H, json: { companyId: root.id, checkId: "ssh.root_login" } })).status).toBe(404);
+    expect((await admin.json("/api/hosts/hardening/bundles/tasks", { method: "POST", headers: H, json: { companyId: root.id, checkId: "ssh.root_login", dueDate: "2030-03-31" } })).body.created).toBe(2);
+    const ch = await admin.json("/api/hosts/hardening/bundles/change", { method: "POST", headers: H, json: { companyId: root.id, checkId: "ssh.root_login" } });
+    expect(ch.status).toBe(201);
+    expect(ch.body.existing).toBe(false);
+    const again = await admin.json("/api/hosts/hardening/bundles/change", { method: "POST", headers: H, json: { companyId: root.id, checkId: "ssh.root_login" } });
+    expect(again.status).toBe(200);
+    expect(again.body).toEqual({ changeId: ch.body.changeId, existing: true });
+    const change = (await admin.json(`/api/isms/changes/${ch.body.changeId}`, { headers: H })).body;
+    expect(change).toMatchObject({ changeType: "technical", status: "proposed", affectsSecurity: true, plannedAt: "2030-03-31" });
+    expect(change.title).toContain("2 servery");
+    expect(change.rollbackPlan).toContain("původní konfiguraci");
+    expect(change.description).toContain("hfc-a");
+    expect(JSON.stringify(change.assets ?? change.assetIds ?? [])).toContain(aA.id);
+    const v1 = (await admin.json("/api/hosts/hardening/bundles", { headers: H })).body;
+    const b1 = v1.bundles.find((b: any) => b.checkId === "ssh.root_login" && b.hosts.some((h: any) => h.hostname === "hfc-b"));
+    expect(b1.change).toMatchObject({ id: ch.body.changeId, status: "proposed" });
+    expect(b1.compensations.length).toBeGreaterThan(0);
+    // výjimka pro server B: neplatný termín a cizí nález neprojdou
+    const fB = b1.hosts.find((h: any) => h.hostname === "hfc-b").findingId;
+    const fA = b1.hosts.find((h: any) => h.hostname === "hfc-a").findingId;
+    const exc = (json: any) => admin.json("/api/hosts/hardening/bundles/exception", { method: "POST", headers: H, json: { companyId: root.id, checkId: "ssh.root_login", reason: "Aplikace vyžaduje přímé přihlášení roota.", ...json } });
+    expect((await exc({ findingIds: [fB], until: "2020-01-01" })).status).toBe(400);
+    expect((await exc({ findingIds: [fB], until: new Date(Date.now() + 400 * 86_400_000).toISOString().slice(0, 10) })).status).toBe(400);
+    expect((await exc({ findingIds: [fB], reason: "krátký", until: "2027-06-30" })).status).toBe(400);
+    const ctl = (await admin.json("/api/controls", { method: "POST", headers: H, json: { code: "K-HFC", name: "Segmentace správcovské sítě", status: "implemented" } })).body;
+    const until = new Date(Date.now() + 120 * 86_400_000).toISOString().slice(0, 10);
+    const ok = await exc({ findingIds: [fB], until, compensatingNote: "Segmentace – server v oddělené zóně", controlIds: [ctl.id] });
+    expect(ok.status).toBe(201);
+    expect(ok.body).toEqual({ accepted: 1, bundlesClosed: 1 });
+    expect((await exc({ findingIds: [fB], until })).status).toBe(400); // už není otevřený
+    const fRow = (await db.select().from(schema.hostFindings).where(eq(schema.hostFindings.id, fB)))[0]!;
+    expect(fRow).toMatchObject({ status: "accepted", acceptedUntil: until, acceptedById: myId });
+    expect(fRow.note).toContain("Kompenzační opatření: Segmentace");
+    const ex = (await admin.json("/api/exceptions?kind=host_finding", { headers: H })).body;
+    const exRow = (ex.items ?? ex).find((x: any) => x.id === fB);
+    expect(exRow.compensating.map((c: any) => c.id)).toEqual([ctl.id]);
+    // balíček serveru A zůstává otevřený a se změnou
+    const v2 = (await admin.json("/api/hosts/hardening/bundles", { headers: H })).body;
+    const b2 = v2.bundles.find((b: any) => b.checkId === "ssh.root_login" && b.hosts.some((h: any) => h.findingId === fA));
+    expect(b2.hosts.map((h: any) => h.findingId)).not.toContain(fB);
+    expect(b2.change?.id).toBe(ch.body.changeId);
+    await db.delete(schema.exceptionControls).where(eq(schema.exceptionControls.recordId, fB));
+    await db.delete(schema.hardeningBundles).where(eq(schema.hardeningBundles.checkId, "ssh.root_login"));
+    await db.delete(schema.connections).where(eq(schema.connections.id, conn.id));
+  });
+
   test("hrozby dodavatelů (v1.239): KEV × produkty, návrh podle výrobce, zranitelnost aktiva, ruční hlášení, netýká se", async () => {
     const { processSupplierThreats } = await import("../src/modules/suppliers/threats");
     const root = ((await admin.json("/api/companies")).body as any[]).find((x) => !x.parentId);

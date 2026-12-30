@@ -1,0 +1,2 @@
+ALTER TABLE "hardening_bundles" ADD COLUMN "change_id" uuid;--> statement-breakpoint
+ALTER TABLE "hardening_bundles" ADD CONSTRAINT "hardening_bundles_change_id_changes_id_fk" FOREIGN KEY ("change_id") REFERENCES "public"."changes"("id") ON DELETE set null ON UPDATE no action;

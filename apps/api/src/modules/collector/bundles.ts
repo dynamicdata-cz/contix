@@ -1,5 +1,7 @@
 import {
+  bundleChangeDraft,
   evaluateHardening,
+  HARDENING_EXCEPTION_MAX_DAYS,
   groupHardeningFindings,
   hardeningFixMetrics,
   HARDENING_BY_ID,
@@ -7,6 +9,7 @@ import {
   HARDENING_WEIGHT,
   splitByGarant,
   type HardeningBundle,
+  type HardeningBundleExceptionResult,
   type HardeningBundleFindingRow,
   type HardeningBundlesDto,
   type HardeningBundleTasksResult,
@@ -14,7 +17,8 @@ import {
 } from "@contix/shared";
 import { and, arrayOverlaps, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import type { Db } from "../../db/client";
-import { assets, hardeningBundles, hostFindings, hostInventories, tasks, users } from "../../db/schema";
+import { assets, changeAssets, changes, controls, exceptionControls, hardeningBundles, hostFindings, hostInventories, tasks, users } from "../../db/schema";
+import { closeHostFindingTasks, hostFindingTitle } from "./findings";
 import { orgSnapshot } from "../org/hierarchy";
 import { technicalAssignee } from "../sectests/tasks";
 import { normalizeInventory } from "./service";
@@ -149,9 +153,12 @@ export async function hardeningBundlesView(db: Db, where: { findings: SQL | unde
   const allIds = [...new Set(bs.flatMap((x) => x.b.findingIds))];
   const fixedSet = new Set(allIds.length ? (await db.select({ id: hostFindings.id }).from(hostFindings).where(and(inArray(hostFindings.id, allIds), inArray(hostFindings.status, RESOLVED)))).map((r) => r.id) : []);
   const byKey = new Map<string, HardeningBundle>(bundles.map((b) => [`${b.companyId}\u0000${b.checkId}`, b]));
+  const changeIds = [...new Set(bs.map((x) => x.b.changeId).filter((x): x is string => !!x))];
+  const chg = new Map(changeIds.length ? (await db.select({ id: changes.id, code: changes.code, title: changes.title, status: changes.status }).from(changes).where(inArray(changes.id, changeIds))).map((c) => [c.id, c]) : []);
   for (const x of bs) {
     const b = byKey.get(`${x.b.companyId}\u0000${x.b.checkId}`);
     if (!b) continue;
+    if (!b.change && x.b.changeId && chg.has(x.b.changeId)) b.change = chg.get(x.b.changeId)!;
     b.tasks.push({ bundleId: x.b.id, taskId: x.b.taskId, taskCode: x.seq != null ? `#${x.seq}` : null, taskStatus: x.status, assigneeName: x.assignee, dueDate: x.dueDate, hosts: x.b.findingIds.length, fixed: x.b.findingIds.filter((id) => fixedSet.has(id)).length });
   }
   const since = new Date(now.getTime() - 400 * 86_400_000);
@@ -219,4 +226,85 @@ export async function createBundleTasks(db: Db, input: { companyId: string; chec
     .returning({ id: tasks.id });
   res.merged = merged.length;
   return res;
+}
+
+/* ---------- změna v ISMS z balíčku a výjimka s kompenzací (v1.240, ADR-312) ---------- */
+
+/** Standardní změna v ISMS ze všech otevřených balíčků kontroly; vrátí existující, pokud už založená je. */
+export async function createBundleChange(db: Db, input: { companyId: string; checkId: string; plannedAt?: string | null }, userId: string): Promise<{ changeId: string; existing: boolean } | null> {
+  const open = await db
+    .select({ b: hardeningBundles, ownerPositionId: tasks.ownerPositionId, dueDate: tasks.dueDate })
+    .from(hardeningBundles)
+    .leftJoin(tasks, eq(tasks.id, hardeningBundles.taskId))
+    .where(and(eq(hardeningBundles.companyId, input.companyId), eq(hardeningBundles.checkId, input.checkId), isNull(hardeningBundles.closedAt)));
+  if (!open.length) return null;
+  const linked = open.find((x) => x.b.changeId);
+  if (linked) return { changeId: linked.b.changeId!, existing: true };
+  const ids = [...new Set(open.flatMap((x) => x.b.findingIds))];
+  const hosts = await db
+    .select({ hostname: hostInventories.hostname, assetId: hostFindings.assetId, assetName: assets.name, severity: hostFindings.severity })
+    .from(hostFindings)
+    .innerJoin(hostInventories, eq(hostInventories.id, hostFindings.inventoryId))
+    .leftJoin(assets, eq(assets.id, hostFindings.assetId))
+    .where(inArray(hostFindings.id, ids));
+  const ch = HARDENING_BY_ID.get(input.checkId);
+  const draft = bundleChangeDraft({ checkId: input.checkId, title: ch?.title.cs ?? input.checkId, severity: ch?.sev ?? sevOf(hosts[0]?.severity ?? "medium"), hosts });
+  const due = open.map((x) => x.dueDate).filter((d): d is string => !!d).sort()[0] ?? null;
+  const [row] = await db
+    .insert(changes)
+    .values({
+      companyId: input.companyId,
+      title: draft.title,
+      description: draft.description,
+      changeType: "technical",
+      status: "proposed",
+      ownerPositionId: open.find((x) => x.ownerPositionId)?.ownerPositionId ?? null,
+      requestedBy: "Balíček oprav hardeningu (CONTIX)",
+      plannedAt: input.plannedAt ?? due,
+      affectsSecurity: true,
+      riskAssessment: draft.riskAssessment,
+      measures: draft.measures,
+      rollbackPlan: draft.rollbackPlan,
+      createdById: userId,
+    })
+    .returning({ id: changes.id });
+  const assetIds = [...new Set(hosts.map((h) => h.assetId).filter((x): x is string => !!x))];
+  if (assetIds.length) await db.insert(changeAssets).values(assetIds.map((targetId) => ({ changeId: row!.id, targetId }))).onConflictDoNothing();
+  await db.update(hardeningBundles).set({ changeId: row!.id, updatedAt: new Date() }).where(inArray(hardeningBundles.id, open.map((x) => x.b.id)));
+  return { changeId: row!.id, existing: false };
+}
+
+export class BundleInputError extends Error {}
+
+/** Výjimka pro vybrané servery balíčku: nález přijat s důvodem a termínem, kompenzační opatření, úkoly k nálezům zrušeny. */
+export async function createBundleException(
+  db: Db,
+  input: { companyId: string; checkId: string; findingIds: string[]; reason: string; until: string; compensatingNote?: string | null; controlIds?: string[] },
+  userId: string,
+  now = new Date(),
+): Promise<HardeningBundleExceptionResult> {
+  const today = now.toISOString().slice(0, 10);
+  const max = new Date(now.getTime() + HARDENING_EXCEPTION_MAX_DAYS * 86_400_000).toISOString().slice(0, 10);
+  if (input.until <= today || input.until > max) throw new BundleInputError("Výjimka musí mít termín v budoucnosti, nejdéle za rok.");
+  const ids = [...new Set(input.findingIds)];
+  const rows = await db
+    .select({ id: hostFindings.id, code: hostFindings.code, subject: hostFindings.subject, hostname: hostInventories.hostname })
+    .from(hostFindings)
+    .innerJoin(hostInventories, eq(hostInventories.id, hostFindings.inventoryId))
+    .where(and(inArray(hostFindings.id, ids), eq(hostFindings.companyId, input.companyId), eq(hostFindings.code, "hardening"), eq(hostFindings.subject, input.checkId), inArray(hostFindings.status, ["open", "in_progress"])));
+  if (rows.length !== ids.length) throw new BundleInputError("Nález nepatří do balíčku nebo už není otevřený.");
+  const ctlIds = [...new Set(input.controlIds ?? [])];
+  if (ctlIds.length) {
+    const ok = await db.select({ id: controls.id }).from(controls).where(and(inArray(controls.id, ctlIds), eq(controls.companyId, input.companyId)));
+    if (ok.length !== ctlIds.length) throw new BundleInputError("Kompenzační opatření nepatří do společnosti.");
+  }
+  const note = [input.reason, input.compensatingNote ? `Kompenzační opatření: ${input.compensatingNote}` : null].filter(Boolean).join("\n").slice(0, 4000);
+  await db.update(hostFindings).set({ status: "accepted", note, acceptedById: userId, acceptedAt: now, acceptedUntil: input.until, fixedAt: null, updatedAt: now }).where(inArray(hostFindings.id, ids));
+  await closeHostFindingTasks(db, ids, "cancelled", `Výjimka do ${input.until}: ${input.reason}`.slice(0, 4000), now);
+  if (ctlIds.length)
+    await db.insert(exceptionControls).values(
+      rows.flatMap((r) => ctlIds.map((controlId) => ({ companyId: input.companyId, kind: "host_finding", recordId: r.id, title: `${hostFindingTitle(r.code, r.subject)} – ${r.hostname}`.slice(0, 500), controlId, note: input.compensatingNote ?? null, createdById: userId }))),
+    );
+  const bundlesClosed = await closeFinishedBundles(db, input.companyId, now);
+  return { accepted: ids.length, bundlesClosed };
 }

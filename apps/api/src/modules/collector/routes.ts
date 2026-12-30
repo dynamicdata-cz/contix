@@ -1,4 +1,4 @@
-import { FindingPlanTasksInput, HardeningBundleTasksInput, HostAssetInput, HostFindingPatch, HostInventoryInput, SecTestTasksInput } from "@contix/shared";
+import { FindingPlanTasksInput, HardeningBundleChangeInput, HardeningBundleExceptionInput, HardeningBundleTasksInput, HostAssetInput, HostFindingPatch, HostInventoryInput, SecTestTasksInput } from "@contix/shared";
 import { zValidator } from "@hono/zod-validator";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { Hono } from "hono";
@@ -17,7 +17,7 @@ import { getAiSettings } from "../ai/service";
 import { tFor } from "../i18n/service";
 import { AiUnavailable } from "../sectests/ai";
 import { adviceView, buildHardeningAdvice, createAdviceTasks, lastHardeningAdvice, parseProfile } from "./hardeningAdvice";
-import { closeFinishedBundles, createBundleTasks, hardeningBundlesView } from "./bundles";
+import { BundleInputError, closeFinishedBundles, createBundleChange, createBundleException, createBundleTasks, hardeningBundlesView } from "./bundles";
 
 /* ============================================================
  * Sběrač ze serverů (v1.51, ADR-148): veřejný příjem inventáře s tokenem připojení a čtení inventářů.
@@ -151,6 +151,27 @@ export function hostRoutes(db: Db, deps: { config?: Config; fetchImpl?: FetchLik
       const { taskIds, ...res } = r;
       await audit(db, { c, user: currentUser(c), action: "host.hardening_bundle_tasks", entityType: "hardening_check", entityId: i.checkId, details: { ...res, companyId: i.companyId, taskIds } });
       return c.json(res, 201);
+    })
+    /* ---- změna v ISMS z balíčku a výjimka s kompenzací (v1.240, ADR-312) ---- */
+    .post("/hardening/bundles/change", requirePerm("assets:read"), requirePerm("isms:write"), zValidator("json", HardeningBundleChangeInput), async (c) => {
+      const i = c.req.valid("json");
+      if (!hasPermIn(c, "assets:read", i.companyId) || !hasPermIn(c, "isms:write", i.companyId)) throw new HTTPException(404, { message: "Balíček nenalezen" });
+      const r = await createBundleChange(db, i, currentUser(c).id);
+      if (!r) throw new HTTPException(404, { message: "Balíček nenalezen" });
+      if (!r.existing) await audit(db, { c, user: currentUser(c), action: "change.created", entityType: "change", entityId: r.changeId, details: { from: "hardening_bundle", checkId: i.checkId } });
+      return c.json(r, r.existing ? 200 : 201);
+    })
+    .post("/hardening/bundles/exception", requirePerm("assets:write"), zValidator("json", HardeningBundleExceptionInput), async (c) => {
+      const i = c.req.valid("json");
+      if (!hasPermIn(c, "assets:write", i.companyId)) throw new HTTPException(404, { message: "Balíček nenalezen" });
+      try {
+        const r = await createBundleException(db, i, currentUser(c).id);
+        await audit(db, { c, user: currentUser(c), action: "host.hardening_exception", entityType: "hardening_check", entityId: i.checkId, details: { ...r, companyId: i.companyId, until: i.until, reason: i.reason, findingIds: i.findingIds.slice(0, 50), controlIds: i.controlIds } });
+        return c.json(r, 201);
+      } catch (e) {
+        if (e instanceof BundleInputError) throw new HTTPException(400, { message: e.message });
+        throw e;
+      }
     })
     /* ---- nálezy serveru: stav, přijetí rizika, úkoly (v1.65, ADR-158) ---- */
     .patch("/findings/:id", requirePerm("assets:write"), zValidator("json", HostFindingPatch), async (c) => {

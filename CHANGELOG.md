@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.240.0
+
+Balíčky oprav hardeningu: změna v ISMS a výjimka s kompenzačním opatřením (ADR-312). Migrace databáze 0178.
+
+- **Založit změnu v ISMS** z balíčku oprav jedním tlačítkem: standardní technická změna se stavem „navržená“, popisem a dotčenými servery, opatřením (náprava a očekávaný stav z katalogu kontrol), posouzením rizika, plánem návratu, plánovaným datem podle lhůty úkolů a navázanými aktivy. Změna se propojí se všemi otevřenými balíčky kontroly; opakované kliknutí vrátí tu existující. Text skládá CONTIX z katalogu, ne AI.
+- **Výjimka – opravu nejde provést:** u vybraných serverů balíčku se nález přijme s důvodem (alespoň 10 znaků), termínem (nejdéle rok) a kompenzačním opatřením; volitelně i s navázanými kompenzačními opatřeními z registru. CONTIX nabídne typická kompenzační opatření podle oblasti kontroly (segmentace, sledování ve SIEM, omezení přístupu…). Úkoly k nálezům se zruší, výjimka je v přehledu výjimek a po termínu se nález znovu otevře.
+- Balíček, ve kterém jsou všechny servery opravené nebo s výjimkou, se uzavře sám i s úkolem.
+
 ## 1.239.0
 
 Hlídání dodavatelů: jejich produkty proti aktivně zneužívaným zranitelnostem (ADR-311). Migrace databáze 0177.

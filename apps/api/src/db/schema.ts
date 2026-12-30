@@ -623,6 +623,8 @@ export const hardeningBundles = pgTable(
     /** Nálezy serverů v balíčku (host_findings.id). */
     findingIds: uuid("finding_ids").array().notNull(),
     taskId: uuid("task_id").references(() => tasks.id, { onDelete: "set null" }),
+    /** Změna v ISMS založená z balíčku (v1.240, ADR-312). */
+    changeId: uuid("change_id").references(() => changes.id, { onDelete: "set null" }),
     garantUserId: uuid("garant_user_id").references(() => users.id, { onDelete: "set null" }),
     createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
     closedAt: timestamp("closed_at", { withTimezone: true }),

@@ -6714,3 +6714,24 @@ describe("hrozby dodavatelů (v1.239)", () => {
     expect(buildBriefing({ supplierThreats: 0 })).toMatchObject({ checked: 1, ok: 1, items: [] });
   });
 });
+
+describe("změna v ISMS z balíčku a kompenzační opatření (v1.240)", () => {
+  test("bundleChangeDraft skládá text z katalogu, kompenzace pro každou oblast, vstup výjimky", async () => {
+    const { bundleChangeDraft, HARDENING_COMPENSATIONS, HARDENING_CATEGORIES, HardeningBundleExceptionInput, groupHardeningFindings } = await import("@contix/shared");
+    const d = bundleChangeDraft({ checkId: "ssh.root_login", title: "Přihlášení roota přes SSH je zakázané", severity: "medium", hosts: [{ hostname: "a", assetName: "Server A" }, { hostname: "b", assetName: null }] });
+    expect(d.title).toBe("Hardening: Přihlášení roota přes SSH je zakázané – 2 servery");
+    expect(d.description).toContain("- a (aktivum Server A)\n- b");
+    expect(d.measures).toContain("PermitRootLogin no");
+    expect(d.riskAssessment).toContain("střední");
+    expect(d.rollbackPlan.length).toBeGreaterThan(20);
+    expect(bundleChangeDraft({ checkId: "x", title: "X", severity: "high", hosts: [{ hostname: "a", assetName: null }] }).title).toBe("Hardening: X – 1 server");
+    for (const c of HARDENING_CATEGORIES) expect(HARDENING_COMPENSATIONS[c].length).toBeGreaterThanOrEqual(2);
+    const g = groupHardeningFindings([{ findingId: "f", companyId: "c", checkId: "ssh.root_login", severity: "medium", inventoryId: "i", hostname: "h", assetId: null, assetName: null, firstSeenAt: "2026-12-01T00:00:00Z", hostMaxWeight: null, garantUserId: null, garantName: null, bundleId: null }]);
+    expect(g[0]!.compensations).toEqual(HARDENING_COMPENSATIONS.ssh);
+    expect(g[0]!.change).toBeNull();
+    const base = { companyId: "3f2c1a9e-5b7d-4c8e-9f10-2a3b4c5d6e7f", checkId: "ssh.root_login", findingIds: ["3f2c1a9e-5b7d-4c8e-9f10-2a3b4c5d6e7f"], until: "2027-06-30" };
+    expect(HardeningBundleExceptionInput.safeParse({ ...base, reason: "krátké" }).success).toBe(false);
+    expect(HardeningBundleExceptionInput.safeParse({ ...base, reason: "Aplikace vyžaduje původní nastavení." }).success).toBe(true);
+    expect(HardeningBundleExceptionInput.safeParse({ ...base, findingIds: [], reason: "Aplikace vyžaduje původní nastavení." }).success).toBe(false);
+  });
+});
