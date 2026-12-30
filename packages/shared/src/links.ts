@@ -208,6 +208,7 @@ export const RELATION_COVERAGE: Record<"assets" | "processes" | "risks" | "contr
     supplier_assets: "backlink:supplier",
     supplier_products: "elsewhere", // produkt dodavatele navázaný na aktivum (záložka Produkty a hrozby u dodavatele, v1.239)
     supplier_threat_hits: "elsewhere", // zásah ze zranitelnosti aktiva (záložka Produkty a hrozby u dodavatele, v1.239)
+    surface_names: "elsewhere", // jméno z Certificate Transparency spárované s aktivem (Objevování → Povrch útoku, v1.241)
     threat_assessments: "elsewhere", // Rizikové scénáře – pokrytí katalogu hrozeb
     tls_endpoints: "backlink:tls_endpoint",
     vuln_scans: "elsewhere", // Zranitelnosti – importy skenů

@@ -631,7 +631,8 @@ export interface SecTestRunDto {
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
-  stats: { findings: number; critical: number; high: number; medium: number; low: number; hosts: number };
+  /** incomplete (v1.241): počet neprovedených / neschválených kroků TscopiX – běh je neúplný výsledek */
+  stats: { findings: number; critical: number; high: number; medium: number; low: number; hosts: number; incomplete?: number };
   facts: SecTestHostFacts[];
   warnings: string[];
   summary: SecTestRunSummary | null;
@@ -970,7 +971,14 @@ export const TSCOPIX_TOOLS = {
   httpcheck: { label: "httpcheck – TLS certifikát a bezpečnostní hlavičky webu", target: "host / URL", params: {} },
   hostaudit: { label: "hostaudit – hardening Linuxu přes SSH (čtení)", target: "host", params: {} },
   mailcheck: { label: "mailcheck – e-mail a DNS (MX, SPF, DMARC, DKIM)", target: "doména", params: {} },
+  /* v1.241 (ADR-313): handoffy TscopiX „povrch útoku“ a „adpaths“ – bez parametrů, jen čtení */
+  dnscheck: { label: "dnscheck – DNS schváleného jména (osiřelý CNAME, chybějící adresa)", target: "jméno serveru (ne IP)", params: {} },
+  adpaths: { label: "adpaths – cesty k ovládnutí domény AD (LDAP, čtení)", target: "doména / řadič domény", params: {} },
 } as const;
+/** Reference TscopiX pro neprovedený / neschválený krok – běh je neúplný výsledek (v1.241, handoff „neprovedené kroky“). */
+export const TSCOPIX_INCOMPLETE_REFS = ["TSCOPIX-STEP-FAILED", "TSCOPIX-STEP-REJECTED"] as const;
+/** Nástroje, jejichž cíl musí být jméno serveru (IP a CIDR TscopiX odmítne). */
+export const TSCOPIX_HOST_ONLY_TOOLS: readonly TscopixTool[] = ["dnscheck"];
 export type TscopixTool = keyof typeof TSCOPIX_TOOLS;
 export const TSCOPIX_TOOL_IDS = Object.keys(TSCOPIX_TOOLS) as TscopixTool[];
 export const TSCOPIX_VEKTOR_ID_RE = /^[A-Za-z0-9._-]{1,100}$/;
@@ -1070,6 +1078,25 @@ export const TSCOPIX_DEFAULT_CATALOG: { id: string; name: string; version: strin
     description: "Neinvazivní kontrola e-mailové bezpečnosti domény přes DNS: MX, SPF, DMARC politika, běžné DKIM selektory.",
     steps: [{ tool: "mailcheck", params: {}, invasive: false }],
   },
+  /* v1.241 (ADR-313): vzorové vektory TscopiX pro povrch útoku a útočné cesty v AD */
+  {
+    id: "VEC-POVRCH",
+    name: "Povrch útoku (schválená jména)",
+    version: "1.0",
+    description: "Kontrola jmen zařazených do rozsahu: osiřelý CNAME, TLS a hlavičky, převzetí subdomény a vystavené soubory. Cíl = jméno serveru.",
+    steps: [
+      { tool: "dnscheck", params: {}, invasive: false },
+      { tool: "httpcheck", params: {}, invasive: false },
+      { tool: "nuclei", params: { tags: "takeover,exposure" }, invasive: false },
+    ],
+  },
+  {
+    id: "VEC-AD-CESTY",
+    name: "Útočné cesty v AD",
+    version: "1.0",
+    description: "Kdo mimo správce domény může přes oprávnění, členství, delegaci nebo GPO získat její správu. Jen čtení přes LDAP. Cíl = doména nebo řadič.",
+    steps: [{ tool: "adpaths", params: {}, invasive: false }],
+  },
 ];
 
 export const TscopixConnectionInput = z.object({
@@ -1117,6 +1144,10 @@ export const TscopixRunInput = z.object({
   scopeId: z.string().uuid(),
   vektorId: z.string().trim().min(1).max(60),
   targets: z.array(z.string().trim().min(1).max(300)).min(1).max(256),
+  /** v1.241 (ADR-313): cíle, u kterých člověk potvrdil, že CNAME vede na cizí infrastrukturu a test je dovolený. */
+  confirmForeign: z.array(z.string().trim().min(1).max(300)).max(256).default([]),
+  /** Zdůvodnění potvrzení cizí infrastruktury (zapíše se do auditu). */
+  foreignNote: z.string().trim().max(1000).default(""),
 });
 export type TscopixRunInput = z.input<typeof TscopixRunInput>;
 

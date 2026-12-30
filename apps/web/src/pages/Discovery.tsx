@@ -48,11 +48,18 @@ export function DiscoveryPage() {
         title={t("ast.discoveryImport")}
         subtitle={t("ast.automatickeZjistovaniAktivAHromadne")}
         actions={
-          can("admin:settings", "discovery:run", "soc:read") && (
-          <Link to="/discovery/map" className="text-sm text-brand-700 hover:underline" data-testid="discovery-map-link">
-            {t("imap.open")} →
-          </Link>
-          )
+          <div className="flex items-center gap-4">
+            {can("admin:settings", "discovery:run", "soc:read") && (
+              <Link to="/discovery/map" className="text-sm text-brand-700 hover:underline" data-testid="discovery-map-link">
+                {t("imap.open")} →
+              </Link>
+            )}
+            {can("assets:read") && (
+              <Link to="/discovery/surface" className="text-sm text-brand-700 hover:underline" data-testid="discovery-surface-link">
+                {t("asf.title")} →
+              </Link>
+            )}
+          </div>
         }
       />
 

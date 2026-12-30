@@ -94,6 +94,7 @@ import { socHostRoutes } from "./modules/soc/hosts";
 import { publicQuestionnaireRoutes, questionnaireRoutes } from "./modules/suppliers/questionnaires";
 import { supplierReportRoutes } from "./modules/suppliers/reports";
 import { supplierThreatRoutes } from "./modules/suppliers/threats";
+import { surfaceRoutes, type SurfaceDeps } from "./modules/surface/routes";
 import { answerLibraryRoutes, trustQuestionnaireRoutes } from "./modules/trust/questionnaires";
 import { publicTrustRoutes, trustCenterRoutes } from "./modules/trust/center";
 import { ismsRoutes } from "./modules/isms/routes";
@@ -152,7 +153,7 @@ export const API_CSP = "default-src 'none'; style-src 'self' 'unsafe-inline'; im
 export const MAX_JSON_BYTES = 32 * 1024 * 1024;
 export const MAX_UPLOAD_BYTES = 160 * 1024 * 1024;
 
-export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams?: TeamsPoster; fetchImpl?: FetchLike; onBackground?: (p: Promise<unknown>) => void; esbirkaFetch?: (input: string, init?: RequestInit) => Promise<Response>; aresFetch?: AresFetch; intelFetch?: FetchLike; infoFetch?: FetchLike; pdfText?: (buf: Uint8Array) => Promise<string>; tls?: TlsDeps; netscan?: NetScanDeps; adAuth?: AdAuthenticator; toImage?: MapImageConverter; adWriter?: AdWriterFactory; mapFetch?: FetchLike; fxFetch?: FetchLike; consultantFetch?: ConsultantFetch; tscopixFetch?: FetchLike }) {
+export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams?: TeamsPoster; fetchImpl?: FetchLike; onBackground?: (p: Promise<unknown>) => void; esbirkaFetch?: (input: string, init?: RequestInit) => Promise<Response>; aresFetch?: AresFetch; intelFetch?: FetchLike; infoFetch?: FetchLike; pdfText?: (buf: Uint8Array) => Promise<string>; tls?: TlsDeps; netscan?: NetScanDeps; adAuth?: AdAuthenticator; toImage?: MapImageConverter; adWriter?: AdWriterFactory; mapFetch?: FetchLike; fxFetch?: FetchLike; consultantFetch?: ConsultantFetch; tscopixFetch?: FetchLike; surface?: SurfaceDeps }) {
   const { db, config } = deps;
   const origins = [...new Set([...config.CORS_ORIGINS, new URL(config.APP_URL).origin])];
 
@@ -193,7 +194,8 @@ export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams
     .route("/tags", tagRoutes(db))
     .route("/jira", issueRoutes(db, config))
     .route("/data-locations", locationRoutes(db))
-    .route("/security-tests/tscopix", tscopixRoutes({ db, config, fetchImpl: deps.tscopixFetch ?? deps.fetchImpl }))
+    .route("/security-tests/tscopix", tscopixRoutes({ db, config, fetchImpl: deps.tscopixFetch ?? deps.fetchImpl, resolve: deps.surface?.resolve }))
+    .route("/surface", surfaceRoutes(db, deps.surface ?? {}))
     .route("/security-tests", secTestRoutes({ db, config, fetchImpl: deps.fetchImpl }))
     .route("/admin/login", loginAdminRoutes(deps))
     .route("/admin", userHandoverRoutes(db))

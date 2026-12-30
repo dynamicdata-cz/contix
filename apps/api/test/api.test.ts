@@ -735,12 +735,34 @@ describe.skipIf(!url)("API (integrace)", () => {
     if (url.endsWith("/api/v1/runs/RUN-1")) return Response.json({ id: "RUN-1", state: "running", steps: 2, findings: 1, startedAt: "2026-12-04T10:00:00Z" });
     return Response.json({ error: "běh nenalezen" }, { status: 404 });
   }) as any;
+  /** Povrch útoku (v1.241): náhradní crt.sh a DNS – v testech se nesahá na síť. */
+  const crtCalls: string[] = [];
+  const surfaceDns: Record<string, { status: "ok" | "noaddress" | "nxdomain" | "error"; a: string[]; aaaa: string[]; cname: string | null }> = {
+    "www.surface.example": { status: "ok", a: ["198.51.100.10"], aaaa: [], cname: null },
+    "app.surface.example": { status: "ok", a: ["198.51.100.11"], aaaa: [], cname: null },
+    "excl.surface.example": { status: "ok", a: ["192.0.2.200"], aaaa: [], cname: null },
+    "shop.surface.example": { status: "ok", a: ["203.0.113.5"], aaaa: [], cname: "shops.saas-provider.example" },
+  };
+  const surface = {
+    fetch: async (url: string) => {
+      crtCalls.push(url);
+      if (url.includes("surface.example"))
+        return Response.json([
+          { name_value: "www.surface.example\napp.surface.example", not_before: "2026-10-01T00:00:00", not_after: "2026-12-30T00:00:00", issuer_name: "C=US, O=Example CA" },
+          { name_value: "*.surface.example\nlegacy.surface.example\nexcl.surface.example\nshop.surface.example", not_before: "2026-11-01T00:00:00", not_after: "2027-02-01T00:00:00", issuer_name: "C=US, O=Example CA" },
+          { name_value: "jiny.example.org" },
+        ]);
+      return new Response("nedostupné", { status: 503 });
+    },
+    resolve: async (name: string) => surfaceDns[name] ?? { status: "nxdomain" as const, a: [], aaaa: [], cname: null },
+  };
   const app = createApp({
     db,
     config,
     mapFetch,
     fxFetch,
     tscopixFetch,
+    surface,
     // konzultantský přehled: odeslání souhrnu „ven“ míří na tutéž instanci (v1.124)
     consultantFetch: async (url: string, init: RequestInit) => (url.startsWith("http://konzultant.test/") ? app.request(new URL(url).pathname, init) : new Response("nedostupné", { status: 502 })),
     mailer: { send: async (m) => void sentMails.push(m) },
@@ -8289,7 +8311,7 @@ describe.skipIf(!url)("API (integrace)", () => {
     const c1 = ((await admin.json("/api/security-tests/tscopix/connections")).body as any[]).find((x) => x.id === conn.body.connection.id);
     expect(c1).toMatchObject({ mode: "pull", sonda: { id: "S-1", version: "tscopix 0.9", status: "idle", online: true } });
     // v1.157: katalog drží CONTIX – vektory hlášené sondou se jen evidují
-    expect(c1.vektors.map((v: any) => v.id)).toEqual(["VEC-AD-HYGIENA", "VEC-LINUX-HARDENING", "VEC-MAIL-DNS", "VEC-PERIMETR-EXT", "VEC-WEB-APP", "VEC-WEB-ZAKLAD"]);
+    expect(c1.vektors.map((v: any) => v.id)).toEqual(["VEC-AD-CESTY", "VEC-AD-HYGIENA", "VEC-LINUX-HARDENING", "VEC-MAIL-DNS", "VEC-PERIMETR-EXT", "VEC-POVRCH", "VEC-WEB-APP", "VEC-WEB-ZAKLAD"]);
     expect(c1.sonda.vektors).toEqual(["VEC-AD-HYGIENA", "VEC-NOVY"]);
 
     // nic ve frontě → 204
@@ -8456,6 +8478,103 @@ describe.skipIf(!url)("API (integrace)", () => {
     const log = (await admin.json("/api/admin/audit-log?limit=40")).body as any[];
     expect(log.map((x) => x.action)).toEqual(expect.arrayContaining(["sectest.tscopix_vektor_created", "sectest.tscopix_vektor_updated", "sectest.tscopix_vektor_deleted"]));
     await admin.req(`/api/security-tests/tscopix/connections/${conn.body.connection.id}`, { method: "DELETE" });
+  });
+
+  test("Povrch útoku v1.241 (ADR-313): domény potvrzuje člověk, jména z CT, párování, úkoly; TscopiX předkontrola, výjimky podle IP, cizí infrastruktura, dnscheck, neúplný výsledek", async () => {
+    const root = ((await admin.json("/api/companies")).body as any[]).find((x) => !x.parentId);
+    const H = { "x-contix-company": root.id };
+    // doména jen s potvrzením
+    expect((await admin.json("/api/surface/domains", { method: "POST", headers: H, json: { domain: "surface.example" } })).status).toBe(400);
+    expect((await admin.json("/api/surface/domains", { method: "POST", headers: H, json: { domain: "neplatna", confirmed: true } })).status).toBe(400);
+    const dom = await admin.json("/api/surface/domains", { method: "POST", headers: H, json: { domain: "https://Surface.example/", confirmed: true } });
+    expect(dom.status).toBe(201);
+    expect(dom.body).toMatchObject({ domain: "surface.example", names: 0 });
+    expect((await admin.json("/api/surface/domains", { method: "POST", headers: H, json: { domain: "surface.example", confirmed: true } })).status).toBe(409);
+    const web = await admin.json("/api/assets", { method: "POST", headers: H, json: { name: "Web povrch", assetType: "application", fqdn: "www.surface.example" } });
+    expect(web.status).toBe(201);
+    // načtení CT + DNS
+    const ref = await admin.json("/api/surface/refresh", { method: "POST", headers: H });
+    expect(ref.status).toBe(200);
+    expect(ref.body).toMatchObject({ added: 6, matched: 1, tasks: 4, errors: [] });
+    expect(crtCalls.some((u) => u.startsWith("https://crt.sh/?q=%25.surface.example"))).toBe(true);
+    const names = async () => ((await admin.json("/api/surface/names", { headers: H })).body as any[]).filter((n) => n.domain === "surface.example");
+    let list = await names();
+    expect(list.map((n) => n.name)).toEqual(["*.surface.example", "app.surface.example", "excl.surface.example", "legacy.surface.example", "shop.surface.example", "www.surface.example"]);
+    const by = (n: string) => list.find((x) => x.name === n)!;
+    expect(by("www.surface.example")).toMatchObject({ status: "matched", assetId: web.body.id, dnsA: ["198.51.100.10"], taskId: null });
+    expect(by("*.surface.example")).toMatchObject({ wildcard: true, status: "new", taskId: null });
+    expect(by("shop.surface.example")).toMatchObject({ foreign: true, dnsCname: "shops.saas-provider.example" });
+    expect(by("legacy.surface.example")).toMatchObject({ dnsStatus: "nxdomain" });
+    const task = (await admin.json(`/api/actions/tasks/${by("app.surface.example").taskId}`)).body;
+    expect(task).toMatchObject({ sourceKind: "surface_name", status: "open" });
+    // rozhodnutí člověka
+    expect((await admin.json(`/api/surface/names/${by("legacy.surface.example").id}/ignore`, { method: "POST", headers: H, json: { reason: "x" } })).status).toBe(400);
+    expect((await admin.json(`/api/surface/names/${by("legacy.surface.example").id}/ignore`, { method: "POST", headers: H, json: { reason: "Starý certifikát, služba zrušena." } })).status).toBe(200);
+    expect((await admin.json(`/api/surface/names/${by("app.surface.example").id}/link`, { method: "POST", headers: H, json: { assetId: web.body.id } })).status).toBe(200);
+    expect((await admin.json(`/api/surface/names/${by("*.surface.example").id}/asset`, { method: "POST", headers: H })).status).toBe(400);
+    const shopAsset = await admin.json(`/api/surface/names/${by("shop.surface.example").id}/asset`, { method: "POST", headers: H });
+    expect(shopAsset.status).toBe(201);
+    expect((await admin.json(`/api/assets/${shopAsset.body.assetId}`, { headers: H })).body).toMatchObject({ fqdn: "shop.surface.example", internetFacing: true });
+    expect((await admin.json(`/api/actions/tasks/${by("app.surface.example").taskId}`)).body.status).toBe("done");
+    expect((await admin.json(`/api/actions/tasks/${by("legacy.surface.example").taskId}`)).body.status).toBe("cancelled");
+    list = await names();
+    expect(list.find((x) => x.name === "legacy.surface.example")).toMatchObject({ status: "ignored", reason: "Starý certifikát, služba zrušena." });
+    // druhé načtení nic nezdvojí, ignorované zůstane ignorované
+    expect((await admin.json("/api/surface/refresh", { method: "POST", headers: H })).body).toMatchObject({ added: 0, tasks: 0 });
+    expect((await names()).find((x) => x.name === "legacy.surface.example").status).toBe("ignored");
+
+    // TscopiX: rozsah *.doména + síť s výjimkou, sonda pull
+    const scope = await admin.json("/api/security-tests/scopes", { method: "POST", headers: H, json: { name: "Povrch lab", targets: ["*.surface.example", "192.0.2.0/24"], exclusions: ["192.0.2.128/25"], validFrom: "2026-01-01", validTo: "2099-12-31", authorization: "Pověření LOA-POV", engagementCode: "ENG-POV", authorizationRef: "LOA-POV" } });
+    expect(scope.status).toBe(201);
+    await admin.json(`/api/security-tests/scopes/${scope.body.id}/approve`, { method: "POST", headers: H });
+    const conn = await admin.json("/api/security-tests/tscopix/connections", { method: "POST", json: { name: "Sonda povrch", companyId: root.id } });
+    const base = { connectionId: conn.body.connection.id, scopeId: scope.body.id, vektorId: "VEC-POVRCH" };
+    const pre = await admin.json("/api/security-tests/tscopix/runs/preflight", { method: "POST", headers: H, json: { ...base, targets: ["www.surface.example", "excl.surface.example", "shop.surface.example", "nove.surface.example", "192.0.2.5"] } });
+    expect(pre.status).toBe(200);
+    const pt = (t: string) => pre.body.targets.find((x: any) => x.target === t);
+    expect(pt("www.surface.example")).toMatchObject({ excluded: [], foreign: false, unknownAsset: false, hostRequired: false });
+    expect(pt("excl.surface.example")).toMatchObject({ excluded: ["192.0.2.200"] });
+    expect(pt("shop.surface.example")).toMatchObject({ foreign: true });
+    expect(pt("nove.surface.example").dns.status).toBe("nxdomain"); // nepřeložitelné jméno jen s upozorněním
+    expect(pt("192.0.2.5")).toMatchObject({ hostRequired: true });
+    expect(pre.body.foreign).toEqual([{ target: "shop.surface.example", cname: "shops.saas-provider.example" }]);
+    expect(pre.body.blocked).toBe(true);
+    // jméno vedoucí na vyloučenou IP neprojde (dřív prošlo)
+    const ex = await admin.json("/api/security-tests/tscopix/runs", { method: "POST", headers: H, json: { ...base, targets: ["excl.surface.example"] } });
+    expect(ex.status).toBe(400);
+    expect(ex.body.error).toContain("výjimkách rozsahu");
+    // dnscheck jen na jména serverů
+    expect((await admin.json("/api/security-tests/tscopix/runs", { method: "POST", headers: H, json: { ...base, targets: ["192.0.2.5"] } })).status).toBe(400);
+    // nepřeložitelné jméno projde
+    expect((await admin.json("/api/security-tests/tscopix/runs", { method: "POST", headers: H, json: { ...base, targets: ["nove.surface.example"] } })).status).toBe(201);
+    // cizí infrastruktura jen s potvrzením a poznámkou
+    const f1 = await admin.json("/api/security-tests/tscopix/runs", { method: "POST", headers: H, json: { ...base, targets: ["shop.surface.example"] } });
+    expect(f1.status).toBe(409);
+    expect(f1.body).toMatchObject({ error: "foreign-infrastructure", foreign: [{ target: "shop.surface.example" }] });
+    expect((await admin.json("/api/security-tests/tscopix/runs", { method: "POST", headers: H, json: { ...base, targets: ["shop.surface.example"], confirmForeign: ["shop.surface.example"], foreignNote: "ok" } })).status).toBe(409);
+    const f2 = await admin.json("/api/security-tests/tscopix/runs", { method: "POST", headers: H, json: { ...base, targets: ["shop.surface.example"], confirmForeign: ["shop.surface.example"], foreignNote: "Souhlas provozovatele e-shopu, požadavek 42." } });
+    expect(f2.status).toBe(201);
+    const log = (await admin.json("/api/admin/audit-log?q=sectest.tscopix_foreign_confirmed")).body as any[];
+    expect(log.find((l) => l.entityId === f2.body.id)?.details).toMatchObject({ foreignNote: "Souhlas provozovatele e-shopu, požadavek 42.", foreign: [{ target: "shop.surface.example", cname: "shops.saas-provider.example" }] });
+
+    // neúplný výsledek: selhaný / zamítnutý krok se nepočítá mezi nálezy
+    const token = conn.body.token as string;
+    const sonda = (method: string, path: string, body?: unknown) => app.request(`/api/v1/sondy${path}`, { method, headers: { authorization: `Bearer ${token}`, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    await sonda("POST", "/heartbeat", { sondaId: "S-POV", status: "idle" });
+    const ok = await admin.json("/api/security-tests/tscopix/runs", { method: "POST", headers: H, json: { ...base, targets: ["www.surface.example"] } });
+    let job: any = null;
+    for (let k = 0; k < 6 && job?.jobId !== ok.body.externalId; k++) job = await (await sonda("GET", "/jobs/next?wait=0")).json().catch(() => null);
+    expect(job?.jobId).toBe(ok.body.externalId);
+    await sonda("POST", `/jobs/${job.jobId}/status`, { state: "done", steps: 3, findings: 2 });
+    const at = new Date().toISOString();
+    const ev = await app.request("/api/v1/evidence:submit", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}`, "idempotency-key": `tscopix-${job.jobId}` },
+      body: JSON.stringify({ schemaVersion: "1.1", engagement: { id: "ENG-POV", authorizationRef: "LOA-POV" }, run: { id: job.jobId, startedAt: at, finishedAt: at }, findings: [{ id: "F1", tool: "httpcheck", target: "www.surface.example", title: "chybí HSTS", severity: "low", ref: "HTTP-HSTS", observedAt: at }, { id: "F2", tool: "nuclei", target: "www.surface.example", title: "krok selhal", severity: "low", ref: "TSCOPIX-STEP-FAILED", observedAt: at }], summary: { total: 2, bySeverity: { low: 2 } } }),
+    });
+    expect(ev.status).toBe(202);
+    const run = ((await admin.json("/api/security-tests/runs", { headers: H })).body as any[]).find((r) => r.externalId === job.jobId);
+    expect(run.stats).toMatchObject({ findings: 1, incomplete: 1 });
   });
 
   test("TscopiX v1.159 (ADR-248): webhook stavu běhu z control API (push) a schválení kroku přes control API", async () => {

@@ -1254,6 +1254,13 @@
       "when": 1798628485077,
       "tag": "0178_hardening_bundle_change",
       "breakpoints": true
+    },
+    {
+      "idx": 179,
+      "version": "7",
+      "when": 1798647602997,
+      "tag": "0179_attack_surface",
+      "breakpoints": true
     }
   ]
 }

@@ -146,6 +146,7 @@ export * from "./briefing";
 export * from "./hardeningAdvice";
 export * from "./hardeningBundles";
 export * from "./supplierThreats";
+export * from "./attackSurface";
 export * from "./integrationMap";
 export * from "./zones";
 export * from "./calendar";

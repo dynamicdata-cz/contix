@@ -472,7 +472,7 @@ Záložka **Diagram BPMN** vygeneruje diagram z kroků. Lze ho ručně upravit a
     id: "assets",
     title: "Aktiva a zranitelnosti",
     audience: ["manager", "admin"],
-    routes: ["/assets", "/vulnerabilities", "/discovery", "/assets/hardening", "/servers"],
+    routes: ["/assets", "/vulnerabilities", "/discovery", "/discovery/surface", "/assets/hardening", "/servers"],
     module: "assets",
     summary: "Evidence primárních a podpůrných aktiv, načtení z Wazuhu, semafor zranitelností.",
     body: `
@@ -482,6 +482,9 @@ Kliknutím na označení CVE (v seznamu zranitelností, u aktiva nebo v plánu o
 ## Hardening zařízení
 Záložka **Aktiva → Hardening** (od v1.198) je seznam zařízení, která hlásí sběrač nebo agent CONTIX – **servery, stanice i notebooky** – se skóre hardeningu, počtem nálezů a vazbou na aktivum. Kliknutím otevřete detail zařízení (nálezy s nápravou, hardening po oblastech, účty a klíče, kontejnery, služby a porty, historie změn). Hardening jednoho aktiva najdete i v jeho detailu.
 
+
+## Povrch útoku z certifikátů
+Stránka **Povrch útoku** (Zjišťování → Povrch útoku) hledá jména serverů vašich domén ve veřejných záznamech **Certificate Transparency** (crt.sh). Doménu zadává člověk a potvrdí, že patří společnosti – CONTIX nic neodhaduje. Jednou denně (nebo tlačítkem **Načíst znovu**) stáhne jména z certifikátů, zjistí jejich DNS (A/AAAA, CNAME) a spáruje je s aktivy podle jména, případně podle jediné odpovídající IP adresy. Jméno bez aktiva dostane úkol pro toho, kdo doménu potvrdil: **Založit aktivum**, spárovat, nebo **Ignorovat** s důvodem. Zástupná jména (\`*.domena\`) se jen zobrazí. U jména, jehož CNAME vede mimo vaše domény, je štítek *cizí infrastruktura*. CONTIX jména jen hledá a netestuje je; spárované jméno lze tlačítkem **Otestovat** předvyplnit do spuštění vektoru TscopiX, cíl ale vždy potvrdí člověk.
 
 ## Balíčky oprav hardeningu
 Záložka **Balíčky oprav** na stránce Aktiva → Hardening seskupí stejnou nesplněnou kontrolu napříč servery („Zapnout podepisování SMB – 12 serverů“) a seřadí balíčky podle toho, kolik bodů skóre berou. U serveru je technický garant, jak dlouho je nález otevřený a o kolik stoupne skóre po opravě. **Vytvořit balíček** založí jeden úkol každému technickému garantovi se seznamem jeho serverů, postupem a lhůtou podle závažnosti; dřívější úkoly k jednotlivým nálezům se sloučí. Opravu provádí správce nebo nástroj pro správu konfigurace – CONTIX ani agent nic nemění. Až agent při dalším hlášení ověří opravu na všech serverech balíčku, úkol se uzavře sám. Nahoře jsou **metriky opravy** za 90 dní: otevřené nálezy a kolik je po lhůtě, počet opravených, medián doby od zjištění po ověření a podíl opravených v lhůtě. Z balíčku jedním tlačítkem **založíte změnu v ISMS** (standardní technická změna s popisem, opatřením, posouzením rizika, plánem návratu a navázanými aktivy), takže audit vidí, kdo co a kdy schválil. Když opravu u některých serverů nejde provést, **Výjimka – opravu nejde provést** nález u vybraných serverů přijme s důvodem, termínem (nejdéle rok) a kompenzačním opatřením – CONTIX nabídne typická opatření podle oblasti kontroly. Výjimka je v přehledu výjimek, úkoly k nálezům se zruší a po termínu se nález znovu otevře.
@@ -1665,7 +1668,9 @@ Tlačítko **Zpráva (PDF)** / **Word** u sady nebo v nálezech připraví zprá
 
 **Webhook (push).** TscopiX s control API může stav běhu posílat sám: v TscopiX nastavte \`CONTIX_WEBHOOK_URL\` na adresu uvedenou u připojení (\`…/api/v1/tscopix/runs/webhook\`) a \`CONTIX_WEBHOOK_TOKEN\` na servisní token připojení. Stav běhu se pak v CONTIXu změní hned; když TscopiX narazí na invazivní krok, schválíte ho u běhu stejně jako u sondy v režimu pull.
 
-**Katalog vektorů.** Definice vektorů drží CONTIX: v kartě **Katalog vektorů** založíte vektor (ID, název, verze, popis) a jeho kroky – nástroj (nmap, nuclei, adcheck, httpcheck, hostaudit, mailcheck) s parametry a příznak **invazivní**. Invazivní krok sonda provede až po schválení u běhu, proto ho označte u všeho, co může ovlivnit provoz nebo data cíle. Při změně kroků se verze zvýší sama. Sondy si katalog stahují (jen změny); u připojení vyberete, které vektory smí spouštět, a vidíte, jestli má sonda aktuální katalog. Chybějící vzorové vektory TscopiX (perimetr, AD, web, webová aplikace, Linux, e-mail) doplníte tlačítkem **Doplnit vzorové vektory**. Každá změna je v auditním logu.
+**Katalog vektorů.** Definice vektorů drží CONTIX: v kartě **Katalog vektorů** založíte vektor (ID, název, verze, popis) a jeho kroky – nástroj (nmap, nuclei, adcheck, adpaths, httpcheck, hostaudit, mailcheck, dnscheck) s parametry a příznak **invazivní**. Invazivní krok sonda provede až po schválení u běhu, proto ho označte u všeho, co může ovlivnit provoz nebo data cíle. Při změně kroků se verze zvýší sama. Sondy si katalog stahují (jen změny); u připojení vyberete, které vektory smí spouštět, a vidíte, jestli má sonda aktuální katalog. Chybějící vzorové vektory TscopiX (perimetr, AD, web, webová aplikace, Linux, e-mail) doplníte tlačítkem **Doplnit vzorové vektory**. Každá změna je v auditním logu.
+
+**Kontrola cílů před spuštěním.** Před spuštěním vektoru CONTIX cíle zkontroluje: jméno přeloží v DNS a porovná s výjimkami rozsahu i **adresu, na kterou jméno vede** – jméno vedoucí na vyloučenou IP se nespustí. Nepřeložitelné jméno projde s upozorněním. Když jméno vede přes CNAME na **cizí infrastrukturu** (mimo domény společnosti a rozsahu), musí ten, kdo běh spouští, zaškrtnout potvrzení a napsat poznámku; potvrzení je v auditním logu. Nástroj **dnscheck** testuje jen jména serverů (ne IP), **adpaths** hledá cesty k převzetí domény. Nástroje DNS a vlastní hlášení osiřelých CNAME řeší TscopiX. Běh, ve kterém některý krok selhal nebo byl zamítnut, je označen *neúplný výsledek* a nepočítá se do přehledů jako dokončený test.
 `,
   },
   {

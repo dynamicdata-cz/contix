@@ -613,6 +613,51 @@ export const hostFindings = pgTable(
   (t) => [uniqueIndex("host_findings_key_uq").on(t.inventoryId, t.key), index("host_findings_asset_idx").on(t.assetId), index("host_findings_company_idx").on(t.companyId, t.status)],
 );
 
+/** Domény společnosti pro pasivní povrch útoku (v1.241, ADR-313) – zadává a potvrzuje člověk. */
+export const companyDomains = pgTable(
+  "company_domains",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyRef(),
+    domain: varchar("domain", { length: 253 }).notNull(),
+    verifiedById: uuid("verified_by_id").references(() => users.id, { onDelete: "set null" }),
+    verifiedAt: timestamp("verified_at", { withTimezone: true }).notNull().defaultNow(),
+    lastCheckAt: timestamp("last_check_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("company_domains_uq").on(t.companyId, t.domain)],
+);
+
+/** Jméno nalezené v Certificate Transparency pod doménou společnosti, s DNS stavem a vazbou na aktivum (v1.241). */
+export const surfaceNames = pgTable(
+  "surface_names",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyRef(),
+    domainId: uuid("domain_id")
+      .notNull()
+      .references(() => companyDomains.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 260 }).notNull(),
+    wildcard: boolean("wildcard").notNull().default(false),
+    firstSeen: date("first_seen"),
+    lastSeen: date("last_seen"),
+    issuer: varchar("issuer", { length: 200 }),
+    validTo: date("valid_to"),
+    status: varchar("status", { length: 20 }).notNull().default("new"),
+    reason: text("reason"),
+    assetId: uuid("asset_id").references(() => assets.id, { onDelete: "set null" }),
+    dnsStatus: varchar("dns_status", { length: 20 }),
+    dnsA: text("dns_a").array().notNull().default(sql`'{}'::text[]`),
+    dnsCname: varchar("dns_cname", { length: 260 }),
+    dnsCheckedAt: timestamp("dns_checked_at", { withTimezone: true }),
+    taskId: uuid("task_id").references(() => tasks.id, { onDelete: "set null" }),
+    decidedById: uuid("decided_by_id").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("surface_names_uq").on(t.companyId, t.name), index("surface_names_status_idx").on(t.companyId, t.status)],
+);
+
 /** Balíček oprav hardeningu (v1.238, ADR-310): stejná kontrola na více serverech jednoho garanta = jeden úkol. */
 export const hardeningBundles = pgTable(
   "hardening_bundles",

@@ -26,6 +26,13 @@ import {
   type TscopixConnectionDto,
   type TscopixProblem,
   type TscopixSubject,
+  excludedAddresses,
+  isForeignCname,
+  ownDomains,
+  TSCOPIX_HOST_ONLY_TOOLS,
+  TSCOPIX_INCOMPLETE_REFS,
+  TscopixPreflightInput,
+  type TscopixPreflightDto,
 } from "@contix/shared";
 import { zValidator } from "@hono/zod-validator";
 import { createHash, randomBytes } from "node:crypto";
@@ -38,7 +45,8 @@ import { hasPermIn, scopeOf } from "../../auth/scope";
 import { audit, type AppEnv } from "../../auth/service";
 import { appSecret, type Config } from "../../config";
 import type { Db } from "../../db/client";
-import { connections, identityAccounts, identitySources, secTestFindings, secTestRuns, secTestScopes, tscopixSubmissions } from "../../db/schema";
+import { connections, identityAccounts, identitySources, secTestFindings, secTestRuns, secTestScopes, surfaceNames, tscopixSubmissions } from "../../db/schema";
+import { companyDomainList, defaultResolve, type DnsResolver } from "../surface/routes";
 import type { FetchLike } from "../discovery/connectors/wazuh";
 import { recomputeHealth } from "../vulnerabilities/service";
 import { hostMatcher } from "../vulnerabilities/scans";
@@ -156,7 +164,9 @@ export async function processSubmission(db: Db, conn: ConnRow, raw: unknown, key
     return err(422, "unmapped-findings", `${problems.length} ${problems.length === 1 ? "nález nelze" : "nálezy nelze"} namapovat na aktiva`, { problems });
 
   // běh: spárovat s během spuštěným z CONTIXu (stejné ID v TscopiX), jinak založit
-  const stats = { findings: rows.length, critical: 0, high: 0, medium: 0, low: 0, hosts: new Set(rows.map((r) => r.host.toLowerCase())).size };
+  // v1.241: neprovedený nebo neschválený krok není zranitelnost – běh je „neúplný výsledek“ a nesmí sloužit jako důkaz
+  const incomplete = rows.filter((r) => (TSCOPIX_INCOMPLETE_REFS as readonly string[]).includes(r.f.ref ?? "")).length;
+  const stats = { findings: rows.length - incomplete, critical: 0, high: 0, medium: 0, low: 0, hosts: new Set(rows.map((r) => r.host.toLowerCase())).size, incomplete };
   for (const r of rows) if (r.f.severity !== "info") stats[r.f.severity as "critical" | "high" | "medium" | "low"]++;
   const values = {
     status: "done",
@@ -547,9 +557,41 @@ async function callTscopix(conn: ConnRow, config: Config, fetchImpl: FetchLike, 
   return j;
 }
 
-export function tscopixRoutes(deps: { db: Db; config: Config; fetchImpl?: FetchLike }) {
+/**
+ * Předkontrola cílů běhu (v1.241, ADR-313, handoff TscopiX „povrch útoku“): DNS překlad jmen, přeložené adresy
+ * proti výjimkám rozsahu, CNAME na cizí infrastrukturu, jméno z CT bez aktiva, nástroj jen pro jména serverů.
+ */
+export async function preflightTargets(
+  db: Db,
+  resolve: DnsResolver,
+  scope: typeof secTestScopes.$inferSelect,
+  steps: { tool: string }[],
+  targets: string[],
+): Promise<TscopixPreflightDto> {
+  const own = ownDomains(await companyDomainList(db, scope.companyId), scope.targets);
+  const hostOnly = steps.some((s) => (TSCOPIX_HOST_ONLY_TOOLS as readonly string[]).includes(s.tool));
+  const parsed = targets.map((t) => ({ t, p: parseTarget(t) }));
+  const hosts = [...new Set(parsed.filter((x) => x.p && (x.p.kind === "host" || x.p.kind === "url")).map((x) => x.p!.host))];
+  const ct = hosts.length ? await db.select({ name: surfaceNames.name, status: surfaceNames.status }).from(surfaceNames).where(and(eq(surfaceNames.companyId, scope.companyId), inArray(surfaceNames.name, hosts))) : [];
+  const ctNew = new Set(ct.filter((x) => x.status !== "matched").map((x) => x.name));
+  const out: TscopixPreflightDto = { targets: [], foreign: [], blocked: false };
+  for (const { t, p } of parsed) {
+    const isHost = !!p && (p.kind === "host" || p.kind === "url");
+    const dns = isHost ? await resolve(p!.host).catch(() => ({ status: "error" as const, a: [], aaaa: [], cname: null })) : null;
+    const excluded = dns ? excludedAddresses(scope.exclusions, dns.a) : [];
+    const foreign = !!dns && isForeignCname(dns.cname, own);
+    const row = { target: t, host: isHost ? p!.host : null, dns, excluded, foreign, unknownAsset: isHost && ctNew.has(p!.host), hostRequired: hostOnly && !!p && (p.kind === "ip" || p.kind === "cidr") };
+    out.targets.push(row);
+    if (foreign) out.foreign.push({ target: t, cname: dns!.cname! });
+    if (excluded.length || row.hostRequired) out.blocked = true;
+  }
+  return out;
+}
+
+export function tscopixRoutes(deps: { db: Db; config: Config; fetchImpl?: FetchLike; resolve?: DnsResolver }) {
   const { db, config } = deps;
   const fetchImpl: FetchLike = deps.fetchImpl ?? ((u, i) => fetch(u, i as RequestInit));
+  const resolve: DnsResolver = deps.resolve ?? defaultResolve;
   type Ctx = Context<AppEnv>;
   const ids = (c: Ctx) => scopeOf(c).ids;
   const connRow = async (c: Ctx, id: string, perm: "admin:settings" | "sectests:run" | "sectests:read") => {
@@ -642,6 +684,18 @@ export function tscopixRoutes(deps: { db: Db; config: Config; fetchImpl?: FetchL
       })
 
       /* ---- běhy ---- */
+      /** Předkontrola cílů před spuštěním (v1.241): DNS, výjimky podle IP, cizí infrastruktura, jména z CT bez aktiva. */
+      .post("/runs/preflight", requirePerm("sectests:run"), zValidator("json", TscopixPreflightInput), async (c) => {
+        const i = c.req.valid("json");
+        const conn = await connRow(c, i.connectionId, "sectests:run");
+        const [scope] = await db.select().from(secTestScopes).where(eq(secTestScopes.id, i.scopeId));
+        if (!scope || scope.companyId !== conn.companyId || !hasPermIn(c, "sectests:run", scope.companyId)) throw new HTTPException(404, { message: "Rozsah testů nenalezen (musí patřit společnosti připojení)" });
+        const vek = catalogForConn(conn, await catalogRows(db, conn.companyId!)).vektory.find((v) => v.id === i.vektorId);
+        if (!vek) throw new HTTPException(400, { message: `Vektor ${i.vektorId} není v katalogu připojení` });
+        const pre = await preflightTargets(db, resolve, scope, vek.steps, i.targets);
+        const scopeReasons = Object.fromEntries(i.targets.map((t) => [t, scopeAllows({ targets: scope.targets, exclusions: scope.exclusions }, t)]));
+        return c.json({ ...pre, scopeReasons, blocked: pre.blocked || Object.values(scopeReasons).some(Boolean) });
+      })
       .post("/runs", requirePerm("sectests:run"), zValidator("json", TscopixRunInput), async (c) => {
         const i = c.req.valid("json");
         const conn = await connRow(c, i.connectionId, "sectests:run");
@@ -658,6 +712,16 @@ export function tscopixRoutes(deps: { db: Db; config: Config; fetchImpl?: FetchL
         }
         const vek = catalogForConn(conn, await catalogRows(db, conn.companyId!)).vektory.find((v) => v.id === i.vektorId);
         if (!vek) throw new HTTPException(400, { message: `Vektor ${i.vektorId} není v katalogu připojení` });
+        // v1.241 (ADR-313): výjimky i podle přeložené IP, cizí infrastruktura jen s potvrzením, dnscheck jen na jména
+        const pre = await preflightTargets(db, resolve, scope, vek.steps, i.targets);
+        for (const x of pre.targets) {
+          if (x.hostRequired) throw new HTTPException(400, { message: `${x.target}: vektor obsahuje nástroj, který testuje jen jméno serveru (IP a rozsah adres nejsou dovolené)` });
+          if (x.excluded.length) throw new HTTPException(400, { message: `${x.target}: jméno vede na adresu ve výjimkách rozsahu (${x.excluded.join(", ")})` });
+        }
+        const unconfirmed = pre.foreign.filter((f) => !i.confirmForeign.includes(f.target));
+        if (unconfirmed.length || (pre.foreign.length && i.foreignNote.length < 5))
+          return c.json({ error: "foreign-infrastructure", message: "Cíl vede přes CNAME na cizí infrastrukturu – potvrďte, že test je dovolený, a uveďte zdůvodnění.", foreign: pre.foreign }, 409);
+        const foreignAudit = pre.foreign.length ? { foreign: pre.foreign, foreignNote: i.foreignNote } : {};
         // pull (v1.156, ADR-246): bez adresy control API úlohu vydá CONTIX a sonda si ji vyzvedne sama
         if (!cfg(conn).url) {
           const jobId = `JOB-${randomBytes(8).toString("hex").toUpperCase()}`;
@@ -665,7 +729,8 @@ export function tscopixRoutes(deps: { db: Db; config: Config; fetchImpl?: FetchL
             .insert(secTestRuns)
             .values({ companyId: scope.companyId, scopeId: scope.id, testId: `${TSCOPIX_TEST_ID}:${i.vektorId}`.slice(0, 40), targets: i.targets, source: KIND, externalId: jobId, probeId: conn.id, status: "queued", requestedById: currentUser(c).id, control: { mode: "pull", approvals: {}, cancelRequested: false, vektorVersion: vek.version } })
             .returning({ id: secTestRuns.id });
-          await audit(db, { c, user: currentUser(c), action: "sectest.tscopix_job_queued", entityType: "sec_test_run", entityId: r!.id, details: { vektor: i.vektorId, engagement: scope.engagementCode, targets: i.targets.slice(0, 20), job: jobId, connection: conn.name } });
+          await audit(db, { c, user: currentUser(c), action: "sectest.tscopix_job_queued", entityType: "sec_test_run", entityId: r!.id, details: { vektor: i.vektorId, engagement: scope.engagementCode, targets: i.targets.slice(0, 20), job: jobId, connection: conn.name, ...foreignAudit } });
+          if (pre.foreign.length) await audit(db, { c, user: currentUser(c), action: "sectest.tscopix_foreign_confirmed", entityType: "sec_test_run", entityId: r!.id, details: { engagement: scope.engagementCode, ...foreignAudit } });
           return c.json((await runDtos(db, eq(secTestRuns.id, r!.id), 1))[0], 201);
         }
         const j = await callTscopix(conn, config, fetchImpl, "/api/v1/runs", { engagementId: scope.engagementCode, authorizationRef: scope.authorizationRef, vektorId: i.vektorId, targets: i.targets });
@@ -676,7 +741,8 @@ export function tscopixRoutes(deps: { db: Db; config: Config; fetchImpl?: FetchL
           .values({ companyId: scope.companyId, scopeId: scope.id, testId: `${TSCOPIX_TEST_ID}:${i.vektorId}`.slice(0, 40), targets: i.targets, source: KIND, externalId: extId, probeId: conn.id, status: tscopixState(String(j.state ?? "pending")), startedAt: new Date(), requestedById: currentUser(c).id })
           .onConflictDoUpdate({ target: [secTestRuns.companyId, secTestRuns.source, secTestRuns.externalId], set: { status: tscopixState(String(j.state ?? "pending")), updatedAt: new Date() } })
           .returning({ id: secTestRuns.id });
-        await audit(db, { c, user: currentUser(c), action: "sectest.tscopix_run_started", entityType: "sec_test_run", entityId: r!.id, details: { vektor: i.vektorId, engagement: scope.engagementCode, targets: i.targets.slice(0, 20), externalId: extId } });
+        await audit(db, { c, user: currentUser(c), action: "sectest.tscopix_run_started", entityType: "sec_test_run", entityId: r!.id, details: { vektor: i.vektorId, engagement: scope.engagementCode, targets: i.targets.slice(0, 20), externalId: extId, ...foreignAudit } });
+        if (pre.foreign.length) await audit(db, { c, user: currentUser(c), action: "sectest.tscopix_foreign_confirmed", entityType: "sec_test_run", entityId: r!.id, details: { engagement: scope.engagementCode, ...foreignAudit } });
         return c.json((await runDtos(db, eq(secTestRuns.id, r!.id), 1))[0], 201);
       })
       .post("/runs/:id/refresh", requirePerm("sectests:run"), async (c) => {

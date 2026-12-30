@@ -253,8 +253,8 @@ export async function managementReport(
     const [r] = await db
       .select({ n: count() })
       .from(secTestRuns)
-      .where(and(eq(secTestRuns.companyId, companyId), eq(secTestRuns.status, "done"), gte(secTestRuns.createdAt, new Date(from)), lte(secTestRuns.createdAt, new Date(`${to}T23:59:59Z`))));
-    const runs = r?.n ?? 0;
+      .where(and(eq(secTestRuns.companyId, companyId), eq(secTestRuns.status, "done"), sql`coalesce((${secTestRuns.stats}->>'incomplete')::int, 0) = 0`, gte(secTestRuns.createdAt, new Date(from)), lte(secTestRuns.createdAt, new Date(`${to}T23:59:59Z`))));
+    const runs = r?.n ?? 0; // neúplné běhy TscopiX se jako provedený test nepočítají (v1.241)
     if (runs || f!.critical + f!.high + f!.medium > 0)
       k(
         "sectests",

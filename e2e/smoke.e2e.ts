@@ -4125,6 +4125,27 @@ test("phishing jedním krokem a moje hlášení (v1.235)", async () => {
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("povrch útoku z certifikátů a předkontrola cílů TscopiX (v1.241)", async () => {
+  // doména jen s potvrzením, že patří společnosti
+  await page.goto("/discovery");
+  await page.getByTestId("discovery-surface-link").click();
+  await expect(page.getByTestId("asf")).toBeVisible();
+  await page.getByLabel("Doména", { exact: true }).fill("e2e-povrch.example");
+  await expect(page.getByTestId("asf-add-domain")).toBeDisabled();
+  await page.getByText("Potvrzuji, že doména patří společnosti").click();
+  await page.getByTestId("asf-add-domain").click();
+  await expect(page.getByTestId("asf-domains")).toContainText("e2e-povrch.example");
+  await expect(page.getByTestId("asf-refresh")).toBeEnabled();
+  // „Otestovat“ jen předvyplní cíl; běh se spustí až po kontrole cílů
+  await page.goto("/security-tests?tab=tscopix&runTarget=10.66.6.11");
+  await expect(page.getByLabel("Cíle")).toHaveValue("10.66.6.11");
+  await page.getByTestId("tsx-preflight").click();
+  await expect(page.getByTestId("tsx-pre")).toContainText("10.66.6.11");
+  await expect(page.getByTestId("tsx-start-run")).toBeVisible();
+  await page.getByRole("button", { name: "Zrušit" }).click();
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("záložky modulu se šipkami, když se nevejdou (v1.203.6)", async () => {
   const vp = page.viewportSize();
   await page.setViewportSize({ width: 900, height: 800 });

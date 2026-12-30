@@ -4,11 +4,12 @@ import { api } from "@/lib/api";
 import { useCan, useMe } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { fmtDate } from "@/lib/utils";
-import { TSCOPIX_DEFAULT_CATALOG, TSCOPIX_TOOL_IDS, TSCOPIX_TOOLS, type SecTestRunDto, type TscopixConnectionDto, type TscopixTool, type TscopixVektorDefDto } from "@contix/shared";
+import { TSCOPIX_DEFAULT_CATALOG, TSCOPIX_TOOL_IDS, TSCOPIX_TOOLS, type SecTestRunDto, type TscopixPreflightDto, type TscopixConnectionDto, type TscopixTool, type TscopixVektorDefDto } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, Check, Copy, KeyRound, Pencil, Play, Plus, RefreshCw, ShieldAlert, Square, Trash2, X } from "lucide-react";
 import { useState } from "react";
+import { useUrlParam } from "@/lib/urlState";
 
 /* ============================================================
  * TscopiX (v1.153, ADR-243): připojení (servisní token pro evidenci, adresa a token control API),
@@ -31,7 +32,9 @@ export function TscopixTab({ runs }: { runs: SecTestRunDto[] }) {
   const subs = useQuery({ queryKey: ["sectests", "tscopix", "submissions"], queryFn: api.secTests.tscopix.submissions });
   const [edit, setEdit] = useState<TscopixConnectionDto | "new" | null>(null);
   const [token, setToken] = useState<string | null>(null);
-  const [start, setStart] = useState(false);
+  // „Otestovat“ z povrchu útoku (v1.241): jen předvyplní cíl, běh vždy potvrdí člověk
+  const [runTarget, setRunTarget] = useUrlParam("runTarget", "");
+  const [start, setStart] = useState(() => !!runTarget);
   const rotate = useMutation({ mutationFn: api.secTests.tscopix.rotate, onSuccess: (r) => setToken(r.token) });
   const remove = useMutation({ mutationFn: api.secTests.tscopix.remove, onSuccess: () => qc.invalidateQueries({ queryKey: ["sectests"] }) });
   const refresh = useMutation({ mutationFn: api.secTests.tscopix.refresh, onSuccess: () => qc.invalidateQueries({ queryKey: ["sectests"] }) });
@@ -165,7 +168,14 @@ export function TscopixTab({ runs }: { runs: SecTestRunDto[] }) {
                   <td className="px-3 py-2">
                     <Badge tone={RUN_TONE[r.status]}>{t(`st.rstatus.${r.status}`)}</Badge>
                   </td>
-                  <td className="px-3 py-2 text-right text-xs text-slate-600">{r.stats.findings ? t("tsx.findingsN", { n: r.stats.findings }) : ""}</td>
+                  <td className="px-3 py-2 text-right text-xs text-slate-600">
+                    {r.stats.findings ? t("tsx.findingsN", { n: r.stats.findings }) : ""}
+                    {!!r.stats.incomplete && (
+                      <span className="ml-1" data-testid="tsx-incomplete" title={t("tsx.incompleteHint")}>
+                        <Badge tone="amber">{t("tsx.incomplete", { n: r.stats.incomplete })}</Badge>
+                      </span>
+                    )}
+                  </td>
                   <td className="px-3 py-2 text-right">
                     {can("sectests:run") && r.probeId && (r.status === "queued" || r.status === "running") && (
                       <div className="flex justify-end gap-1">
@@ -217,7 +227,16 @@ export function TscopixTab({ runs }: { runs: SecTestRunDto[] }) {
       </Card>
 
       {edit && <ConnectionForm c={edit === "new" ? null : edit} onClose={() => setEdit(null)} onToken={setToken} />}
-      {start && <StartRun conns={startable} onClose={() => setStart(false)} />}
+      {start && startable.length > 0 && (
+        <StartRun
+          conns={startable}
+          initialTargets={runTarget}
+          onClose={() => {
+            setStart(false);
+            setRunTarget("");
+          }}
+        />
+      )}
       {token && <TokenModal token={token} onClose={() => setToken(null)} />}
     </div>
   );
@@ -587,7 +606,7 @@ function VektorForm({ v, companyId, onClose }: { v: TscopixVektorDefDto | null; 
   );
 }
 
-function StartRun({ conns, onClose }: { conns: TscopixConnectionDto[]; onClose: () => void }) {
+function StartRun({ conns, onClose, initialTargets = "" }: { conns: TscopixConnectionDto[]; onClose: () => void; initialTargets?: string }) {
   const t = useT();
   const qc = useQueryClient();
   const scopes = useQuery({ queryKey: ["sectests", "scopes"], queryFn: api.secTests.scopes });
@@ -597,14 +616,26 @@ function StartRun({ conns, onClose }: { conns: TscopixConnectionDto[]; onClose: 
   const [scopeId, setScope] = useState("");
   const scope = usable.find((s) => s.id === scopeId) ?? usable[0];
   const [vektorId, setVektor] = useState(conn?.vektors[0]?.id ?? "");
-  const [targets, setTargets] = useState("");
+  const [targets, setTargets] = useState(initialTargets);
+  const list = targets.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
+  // v1.241 (ADR-313): předkontrola cílů – výjimky podle přeložené IP, cizí infrastruktura, jména z CT bez aktiva
+  const [pre, setPre] = useState<(TscopixPreflightDto & { scopeReasons: Record<string, string | null> }) | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
+  const [note, setNote] = useState("");
+  const check = useMutation({ mutationFn: () => api.secTests.tscopix.preflight({ connectionId, scopeId: scope!.id, vektorId, targets: list }), onSuccess: setPre });
   const run = useMutation({
-    mutationFn: () => api.secTests.tscopix.start({ connectionId, scopeId: scope!.id, vektorId, targets: targets.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean) }),
+    mutationFn: () => api.secTests.tscopix.start({ connectionId, scopeId: scope!.id, vektorId, targets: list, confirmForeign: confirmed ? (pre?.foreign ?? []).map((f) => f.target) : [], foreignNote: confirmed ? note.trim() : "" }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["sectests"] });
       onClose();
     },
   });
+  const reset = () => {
+    setPre(null);
+    setConfirmed(false);
+  };
+  const needsConfirm = !!pre?.foreign.length;
+  const ready = !!pre && !pre.blocked && (!needsConfirm || (confirmed && note.trim().length >= 5));
   return (
     <Modal
       open
@@ -616,16 +647,22 @@ function StartRun({ conns, onClose }: { conns: TscopixConnectionDto[]; onClose: 
           <Button variant="ghost" onClick={onClose}>
             {t("st.cancel")}
           </Button>
-          <Button disabled={run.isPending || !scope || !vektorId || !targets.trim()} onClick={() => run.mutate()}>
-            <Play size={15} /> {t("tsx.start")}
-          </Button>
+          {!pre ? (
+            <Button data-testid="tsx-preflight" disabled={check.isPending || !scope || !vektorId || !list.length} onClick={() => check.mutate()}>
+              {t("tsx.pre.check")}
+            </Button>
+          ) : (
+            <Button data-testid="tsx-start-run" disabled={run.isPending || !ready} onClick={() => run.mutate()}>
+              <Play size={15} /> {t("tsx.start")}
+            </Button>
+          )}
         </>
       }
     >
       <div className="space-y-3" data-testid="tsx-start">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={t("tsx.connection")}>
-            <Select value={connectionId} onChange={(e) => setConn(e.target.value)}>
+            <Select value={connectionId} onChange={(e) => (setConn(e.target.value), reset())}>
               {conns.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -634,7 +671,7 @@ function StartRun({ conns, onClose }: { conns: TscopixConnectionDto[]; onClose: 
             </Select>
           </Field>
           <Field label={t("tsx.vektor")}>
-            <Select value={vektorId} onChange={(e) => setVektor(e.target.value)}>
+            <Select value={vektorId} onChange={(e) => (setVektor(e.target.value), reset())}>
               {(conn?.vektors ?? []).map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.id}
@@ -645,7 +682,7 @@ function StartRun({ conns, onClose }: { conns: TscopixConnectionDto[]; onClose: 
           </Field>
         </div>
         <Field label={t("tsx.engagement")} hint={t("tsx.engagementHint")}>
-          <Select value={scope?.id ?? ""} onChange={(e) => setScope(e.target.value)}>
+          <Select value={scope?.id ?? ""} onChange={(e) => (setScope(e.target.value), reset())}>
             {!usable.length && <option value="">{t("tsx.noEngagement")}</option>}
             {usable.map((s) => (
               <option key={s.id} value={s.id}>
@@ -656,10 +693,59 @@ function StartRun({ conns, onClose }: { conns: TscopixConnectionDto[]; onClose: 
         </Field>
         {scope && <p className="text-xs text-slate-500">{t("tsx.scopeTargets", { targets: scope.targets.join(", ") })}</p>}
         <Field label={t("tsx.targets")} hint={t("tsx.targetsHint")}>
-          <Textarea rows={3} value={targets} onChange={(e) => setTargets(e.target.value)} placeholder="10.0.0.5" />
+          <Textarea
+            rows={3}
+            value={targets}
+            onChange={(e) => {
+              setTargets(e.target.value);
+              reset();
+            }}
+            placeholder="10.0.0.5"
+          />
         </Field>
-        <ErrorBox error={run.error} />
+        {pre && <PreflightResult pre={pre} />}
+        {needsConfirm && (
+          <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-sm" data-testid="tsx-foreign">
+            <div className="font-medium text-amber-900">{t("tsx.pre.foreignTitle")}</div>
+            <ul className="list-disc pl-5 text-xs text-amber-900">
+              {pre!.foreign.map((f) => (
+                <li key={f.target}>{t("tsx.pre.foreignItem", { target: f.target, cname: f.cname })}</li>
+              ))}
+            </ul>
+            <p className="text-xs text-amber-900">{t("tsx.pre.foreignHint")}</p>
+            <Checkbox checked={confirmed} onChange={setConfirmed} label={t("tsx.pre.foreignConfirm")} />
+            <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("tsx.pre.foreignNotePh")} aria-label={t("tsx.pre.foreignNote")} />
+          </div>
+        )}
+        <ErrorBox error={check.error ?? run.error} />
       </div>
     </Modal>
+  );
+}
+
+/** Výsledek předkontroly cílů (v1.241). */
+function PreflightResult({ pre }: { pre: TscopixPreflightDto & { scopeReasons: Record<string, string | null> } }) {
+  const t = useT();
+  return (
+    <ul className="space-y-1 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs" data-testid="tsx-pre">
+      {pre.targets.map((x) => {
+        const why = pre.scopeReasons[x.target];
+        const bad = !!why || x.excluded.length > 0 || x.hostRequired;
+        return (
+          <li key={x.target} className={bad ? "text-red-700" : "text-slate-700"}>
+            <span className="font-medium">{x.target}</span>
+            {x.dns && (x.dns.status === "ok" ? ` → ${[...x.dns.a, ...x.dns.aaaa].join(", ")}` : ` → ${t(`tsx.pre.dns.${x.dns.status}` as never)}`)}
+            {x.dns?.cname && ` (CNAME ${x.dns.cname})`}
+            {why && ` – ${why}`}
+            {x.excluded.length > 0 && ` – ${t("tsx.pre.excluded", { ips: x.excluded.join(", ") })}`}
+            {x.hostRequired && ` – ${t("tsx.pre.hostRequired")}`}
+            {x.foreign && <span className="text-amber-800"> – {t("tsx.pre.foreign")}</span>}
+            {x.unknownAsset && <span className="text-amber-800"> – {t("tsx.pre.unknownAsset")}</span>}
+            {!bad && !x.foreign && !x.unknownAsset && " ✓"}
+          </li>
+        );
+      })}
+      {pre.blocked && <li className="pt-1 font-medium text-red-700">{t("tsx.pre.blocked")}</li>}
+    </ul>
   );
 }

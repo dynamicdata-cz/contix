@@ -128,6 +128,7 @@ const SecurityTestRunPage = lazyRouteComponent(() => import("./pages/SecurityTes
 const SecurityTestBatchPage = lazyRouteComponent(() => import("./pages/SecurityTests"), "SecurityTestBatchPage");
 const HostDetailPage = lazyRouteComponent(() => import("./pages/HostDetail"), "HostDetailPage");
 const DiscoveryPage = lazyRouteComponent(() => import("./pages/Discovery"), "DiscoveryPage");
+const AttackSurfacePage = lazyRouteComponent(() => import("./pages/AttackSurface"), "AttackSurfacePage");
 const IntegrationMapPage = lazyRouteComponent(() => import("./pages/IntegrationMapPage"), "IntegrationMapPage");
 const OrganizationPage = lazyRouteComponent(() => import("./pages/Organization"), "OrganizationPage");
 const ProcessDetailPage = lazyRouteComponent(() => import("./pages/ProcessDetail"), "ProcessDetailPage");
@@ -342,6 +343,7 @@ const routeTree = root.addChildren([
     // dřívější položka menu Servery (v1.196) – dnes záložka Aktiva → Hardening (v1.198)
     r("/servers", () => <Navigate to="/assets/hardening" replace />),
     r("/discovery", DiscoveryPage),
+    r("/discovery/surface", AttackSurfacePage),
     r("/discovery/map", IntegrationMapPage),
     // neznámá adresa uvnitř aplikace – stránka „Stránka neexistuje“ s menu (v1.195)
     r("$", PageNotFound),

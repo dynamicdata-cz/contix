@@ -6735,3 +6735,61 @@ describe("změna v ISMS z balíčku a kompenzační opatření (v1.240)", () => 
     expect(HardeningBundleExceptionInput.safeParse({ ...base, findingIds: [], reason: "Aplikace vyžaduje původní nastavení." }).success).toBe(false);
   });
 });
+
+describe("povrch útoku z CT (v1.241, ADR-313)", () => {
+  test("normalizeDomain, parseCrtSh: jména pod doménou, zástupná označená, bez duplicit", async () => {
+    const { normalizeDomain, parseCrtSh } = await import("@contix/shared");
+    expect(normalizeDomain(" https://Example.com/cesta ")).toBe("example.com");
+    expect(normalizeDomain("*.example.com.")).toBe("example.com");
+    expect(normalizeDomain("192.0.2.1")).toBeNull();
+    expect(normalizeDomain("neni domena")).toBeNull();
+    const crt = [
+      { name_value: "www.example.com\nexample.com", common_name: "www.example.com", not_before: "2026-01-10T00:00:00", not_after: "2026-04-10T00:00:00", issuer_name: "C=US, O=Let's Encrypt, CN=R11" },
+      { name_value: "*.example.com\nWWW.example.com.", not_before: "2026-06-01T00:00:00", not_after: "2026-09-01T00:00:00", issuer_name: "C=US, O=Example CA" },
+      { name_value: "mail.example.org\nadmin@example.com\nvpn.example.com" },
+      "smetí",
+    ];
+    const r = parseCrtSh(crt, "example.com");
+    expect(r.map((x) => x.name)).toEqual(["*.example.com", "example.com", "vpn.example.com", "www.example.com"]);
+    const www = r.find((x) => x.name === "www.example.com")!;
+    expect(www).toMatchObject({ wildcard: false, firstSeen: "2026-01-10", lastSeen: "2026-06-01", validTo: "2026-09-01", issuer: "Example CA" });
+    expect(r.find((x) => x.name === "*.example.com")!.wildcard).toBe(true);
+    expect(parseCrtSh({ chyba: 1 }, "example.com")).toEqual([]);
+  });
+
+  test("matchSurfaceName: přednostně jméno, IP jen když je jediná; ownDomains, isForeignCname, excludedAddresses", async () => {
+    const { matchSurfaceName, ownDomains, isForeignCname, excludedAddresses } = await import("@contix/shared");
+    const assets = [
+      { id: "a1", name: "Web", hostname: null, fqdn: "www.example.com", ipAddresses: ["192.0.2.10"] },
+      { id: "a2", name: "Brána", hostname: "gw", fqdn: null, ipAddresses: ["192.0.2.20"] },
+      { id: "a3", name: "Brána 2", hostname: "gw2", fqdn: null, ipAddresses: ["192.0.2.20"] },
+    ];
+    const dns = (a: string[]) => ({ status: "ok" as const, a, aaaa: [], cname: null });
+    expect(matchSurfaceName("WWW.example.com", dns(["198.51.100.1"]), assets)).toEqual({ assetId: "a1", by: "name" });
+    expect(matchSurfaceName("app.example.com", dns(["192.0.2.10"]), assets)).toEqual({ assetId: "a1", by: "ip" });
+    expect(matchSurfaceName("vpn.example.com", dns(["192.0.2.20"]), assets)).toBeNull();
+    expect(matchSurfaceName("x.example.com", null, assets)).toBeNull();
+    const own = ownDomains(["example.com"], ["*.example.net", "https://portal.example.org/login", "192.0.2.0/24"]);
+    expect(own.sort()).toEqual(["example.com", "example.net", "portal.example.org"]);
+    expect(isForeignCname(null, own)).toBe(false);
+    expect(isForeignCname("lb.example.com.", own)).toBe(false);
+    expect(isForeignCname("example-shop.saas.example", own)).toBe(true);
+    expect(excludedAddresses(["192.0.2.128/25"], ["192.0.2.200", "192.0.2.5"])).toEqual(["192.0.2.200"]);
+    expect(excludedAddresses([], ["192.0.2.200"])).toEqual([]);
+  });
+
+  test("TscopiX: nástroje dnscheck a adpaths, vektory VEC-POVRCH a VEC-AD-CESTY, vstupy", async () => {
+    const { TSCOPIX_TOOL_IDS, TSCOPIX_DEFAULT_CATALOG, TSCOPIX_HOST_ONLY_TOOLS, TscopixRunInput, CompanyDomainInput } = await import("@contix/shared");
+    expect(TSCOPIX_TOOL_IDS).toContain("dnscheck");
+    expect(TSCOPIX_TOOL_IDS).toContain("adpaths");
+    expect([...TSCOPIX_HOST_ONLY_TOOLS]).toEqual(["dnscheck"]);
+    const povrch = TSCOPIX_DEFAULT_CATALOG.find((v) => v.id === "VEC-POVRCH")!;
+    expect(povrch.steps.map((s) => s.tool)).toEqual(["dnscheck", "httpcheck", "nuclei"]);
+    expect(TSCOPIX_DEFAULT_CATALOG.find((v) => v.id === "VEC-AD-CESTY")!.steps.map((s) => s.tool)).toEqual(["adpaths"]);
+    const run = TscopixRunInput.parse({ connectionId: "00000000-0000-4000-8000-000000000001", scopeId: "00000000-0000-4000-8000-000000000002", vektorId: "VEC-POVRCH", targets: ["www.example.com"] });
+    expect(run.confirmForeign).toEqual([]);
+    expect(run.foreignNote).toBe("");
+    expect(CompanyDomainInput.safeParse({ domain: "example.com" }).success).toBe(false);
+    expect(CompanyDomainInput.safeParse({ domain: "example.com", confirmed: true }).success).toBe(true);
+  });
+});

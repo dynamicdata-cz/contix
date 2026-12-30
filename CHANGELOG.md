@@ -2,6 +2,17 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.241.0
+
+Povrch útoku z certifikátů a bezpečnější spouštění testů TscopiX (ADR-313). Migrace databáze 0179.
+
+- **Zjišťování → Povrch útoku:** jména serverů vašich domén z veřejných záznamů Certificate Transparency (crt.sh). Doménu zadává člověk a potvrdí, že patří společnosti. CONTIX jednou denně (nebo tlačítkem) načte jména, zjistí DNS a spáruje je s aktivy; jméno bez aktiva dostane úkol – založit aktivum, spárovat, nebo ignorovat s důvodem. Zástupná jména se jen zobrazí, jméno s CNAME mimo vaše domény má štítek *cizí infrastruktura*.
+- **Testuje TscopiX, cíle vybírá člověk:** tlačítko *Otestovat* jen předvyplní spuštění vektoru.
+- **Kontrola cílů před spuštěním:** výjimky rozsahu se porovnávají i s IP adresou, na kterou jméno vede – jméno vedoucí na vyloučenou adresu se nespustí. Nepřeložitelné jméno projde s upozorněním.
+- **Cizí infrastruktura jen s potvrzením:** když cíl vede přes CNAME mimo domény společnosti a rozsahu, musí ten, kdo běh spouští, potvrdit, že test je dovolený, a napsat poznámku. Potvrzení je v auditním logu.
+- **Nové nástroje TscopiX:** `dnscheck` (jen jména serverů) a `adpaths` (cesty k převzetí domény), vzorové vektory *Povrch útoku* a *Cesty v AD*.
+- Běh, ve kterém krok selhal nebo byl zamítnut, je označen *neúplný výsledek* a nepočítá se do přehledů jako dokončený test.
+
 ## 1.240.0
 
 Balíčky oprav hardeningu: změna v ISMS a výjimka s kompenzačním opatřením (ADR-312). Migrace databáze 0178.
