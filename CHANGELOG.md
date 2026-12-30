@@ -2,6 +2,17 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.239.0
+
+Hlídání dodavatelů: jejich produkty proti aktivně zneužívaným zranitelnostem (ADR-311). Migrace databáze 0177.
+
+- **Karta dodavatele → Produkty a hrozby:** produkty, které dodavatel dodává nebo provozuje (výrobce, produkt, verze), s návrhy z výrobce a modelu navázaných aktiv.
+- **Shoda s katalogem CISA KEV** po každém stažení katalogu a tlačítkem *Zkontrolovat teď*. Shoda výrobce i produktu je zásah s úkolem vedoucímu útvaru, který dodavatele vlastní, s termínem podle KEV; ransomware nebo významný dodavatel znamená vysokou prioritu. Shoda jen výrobce je návrh k potvrzení. Nový produkt se porovná jen se záznamy KEV za posledních 90 dní.
+- **Zranitelnost z KEV na aktivu dodavatele** je zásah také; když zranitelnost z aktiva zmizí, zásah i úkol se uzavřou samy.
+- **Hlášení incidentu dodavatelem** se zapíše k dodavateli s úkolem. Stav zásahu: řeší se, vyřešeno, netýká se (se zdůvodněním); vše se zapisuje do auditního logu.
+- Dodavatel s aktivní hrozbou má v seznamu červený štítek, počet je na záložce a v rekapitulaci na Přehledu.
+- Oprava: dodavatelé se stejným názvem mají v seznamu stálé pořadí (dál podle data založení).
+
 ## 1.238.0
 
 Balíčky oprav hardeningu a měření doby opravy (ADR-310). Migrace databáze 0176.

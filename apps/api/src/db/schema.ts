@@ -2294,6 +2294,57 @@ export const supplierQuestionnaires = pgTable(
   (t) => [uniqueIndex("supplier_questionnaires_token_uq").on(t.tokenHash), index("supplier_questionnaires_supplier_idx").on(t.supplierId)],
 );
 
+/** Produkty dodavatele pro sledování aktivně zneužívaných zranitelností (v1.239, ADR-311). */
+export const supplierProducts = pgTable(
+  "supplier_products",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyRef(),
+    supplierId: uuid("supplier_id")
+      .notNull()
+      .references(() => suppliers.id, { onDelete: "cascade" }),
+    vendor: varchar("vendor", { length: 200 }).notNull(),
+    product: varchar("product", { length: 200 }).notNull(),
+    version: varchar("version", { length: 100 }),
+    assetId: uuid("asset_id").references(() => assets.id, { onDelete: "set null" }),
+    source: varchar("source", { length: 20 }).notNull().default("manual"),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [index("supplier_products_supplier_idx").on(t.supplierId)],
+);
+
+/** Zásah: aktivně zneužívaná zranitelnost u produktu nebo aktiva dodavatele, případně ruční hlášení (v1.239). */
+export const supplierThreatHits = pgTable(
+  "supplier_threat_hits",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyRef(),
+    supplierId: uuid("supplier_id")
+      .notNull()
+      .references(() => suppliers.id, { onDelete: "cascade" }),
+    productId: uuid("product_id").references(() => supplierProducts.id, { onDelete: "set null" }),
+    assetId: uuid("asset_id").references(() => assets.id, { onDelete: "set null" }),
+    key: varchar("key", { length: 200 }).notNull(),
+    kind: varchar("kind", { length: 20 }).notNull(),
+    match: varchar("match", { length: 20 }).notNull(),
+    cveId: varchar("cve_id", { length: 30 }),
+    title: varchar("title", { length: 500 }).notNull(),
+    detail: text("detail"),
+    ransomware: boolean("ransomware").notNull().default(false),
+    kevDateAdded: date("kev_date_added"),
+    dueDate: date("due_date"),
+    status: varchar("status", { length: 20 }).notNull().default("open"),
+    reason: text("reason"),
+    taskId: uuid("task_id").references(() => tasks.id, { onDelete: "set null" }),
+    decidedById: uuid("decided_by_id").references(() => users.id, { onDelete: "set null" }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    foundAt: timestamp("found_at", { withTimezone: true }).notNull().defaultNow(),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("supplier_threat_hits_key_uq").on(t.supplierId, t.key), index("supplier_threat_hits_company_idx").on(t.companyId, t.status)],
+);
+
 export const supplierAssets = pgTable(
   "supplier_assets",
   {

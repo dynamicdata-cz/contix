@@ -76,7 +76,7 @@ function reviewDue(s: SupplierRow) {
 
 /** Seznam dodavatelů s mezerami § 9 (použito i ve snímcích dokumentů). */
 export async function loadSuppliers(db: Db, where?: ReturnType<typeof and>): Promise<(SupplierListItem & { _row: SupplierRow; _contracts: ContractDto[] })[]> {
-  const rows = await db.select().from(suppliers).where(where).orderBy(asc(suppliers.name));
+  const rows = await db.select().from(suppliers).where(where).orderBy(asc(suppliers.name), asc(suppliers.createdAt), asc(suppliers.id)); // stálé pořadí i u shodných jmen (v1.239)
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
   const unitIds = [...new Set(rows.map((r) => r.ownerUnitId).filter((x): x is string => !!x))];

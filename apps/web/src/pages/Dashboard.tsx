@@ -185,6 +185,8 @@ function DashboardMain() {
   // varování NÚKIB pro rekapitulaci – stejný dotaz (a cache) jako odznak v menu
   const infoOn = can("legislation:read") && mod("legislation");
   const info = useQuery({ queryKey: ["infoservice"], queryFn: api.infoService.get, enabled: infoOn, staleTime: 300_000 });
+  const supOn = can("suppliers:read") && mod("suppliers");
+  const supThreats = useQuery({ queryKey: ["suppliers", "threats", "summary"], queryFn: api.suppliers.threatSummary, enabled: supOn, staleTime: 300_000 });
   const secTests = { data: tech.data?.sectests ?? undefined };
   const hosts = useQuery({ queryKey: ["hosts"], queryFn: api.hosts.list, enabled: showAssets, staleTime: 60_000 });
   // monitoring a zóny, certifikáty TLS, SOC a konfigurace serverů (v1.99)
@@ -796,6 +798,7 @@ function DashboardMain() {
             vulns: showVulns ? (vulns.data ?? null) : null,
             risks: showRisks ? (risks.data ?? null) : null,
             infoWarnings: infoOn ? (info.data?.counts.warningsOpen ?? null) : null,
+            supplierThreats: supOn ? (supThreats.data?.suppliers ?? null) : null,
             mine: can("obligations:self") ? (mine.data ?? null) : null,
           }}
         />

@@ -1,3 +1,4 @@
+import { processSupplierThreats } from "../suppliers/threats";
 import { DEFAULT_EPSS_URL, DEFAULT_KEV_URL, EPSS_P1, EPSS_P2, VULN_SLA_DEFAULTS, parseEpss, parseKev, type VulnIntelSettingsInput, type VulnIntelStatusDto, type VulnSla } from "@contix/shared";
 import { count, eq, isNotNull, sql } from "drizzle-orm";
 import { gunzipSync } from "node:zlib";
@@ -94,6 +95,8 @@ export async function storeKev(db: Db, text: string) {
   });
   await store(db, { kevUpdatedAt: new Date().toISOString(), kevVersion: version });
   await recomputeHealth(db); // priorita P1 ovlivňuje semafor (ADR-050)
+  // produkty dodavatelů proti novému katalogu (v1.239, ADR-311)
+  await processSupplierThreats(db).catch((e) => console.error("Hrozby dodavatelů:", (e as Error).message));
   return entries.length;
 }
 

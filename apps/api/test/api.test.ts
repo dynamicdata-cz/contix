@@ -4965,6 +4965,67 @@ describe.skipIf(!url)("API (integrace)", () => {
     await db.delete(schema.connections).where(eq(schema.connections.id, conn.id));
   });
 
+  test("hrozby dodavatelů (v1.239): KEV × produkty, návrh podle výrobce, zranitelnost aktiva, ruční hlášení, netýká se", async () => {
+    const { processSupplierThreats } = await import("../src/modules/suppliers/threats");
+    const root = ((await admin.json("/api/companies")).body as any[]).find((x) => !x.parentId);
+    const H = { "x-contix-company": root.id };
+    const today = new Date().toISOString().slice(0, 10);
+    const old = new Date(Date.now() - 200 * 86_400_000).toISOString().slice(0, 10);
+    await db.insert(schema.vulnIntel).values([
+      { cveId: "CVE-2099-23901", kev: true, kevVendor: "Fortinet", kevProduct: "FortiOS", kevDateAdded: today, kevDueDate: "2099-01-15", kevRansomware: true, kevName: "Fortinet FortiOS SSL-VPN Heap Overflow", kevAction: "Apply updates per vendor instructions." },
+      { cveId: "CVE-2099-23902", kev: true, kevVendor: "Fortinet", kevProduct: "FortiWeb", kevDateAdded: today },
+      { cveId: "CVE-2099-23903", kev: true, kevVendor: "Fortinet", kevProduct: "FortiOS", kevDateAdded: old },
+      { cveId: "CVE-2099-23904", kev: true, kevVendor: "Example", kevProduct: "Gateway", kevDateAdded: today },
+    ] as any);
+    const asset = (await admin.json("/api/assets", { method: "POST", headers: H, json: { name: "sth-fw-01", assetType: "network_device", manufacturer: "Example Networks", model: "Gateway 9" } })).body;
+    const sup = (await admin.json("/api/suppliers", { method: "POST", headers: H, json: { name: "Správce sítě STH s.r.o.", significant: true, assetIds: [asset.id] } })).body;
+    // návrh produktu z navázaného aktiva
+    const v0 = (await admin.json(`/api/suppliers/threats/supplier/${sup.id}`, { headers: H })).body;
+    expect(v0).toMatchObject({ products: [], threats: [], canEdit: true });
+    expect(v0.suggestions).toEqual([{ vendor: "Example Networks", product: "Gateway 9", assetId: asset.id, assetName: "sth-fw-01" }]);
+    // produkt „Fortinet, Inc. / FortiOS“: zásah 23901 (s úkolem), návrh 23902 (jen výrobce), starý 23903 se nebere
+    const add = await admin.json(`/api/suppliers/threats/supplier/${sup.id}/products`, { method: "POST", headers: H, json: { vendor: "Fortinet, Inc.", product: "FortiOS", version: "7.4" } });
+    expect(add.status).toBe(201);
+    expect(add.body.check).toMatchObject({ created: 1, suggested: 1, tasks: 1 });
+    const hit = add.body.threats.find((x: any) => x.cveId === "CVE-2099-23901");
+    expect(hit).toMatchObject({ kind: "kev", match: "product", status: "open", ransomware: true, dueDate: "2099-01-15", productLabel: "Fortinet, Inc. FortiOS" });
+    expect(add.body.threats.find((x: any) => x.cveId === "CVE-2099-23902")).toMatchObject({ match: "vendor", status: "suggested", taskId: null });
+    expect(add.body.threats.map((x: any) => x.cveId)).not.toContain("CVE-2099-23903");
+    const task = (await db.select().from(schema.tasks).where(eq(schema.tasks.id, hit.taskId)))[0]!;
+    expect(task).toMatchObject({ sourceKind: "supplier", sourceId: sup.id, priority: "high", dueDate: "2099-01-15", status: "open" });
+    expect(task.title).toContain("CVE-2099-23901");
+    // opakovaná kontrola nic nezdvojí
+    expect((await admin.json(`/api/suppliers/threats/supplier/${sup.id}/check`, { method: "POST", headers: H })).body.check).toMatchObject({ created: 0, suggested: 0 });
+    const sum = (await admin.json("/api/suppliers/threats/summary", { headers: H })).body;
+    expect(sum.bySupplier[sup.id]).toBe(1);
+    expect(sum.suggested).toBeGreaterThanOrEqual(1);
+    // potvrzení návrhu → úkol; „netýká se“ bez zdůvodnění neprojde, se zdůvodněním zruší úkol
+    const sug = add.body.threats.find((x: any) => x.cveId === "CVE-2099-23902");
+    const conf = (await admin.json(`/api/suppliers/threats/hits/${sug.id}`, { method: "PATCH", headers: H, json: { status: "open" } })).body.threats.find((x: any) => x.id === sug.id);
+    expect(conf.taskId).not.toBeNull();
+    expect((await admin.json(`/api/suppliers/threats/hits/${sug.id}`, { method: "PATCH", headers: H, json: { status: "not_affected" } })).status).toBe(400);
+    const na = (await admin.json(`/api/suppliers/threats/hits/${sug.id}`, { method: "PATCH", headers: H, json: { status: "not_affected", reason: "FortiWeb dodavatel neprovozuje." } })).body.threats.find((x: any) => x.id === sug.id);
+    expect(na).toMatchObject({ status: "not_affected", reason: "FortiWeb dodavatel neprovozuje." });
+    expect((await db.select().from(schema.tasks).where(eq(schema.tasks.id, conf.taskId)))[0]!.status).toBe("cancelled");
+    await admin.json(`/api/suppliers/threats/hits/${hit.id}`, { method: "PATCH", headers: H, json: { status: "resolved" } });
+    expect((await db.select().from(schema.tasks).where(eq(schema.tasks.id, hit.taskId)))[0]!.status).toBe("done");
+    // zranitelnost z KEV na aktivu dodavatele → zásah; po vyřešení zranitelnosti se zásah uzavře sám
+    await db.insert(schema.assetVulnerabilities).values({ assetId: asset.id, cveId: "CVE-2099-23904", severity: "critical", status: "open", packageName: "gateway-fw", packageVersion: "9.0" } as any);
+    expect((await processSupplierThreats(db, { supplierId: sup.id })).created).toBe(1);
+    const av = (await admin.json(`/api/suppliers/threats/supplier/${sup.id}`, { headers: H })).body.threats.find((x: any) => x.kind === "asset_vuln");
+    expect(av).toMatchObject({ match: "asset", status: "open", assetName: "sth-fw-01", cveId: "CVE-2099-23904" });
+    await db.update(schema.assetVulnerabilities).set({ status: "resolved" } as any).where(and(eq(schema.assetVulnerabilities.assetId, asset.id), eq(schema.assetVulnerabilities.cveId, "CVE-2099-23904")));
+    expect((await processSupplierThreats(db, { supplierId: sup.id })).resolved).toBe(1);
+    expect((await db.select().from(schema.tasks).where(eq(schema.tasks.id, av.taskId)))[0]!.status).toBe("done");
+    // ruční hlášení dodavatele
+    const rep = (await admin.json(`/api/suppliers/threats/supplier/${sup.id}/reports`, { method: "POST", headers: H, json: { title: "Kompromitace účtu technika", reportedOn: today } })).body;
+    expect(rep.threats.find((x: any) => x.kind === "manual")).toMatchObject({ status: "open", title: "hlášený incident: Kompromitace účtu technika" });
+    expect((await admin.json(`/api/suppliers/threats/supplier/00000000-0000-4000-8000-000000000000`, { headers: H })).status).toBe(404);
+    await admin.req(`/api/suppliers/${sup.id}`, { method: "DELETE", headers: H });
+    await db.delete(schema.assetVulnerabilities).where(eq(schema.assetVulnerabilities.cveId, "CVE-2099-23904"));
+    await db.delete(schema.vulnIntel).where(like(schema.vulnIntel.cveId, "CVE-2099-239%"));
+  });
+
   test("automatické důkazy v1.13: monitory nad daty GRC, externí kontrola s tokenem, úkol při nesplnění (ADR-109)", async () => {
     const { processMonitors } = await import("../src/modules/controls/monitors");
     const root = ((await admin.json("/api/companies")).body as any[]).find((x) => !x.parentId);

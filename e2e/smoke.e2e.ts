@@ -1136,6 +1136,32 @@ test("Odkazy: podstránky záložek, přesměrování starých adres, odkaz na o
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("Dodavatel: produkty a hrozby – produkt, návrh z aktiva, hlášení incidentu (v1.239)", async () => {
+  await page.goto("/suppliers");
+  const origin = { origin: new URL(page.url()).origin };
+  const asset = await (await page.request.post("/api/assets", { data: { name: "E2E FW dodavatele", assetType: "network_device", manufacturer: "Example Networks", model: "Gateway 9" }, headers: origin })).json();
+  const sup = await (await page.request.post("/api/suppliers", { data: { name: "E2E Hrozby dodavatele", assetIds: [asset.id] }, headers: origin })).json();
+  await page.goto(`/suppliers/${sup.id}?tab=threats`);
+  const panel = page.getByTestId("sth");
+  await expect(panel.getByText("Zatím nejsou zadané produkty dodavatele")).toBeVisible();
+  const prods = page.getByTestId("sth-products");
+  await prods.getByLabel("Výrobce", { exact: true }).fill("Fortinet");
+  await prods.getByLabel("Produkt", { exact: true }).fill("FortiOS");
+  await prods.getByTestId("sth-add").click();
+  await expect(prods.getByRole("cell", { name: "FortiOS", exact: true })).toBeVisible();
+  // návrh z navázaného aktiva jedním kliknutím
+  await prods.getByTestId("sth-suggestions").getByRole("button", { name: /Example Networks Gateway 9/ }).click();
+  await expect(prods.getByRole("cell", { name: "Gateway 9", exact: true })).toBeVisible();
+  // hlášení incidentu dodavatelem → zásah s úkolem
+  const rep = page.getByTestId("sth-report");
+  await rep.getByLabel("Co dodavatel oznámil").fill("Únik přihlašovacích údajů technika");
+  await rep.getByRole("button", { name: "Zapsat hlášení" }).click();
+  await expect(panel.getByTestId("sth-hit").filter({ hasText: "Únik přihlašovacích údajů technika" })).toContainText("hlášení dodavatele");
+  await expect(page.getByRole("tab", { name: /Produkty a hrozby/ })).toContainText("1");
+  await page.goto("/suppliers");
+  await expect(page.getByRole("row", { name: /E2E Hrozby dodavatele/ }).getByTestId("sth-badge")).toContainText("1 aktivní hrozba");
+});
+
 test("Dodavatel: důkazy přístupů z Wombatu – napojení, stažení, manifest (v1.140)", async () => {
   const server = createServer((req, res) => {
     res.setHeader("content-type", "application/json");

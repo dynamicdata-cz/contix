@@ -30,6 +30,8 @@ export interface BriefingInput {
   risks?: Pick<RiskSummaryDto, "untreated" | "reviewDue"> | null;
   /** neposouzená varování NÚKIB (Informační servis); null = uživatel je nevidí */
   infoWarnings?: number | null;
+  /** dodavatelé s aktivně zneužívanou zranitelností (v1.239); null = uživatel je nevidí */
+  supplierThreats?: number | null;
   /** fronta Moje práce; null = uživatel nemá vlastní povinnosti */
   mine?: readonly Pick<ObligationItem, "urgency">[] | null;
 }
@@ -73,6 +75,10 @@ export function buildBriefing(i: BriefingInput): Briefing {
   if (i.infoWarnings != null) {
     checked++;
     add("nukib", "fire", i.infoWarnings, "brief.nukibWarnings", "/infoservice");
+  }
+  if (i.supplierThreats != null) {
+    checked++;
+    add("suppliers-threats", "fire", i.supplierThreats, "brief.supplierThreats", "/suppliers");
   }
   if (i.vulns) {
     checked++;

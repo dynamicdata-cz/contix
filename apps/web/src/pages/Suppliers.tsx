@@ -1,5 +1,6 @@
 import { useUrlBatch, useUrlSort } from "@/lib/urlState";
 import { ImpactPanel } from "@/components/impact";
+import { SupplierThreatsPanel } from "@/components/supplierThreats";
 import { TagBar } from "@/components/tags";
 import { BulkBar, RowCheck, useSelection } from "@/components/bulk";
 import { ProcessGuide } from "@/components/processGuide";
@@ -66,6 +67,7 @@ export function SuppliersPage() {
   const [sort, setSort] = useUrlSort<"name" | "significant" | "contracts" | "links" | "review" | "gaps">();
   const batch = useUrlBatch();
   const list = useQuery({ queryKey: ["suppliers", dq, onlySig, unit], queryFn: () => api.suppliers.list({ q: dq || undefined, significant: onlySig ? "true" : undefined, unit: unit || undefined }) });
+  const threatSum = useQuery({ queryKey: ["suppliers", "threats", "summary"], queryFn: api.suppliers.threatSummary, staleTime: 60_000 });
   const rows = sort
     ? sortRows(list.data ?? [], (s) => (sort.key === "name" ? s.name : sort.key === "significant" ? (s.significant ? 1 : 0) : sort.key === "contracts" ? s.contractCount : sort.key === "links" ? s.riskCount + s.assetCount : sort.key === "review" ? (s.lastReviewAt ?? "") : s.gaps.length), sort.dir)
     : (list.data ?? []);
@@ -154,6 +156,11 @@ export function SuppliersPage() {
                     <Link to="/suppliers/$supplierId" params={{ supplierId: s.id }} className="font-medium hover:text-brand-700">
                       {s.name}
                     </Link>
+                    {!!threatSum.data?.bySupplier[s.id] && (
+                      <Link to="/suppliers/$supplierId" params={{ supplierId: s.id }} search={{ tab: "threats" } as never} className="ml-2" data-testid="sth-badge">
+                        <Badge tone="red">{t("sth.badge", { n: threatSum.data.bySupplier[s.id] })}</Badge>
+                      </Link>
+                    )}
                     {group && <div><CompanyCell id={s.companyId} /></div>}
                     <div className="text-xs text-slate-500">
                       {s.ico ? t("sup.ico", { ico: s.ico }) : t("sup.bezIco")}
@@ -255,7 +262,8 @@ function SupplierEditor({ s }: { s: SupplierDetail | null }) {
   /** Detail se otevře jako přehled; formulář až po „Upravit“ (v1.84). */
   const [initialForm] = useState(f);
   const [editing, setEditing] = useState(!s);
-  const [tab, setTab] = useTab(["overview", "contracts", "regulation", "access", "links", "impact"] as const, "overview");
+  const [tab, setTab] = useTab(["overview", "contracts", "regulation", "access", "links", "threats", "impact"] as const, "overview");
+  const threatSum = useQuery({ queryKey: ["suppliers", "threats", "summary"], queryFn: api.suppliers.threatSummary, enabled: !!s, staleTime: 60_000 });
   const processes = useQuery({ queryKey: ["processes", "", ""], queryFn: () => api.processes.list({}), enabled: mod("processes") && can("processes:read") });
   const risks = useQuery({ queryKey: ["risks", "list", "all"], queryFn: () => api.risks.list({ limit: 500 }), enabled: mod("risks") && can("risks:read") });
   const [contract, setContract] = useState<ContractDto | "new" | null>(null);
@@ -359,6 +367,7 @@ function SupplierEditor({ s }: { s: SupplierDetail | null }) {
             { key: "regulation" as const, label: t("sup.tab.regulation") },
             { key: "access" as const, label: t("sup.tab.access"), badge: s.wombat && (s.wombat.manifestPending || s.wombat.undocumented.length || s.wombat.state.status === "error") ? <Badge tone="amber">!</Badge> : undefined },
             { key: "links" as const, label: t("detail.tab.links") },
+            { key: "threats" as const, label: t("sth.tab"), badge: s.id && threatSum.data?.bySupplier[s.id] ? <Badge tone="red">{threatSum.data.bySupplier[s.id]}</Badge> : undefined },
             ...(can("assets:read") ? [{ key: "impact" as const, label: t("imp.tab") }] : []),
           ]}
         />
@@ -581,6 +590,7 @@ function SupplierEditor({ s }: { s: SupplierDetail | null }) {
         </>
       )}
       {s && !editing && tab === "access" && <WombatCard s={s} edit={edit} />}
+      {s && !editing && tab === "threats" && <SupplierThreatsPanel supplierId={s.id} />}
       {s && !editing && tab === "impact" && <ImpactPanel supplier={s.id} />}
       {s && !editing && tab === "links" && (
         <>

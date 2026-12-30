@@ -22,6 +22,7 @@ import nodemailer from "nodemailer";
 import { processTrendSnapshots, pruneTrendSnapshots } from "../trends/service";
 import { processStateSnapshots } from "../history/routes";
 import { processLeadershipStatements } from "../leadership/routes";
+import { processSupplierThreats } from "../suppliers/threats";
 import { processRecordIndex } from "../search/records";
 import { decrypt, encrypt } from "../../auth/crypto";
 import { getCompanies, permissionsByCompany } from "../../auth/scope";
@@ -688,6 +689,11 @@ export function startNotificationScheduler(db: Db, config: Config, intervalMs = 
           error = `Prohlášení vedení: ${errs.join("; ")}`;
           console.error(error);
         }
+      });
+      // hrozby dodavatelů – zranitelnosti v KEV na aktivech dodavatelů a jejich vyřešení (v1.239, ADR-311)
+      await processSupplierThreats(db).catch((e) => {
+        error = `Hrozby dodavatelů: ${(e as Error).message}`;
+        console.error(error);
       });
       await runNotifications({ db, config });
       await recordSchedulerRun(db, error);

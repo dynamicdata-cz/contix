@@ -93,6 +93,7 @@ import { socPlaybookRoutes } from "./modules/soc/playbooks";
 import { socHostRoutes } from "./modules/soc/hosts";
 import { publicQuestionnaireRoutes, questionnaireRoutes } from "./modules/suppliers/questionnaires";
 import { supplierReportRoutes } from "./modules/suppliers/reports";
+import { supplierThreatRoutes } from "./modules/suppliers/threats";
 import { answerLibraryRoutes, trustQuestionnaireRoutes } from "./modules/trust/questionnaires";
 import { publicTrustRoutes, trustCenterRoutes } from "./modules/trust/center";
 import { ismsRoutes } from "./modules/isms/routes";
@@ -228,6 +229,7 @@ export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams
     .route("/pbc", auditRequestRoutes(db))
     .route("/suppliers/dora", doraRoutes(db, { fetchImpl: deps.fxFetch ?? deps.fetchImpl }))
     .route("/suppliers/reports", supplierReportRoutes({ db, pdfText: deps.pdfText }))
+    .route("/suppliers/threats", supplierThreatRoutes(db))
     .route("/trust/questionnaires", trustQuestionnaireRoutes(db))
     .route("/trust/library", answerLibraryRoutes(db))
     .route("/trust/center", trustCenterRoutes({ db, config, mailer: deps.mailer }))

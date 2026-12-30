@@ -3056,6 +3056,7 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Zkušební kontrola": "Mock inspection",
   "lbl:Balíček oprav hardeningu": "Hardening fix bundle",
   "lbl:Balíček nenalezen": "Bundle not found",
+  "lbl:Aktivum není navázané na dodavatele.": "The asset is not linked to the supplier.",
   "lbl:Body zápisu z jednání Výboru jsou úkoly ve frontě práce; splnění úkolu se propíše do zápisu a naopak.": "Items from committee meeting minutes are tasks in the work queue; completing a task updates the minutes and vice versa.",
   "lbl:Konzultantský přehled ukazuje vývoj klienta za 12 měsíců a pošle e-mail, když souhrn nepřijde nebo přibydou povinnosti po termínu.": "The consultant overview shows each client's 12-month trend and sends an e-mail when a summary does not arrive or overdue obligations appear.",
   "lbl:Kontrola SBOM": "SBOM check",

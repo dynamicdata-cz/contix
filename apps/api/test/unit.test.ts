@@ -6685,3 +6685,32 @@ describe("balíčky oprav hardeningu (v1.238)", () => {
     expect(m.bySeverity.medium).toEqual({ fixed: 0, medianDays: null });
   });
 });
+
+describe("hrozby dodavatelů (v1.239)", () => {
+  test("normalizace výrobce a produktu, shoda s KEV, okno 90 dní, rekapitulace", async () => {
+    const { normalizeVendor, normalizeProduct, productMatches, vendorMatches, matchSupplierProducts, buildBriefing } = await import("@contix/shared");
+    expect(normalizeVendor("Microsoft Corporation")).toBe("microsoft");
+    expect(normalizeVendor("Fortinet, Inc.")).toBe("fortinet");
+    expect(normalizeVendor("Česká Firma s.r.o.")).toBe("ceska firma");
+    expect(normalizeVendor("Dodavatel, spol. s r.o.")).toBe("dodavatel");
+    expect(normalizeProduct("FortiOS SSL-VPN")).toBe("fortios ssl vpn");
+    expect(productMatches("Exchange", "Exchange Server")).toBe(true);
+    expect(productMatches("FortiOS", "FortiWeb")).toBe(false);
+    expect(productMatches("Win", "Windows")).toBe(false);
+    expect(vendorMatches("Ivanti Inc", "Ivanti")).toBe(true);
+    const products = [{ id: "p1", supplierId: "s1", vendor: "Fortinet", product: "FortiOS", createdAt: "2026-12-01T00:00:00Z" }];
+    const kev = [
+      { cveId: "A", vendor: "Fortinet", product: "FortiOS", dateAdded: "2026-11-15" },
+      { cveId: "B", vendor: "Fortinet", product: "FortiManager", dateAdded: "2026-12-10" },
+      { cveId: "C", vendor: "Fortinet", product: "FortiOS", dateAdded: "2026-08-01" }, // > 90 dní před zadáním
+      { cveId: "D", vendor: "Cisco", product: "IOS", dateAdded: "2026-12-10" },
+    ];
+    expect(matchSupplierProducts(products, kev)).toEqual([
+      { productId: "p1", supplierId: "s1", cveId: "A", match: "product" },
+      { productId: "p1", supplierId: "s1", cveId: "B", match: "vendor" },
+    ]);
+    const b = buildBriefing({ supplierThreats: 2 });
+    expect(b.items).toEqual([{ key: "suppliers-threats", tone: "fire", n: 2, label: "brief.supplierThreats", link: "/suppliers" }]);
+    expect(buildBriefing({ supplierThreats: 0 })).toMatchObject({ checked: 1, ok: 1, items: [] });
+  });
+});

@@ -206,6 +206,8 @@ export const RELATION_COVERAGE: Record<"assets" | "processes" | "risks" | "contr
     sca_results: "detail",
     sec_test_findings: "detail",
     supplier_assets: "backlink:supplier",
+    supplier_products: "elsewhere", // produkt dodavatele navázaný na aktivum (záložka Produkty a hrozby u dodavatele, v1.239)
+    supplier_threat_hits: "elsewhere", // zásah ze zranitelnosti aktiva (záložka Produkty a hrozby u dodavatele, v1.239)
     threat_assessments: "elsewhere", // Rizikové scénáře – pokrytí katalogu hrozeb
     tls_endpoints: "backlink:tls_endpoint",
     vuln_scans: "elsewhere", // Zranitelnosti – importy skenů
@@ -290,6 +292,8 @@ export const RELATION_COVERAGE: Record<"assets" | "processes" | "risks" | "contr
     project_suppliers: "backlink:project",
     supplier_assets: "detail",
     supplier_contracts: "detail",
+    supplier_products: "detail", // záložka Produkty a hrozby (v1.239)
+    supplier_threat_hits: "detail",
     supplier_processes: "detail",
     supplier_questionnaires: "detail",
     supplier_reports: "detail",
