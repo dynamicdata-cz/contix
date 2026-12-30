@@ -3057,6 +3057,20 @@ test("cesta k souladu a panel Jak postupovat v modulech (v1.42)", async () => {
   await hd.getByTestId("host-user-root").locator("summary").click();
   await expect(hd.getByText("SHA256:e2e")).toBeVisible();
   if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/host-detail.png`, fullPage: true });
+  // balíčky oprav hardeningu (v1.238): nesplněná kontrola → balíček → úkol garantovi
+  const hardInv = await page.request.post("/api/public/hosts/inventory", {
+    headers: { authorization: `Bearer ${tok}` },
+    data: { collectorVersion: "agent/0.6.0", collectedAt: new Date().toISOString(), host: { hostname: "e2e-linux-01", machineId: "e2e0000000000000000000000000beef", os: "Debian 12" }, users: [{ name: "root", uid: 0 }], sshKeys: [], hardening: { "sshd.permitrootlogin": "yes", "sshd.permitemptypasswords": "no" } },
+  });
+  expect(hardInv.status()).toBe(200);
+  await page.goto("/assets/hardening?tab=bundles");
+  await expect(page.getByTestId("hfb")).toBeVisible();
+  const hfbRow = page.getByTestId("hfb-row").filter({ hasText: "Přihlášení roota přes SSH je zakázané" }).first();
+  await hfbRow.getByRole("button").first().click();
+  await expect(hfbRow.getByTestId("hfb-detail").getByRole("link", { name: "e2e-linux-01" })).toBeVisible();
+  await hfbRow.getByTestId("hfb-create").click();
+  await expect(hfbRow.getByTestId("hfb-result")).toContainText("Vytvořeno úkolů: 1");
+  await expect(hfbRow.getByTestId("hfb-tasks")).toBeVisible();
   // bezpečnostní testy (v1.56): sonda v Konektorech, rozsah, schválení, import výstupu nmap, nález
   await page.goto("/admin/connectors");
   await page.getByTestId("probes-admin").getByLabel("Název").fill("Kali E2E");

@@ -1233,6 +1233,13 @@
       "when": 1798532665605,
       "tag": "0175_leadership_statements",
       "breakpoints": true
+    },
+    {
+      "idx": 176,
+      "version": "7",
+      "when": 1798619348682,
+      "tag": "0176_hardening_bundles",
+      "breakpoints": true
     }
   ]
 }

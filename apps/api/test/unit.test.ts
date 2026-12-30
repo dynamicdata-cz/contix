@@ -6641,3 +6641,47 @@ describe("anonymní srovnání klientů (v1.237)", () => {
     expect(JSON.stringify(b)).not.toContain("P1");
   });
 });
+
+describe("balíčky oprav hardeningu (v1.238)", () => {
+  test("groupHardeningFindings: seskupení podle kontroly, nárůst skóre, řazení; splitByGarant; metriky opravy", async () => {
+    const { groupHardeningFindings, splitByGarant, hardeningFixMetrics } = await import("@contix/shared");
+    const now = new Date("2026-12-30T12:00:00Z");
+    const row = (o: Record<string, unknown>) => ({ findingId: "f", companyId: "c1", checkId: "ssh.root_login", severity: "high" as const, inventoryId: "i", hostname: "h", assetId: null, assetName: null, firstSeenAt: "2026-12-20T12:00:00Z", hostMaxWeight: 30, garantUserId: null, garantName: null, bundleId: null, ...o });
+    const g = groupHardeningFindings(
+      [
+        row({ findingId: "f1", hostname: "a", garantUserId: "u1" }),
+        row({ findingId: "f2", hostname: "b", hostMaxWeight: 60, firstSeenAt: "2026-11-30T12:00:00Z", bundleId: "b1" }),
+        row({ findingId: "f3", hostname: "c", checkId: "ssh.empty_passwords", severity: "medium", hostMaxWeight: null }),
+        row({ findingId: "f4", hostname: "d", companyId: "c2" }),
+      ],
+      now,
+    );
+    expect(g.map((b) => [b.companyId, b.checkId, b.hosts.length])).toEqual([
+      ["c1", "ssh.root_login", 2],
+      ["c1", "ssh.empty_passwords", 1],
+      ["c2", "ssh.root_login", 1],
+    ]);
+    const b = g[0]!;
+    // závažnost z katalogu (ssh.root_login = střední, váha 2) má přednost před závažností nálezu
+    expect(b).toMatchObject({ severity: "medium", weightLost: 4, oldestDays: 30, unbundled: 1, avgScoreGain: 5 }); // (2/30 + 2/60) / 2 × 100
+    expect(b.hosts.map((h) => h.hostname)).toEqual(["b", "a"]);
+    expect(g[1]!.avgScoreGain).toBeNull();
+    expect(splitByGarant([{ garantUserId: null }, { garantUserId: "u1" }, { garantUserId: "u1" }]).map((x) => [x.garantUserId, x.hosts.length])).toEqual([
+      ["u1", 2],
+      [null, 1],
+    ]);
+    const m = hardeningFixMetrics(
+      [
+        { severity: "high", status: "fixed", firstSeenAt: "2026-12-01T00:00:00Z", fixedAt: "2026-12-11T00:00:00Z" }, // 10 dní, v lhůtě 14
+        { severity: "high", status: "fixed", firstSeenAt: "2026-11-01T00:00:00Z", fixedAt: "2026-12-01T00:00:00Z" }, // 30 dní, po lhůtě
+        { severity: "medium", status: "fixed", firstSeenAt: "2026-05-01T00:00:00Z", fixedAt: "2026-06-01T00:00:00Z" }, // mimo 90 dní
+        { severity: "medium", status: "open", firstSeenAt: "2026-10-01T00:00:00Z", fixedAt: null }, // po lhůtě 30
+        { severity: "low", status: "open", firstSeenAt: "2026-12-20T00:00:00Z", fixedAt: null },
+      ],
+      now,
+    );
+    expect(m).toMatchObject({ open: 2, openOverdue: 1, fixed: 2, medianDays: 20, withinSlaPct: 50 });
+    expect(m.bySeverity.high).toEqual({ fixed: 2, medianDays: 20 });
+    expect(m.bySeverity.medium).toEqual({ fixed: 0, medianDays: null });
+  });
+});

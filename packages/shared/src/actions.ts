@@ -13,7 +13,7 @@ export const TASK_PRIORITIES = ["low", "medium", "high"] as const;
 export type TaskPriority = (typeof TASK_PRIORITIES)[number];
 
 /** Druh záznamu, ke kterému je úkol navázán (null = samostatný úkol). */
-export const TASK_SOURCES = ["incident", "supplier", "change", "control", "asset", "process", "risk", "policy", "audit", "processing", "isms_review", "soc_alert", "exercise", "info_item", "ai_system", "cra_product", "soc2", "project", "sectest_finding", "host_finding", "vulnerability", "identity_finding", "sod_violation", "maturity", "committee", "inspection"] as const;
+export const TASK_SOURCES = ["incident", "supplier", "change", "control", "asset", "process", "risk", "policy", "audit", "processing", "isms_review", "soc_alert", "exercise", "info_item", "ai_system", "cra_product", "soc2", "project", "sectest_finding", "host_finding", "vulnerability", "identity_finding", "sod_violation", "maturity", "committee", "inspection", "hardening_bundle"] as const;
 export type TaskSource = (typeof TASK_SOURCES)[number];
 
 /** Druhy akcí v jednotném přehledu. */
@@ -51,6 +51,7 @@ export const TASK_LABELS = {
     maturity: "Hodnocení zralosti",
     committee: "Jednání Výboru",
     inspection: "Zkušební kontrola",
+    hardening_bundle: "Balíček oprav hardeningu",
   } satisfies Record<TaskSource, string>,
 } as const;
 
@@ -84,6 +85,7 @@ export function taskSourceLink(kind: TaskSource | null, id: string | null): stri
     maturity: `/isms/maturity?a=${id}`,
     committee: "/isms",
     inspection: `/inspections/${id}`,
+    hardening_bundle: `/assets/hardening?tab=bundles&bundle=${id}`,
   };
   return map[kind];
 }

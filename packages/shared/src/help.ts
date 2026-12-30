@@ -482,6 +482,9 @@ Kliknutím na označení CVE (v seznamu zranitelností, u aktiva nebo v plánu o
 ## Hardening zařízení
 Záložka **Aktiva → Hardening** (od v1.198) je seznam zařízení, která hlásí sběrač nebo agent CONTIX – **servery, stanice i notebooky** – se skóre hardeningu, počtem nálezů a vazbou na aktivum. Kliknutím otevřete detail zařízení (nálezy s nápravou, hardening po oblastech, účty a klíče, kontejnery, služby a porty, historie změn). Hardening jednoho aktiva najdete i v jeho detailu.
 
+
+## Balíčky oprav hardeningu
+Záložka **Balíčky oprav** na stránce Aktiva → Hardening seskupí stejnou nesplněnou kontrolu napříč servery („Zapnout podepisování SMB – 12 serverů“) a seřadí balíčky podle toho, kolik bodů skóre berou. U serveru je technický garant, jak dlouho je nález otevřený a o kolik stoupne skóre po opravě. **Vytvořit balíček** založí jeden úkol každému technickému garantovi se seznamem jeho serverů, postupem a lhůtou podle závažnosti; dřívější úkoly k jednotlivým nálezům se sloučí. Opravu provádí správce nebo nástroj pro správu konfigurace – CONTIX ani agent nic nemění. Až agent při dalším hlášení ověří opravu na všech serverech balíčku, úkol se uzavře sám. Nahoře jsou **metriky opravy** za 90 dní: otevřené nálezy a kolik je po lhůtě, počet opravených, medián doby od zjištění po ověření a podíl opravených v lhůtě.
 ## Primární a podpůrná aktiva
 Primární aktiva jsou informace a služby (co chráníme), podpůrná aktiva jsou servery, aplikace, sítě a zařízení, na kterých stojí. Vazby mezi nimi určují, jak se dědí hodnocení důvěrnosti, integrity a dostupnosti.
 

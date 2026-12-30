@@ -4905,6 +4905,66 @@ describe.skipIf(!url)("API (integrace)", () => {
     await db.delete(schema.connections).where(eq(schema.connections.id, conn.id));
   });
 
+  test("balíčky oprav hardeningu (v1.238): seskupení, úkol na garanta, sloučení úkolů, uzavření po ověření agentem", async () => {
+    const { syncHostFindings } = await import("../src/modules/collector/findings");
+    const root = ((await admin.json("/api/companies")).body as any[]).find((x) => !x.parentId);
+    const H = { "x-contix-company": root.id };
+    const me = (await admin.json("/api/auth/me")).body;
+    const myId = me.user?.id ?? me.id;
+    const aA = (await admin.json("/api/assets", { method: "POST", headers: H, json: { name: "hfb-srv-a", assetType: "server", technicalOwnerUserId: myId } })).body;
+    const aB = (await admin.json("/api/assets", { method: "POST", headers: H, json: { name: "hfb-srv-b", assetType: "server" } })).body;
+    const conn = (await db.insert(schema.connections).values({ kind: "collector", name: "HFB test", companyId: root.id }).returning())[0]!;
+    const data = (host: string) => ({ collectorVersion: "agent/0.6.0", collectedAt: new Date().toISOString(), host: { hostname: host, machineId: `${host}-mid`, os: "Debian 12", kernel: "6.1", ips: [] }, users: [], sshKeys: [], hardening: { "sshd.permitrootlogin": "yes", "sshd.permitemptypasswords": "no" } });
+    const invs: any[] = [];
+    for (const [h, asset] of [["hfb-a", aA], ["hfb-b", aB]] as const)
+      invs.push((await db.insert(schema.hostInventories).values({ connectionId: conn.id, companyId: root.id, assetId: asset.id, hostKey: h, hostname: h, collectedAt: new Date(), data: data(h) as any }).returning())[0]!);
+    const finding = [{ code: "hardening" as const, severity: "medium" as const, subject: "ssh.root_login" }];
+    const past = new Date(Date.now() - 40 * 86_400_000);
+    for (const inv of invs) await syncHostFindings(db, { id: inv.id, companyId: root.id, assetId: inv.assetId }, finding, past);
+    // dřívější ruční úkol k nálezu serveru A (balíček ho později sloučí)
+    const fA = (await db.select().from(schema.hostFindings).where(eq(schema.hostFindings.inventoryId, invs[0].id)))[0]!;
+    expect((await admin.json("/api/hosts/findings/tasks", { method: "POST", headers: H, json: { ids: [fA.id] } })).body.created).toBe(1);
+
+    const v1 = (await admin.json("/api/hosts/hardening/bundles", { headers: H })).body;
+    const b1 = v1.bundles.find((b: any) => b.checkId === "ssh.root_login" && b.hosts.some((h: any) => h.hostname === "hfb-a"));
+    expect(b1).toMatchObject({ severity: "medium", unbundled: 2, tasks: [] });
+    expect(b1.hosts.find((h: any) => h.hostname === "hfb-a")).toMatchObject({ garantUserId: myId, ageDays: 40 });
+    expect(b1.hosts.find((h: any) => h.hostname === "hfb-b").garantUserId).toBeNull();
+    expect(b1.avgScoreGain).toBeGreaterThan(0);
+    expect(v1.metrics.open).toBeGreaterThanOrEqual(2);
+    expect(v1.metrics.openOverdue).toBeGreaterThanOrEqual(2); // střední závažnost: lhůta 30 dní
+
+    const cr = await admin.json("/api/hosts/hardening/bundles/tasks", { method: "POST", headers: H, json: { companyId: root.id, checkId: "ssh.root_login", dueDate: "2030-01-31" } });
+    expect(cr.status).toBe(201);
+    expect(cr.body).toEqual({ created: 2, hosts: 2, unassigned: 1, merged: 1 });
+    expect((await admin.json("/api/hosts/hardening/bundles/tasks", { method: "POST", headers: H, json: { companyId: root.id, checkId: "ssh.root_login" } })).status).toBe(404);
+    const v2 = (await admin.json("/api/hosts/hardening/bundles", { headers: H })).body;
+    const b2 = v2.bundles.find((b: any) => b.checkId === "ssh.root_login" && b.hosts.some((h: any) => h.hostname === "hfb-a"));
+    expect(b2.unbundled).toBe(0);
+    expect(b2.tasks).toHaveLength(2);
+    const tA = b2.tasks.find((x: any) => x.assigneeName);
+    expect(tA).toMatchObject({ hosts: 1, fixed: 0, taskStatus: "open", dueDate: "2030-01-31" });
+    const taskA = (await db.select().from(schema.tasks).where(eq(schema.tasks.id, tA.taskId)))[0]!;
+    expect(taskA).toMatchObject({ sourceKind: "hardening_bundle", assigneeUserId: myId, priority: "medium" });
+    expect(taskA.title).toContain("1 server");
+    expect(taskA.description).toContain("hfb-a");
+    // nález v balíčku už další úkol nedostane (ani ručně, ani z dalšího hlášení)
+    expect((await admin.json("/api/hosts/findings/tasks", { method: "POST", headers: H, json: { ids: [fA.id] } })).body).toMatchObject({ created: 0, existing: 1 });
+    await syncHostFindings(db, { id: invs[0].id, companyId: root.id, assetId: aA.id }, finding);
+    expect((await db.select().from(schema.tasks).where(and(eq(schema.tasks.sourceKind, "host_finding"), eq(schema.tasks.sourceId, fA.id), eq(schema.tasks.status, "open")))).length).toBe(0);
+    // agent ověřil opravu na serveru A → balíček A uzavřen a úkol splněn; balíček B zůstává
+    await syncHostFindings(db, { id: invs[0].id, companyId: root.id, assetId: aA.id }, []);
+    expect((await db.select().from(schema.tasks).where(eq(schema.tasks.id, tA.taskId)))[0]!.status).toBe("done");
+    const v3 = (await admin.json("/api/hosts/hardening/bundles", { headers: H })).body;
+    const b3 = v3.bundles.find((b: any) => b.checkId === "ssh.root_login" && b.hosts.some((h: any) => h.hostname === "hfb-b"));
+    expect(b3.tasks).toHaveLength(1);
+    expect(b3.hosts.map((h: any) => h.hostname)).not.toContain("hfb-a");
+    expect(v3.metrics.fixed).toBeGreaterThanOrEqual(1);
+    expect(v3.metrics.medianDays).not.toBeNull();
+    await db.delete(schema.hardeningBundles).where(eq(schema.hardeningBundles.checkId, "ssh.root_login"));
+    await db.delete(schema.connections).where(eq(schema.connections.id, conn.id));
+  });
+
   test("automatické důkazy v1.13: monitory nad daty GRC, externí kontrola s tokenem, úkol při nesplnění (ADR-109)", async () => {
     const { processMonitors } = await import("../src/modules/controls/monitors");
     const root = ((await admin.json("/api/companies")).body as any[]).find((x) => !x.parentId);

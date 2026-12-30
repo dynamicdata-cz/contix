@@ -5,6 +5,7 @@ import type { Db } from "../../db/client";
 import { assets, hostFindings, hostInventories, positions, tasks, users } from "../../db/schema";
 import { orgSnapshot } from "../org/hierarchy";
 import { technicalAssignee } from "../sectests/tasks";
+import { bundledFindingIds, closeFinishedBundles } from "./bundles";
 
 /* ============================================================
  * Nálezy serveru ze sběrače s životním cyklem (v1.65, ADR-158) – stejná pravidla jako nálezy bezpečnostních testů:
@@ -55,6 +56,8 @@ export async function syncHostFindings(db: Db, inv: { id: string; companyId: str
     .where(and(eq(hostFindings.inventoryId, inv.id), eq(hostFindings.status, "open"), keys.length ? notInArray(hostFindings.key, keys) : undefined))
     .returning({ id: hostFindings.id });
   await closeHostFindingTasks(db, fixed.map((x) => x.id), "done", `Oprava ověřena dalším hlášením sběrače ${now.toISOString().slice(0, 10)}.`, now);
+  // balíčky oprav hardeningu, kde agent ověřil opravu na všech serverech (v1.238)
+  if (fixed.length) await closeFinishedBundles(db, inv.companyId, now);
   // vysoké otevřené nálezy bez úkolu → úkol odpovědné osobě aktiva (jen když aktivum má odpovědné)
   if (inv.assetId) {
     const high = await db.select({ id: hostFindings.id }).from(hostFindings).where(and(eq(hostFindings.inventoryId, inv.id), eq(hostFindings.status, "open"), eq(hostFindings.severity, "high")));
@@ -75,6 +78,8 @@ export async function createHostFindingTasks(db: Db, ids: string[], userId: stri
     .where(inArray(hostFindings.id, uniq));
   const open = await db.select({ sourceId: tasks.sourceId }).from(tasks).where(and(eq(tasks.sourceKind, HOST_TASK_SOURCE), inArray(tasks.sourceId, uniq), inArray(tasks.status, OPEN)));
   const has = new Set(open.map((o) => o.sourceId));
+  // nález v otevřeném balíčku oprav má úkol balíčku (v1.238)
+  for (const id of await bundledFindingIds(db, uniq)) has.add(id);
   const snap = await orgSnapshot(db);
   for (const r of rows) {
     const f = r.f;

@@ -483,6 +483,9 @@ Click a CVE identifier (in the vulnerability list, on an asset or in the fix pla
 ## Device hardening
 The **Assets → Hardening** tab (since v1.198) lists the devices reported by a CONTIX collector or agent – **servers, workstations and laptops** – with the hardening score, number of findings and the linked asset. Click a device to open its detail (findings with remediation, hardening by area, accounts and keys, containers, services and ports, change history). The hardening of a single asset is also shown in its detail.
 
+
+## Hardening fix bundles
+The **Fix bundles** tab on Assets → Hardening groups the same failed check across servers ("Enable SMB signing – 12 servers") and sorts bundles by how many score points they cost. Each server shows its technical owner, how long the finding has been open and how much the score rises after the fix. **Create bundle** creates one task for each technical owner with the list of their servers, the procedure and a deadline by severity; earlier tasks for single findings are merged. The fix is made by an administrator or a configuration management tool – neither CONTIX nor the agent changes anything. Once the agent verifies the fix on all servers of the bundle in its next report, the task closes itself. At the top are **fix metrics** for 90 days: open findings and how many are overdue, the number fixed, the median time from detection to verification and the share fixed on time.
 ## Primary and supporting assets
 Primary assets are information and services (what we protect); supporting assets are the servers, applications, networks and devices they run on. Links between them determine how confidentiality, integrity and availability ratings are inherited.
 

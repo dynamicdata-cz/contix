@@ -2,6 +2,16 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.238.0
+
+Balíčky oprav hardeningu a měření doby opravy (ADR-310). Migrace databáze 0176.
+
+- **Aktiva → Hardening → Balíčky oprav:** stejná nesplněná kontrola napříč servery se seskupí do balíčku („Přihlášení roota přes SSH – 12 serverů“). Balíčky jsou seřazené podle toho, kolik bodů skóre kontrola bere. U serveru je technický garant, jak dlouho je nález otevřený a o kolik stoupne skóre po opravě.
+- **Vytvořit balíček:** jeden úkol každému technickému garantovi aktiva se seznamem jeho serverů, postupem (nejdřív jeden server, pak ostatní) a lhůtou podle závažnosti. Dřívější úkoly k jednotlivým nálezům se sloučí a nález v balíčku další úkol nedostane. Servery bez garanta se ukážou zvlášť.
+- **Automatické uzavření:** až agent při dalším hlášení ověří opravu na všech serverech balíčku (nebo jsou zbylé nálezy přijaté či zamítnuté), úkol balíčku se uzavře jako splněný s poznámkou, na kolika serverech byla oprava ověřena.
+- **Metriky opravy za 90 dní:** otevřené nálezy hardeningu a kolik je po lhůtě, počet opravených, medián doby od zjištění po ověření agentem a podíl opravených v lhůtě (vysoká 14 dní, střední 30 dní, nízká 90 dní).
+- CONTIX ani agent nic na serverech nemění – opravu provádí správce nebo nástroj pro správu konfigurace.
+
 ## 1.237.0
 
 Anonymní srovnání klientů pro konzultanta (ADR-309). Bez migrace databáze.

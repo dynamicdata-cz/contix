@@ -613,6 +613,24 @@ export const hostFindings = pgTable(
   (t) => [uniqueIndex("host_findings_key_uq").on(t.inventoryId, t.key), index("host_findings_asset_idx").on(t.assetId), index("host_findings_company_idx").on(t.companyId, t.status)],
 );
 
+/** Balíček oprav hardeningu (v1.238, ADR-310): stejná kontrola na více serverech jednoho garanta = jeden úkol. */
+export const hardeningBundles = pgTable(
+  "hardening_bundles",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyRef(),
+    checkId: varchar("check_id", { length: 120 }).notNull(),
+    /** Nálezy serverů v balíčku (host_findings.id). */
+    findingIds: uuid("finding_ids").array().notNull(),
+    taskId: uuid("task_id").references(() => tasks.id, { onDelete: "set null" }),
+    garantUserId: uuid("garant_user_id").references(() => users.id, { onDelete: "set null" }),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index("hardening_bundles_company_idx").on(t.companyId, t.checkId), index("hardening_bundles_open_idx").on(t.closedAt)],
+);
+
 /** Změny mezi inventáři serveru (v1.55): jen když se něco změnilo. */
 export const hostInventoryChanges = pgTable(
   "host_inventory_changes",

@@ -144,6 +144,7 @@ export * from "./navProfiles";
 export * from "./navItems";
 export * from "./briefing";
 export * from "./hardeningAdvice";
+export * from "./hardeningBundles";
 export * from "./integrationMap";
 export * from "./zones";
 export * from "./calendar";

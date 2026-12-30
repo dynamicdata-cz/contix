@@ -1,4 +1,4 @@
-import { FindingPlanTasksInput, HostAssetInput, HostFindingPatch, HostInventoryInput, SecTestTasksInput } from "@contix/shared";
+import { FindingPlanTasksInput, HardeningBundleTasksInput, HostAssetInput, HostFindingPatch, HostInventoryInput, SecTestTasksInput } from "@contix/shared";
 import { zValidator } from "@hono/zod-validator";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { Hono } from "hono";
@@ -7,7 +7,7 @@ import { currentUser, requireModule, requirePerm } from "../../auth/middleware";
 import { assertScope, hasPermIn, inScope } from "../../auth/scope";
 import { audit, type AppEnv } from "../../auth/service";
 import type { Db } from "../../db/client";
-import { assets, connections, hostFindings, hostInventories } from "../../db/schema";
+import { assets, connections, hardeningBundles, hostFindings, hostInventories } from "../../db/schema";
 import { recomputeHealth } from "../vulnerabilities/service";
 import { closeHostFindingTasks, createHostFindingTasks, hostFindingTitle } from "./findings";
 import { attachHostToAsset, collectorByToken, hostDetail, hostDto, hostSummaries, ingestInventory } from "./service";
@@ -17,6 +17,7 @@ import { getAiSettings } from "../ai/service";
 import { tFor } from "../i18n/service";
 import { AiUnavailable } from "../sectests/ai";
 import { adviceView, buildHardeningAdvice, createAdviceTasks, lastHardeningAdvice, parseProfile } from "./hardeningAdvice";
+import { closeFinishedBundles, createBundleTasks, hardeningBundlesView } from "./bundles";
 
 /* ============================================================
  * Sběrač ze serverů (v1.51, ADR-148): veřejný příjem inventáře s tokenem připojení a čtení inventářů.
@@ -138,6 +139,19 @@ export function hostRoutes(db: Db, deps: { config?: Config; fetchImpl?: FetchLik
         .orderBy(asc(connections.name), asc(hostInventories.hostname), asc(hostInventories.id));
       return c.json(rows.map(({ h, conn, assetName }) => hostDto(h, conn, assetName)));
     })
+    /* ---- balíčky oprav hardeningu a metriky opravy (v1.238, ADR-310) ---- */
+    .get("/hardening/bundles", requirePerm("assets:read"), async (c) =>
+      c.json(await hardeningBundlesView(db, { findings: inScope(c, hostFindings.companyId), bundles: inScope(c, hardeningBundles.companyId) })),
+    )
+    .post("/hardening/bundles/tasks", requirePerm("assets:write"), requirePerm("actions:write"), zValidator("json", HardeningBundleTasksInput), async (c) => {
+      const i = c.req.valid("json");
+      if (!hasPermIn(c, "assets:write", i.companyId) || !hasPermIn(c, "actions:write", i.companyId)) throw new HTTPException(404, { message: "Balíček nenalezen" });
+      const r = await createBundleTasks(db, i, currentUser(c).id);
+      if (!r) throw new HTTPException(404, { message: "Balíček nenalezen" });
+      const { taskIds, ...res } = r;
+      await audit(db, { c, user: currentUser(c), action: "host.hardening_bundle_tasks", entityType: "hardening_check", entityId: i.checkId, details: { ...res, companyId: i.companyId, taskIds } });
+      return c.json(res, 201);
+    })
     /* ---- nálezy serveru: stav, přijetí rizika, úkoly (v1.65, ADR-158) ---- */
     .patch("/findings/:id", requirePerm("assets:write"), zValidator("json", HostFindingPatch), async (c) => {
       const [f] = await db.select().from(hostFindings).where(eq(hostFindings.id, c.req.param("id")));
@@ -160,6 +174,7 @@ export function hostRoutes(db: Db, deps: { config?: Config; fetchImpl?: FetchLik
         const today = new Date().toISOString().slice(0, 10);
         await closeHostFindingTasks(db, [f.id], i.status === "fixed" ? "done" : "cancelled", (i.status === "fixed" ? `Nález označen jako opravený (${today}); další hlášení sběrače opravu ověří.` : `Nález uzavřen jako „${i.status}“ (${today})${i.note ? `: ${i.note}` : ""}.`).slice(0, 4000));
       }
+      if (i.status !== "open") await closeFinishedBundles(db, f.companyId);
       if (f.assetId) await recomputeHealth(db).catch(() => undefined);
       await audit(db, { c, user: me, action: "host.finding_status", entityType: "host_finding", entityId: f.id, details: { from: f.status, to: i.status, title: hostFindingTitle(f.code, f.subject) } });
       return c.json({ ok: true });

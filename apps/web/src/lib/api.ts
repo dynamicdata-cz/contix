@@ -327,6 +327,9 @@ import type {
   SecTestTasksResult,
   SecTestId,
   HostInventoryDto,
+  HardeningBundlesDto,
+  HardeningBundleTasksInput,
+  HardeningBundleTasksResult,
   HostDetailDto,
   HostSummaryDto,
   TagDto,
@@ -2380,6 +2383,8 @@ export const api = {
     attachUnpaired: () => post<{ linked: number; created: number; ambiguous: string[] }>(`/hosts/attach-unpaired`, {}),
     patchFinding: (id: string, data: HostFindingPatch) => patch<{ ok: true }>(`/hosts/findings/${id}`, data),
     findingTasks: (ids: string[]) => post<SecTestTasksResult>("/hosts/findings/tasks", { ids }),
+    hardeningBundles: () => request<HardeningBundlesDto>("/hosts/hardening/bundles"),
+    hardeningBundleTasks: (data: HardeningBundleTasksInput) => post<HardeningBundleTasksResult>("/hosts/hardening/bundles/tasks", data),
     /** AI komentář hardeningu podle role serveru (v1.194, ADR-281). */
     hardeningAdvice: (id: string) => request<{ advice: HardeningAdviceView | null; aiAvailable: boolean }>(`/hosts/${id}/hardening-advice`),
     buildHardeningAdvice: (id: string, profile: string) => post<HardeningAdviceView>(`/hosts/${id}/hardening-advice`, { profile }),
