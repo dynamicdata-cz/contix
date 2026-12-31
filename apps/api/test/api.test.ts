@@ -7366,10 +7366,17 @@ describe.skipIf(!url)("API (integrace)", () => {
     const H = { "x-contix-company": ROOT_COMPANY_ID };
     const sup = (await admin.json("/api/suppliers", { method: "POST", headers: H, json: { name: "CloudCRM s.r.o.", significant: true } })).body;
     const ctl = (await admin.json("/api/controls", { method: "POST", headers: H, json: { name: "Přezkum přístupů dodavatele", status: "planned" } })).body;
-    const cr = await admin.json("/api/suppliers/reports", { method: "POST", headers: H, json: { supplierId: sup.id, kind: "soc2_type2", title: "SOC 2 Type II 2026", serviceAuditor: "Audit CPA LLP", periodFrom: "2025-04-01", periodTo: "2026-03-31", opinion: "unmodified", subserviceOrgs: ["AWS"] } });
+    // data vůči dnešku – test nesmí přestat platit plynutím času (dřív pevné datum, od 31. 12. 2026 padal)
+    const mon = (k: number) => {
+      const x = new Date();
+      x.setUTCDate(1);
+      x.setUTCMonth(x.getUTCMonth() + k);
+      return x.toISOString().slice(0, 10);
+    };
+    const cr = await admin.json("/api/suppliers/reports", { method: "POST", headers: H, json: { supplierId: sup.id, kind: "soc2_type2", title: "SOC 2 Type II 2026", serviceAuditor: "Audit CPA LLP", periodFrom: mon(-18), periodTo: mon(-6), opinion: "unmodified", subserviceOrgs: ["AWS"] } });
     expect(cr.status).toBe(201);
     const rep = cr.body;
-    expect(rep).toMatchObject({ validUntil: "2027-03-31", supplierName: "CloudCRM s.r.o.", hasText: false });
+    expect(rep).toMatchObject({ validUntil: mon(6), supplierName: "CloudCRM s.r.o.", hasText: false });
     expect(rep.gaps.map((g: any) => g.code)).toEqual(["bridge", "no_file"]);
     // AI bez textu nejde
     const noText = await admin.json("/api/ai/suggestions", { method: "POST", headers: H, json: { useCase: "supplier_report_extract", entityId: rep.id } });
@@ -7406,7 +7413,7 @@ describe.skipIf(!url)("API (integrace)", () => {
     const csoc = d.items.find((i: any) => i.kind === "csoc");
     await admin.json(`/api/suppliers/reports/${rep.id}/items/${csoc.id}`, { method: "PATCH", headers: H, json: { status: "addressed" } });
     expect((await admin.json(`/api/suppliers/reports/${rep.id}/items/${csoc.id}`, { method: "PATCH", headers: H, json: { controlId: "00000000-0000-4000-8000-000000000999" } })).status).toBe(400);
-    await admin.json(`/api/suppliers/reports/${rep.id}`, { method: "PATCH", headers: H, json: { bridgeUntil: "2026-09-30" } });
+    await admin.json(`/api/suppliers/reports/${rep.id}`, { method: "PATCH", headers: H, json: { bridgeUntil: mon(0) } });
     await admin.json(`/api/controls/${ctl.id}`, { method: "PATCH", headers: H, json: { status: "implemented" } });
     // výjimka → riziko dodavatele
     const exc = d.items.find((i: any) => i.kind === "exception");
@@ -7424,7 +7431,7 @@ describe.skipIf(!url)("API (integrace)", () => {
     // povinnost: konec platnosti
     const { collectObligations } = await import("../src/modules/notifications/obligations");
     const ob = await collectObligations(db, { companyIds: [ROOT_COMPANY_ID], leadDays: 30, includeLater: true, kinds: new Set(["supplier_report"]) });
-    expect(ob.find((o) => o.link === `/suppliers/reports/${rep.id}`)).toMatchObject({ kind: "supplier_report", due: "2027-03-31" });
+    expect(ob.find((o) => o.link === `/suppliers/reports/${rep.id}`)).toMatchObject({ kind: "supplier_report", due: mon(6) });
     // seznam u dodavatele, oprávnění, AI nástroj
     expect(((await admin.json(`/api/suppliers/reports?supplierId=${sup.id}`, { headers: H })).body as any[]).map((x) => x.title)).toEqual(["SOC 2 Type II 2026"]);
     const viewer = browser();

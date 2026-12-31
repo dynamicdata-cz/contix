@@ -2,6 +2,11 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.241.1
+
+- Oprava: jména na stránce Povrch útoku a domény mají stejné pořadí na každé databázi (porovnání po znacích, zástupná jména první). Na databázi s jinou výchozí collation dřív padal test v CI.
+- Oprava: posun data o měsíce u zpráv o ujištění dodavatelů zachová konec měsíce (31. 12. − 3 měsíce = 30. 9., dřív 1. 10.), takže upozornění na chybějící bridge letter nevzniká o den dřív. Test zpráv dodavatelů počítá data vůči dnešku místo pevných dat.
+
 ## 1.241.0
 
 Povrch útoku z certifikátů a bezpečnější spouštění testů TscopiX (ADR-313). Migrace databáze 0179.

@@ -181,7 +181,7 @@ export function surfaceRoutes(db: Db, deps: SurfaceDeps = {}) {
     return n;
   };
   const domainsFor = async (c: Parameters<typeof scopeOf>[0]): Promise<CompanyDomainDto[]> => {
-    const rows = await db.select({ d: companyDomains, by: users.displayName }).from(companyDomains).leftJoin(users, eq(users.id, companyDomains.verifiedById)).where(inScope(c, companyDomains.companyId)).orderBy(asc(companyDomains.domain));
+    const rows = await db.select({ d: companyDomains, by: users.displayName }).from(companyDomains).leftJoin(users, eq(users.id, companyDomains.verifiedById)).where(inScope(c, companyDomains.companyId)).orderBy(sql`${companyDomains.domain} collate "C"`);
     const counts = rows.length
       ? await db
           .select({ domainId: surfaceNames.domainId, n: sql<number>`count(*)::int`, unmatched: sql<number>`count(*) filter (where ${surfaceNames.status} = 'new' and not ${surfaceNames.wildcard})::int` })
@@ -224,7 +224,7 @@ export function surfaceRoutes(db: Db, deps: SurfaceDeps = {}) {
         .innerJoin(companyDomains, eq(companyDomains.id, surfaceNames.domainId))
         .leftJoin(assets, eq(assets.id, surfaceNames.assetId))
         .where(inScope(c, surfaceNames.companyId))
-        .orderBy(asc(surfaceNames.name))
+        .orderBy(sql`${surfaceNames.name} collate "C"`) // stejné pořadí na každé databázi (jména jsou ASCII, „*.“ první)
         .limit(5000);
       const own = new Map<string, string[]>();
       for (const r of rows) if (!own.has(r.n.companyId)) own.set(r.n.companyId, await companyDomainList(db, r.n.companyId));

@@ -117,8 +117,13 @@ export interface SupplierReportDetailDto extends SupplierReportDto {
 }
 
 const addMonths = (d: string, m: number) => {
+  // konec měsíce zůstane koncem měsíce (31. 12. − 3 měsíce = 30. 9., ne 1. 10.)
   const x = new Date(`${d}T00:00:00Z`);
+  const day = x.getUTCDate();
+  x.setUTCDate(1);
   x.setUTCMonth(x.getUTCMonth() + m);
+  const last = new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0)).getUTCDate();
+  x.setUTCDate(Math.min(day, last));
   return x.toISOString().slice(0, 10);
 };
 
