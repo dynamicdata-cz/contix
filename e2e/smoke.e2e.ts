@@ -4147,6 +4147,21 @@ test("otázky analytika u alertu: ATT&CK, odpověď jednou větou, uložení do 
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("matice RACI rizik: šablona podle typu hrozby a úprava (v1.246)", async () => {
+  await page.goto("/risks/raci");
+  const m = page.getByTestId("raci-matrix");
+  await expect(m).toContainText("Kybernetický útok");
+  await expect(m).toContainText("Vrcholné vedení");
+  const row = page.getByTestId("raci-row").filter({ hasText: "Dodavatelé" });
+  await row.getByRole("button", { name: "Upravit Dodavatelé" }).click();
+  await page.getByTestId("raci-edit").getByLabel("Manažer KB").selectOption("A");
+  await expect(page.getByTestId("raci-edit")).toContainText("A smí mít jen jedna role.");
+  await page.getByTestId("raci-edit").getByLabel("Vrcholné vedení").selectOption("I");
+  await page.getByTestId("raci-edit").getByRole("button", { name: "Uložit" }).click();
+  await expect(page.getByTestId("raci-row").filter({ hasText: "Dodavatelé" })).toContainText("upraveno");
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("požadavek a opatření: platný dokument jako doklad, převzetí ručního posouzení do opatření (v1.244)", async () => {
   await page.goto("/controls/soa");
   const origin = { origin: new URL(page.url()).origin };

@@ -2029,6 +2029,8 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Záporný výrok": "Adverse opinion",
   "lbl:Zásah musí schválit jiný člověk než navrhovatel (princip čtyř očí).": "The action must be approved by someone other than the requester (four-eyes principle).",
   "lbl:Zásah nenalezen": "Action not found",
+  "lbl:Neznámá kategorie hrozby.": "Unknown threat category.",
+  "lbl:Matice RACI musí mít právě jedno A (kdo riziko schvaluje).": "The RACI matrix must have exactly one A (who approves the risk).",
   "lbl:U požadavků tohoto opatření není ruční posouzení ani způsob plnění k převzetí.": "The requirements of this control have no manual assessment or implementation note to adopt.",
   "lbl:Klíč nenalezen": "Key not found",
   "lbl:Aktivní klíč nejde odebrat – nejdřív vytvořte nový nebo podepisování vypněte.": "The active key cannot be removed \u2013 create a new one or turn signing off first.",

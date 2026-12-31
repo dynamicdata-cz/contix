@@ -92,6 +92,7 @@ export * from "./threatIntel";
 export * from "./socEnrich";
 export * from "./socQuestions";
 export * from "./hardeningFixes";
+export * from "./riskRaci";
 export * from "./vulnAdvice";
 export * from "./riskTriggers";
 export * from "./socHunts";

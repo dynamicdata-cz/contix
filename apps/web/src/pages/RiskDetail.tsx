@@ -1,3 +1,4 @@
+import { RiskRaciCard } from "@/components/riskRaci";
 import { Tabs, useTab } from "@/components/ui/tabs";
 import { BowtieCard } from "./risk/Bowtie";
 import { KriCard } from "./risk/Kri";
@@ -688,6 +689,7 @@ function RiskEditor({ detail, initial, onCreated }: { detail?: RiskDetail; initi
 
         </>
         )}
+        {detail && tab === "overview" && <RiskRaciCard riskId={detail.id} canEdit={detail.canEdit} />}
         {detail && tab === "treatment" && <TreatmentPlanCard risk={detail} />}
         {detail && tab === "treatment" && <PlanSuggestionsCard risk={detail} />}
         {detail && tab === "bowtie" && <BowtieCard riskId={detail.id} canEdit={edit} />}

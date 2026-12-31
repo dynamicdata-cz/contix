@@ -56,6 +56,7 @@ import { discoveryRoutes } from "./modules/discovery/routes";
 import { orgRoutes } from "./modules/org/routes";
 import { processRoutes } from "./modules/processes/routes";
 import { riskRoutes } from "./modules/risks/routes";
+import { riskRaciRoutes } from "./modules/risks/raci";
 import { scenarioRoutes } from "./modules/risks/scenarios";
 import { modelingRoutes } from "./modules/risks/modeling";
 import { appetiteRoutes } from "./modules/risks/appetite";
@@ -217,6 +218,7 @@ export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams
     .route("/risks/scenarios", scenarioRoutes(db, { dispatch: () => (req) => app.fetch(req), config, fetchImpl: deps.fetchImpl }))
     .route("/risks/modeling", modelingRoutes(db, { dispatch: () => (req) => app.fetch(req) }))
     .route("/risks/appetite", appetiteRoutes(db))
+    .route("/risks", riskRaciRoutes(db))
     .route("/risks", riskRoutes(db, config))
     .route("/monitors", monitorRoutes(deps))
     .route("/controls", controlRoutes(db))

@@ -340,6 +340,10 @@ import type {
   SocQuestionAskInput,
   SocQuestionAnswerDto,
   ControlAdoptResult,
+  RiskRaciDto,
+  RiskRaciInput,
+  RaciTemplateDto,
+  RaciTemplateInput,
   SondaSigningDto,
   TscopixPreflightDto,
   TscopixPreflightInput,
@@ -1390,6 +1394,13 @@ export const api = {
   },
 
   risks: {
+    // RACI rizik (v1.246, ADR-318)
+    raci: (id: string) => request<RiskRaciDto>(`/risks/${id}/raci`),
+    setRaci: (id: string, data: RiskRaciInput) => put<RiskRaciDto>(`/risks/${id}/raci`, data),
+    resetRaci: (id: string) => del<RiskRaciDto>(`/risks/${id}/raci`),
+    raciTemplate: (companyId?: string) => request<RaciTemplateDto>(`/risks/raci/template${companyId ? `?companyId=${companyId}` : ""}`),
+    setRaciTemplate: (data: RaciTemplateInput) => put<{ ok: true }>("/risks/raci/template", data),
+    resetRaciTemplate: (category: string) => del<{ ok: true }>(`/risks/raci/template/${encodeURIComponent(category)}`),
     // rizikové scénáře z dat (v1.17, ADR-114)
     capabilities: () => request<CapabilityDto[]>("/risks/scenarios/capabilities"),
     declareCapability: (key: string, data: CapabilityDeclarationInput) => put<CapabilityDto[]>(`/risks/scenarios/capabilities/${key}`, data),

@@ -249,6 +249,7 @@ export const RELATION_COVERAGE: Record<"assets" | "processes" | "risks" | "contr
     risk_controls: "detail",
     risk_cves: "detail",
     risk_kris: "detail", // ukazatele rizika (v1.170)
+    risk_raci: "detail", // karta RACI v detailu rizika (v1.246)
     risk_processes: "detail",
     risk_reviews: "detail",
     risk_scenario_proposals: "backlink:scenario_proposal",

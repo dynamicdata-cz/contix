@@ -1670,6 +1670,29 @@ export const risks = pgTable(
   (t) => [index("risks_status_idx").on(t.status), index("risks_parent_idx").on(t.parentId), uniqueIndex("risks_model_key_idx").on(t.companyId, t.modelKey)],
 );
 
+/** RACI rizik – vlastní úprava šablony podle kategorie hrozby (v1.246, ADR-318); bez řádku platí výchozí matice. */
+export const riskRaciTemplates = pgTable(
+  "risk_raci_templates",
+  {
+    companyId: companyRef(),
+    category: varchar("category", { length: 200 }).notNull(),
+    entries: jsonb("entries").$type<Record<string, string>>().notNull(),
+    updatedById: uuid("updated_by_id").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.companyId, t.category] })],
+);
+
+/** RACI konkrétního rizika (v1.246, ADR-318) – jen když se liší od šablony; jinak se předvyplní ze šablony. */
+export const riskRaci = pgTable("risk_raci", {
+  riskId: uuid("risk_id")
+    .primaryKey()
+    .references(() => risks.id, { onDelete: "cascade" }),
+  entries: jsonb("entries").$type<Record<string, string>>().notNull(),
+  updatedById: uuid("updated_by_id").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const riskAssets = pgTable(
   "risk_assets",
   {

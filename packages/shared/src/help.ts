@@ -575,7 +575,7 @@ Vypnutí nebo smazání pravidla vrátí jím označené nálezy mezi otevřené
     id: "risks",
     title: "Rizika a plán zvládání",
     audience: ["manager"],
-    routes: ["/risks", "/risks/catalog", "/risks/plan"],
+    routes: ["/risks", "/risks/catalog", "/risks/plan", "/risks/raci"],
     module: "risks",
     summary: "Registr rizik, katalog hrozeb, hodnocení podle vyhlášky a plán zvládání.",
     body: `
@@ -634,6 +634,9 @@ Rizikový scénář má **hlavní hrozbu a zranitelnost** a podle potřeby **dal
 Pro systémy umělé inteligence doplníte tlačítkem **Hrozby AI** katalog hrozeb z veřejných zdrojů (původní anglické znění): **OWASP Top 10 pro aplikace s LLM 2026** (10 rizik s opatřeními podle OWASP a taktikami MITRE ATLAS, které k nim přiřadil OWASP) a **techniky MITRE ATLAS** (útoky na systémy AI) – ty se doplní jako neaktivní knihovna, aktivujte jen ty, které chcete posuzovat (aktivní hrozby se v pokrytí katalogu posuzují u každého primárního aktiva). Položky, které už v katalogu jsou, se nemění; nepotřebné deaktivujte nebo smažte. Ohrožené složky C/I/A u rizik OWASP jsou návrh CONTIX. Filtr **Zdroj** zúží seznam na vyhlášku, OWASP, ATLAS, systémy řízení nebo vlastní položky.
 
 Tlačítkem **Systémy řízení** doplníte vzorové hrozby a slabá místa pro **kvalitu (ISO 9001)**, **životní prostředí (ISO 14001)**, **BOZP (ISO 45001)** a **energie (ISO 50001)** – např. neshodný výrobek, chyba měřidla, únik nebezpečné látky, úraz na stroji, výpadek trafostanice nebo tlakového vzduchu. Jde o vlastní formulace CONTIX z praxe, ne o text norem. Položky nesou systém řízení: v riziku ho po výběru hrozby nebo slabého místa doplní, v pokrytí katalogu hrozeb u aktiv se nepoužijí (to je pro informační bezpečnost) a neohrožují důvěrnost, integritu ani dostupnost.
+
+## Matice RACI rizik
+Stránka **Rizika → Matice RACI** ukazuje pro každý typ hrozby z katalogu, kdo za riziko **odpovídá (R)**, kdo ho **schvaluje (A)**, koho se **ptají (C)** a koho **informují (I)**. Role odpovídají bezpečnostním rolím podle zákona č. 264/2025 Sb. – vrcholné vedení, manažer, architekt a auditor KB, garant aktiva a pověřenec GDPR – a kdo je zastává, se bere z funkčních míst v Organizaci (vrcholné vedení = vedoucí nejvyššího útvaru). Výchozí rozdělení je **návrh k úpravě, ne výklad zákona**; správce rizik ho může u každého typu upravit nebo vrátit. V detailu rizika je karta **RACI** předvyplněná podle typu hrozby rizika; vlastník rizika je vždy R. U rizika lze matici upravit (vždy právě jedno A) a vrátit podle šablony. Role s písmenem, kterou nikdo nezastává, je zvýrazněná; v nižším režimu jsou architekt a auditor KB nepovinní. Matici lze vytisknout jako podklad pro bezpečnostní politiku a rozdělení rolí.
 
 ## Plán zvládání rizik
 **Rizika → Plán zvládání** shrnuje akce všech rizik: vazbu na opatření, způsob realizace, odpovědnost, termín, lidské, technické a finanční zdroje a náklady. Akce po termínu jsou zvýrazněné a objeví se v **Moje povinnosti** odpovědných míst. Schválený plán se ukládá jako dokument ISMS (tisk, Word).

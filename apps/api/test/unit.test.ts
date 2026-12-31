@@ -6894,3 +6894,17 @@ describe("připravené postupy opravy hardeningu (v1.245, ADR-317)", () => {
     expect(d.riskAssessment).toContain("jiným účtem se sudo");
   });
 });
+
+describe("RACI rizik (v1.246, ADR-318)", () => {
+  test("výchozí matice, právě jedno A, vstup", async () => {
+    const { DEFAULT_RACI, RACI_CATEGORIES, RACI_DEFAULT_CATEGORY, raciForCategory, raciError, RiskRaciInput } = await import("@contix/shared");
+    expect(RACI_CATEGORIES.sort()).toEqual(["Dodavatelé", "Fyzická bezpečnost", "Infrastruktura a služby", "Jurisdikce a umístění", "Kybernetický útok", "Lidský faktor", "Právní a smluvní", "Technické selhání"].sort());
+    for (const c of [...RACI_CATEGORIES, RACI_DEFAULT_CATEGORY]) expect(raciError(DEFAULT_RACI[c]!), c).toBeNull();
+    expect(raciForCategory("Neznámá")).toEqual(DEFAULT_RACI[RACI_DEFAULT_CATEGORY]!);
+    expect(raciForCategory("Dodavatelé", { Dodavatelé: { kb_manager: "A" } })).toEqual({ kb_manager: "A" });
+    expect(raciError({ kb_manager: "R" })).toBe("no_a");
+    expect(raciError({ kb_manager: "A", dpo: "A" })).toBe("many_a");
+    expect(RiskRaciInput.parse({ entries: { top_management: "A", dpo: null } }).entries).toEqual({ top_management: "A" });
+    expect(RiskRaciInput.safeParse({ entries: { top_management: "A", nikdo: "R" } }).success).toBe(false);
+  });
+});

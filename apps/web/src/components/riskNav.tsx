@@ -21,6 +21,7 @@ export function riskNavItems(t: ReturnType<typeof useT>): SubNavItem[] {
     { to: "/risks/appetite", label: t("rap.button") },
     { to: "/risks/quant", label: t("rsk.kvantitativne") },
     { to: "/risks/plan", label: t("rsk.planZvladani") },
+    { to: "/risks/raci", label: t("raci.nav") },
     { to: "/risks/catalog", label: t("rsk.katalogHrozebAZranitelnosti") },
     // pracovní celek Rizika (v1.225, ADR-297): výjimky a přijatá rizika ze všech modulů
     { ...NAV_EXCEPTIONS_TAB, label: t(NAV_EXCEPTIONS_TAB.label) },

@@ -8701,6 +8701,54 @@ describe.skipIf(!url)("API (integrace)", () => {
     for (const x of inherited) await db.update(schema.controls).set({ status: x.status }).where(eq(schema.controls.id, x.id));
   });
 
+  test("RACI rizik v1.246 (ADR-318): šablona podle typu hrozby, předvyplnění, úprava rizika s jedním A, držitelé rolí, nižší režim", async () => {
+    const co = (await admin.json("/api/companies", { method: "POST", json: { name: "RACI nižší režim s.r.o.", regime: "lower" } })).body;
+    const H = { "x-contix-company": co.id };
+    const top = (await admin.json("/api/org/units", { method: "POST", headers: H, json: { name: "RACI s.r.o.", unitType: "organization" } })).body;
+    const it = (await admin.json("/api/org/units", { method: "POST", headers: H, json: { name: "IT", unitType: "department", parentId: top.id } })).body;
+    const dir = (await admin.json("/api/org/positions", { method: "POST", headers: H, json: { orgUnitId: top.id, name: "Jednatel", isManager: true } })).body;
+    const mgr = (await admin.json("/api/org/positions", { method: "POST", headers: H, json: { orgUnitId: it.id, name: "Manažer KB (RACI)", securityRoles: ["Manažer kybernetické bezpečnosti"] } })).body;
+    const threats = (await admin.json("/api/risks/catalog?kind=threat")).body as any[];
+    const h05 = threats.find((x) => x.code === "H05");
+    expect(h05.category).toBe("Kybernetický útok");
+    const risk = (await admin.json("/api/risks", { method: "POST", headers: H, json: { name: "Ransomware na souborovém serveru", threatId: h05.id, ownerPositionId: mgr.id, impact: 3, threatLevel: 3, vulnLevel: 2 } })).body;
+    const r0 = (await admin.json(`/api/risks/${risk.id}/raci`, { headers: H })).body;
+    expect(r0).toMatchObject({ fromTemplate: true, category: "Kybernetický útok", regime: "lower", owner: { positionId: mgr.id, name: "Manažer KB (RACI)" } });
+    const row = (d: any, role: string) => d.rows.find((x: any) => x.role === role);
+    expect(row(r0, "top_management")).toMatchObject({ letter: "A", holders: [{ positionId: dir.id, name: "Jednatel" }], missing: false });
+    expect(row(r0, "kb_manager")).toMatchObject({ letter: "R", missing: false });
+    expect(row(r0, "kb_architect")).toMatchObject({ letter: "C", holders: [], optional: true, missing: false });
+    expect(row(r0, "asset_garant")).toMatchObject({ letter: "C", optional: false, missing: true });
+    // právě jedno A
+    expect((await admin.json(`/api/risks/${risk.id}/raci`, { method: "PUT", headers: H, json: { entries: { top_management: "A", kb_manager: "A" } } })).status).toBe(400);
+    expect((await admin.json(`/api/risks/${risk.id}/raci`, { method: "PUT", headers: H, json: { entries: { kb_manager: "R" } } })).status).toBe(400);
+    const r1 = (await admin.json(`/api/risks/${risk.id}/raci`, { method: "PUT", headers: H, json: { entries: { top_management: "I", kb_manager: "A", asset_garant: "R", dpo: null } } })).body;
+    expect(r1.fromTemplate).toBe(false);
+    expect(row(r1, "kb_manager").letter).toBe("A");
+    expect(row(r1, "dpo").letter).toBeNull();
+    expect(row(r1, "kb_auditor").letter).toBeNull();
+    // šablona společnosti
+    const tpl = (await admin.json("/api/risks/raci/template", { headers: H })).body;
+    expect(tpl.categories.length).toBe(9);
+    expect(tpl.categories.find((c: any) => c.category === "Kybernetický útok")).toMatchObject({ custom: false, risks: 1, entries: { top_management: "A", kb_manager: "R" } });
+    expect(tpl.holders.kb_manager.map((h: any) => h.name)).toEqual(["Manažer KB (RACI)"]);
+    expect((await admin.json("/api/risks/raci/template", { method: "PUT", headers: H, json: { category: "Neexistující", entries: { top_management: "A" } } })).status).toBe(400);
+    expect((await admin.json("/api/risks/raci/template", { method: "PUT", headers: H, json: { category: "Kybernetický útok", entries: { top_management: "A", kb_manager: "R", asset_garant: "R", kb_auditor: "C" } } })).status).toBe(200);
+    // riziko s vlastní úpravou šablonu nepřebírá; po návratu ano
+    expect(row((await admin.json(`/api/risks/${risk.id}/raci`, { headers: H })).body, "kb_manager").letter).toBe("A");
+    const r2 = (await admin.json(`/api/risks/${risk.id}/raci`, { method: "DELETE", headers: H })).body;
+    expect(r2.fromTemplate).toBe(true);
+    expect(row(r2, "asset_garant").letter).toBe("R");
+    expect(row(r2, "kb_auditor").letter).toBe("C");
+    expect((await admin.json(`/api/risks/raci/template/${encodeURIComponent("Kybernetický útok")}`, { method: "DELETE", headers: H })).status).toBe(200);
+    expect(row((await admin.json(`/api/risks/${risk.id}/raci`, { headers: H })).body, "asset_garant").letter).toBe("C");
+    // riziko bez hrozby z katalogu → výchozí kategorie
+    const free = (await admin.json("/api/risks", { method: "POST", headers: H, json: { name: "Vlastní riziko", impact: 2, threatLevel: 2, vulnLevel: 2 } })).body;
+    expect((await admin.json(`/api/risks/${free.id}/raci`, { headers: H })).body.category).toBe("_default");
+    const log = (await admin.json("/api/admin/audit-log?q=risk.raci")).body as any[];
+    expect(new Set(log.map((l) => l.action))).toEqual(new Set(["risk.raci_updated", "risk.raci_reset", "risk.raci_template_updated", "risk.raci_template_reset"]));
+  });
+
   test("TscopiX v1.159 (ADR-248): webhook stavu běhu z control API (push) a schválení kroku přes control API", async () => {
     const root = ((await admin.json("/api/companies")).body as any[]).find((x) => !x.parentId);
     const H = { "x-contix-company": root.id };

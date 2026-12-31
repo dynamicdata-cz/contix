@@ -2,6 +2,13 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.246.0
+
+RACI rizik podle typu hrozby (ADR-318). Migrace databáze 0180.
+
+- **Rizika → Matice RACI:** pro každý typ hrozby z katalogu kdo za riziko odpovídá (R), schvaluje (A), koho se ptají (C) a koho informují (I) – v rolích podle zákona č. 264/2025 Sb. (vrcholné vedení, manažer, architekt a auditor KB, garant aktiva, pověřenec GDPR). Kdo role zastává, se bere z funkčních míst. Výchozí rozdělení je návrh k úpravě, ne výklad zákona; správce rizik ho může u každého typu upravit nebo vrátit. Matici jde vytisknout.
+- **Karta RACI v detailu rizika:** předvyplněná podle typu hrozby rizika, vlastník rizika je vždy R. Lze ji upravit (vždy právě jedno A) a vrátit podle šablony. Role, kterou nikdo nezastává, je zvýrazněná; v nižším režimu jsou architekt a auditor KB nepovinní.
+
 ## 1.245.0
 
 Připravené postupy opravy hardeningu (ADR-317).
