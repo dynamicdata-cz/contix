@@ -6848,3 +6848,49 @@ describe("převzetí ručního posouzení do opatření (v1.244, ADR-316)", () =
     expect(adoptedControlStatus([])).toBeNull();
   });
 });
+
+describe("připravené postupy opravy hardeningu (v1.245, ADR-317)", () => {
+  test("šablony patří ke kontrolám katalogu a odpovídají rodině OS", async () => {
+    const { HARDENING_FIXES, HARDENING_BY_ID } = await import("@contix/shared");
+    const ids = Object.keys(HARDENING_FIXES);
+    expect(ids.length).toBe(20);
+    expect(ids.filter((id) => HARDENING_FIXES[id]!.family === "windows").length).toBe(8);
+    for (const id of ids) {
+      const c = HARDENING_BY_ID.get(id) as any;
+      expect(c, id).toBeTruthy();
+      expect(HARDENING_FIXES[id]!.family, id).toBe(c.os === "windows" ? "windows" : "linux");
+    }
+  });
+
+  test("Linux: drop-in sshd, sysctl a úloha Ansible pro servery balíčku", async () => {
+    const { linuxSteps, ansiblePlaybook, hardeningFixFor, SSHD_DROPIN, SYSCTL_FILE, powershellScript } = await import("@contix/shared");
+    const s = linuxSteps(hardeningFixFor("ssh.root_login") as any);
+    expect(s.file).toEqual({ path: SSHD_DROPIN, content: "# CONTIX – připravený postup opravy\nPermitRootLogin no\n" });
+    expect(s.apply).toContain("sshd -t");
+    expect(s.verify).toBe("sshd -T | grep -iE '^(permitrootlogin) '");
+    const y = ansiblePlaybook("net.redirects", "Přesměrování", ["srv-01", "srv-02"])!;
+    expect(y).toContain(`dest: ${SYSCTL_FILE}`);
+    expect(y).toContain("          net.ipv6.conf.default.accept_redirects = 0");
+    expect(y).toContain("# srv-02");
+    expect(y).toContain("ansible.builtin.command: sysctl --system");
+    expect(ansiblePlaybook("win.smb1", "x", [])).toBeNull();
+    expect(powershellScript("ssh.root_login", "x")).toBeNull();
+    expect(ansiblePlaybook("neznama.kontrola", "x", [])).toBeNull();
+  });
+
+  test("Windows: záloha původních hodnot, mrxsmb10 jen pokud existuje, GPO v postupu; změna z balíčku převezme návrat", async () => {
+    const { powershellScript, fixRunbook, bundleChangeDraft } = await import("@contix/shared");
+    const ps = powershellScript("win.smb1", "SMBv1")!;
+    expect(ps).toContain("Export-Csv");
+    expect(ps).toContain("if (Test-Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\mrxsmb10') { New-ItemProperty");
+    expect(ps).toContain("Změna se projeví po restartu serveru.");
+    expect(powershellScript("win.lockout", "Uzamčení")).toContain("net accounts /lockoutthreshold:5");
+    const md = fixRunbook("win.llmnr", "LLMNR", ["srv-w1"])!;
+    expect(md).toContain("Vypnout rozlišování názvů pomocí multicastu");
+    expect(md).toContain("`EnableMulticast` = 0 (DWORD)");
+    const d = bundleChangeDraft({ checkId: "ssh.root_login", title: "Root přes SSH", severity: "medium", hosts: [{ hostname: "srv-01", assetName: null }] });
+    expect(d.measures).toContain("Připravený postup opravy");
+    expect(d.rollbackPlan).toContain("00-contix-hardening.conf");
+    expect(d.riskAssessment).toContain("jiným účtem se sudo");
+  });
+});

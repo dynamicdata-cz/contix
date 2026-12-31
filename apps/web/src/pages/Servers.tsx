@@ -1,4 +1,5 @@
 import { HostList } from "@/components/hostInventory";
+import { FixPlanButton } from "@/components/hardeningFix";
 import { useCompanyName, useGroupView } from "@/components/company";
 import { assetsNav } from "@/components/moduleNav";
 import { Badge, Button, Card, CardHeader, Checkbox, EmptyState, ErrorBox, Input, Kpi, PageHeader, Skeleton, SuccessBox, Textarea } from "@/components/ui";
@@ -175,6 +176,7 @@ function BundleRow({ b }: { b: HardeningBundle }) {
             </ul>
           )}
           <div className="flex flex-wrap items-center gap-3 text-xs" data-testid="hfb-change">
+            <FixPlanButton checkId={b.checkId} title={t.lbl(b.title)} hosts={b.hosts.map((h) => h.hostname)} />
             {b.change ? (
               <span>
                 {t("hfb.change.linked")}{" "}

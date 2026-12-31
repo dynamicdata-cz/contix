@@ -1,3 +1,4 @@
+import { hardeningFixFor, linuxSteps } from "./hardeningFixes";
 import { z } from "zod";
 import { HARDENING_BY_ID, type HardeningCategory, type HardeningSeverity } from "./hardening";
 import { SECTEST_TASK_DUE_DAYS } from "./securityTests";
@@ -220,14 +221,24 @@ export const HARDENING_COMPENSATIONS: Record<HardeningCategory, string[]> = {
 /** Návrh změny v ISMS (standardní technická změna) z balíčku oprav – text skládá CONTIX z katalogu, žádná AI. */
 export function bundleChangeDraft(b: { checkId: string; title: string; severity: HardeningSeverity; hosts: { hostname: string; assetName: string | null }[] }): { title: string; description: string; measures: string; riskAssessment: string; rollbackPlan: string } {
   const ch = HARDENING_BY_ID.get(b.checkId);
+  const fx = hardeningFixFor(b.checkId);
   const n = b.hosts.length;
   const servers = b.hosts.map((h) => `- ${h.hostname}${h.assetName ? ` (aktivum ${h.assetName})` : ""}`).join("\n");
   return {
     title: `Hardening: ${b.title} – ${n} ${n === 1 ? "server" : n < 5 ? "servery" : "serverů"}`.slice(0, 300),
     description: [`Standardní technická změna z balíčku oprav hardeningu (kontrola ${b.checkId}).`, ch?.why.cs ?? "", `Dotčené servery:\n${servers}`].filter(Boolean).join("\n\n"),
-    measures: [ch?.fix.cs ? `Náprava: ${ch.fix.cs}` : "", ch?.expect.cs ? `Očekávaný stav: ${ch.expect.cs}` : "", "Změnu nejdřív provést a ověřit na jednom méně kritickém serveru, potom na ostatních. Splnění ověří agent CONTIX při dalším hlášení."].filter(Boolean).join("\n"),
-    riskAssessment: `Riziko nesplnění: závažnost ${b.severity === "high" ? "vysoká" : b.severity === "medium" ? "střední" : "nízká"}. Riziko změny: může ovlivnit aplikace, které spoléhají na původní nastavení – proto postupné nasazení a možnost návratu.`,
-    rollbackPlan: "Před změnou uložit původní konfiguraci (záloha souboru, export nastavení nebo snapshot VM). Při problému vrátit původní konfiguraci a službu restartovat; nález se pak v dalším hlášení agenta znovu otevře.",
+    measures: [
+      ch?.fix.cs ? `Náprava: ${ch.fix.cs}` : "",
+      ch?.expect.cs ? `Očekávaný stav: ${ch.expect.cs}` : "",
+      fx ? `Připravený postup opravy (${fx.family === "linux" ? "konfigurace, příkazy a úloha Ansible" : "registr, GPO a skript PowerShell"}) je u balíčku: Servery → Balíčky oprav.` : "",
+      "Změnu nejdřív provést a ověřit na jednom méně kritickém serveru, potom na ostatních. Splnění ověří agent CONTIX při dalším hlášení.",
+    ].filter(Boolean).join("\n"),
+    riskAssessment: `Riziko nesplnění: závažnost ${b.severity === "high" ? "vysoká" : b.severity === "medium" ? "střední" : "nízká"}. Riziko změny: ${fx ? fx.caution.cs : "může ovlivnit aplikace, které spoléhají na původní nastavení"} – proto postupné nasazení a možnost návratu.`,
+    rollbackPlan: [
+      "Před změnou uložit původní konfiguraci (záloha souboru, export nastavení nebo snapshot VM).",
+      fx?.family === "linux" ? `Návrat: ${linuxSteps(fx).rollback}` : fx ? "Návrat: skript PowerShell uloží původní hodnoty do %TEMP%\\contix-…-pred.csv / .txt; vrátit je stejnými příkazy (nebo zásadu GPO nastavit zpět)." : "Při problému vrátit původní konfiguraci a službu restartovat.",
+      "Nález se pak v dalším hlášení agenta znovu otevře.",
+    ].join(" "),
   };
 }
 

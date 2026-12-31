@@ -403,7 +403,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     title: t("Server nesměruje pakety", "Server does not route packets"),
     expect: t("net.ipv4.ip_forward = 0 (kromě směrovačů a hostitelů kontejnerů)", "net.ipv4.ip_forward = 0 (except routers and container hosts)"),
     why: t("Zapnuté směrování z napadeného serveru udělá most mezi sítěmi.", "Routing turns a compromised server into a bridge between networks."),
-    fix: t("Nastavte net.ipv4.ip_forward = 0 v /etc/sysctl.d/60-cis.conf a sysctl --system.", "Set net.ipv4.ip_forward = 0 in /etc/sysctl.d/60-cis.conf and run sysctl --system."),
+    fix: t("Nastavte net.ipv4.ip_forward = 0 v /etc/sysctl.d/60-contix-hardening.conf a sysctl --system.", "Set net.ipv4.ip_forward = 0 in /etc/sysctl.d/60-contix-hardening.conf and run sysctl --system."),
     run: (c) => (engineOf(c) || c.inv.containers.length ? NA : sysctls(c, ["net.ipv4.ip_forward", "net.ipv6.conf.all.forwarding"], (n) => n === 0)),
   },
   {
@@ -411,7 +411,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     title: t("ICMP přesměrování se nepřijímají ani neposílají", "ICMP redirects are neither accepted nor sent"),
     expect: t("accept_redirects = 0, secure_redirects = 0, send_redirects = 0", "accept_redirects = 0, secure_redirects = 0, send_redirects = 0"),
     why: t("Podvržené přesměrování umožní útok man-in-the-middle.", "Forged redirects enable man-in-the-middle attacks."),
-    fix: t("V /etc/sysctl.d/60-cis.conf nastavte net.ipv4.conf.all/default.accept_redirects, secure_redirects a send_redirects na 0 a net.ipv6.conf.all/default.accept_redirects na 0.", "Set net.ipv4.conf.all/default.accept_redirects, secure_redirects and send_redirects to 0 and net.ipv6.conf.all/default.accept_redirects to 0 in /etc/sysctl.d/60-cis.conf."),
+    fix: t("V /etc/sysctl.d/60-contix-hardening.conf nastavte net.ipv4.conf.all/default.accept_redirects, secure_redirects a send_redirects na 0 a net.ipv6.conf.all/default.accept_redirects na 0.", "Set net.ipv4.conf.all/default.accept_redirects, secure_redirects and send_redirects to 0 and net.ipv6.conf.all/default.accept_redirects to 0 in /etc/sysctl.d/60-contix-hardening.conf."),
     run: (c) =>
       sysctls(
         c,
@@ -472,7 +472,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     title: t("Nepoužívané síťové protokoly jsou zakázané", "Unused network protocols are disabled"),
     expect: t("moduly dccp, sctp, rds, tipc zablokované", "dccp, sctp, rds, tipc modules blocked"),
     why: t("Málo používané protokoly mívají neopravené zranitelnosti v jádře.", "Rarely used protocols often have unpatched kernel vulnerabilities."),
-    fix: t("Do /etc/modprobe.d/cis.conf přidejte install dccp /bin/false (stejně sctp, rds, tipc) a blacklist dccp.", "Add install dccp /bin/false (likewise sctp, rds, tipc) and blacklist dccp to /etc/modprobe.d/cis.conf."),
+    fix: t("Do /etc/modprobe.d/contix-hardening.conf přidejte install dccp /bin/false (stejně sctp, rds, tipc) a blacklist dccp.", "Add install dccp /bin/false (likewise sctp, rds, tipc) and blacklist dccp to /etc/modprobe.d/contix-hardening.conf."),
     run: (c) => modules(c, ["dccp", "sctp", "rds", "tipc"]),
   },
 
@@ -760,7 +760,7 @@ export const HARDENING_CHECKS: HardeningCheck[] = [
     title: t("Nepotřebné souborové systémy jsou zakázané", "Unneeded file systems are disabled"),
     expect: t("cramfs, freevxfs, hfs, hfsplus, jffs2, udf zablokované", "cramfs, freevxfs, hfs, hfsplus, jffs2, udf blocked"),
     why: t("Ovladače málo používaných souborových systémů bývají zdrojem zranitelností jádra.", "Drivers for rarely used file systems are a source of kernel vulnerabilities."),
-    fix: t("Do /etc/modprobe.d/cis.conf přidejte pro každý install <modul> /bin/false a blacklist <modul>.", "Add install <module> /bin/false and blacklist <module> for each to /etc/modprobe.d/cis.conf."),
+    fix: t("Do /etc/modprobe.d/contix-hardening.conf přidejte pro každý install <modul> /bin/false a blacklist <modul>.", "Add install <module> /bin/false and blacklist <module> for each to /etc/modprobe.d/contix-hardening.conf."),
     run: (c) => modules(c, ["cramfs", "freevxfs", "hfs", "hfsplus", "jffs2", "udf"]),
   },
   {

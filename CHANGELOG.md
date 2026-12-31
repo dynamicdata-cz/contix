@@ -2,6 +2,15 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.245.0
+
+Připravené postupy opravy hardeningu (ADR-317).
+
+- **Tlačítko Postup opravy** u balíčku oprav: pevná šablona CONTIXu (ne generovaná AI) – na co dát pozor, soubor a příkazy pro Linux nebo hodnoty registru a cesta v GPO pro Windows, ověření a návrat. Stáhnout jde postup (.md), úloha Ansible (.yml) pro všechny servery balíčku a pro Windows skript PowerShell (.ps1), který před změnou uloží původní hodnoty. CONTIX nic na serverech nespouští.
+- První sada 20 častých kontrol: SSH (přihlášení roota a heslem, počet pokusů, nečinnost, přesměrování), síťové a jaderné parametry (redirects, source route, syncookies, rp_filter, ptrace), auditd, automatické aktualizace; Windows SMBv1, podepisování SMB, LLMNR, WDigest, LM hash, NLA pro RDP, protokolování PowerShellu a uzamčení účtů.
+- Změna v ISMS založená z balíčku převezme z šablony riziko změny a postup návratu.
+- Texty nápravy používají soubory `/etc/sysctl.d/60-contix-hardening.conf` a `/etc/modprobe.d/contix-hardening.conf`.
+
 ## 1.244.0
 
 Srozumitelnější propojení požadavku a opatření (ADR-316).

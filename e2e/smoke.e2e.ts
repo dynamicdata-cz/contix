@@ -3097,6 +3097,12 @@ test("cesta k souladu a panel Jak postupovat v modulech (v1.42)", async () => {
   await hfbRow.getByTestId("hfb-create").click();
   await expect(hfbRow.getByTestId("hfb-result")).toContainText("Vytvořeno úkolů: 1");
   await expect(hfbRow.getByTestId("hfb-tasks")).toBeVisible();
+  // v1.245: připravený postup opravy (pevná šablona, ke stažení)
+  await hfbRow.getByTestId("hfx-open").click();
+  await expect(page.getByTestId("hfx-text")).toContainText("PermitRootLogin no");
+  await page.getByRole("button", { name: "Ansible", exact: true }).click();
+  await expect(page.getByTestId("hfx-text")).toContainText("ansible.builtin.copy");
+  await page.keyboard.press("Escape");
   // změna v ISMS z balíčku a výjimka s kompenzací (v1.240)
   await hfbRow.getByTestId("hfb-change-create").click();
   await expect(hfbRow.getByTestId("hfb-change")).toContainText("Změna v ISMS:");
