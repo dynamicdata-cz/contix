@@ -8331,7 +8331,7 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(jobId).toMatch(/^JOB-[0-9A-F]{16}$/);
     const next = await sonda("GET", "/jobs/next?wait=0");
     expect(next.status).toBe(200);
-    expect(await next.json()).toEqual({ jobId, engagementId: "ENG-PULL", authorizationRef: "LOA-PULL", vektorId: "VEC-AD-HYGIENA", vektorVersion: "1.0", catalogVersion: expect.stringMatching(/^c-[0-9a-f]{16}$/), targets: ["dc01.pull.test"], windowTo: "2099-12-31T21:59:59Z" });
+    expect(await next.json()).toEqual({ jobId, engagementId: "ENG-PULL", authorizationRef: "LOA-PULL", vektorId: "VEC-AD-HYGIENA", vektorVersion: "1.0", catalogVersion: expect.stringMatching(/^c-[0-9a-f]{16}$/), targets: ["dc01.pull.test"], windowTo: "2099-12-31T21:59:59Z", sondaId: "S-1", issuedAt: expect.any(String) });
     expect((await sonda("GET", "/jobs/next?wait=0")).status).toBe(204); // podruhé se nevydá
     const runOf = async () => ((await admin.json("/api/security-tests/runs", { headers: H })).body as any[]).find((r) => r.externalId === jobId);
     expect(await runOf()).toMatchObject({ status: "running", tscopix: { sondaId: "S-1" } });
@@ -8582,6 +8582,70 @@ describe.skipIf(!url)("API (integrace)", () => {
     expect(ev.status).toBe(202);
     const run = ((await admin.json("/api/security-tests/runs", { headers: H })).body as any[]).find((r) => r.externalId === job.jobId);
     expect(run.stats).toMatchObject({ findings: 1, incomplete: 1 });
+  });
+
+  test("Podpis úloh pro sondu v1.243 (ADR-315): klíč instance, podpis přesného těla, sondaId a issuedAt, výměna, vypnutí, odebrání", async () => {
+    const { verifyJobBody } = await import("../src/modules/sectests/jobSigning");
+    const root = ((await admin.json("/api/companies")).body as any[]).find((x) => !x.parentId);
+    const H = { "x-contix-company": root.id };
+    expect((await admin.json("/api/security-tests/tscopix/signing")).body).toEqual({ active: null, keys: [] });
+    const scope = await admin.json("/api/security-tests/scopes", { method: "POST", headers: H, json: { name: "Podpis lab", targets: ["198.51.100.0/24"], exclusions: [], validFrom: "2026-01-01", validTo: "2099-12-31", authorization: "Pověření LOA-SIG", engagementCode: "ENG-SIG", authorizationRef: "LOA-SIG" } });
+    await admin.json(`/api/security-tests/scopes/${scope.body.id}/approve`, { method: "POST", headers: H });
+    const conn = await admin.json("/api/security-tests/tscopix/connections", { method: "POST", json: { name: "Sonda podpis", companyId: root.id } });
+    const token = conn.body.token as string;
+    const sonda = (method: string, path: string, body?: unknown) => app.request(`/api/v1/sondy${path}`, { method, headers: { authorization: `Bearer ${token}`, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    await sonda("POST", "/heartbeat", { sondaId: "S-SIG", status: "idle" });
+    const start = async () => (await admin.json("/api/security-tests/tscopix/runs", { method: "POST", headers: H, json: { connectionId: conn.body.connection.id, scopeId: scope.body.id, vektorId: "VEC-PERIMETR-EXT", targets: ["198.51.100.20"] } })).body;
+    const next = async (externalId: string) => {
+      for (let k = 0; k < 8; k++) {
+        const res = await sonda("GET", "/jobs/next?wait=0");
+        if (res.status !== 200) continue;
+        const text = await res.text();
+        const job = JSON.parse(text);
+        if (job.jobId === externalId) return { res, text, job };
+      }
+      throw new Error("úloha nepřišla");
+    };
+    // bez klíče: nepodepsáno, ale tělo už nese sondaId a issuedAt
+    const r0 = await start();
+    const j0 = await next(r0.externalId);
+    expect(j0.res.headers.get("x-contix-signature")).toBeNull();
+    expect(j0.job).toMatchObject({ sondaId: "S-SIG", engagementId: "ENG-SIG" });
+    expect(Date.parse(j0.job.issuedAt)).toBeGreaterThan(Date.now() - 60_000);
+    const k1 = await admin.json("/api/security-tests/tscopix/signing/keys", { method: "POST" });
+    expect(k1.status).toBe(201);
+    expect(k1.body.active.kid).toMatch(/^ctx-[0-9a-f]{16}$/);
+    expect(Buffer.from(k1.body.active.publicKey, "base64").length).toBe(32);
+    expect(k1.body.active.publicKeyPem).toContain("BEGIN PUBLIC KEY");
+    expect(JSON.stringify(k1.body)).not.toMatch(/privateKey|pkcs8/i);
+    const r1 = await start();
+    const j1 = await next(r1.externalId);
+    const sig1 = j1.res.headers.get("x-contix-signature")!;
+    expect(j1.res.headers.get("x-contix-key-id")).toBe(k1.body.active.kid);
+    expect(verifyJobBody(k1.body.active.publicKey, j1.text, sig1)).toBe(true);
+    // změna jediného bajtu (rozšíření rozsahu) podpis rozbije
+    expect(verifyJobBody(k1.body.active.publicKey, j1.text.replace("198.51.100.20", "198.51.100.21"), sig1)).toBe(false);
+    // výměna: nový klíč podepisuje, starý vyřazený
+    const k2 = (await admin.json("/api/security-tests/tscopix/signing/keys", { method: "POST" })).body;
+    expect(k2.active.kid).not.toBe(k1.body.active.kid);
+    expect(k2.keys.map((k: any) => [k.kid, k.active, !!k.retiredAt])).toEqual([[k2.active.kid, true, false], [k1.body.active.kid, false, true]]);
+    const r2 = await start();
+    const j2 = await next(r2.externalId);
+    expect(j2.res.headers.get("x-contix-key-id")).toBe(k2.active.kid);
+    expect(verifyJobBody(k2.active.publicKey, j2.text, j2.res.headers.get("x-contix-signature")!)).toBe(true);
+    expect(verifyJobBody(k1.body.active.publicKey, j2.text, j2.res.headers.get("x-contix-signature")!)).toBe(false);
+    // aktivní klíč odebrat nejde, vyřazený ano
+    expect((await admin.json(`/api/security-tests/tscopix/signing/keys/${k2.active.kid}`, { method: "DELETE" })).status).toBe(400);
+    expect((await admin.json("/api/security-tests/tscopix/signing/keys/ctx-0000000000000000", { method: "DELETE" })).status).toBe(404);
+    expect((await admin.json(`/api/security-tests/tscopix/signing/keys/${k1.body.active.kid}`, { method: "DELETE" })).body.keys.length).toBe(1);
+    // vypnutí: úlohy zase bez podpisu
+    expect((await admin.json("/api/security-tests/tscopix/signing/disable", { method: "POST" })).body.active).toBeNull();
+    const r3 = await start();
+    expect((await next(r3.externalId)).res.headers.get("x-contix-signature")).toBeNull();
+    const log = (await admin.json("/api/admin/audit-log?q=sectest.tscopix_signing")).body as any[];
+    expect(log.map((l) => l.action).sort()).toEqual(["sectest.tscopix_signing_disabled", "sectest.tscopix_signing_key_created", "sectest.tscopix_signing_key_created", "sectest.tscopix_signing_key_removed"]);
+    expect(JSON.stringify(log)).not.toMatch(/pkcs8|BEGIN PRIVATE/);
+    for (const r of [r0, r1, r2, r3]) await admin.json(`/api/security-tests/tscopix/runs/${r.id}/cancel`, { method: "POST", headers: H });
   });
 
   test("TscopiX v1.159 (ADR-248): webhook stavu běhu z control API (push) a schválení kroku přes control API", async () => {

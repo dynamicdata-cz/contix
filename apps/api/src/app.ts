@@ -335,7 +335,7 @@ export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams
     .route("/public/agent/v1", publicAgentRoutes(db))
     .route("/public/probe", publicProbeRoutes({ db, config, fetchImpl: deps.fetchImpl, onBackground: deps.onBackground }))
     /** Evidence z TscopiX – servisní token CONTIXu, kontrakt v1 (ADR-243). */
-    .route("/v1", tscopixEvidenceRoutes(db))
+    .route("/v1", tscopixEvidenceRoutes(db, config))
     /** Odběr kalendáře lhůt – token odběru v cestě (ADR-195). */
     .route("/public/calendar", publicCalendarRoutes(db, config))
     /** Výsledky externích kontrol opatření ze skriptů – token monitoru (ADR-109). */

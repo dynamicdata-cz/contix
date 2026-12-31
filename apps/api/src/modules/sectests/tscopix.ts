@@ -1,3 +1,4 @@
+import { removeSigningKey, retireSigningKey, rotateSigningKey, signJobBody, signingDto } from "./jobSigning";
 /* ============================================================
  * TscopiX (v1.153, ADR-243) – samostatný produkt DynamicData, propojený jen přes API (licenční hranice, ADR-003 TscopiX).
  *
@@ -31,6 +32,8 @@ import {
   ownDomains,
   TSCOPIX_HOST_ONLY_TOOLS,
   TSCOPIX_INCOMPLETE_REFS,
+  SONDA_KEY_ID_HEADER,
+  SONDA_SIGNATURE_HEADER,
   TscopixPreflightInput,
   type TscopixPreflightDto,
 } from "@contix/shared";
@@ -313,7 +316,7 @@ const unauthorized = (c: Context) => {
 const waitOf = (c: Context) => Math.min(TSCOPIX_WAIT_MAX, Math.max(0, Math.floor(Number(c.req.query("wait") ?? 0) || 0)));
 
 /** Veřejné trasy /api/v1 (servisní token v hlavičce, bez session a CSRF): evidence a pull protokol sondy. */
-export function tscopixEvidenceRoutes(db: Db) {
+export function tscopixEvidenceRoutes(db: Db, config: Config) {
   const jobOf = async (conn: ConnRow, jobId: string) => {
     const [r] = await db.select().from(secTestRuns).where(and(eq(secTestRuns.companyId, conn.companyId!), eq(secTestRuns.source, KIND), eq(secTestRuns.externalId, jobId), eq(secTestRuns.probeId, conn.id)));
     return r && ctl(r).mode === "pull" ? r : null;
@@ -438,7 +441,17 @@ export function tscopixEvidenceRoutes(db: Db) {
       await expireTscopixRuns(db).catch(() => undefined);
       for (;;) {
         const job = await claim(conn);
-        if (job) return c.json(job);
+        if (job) {
+          // v1.243 (ADR-315): sondaId + issuedAt proti použití u jiné sondy / znovu; podpis přesných bajtů těla
+          const body = JSON.stringify({ ...job, sondaId: cfg(conn).sonda?.id ?? null, issuedAt: new Date().toISOString() });
+          const sig = await signJobBody(db, appSecret(config), body);
+          const headers: Record<string, string> = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
+          if (sig) {
+            headers[SONDA_SIGNATURE_HEADER] = sig.signature;
+            headers[SONDA_KEY_ID_HEADER] = sig.kid;
+          }
+          return c.body(body, 200, headers);
+        }
         if (Date.now() + 1000 > deadline) return c.body(null, 204);
         await sleep(1000);
       }
@@ -628,6 +641,26 @@ export function tscopixRoutes(deps: { db: Db; config: Config; fetchImpl?: FetchL
       .route("/vektors", tscopixCatalogRoutes(db))
       /* ---- připojení (správce) ---- */
       .get("/connections", requirePerm("sectests:read"), async (c) => c.json(await tscopixDtos(db, ids(c))))
+      /* ---- podpis úloh pro sondy (v1.243, ADR-315): jeden klíč instance, soukromá část jen šifrovaně ---- */
+      .get("/signing", requirePerm("sectests:read"), async (c) => c.json(await signingDto(db)))
+      .post("/signing/keys", requirePerm("admin:settings"), async (c) => {
+        const r = await rotateSigningKey(db, appSecret(config), currentUser(c).id);
+        await audit(db, { c, user: currentUser(c), action: "sectest.tscopix_signing_key_created", details: { kid: r.kid, retired: r.retired } });
+        return c.json(await signingDto(db), 201);
+      })
+      .post("/signing/disable", requirePerm("admin:settings"), async (c) => {
+        const kid = await retireSigningKey(db);
+        if (kid) await audit(db, { c, user: currentUser(c), action: "sectest.tscopix_signing_disabled", details: { kid } });
+        return c.json(await signingDto(db));
+      })
+      .delete("/signing/keys/:kid", requirePerm("admin:settings"), async (c) => {
+        const kid = c.req.param("kid");
+        const r = await removeSigningKey(db, kid);
+        if (r === "missing") throw new HTTPException(404, { message: "Klíč nenalezen" });
+        if (r === "active") throw new HTTPException(400, { message: "Aktivní klíč nejde odebrat – nejdřív vytvořte nový nebo podepisování vypněte." });
+        await audit(db, { c, user: currentUser(c), action: "sectest.tscopix_signing_key_removed", details: { kid } });
+        return c.json(await signingDto(db));
+      })
       .post("/connections", requirePerm("admin:settings"), zValidator("json", TscopixConnectionInput), async (c) => {
         const i = c.req.valid("json");
         if (!hasPermIn(c, "admin:settings", i.companyId)) throw new HTTPException(404, { message: "Společnost nenalezena" });

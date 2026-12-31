@@ -339,6 +339,7 @@ import type {
   SocQuestionsDto,
   SocQuestionAskInput,
   SocQuestionAnswerDto,
+  SondaSigningDto,
   TscopixPreflightDto,
   TscopixPreflightInput,
   CompanyDomainDto,
@@ -2288,6 +2289,10 @@ export const api = {
     /** TscopiX (v1.153, ADR-243): připojení, běhy vektorů, přijaté dávky evidence. */
     tscopix: {
       connections: () => request<TscopixConnectionDto[]>("/security-tests/tscopix/connections"),
+      signing: () => request<SondaSigningDto>("/security-tests/tscopix/signing"),
+      rotateSigning: () => post<SondaSigningDto>("/security-tests/tscopix/signing/keys"),
+      disableSigning: () => post<SondaSigningDto>("/security-tests/tscopix/signing/disable"),
+      removeSigningKey: (kid: string) => del<SondaSigningDto>(`/security-tests/tscopix/signing/keys/${encodeURIComponent(kid)}`),
       vektors: (companyId: string) => request<TscopixVektorDefDto[]>(`/security-tests/tscopix/vektors?companyId=${companyId}`),
       createVektor: (companyId: string, d: TscopixVektorDefInput) => post<TscopixVektorDefDto>(`/security-tests/tscopix/vektors?companyId=${companyId}`, d),
       updateVektor: (id: string, d: TscopixVektorDefInput) => request<TscopixVektorDefDto>(`/security-tests/tscopix/vektors/${id}`, { method: "PUT", body: JSON.stringify(d) }),

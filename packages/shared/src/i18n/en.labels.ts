@@ -2029,6 +2029,8 @@ export const EN_LABELS: Record<string, string> = {
   "lbl:Záporný výrok": "Adverse opinion",
   "lbl:Zásah musí schválit jiný člověk než navrhovatel (princip čtyř očí).": "The action must be approved by someone other than the requester (four-eyes principle).",
   "lbl:Zásah nenalezen": "Action not found",
+  "lbl:Klíč nenalezen": "Key not found",
+  "lbl:Aktivní klíč nejde odebrat – nejdřív vytvořte nový nebo podepisování vypněte.": "The active key cannot be removed \u2013 create a new one or turn signing off first.",
   "lbl:Otázka se k tomuto typu hodnoty nehodí.": "The question does not fit this type of value.",
   "lbl:Poznámka k IOC by byla delší než 1000 znaků – zkraťte ji v detailu IOC.": "The IOC note would exceed 1000 characters \u2013 shorten it in the IOC detail.",
   "lbl:Chybí hodnota.": "Value is missing.",

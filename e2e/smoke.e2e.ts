@@ -4141,6 +4141,17 @@ test("otázky analytika u alertu: ATT&CK, odpověď jednou větou, uložení do 
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("podpis úloh pro sondy: vytvoření klíče a veřejný klíč (v1.243)", async () => {
+  await page.goto("/security-tests?tab=tscopix");
+  await expect(page.getByTestId("tsx-signing")).toContainText("Úlohy se nepodepisují");
+  await page.getByTestId("tsx-sig-rotate").click();
+  await expect(page.getByTestId("tsx-sig-active")).toContainText("Podepisuje se");
+  await expect(page.getByTestId("tsx-sig-public")).toHaveText(/^[A-Za-z0-9+/]{43}=$/);
+  await page.getByRole("button", { name: "Vypnout podepisování" }).click(); // potvrzení odklikne obsluha alertdialogu
+  await expect(page.getByTestId("tsx-signing")).toContainText("Vyřazené klíče");
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("povrch útoku z certifikátů a předkontrola cílů TscopiX (v1.241)", async () => {
   // doména jen s potvrzením, že patří společnosti
   await page.goto("/discovery");

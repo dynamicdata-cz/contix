@@ -1201,3 +1201,27 @@ export interface TscopixRunControl {
 export function tscopixState(s: string): SecTestRunStatus {
   return s === "done" ? "done" : s === "failed" ? "failed" : s === "cancelled" ? "cancelled" : s === "running" ? "running" : "queued";
 }
+
+/* ---------- podpis úloh pro sondu (v1.243, ADR-315) ---------- */
+
+/** Hlavičky odpovědi `GET /api/v1/sondy/jobs/next`: podpis Ed25519 přesných bajtů těla (base64) a ID klíče. */
+export const SONDA_SIGNATURE_HEADER = "X-Contix-Signature";
+export const SONDA_KEY_ID_HEADER = "X-Contix-Key-Id";
+
+export interface SondaSigningKeyDto {
+  kid: string;
+  /** Veřejný klíč Ed25519 – 32 bajtů v base64. */
+  publicKey: string;
+  /** Totéž ve formátu PEM (SPKI). */
+  publicKeyPem: string;
+  createdAt: string;
+  createdByName: string | null;
+  /** Vyřazený klíč už nepodepisuje (soukromá část je smazaná); veřejná zůstává k přechodu sond. */
+  retiredAt: string | null;
+  active: boolean;
+}
+export interface SondaSigningDto {
+  /** null = úlohy se nepodepisují (sonda bez veřejného klíče funguje jako dosud). */
+  active: SondaSigningKeyDto | null;
+  keys: SondaSigningKeyDto[];
+}

@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 import { useCan, useMe } from "@/lib/auth";
 import { useT } from "@/lib/i18n";
 import { fmtDate } from "@/lib/utils";
-import { TSCOPIX_DEFAULT_CATALOG, TSCOPIX_TOOL_IDS, TSCOPIX_TOOLS, type SecTestRunDto, type TscopixPreflightDto, type TscopixConnectionDto, type TscopixTool, type TscopixVektorDefDto } from "@contix/shared";
+import { TSCOPIX_DEFAULT_CATALOG, TSCOPIX_TOOL_IDS, TSCOPIX_TOOLS, type SecTestRunDto, type SondaSigningKeyDto, type TscopixPreflightDto, type TscopixConnectionDto, type TscopixTool, type TscopixVektorDefDto } from "@contix/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, Check, Copy, KeyRound, Pencil, Play, Plus, RefreshCw, ShieldAlert, Square, Trash2, X } from "lucide-react";
@@ -197,6 +197,7 @@ export function TscopixTab({ runs }: { runs: SecTestRunDto[] }) {
         )}
       </Card>
 
+      <SigningCard />
       <CatalogCard />
 
       <Card>
@@ -747,5 +748,111 @@ function PreflightResult({ pre }: { pre: TscopixPreflightDto & { scopeReasons: R
       })}
       {pre.blocked && <li className="pt-1 font-medium text-red-700">{t("tsx.pre.blocked")}</li>}
     </ul>
+  );
+}
+
+/** Podpis úloh pro sondy (v1.243, ADR-315): veřejný klíč do konfigurace sondy, výměna a vypnutí klíče. */
+function SigningCard() {
+  const t = useT();
+  const can = useCan();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["tscopix", "signing"], queryFn: api.secTests.tscopix.signing });
+  const done = (d: unknown) => qc.setQueryData(["tscopix", "signing"], d);
+  const rotate = useMutation({ mutationFn: api.secTests.tscopix.rotateSigning, onSuccess: done });
+  const disable = useMutation({ mutationFn: api.secTests.tscopix.disableSigning, onSuccess: done });
+  const remove = useMutation({ mutationFn: api.secTests.tscopix.removeSigningKey, onSuccess: done });
+  const admin = can("admin:settings");
+  const a = q.data?.active ?? null;
+  const retired = (q.data?.keys ?? []).filter((k) => !k.active);
+  return (
+    <Card data-testid="tsx-signing">
+      <CardHeader
+        title={t("tsx.sig.title")}
+        subtitle={t("tsx.sig.subtitle")}
+        action={
+          admin && (
+            <div className="flex gap-2">
+              <Button
+                variant={a ? "secondary" : "primary"}
+                data-testid="tsx-sig-rotate"
+                disabled={rotate.isPending}
+                onClick={async () => (!a || (await askConfirm(t("tsx.sig.rotateConfirm")))) && rotate.mutate()}
+              >
+                <KeyRound size={15} /> {a ? t("tsx.sig.rotate") : t("tsx.sig.create")}
+              </Button>
+              {a && (
+                <Button variant="secondary" disabled={disable.isPending} onClick={async () => (await askConfirm(t("tsx.sig.disableConfirm"))) && disable.mutate()}>
+                  {t("tsx.sig.disable")}
+                </Button>
+              )}
+            </div>
+          )
+        }
+      />
+      <div className="space-y-3 p-5 pt-0 text-sm">
+        <ErrorBox error={q.error ?? rotate.error ?? disable.error ?? remove.error} />
+        {!a ? (
+          <p className="text-slate-600">{t("tsx.sig.off")}</p>
+        ) : (
+          <SigningKey k={a} />
+        )}
+        <p className="text-xs text-slate-500">{t("tsx.sig.howto")}</p>
+        {retired.length > 0 && (
+          <div>
+            <div className="mb-1 text-xs font-medium text-slate-600">{t("tsx.sig.retired")}</div>
+            <ul className="divide-y divide-slate-100 rounded border border-slate-200">
+              {retired.map((k) => (
+                <li key={k.kid} className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs">
+                  <span className="font-mono">{k.kid}</span>
+                  <span className="text-slate-500">{t("tsx.sig.retiredAt", { d: fmtDate(k.retiredAt!) })}</span>
+                  <CopyButton text={k.publicKey} label={t("tsx.sig.copyKey")} />
+                  {admin && (
+                    <button type="button" className="ml-auto text-slate-400 hover:text-red-700" aria-label={t("tsx.sig.remove", { kid: k.kid })} onClick={async () => (await askConfirm(t("tsx.sig.removeConfirm", { kid: k.kid }))) && remove.mutate(k.kid)}>
+                      <Trash2 size={14} />
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function SigningKey({ k }: { k: SondaSigningKeyDto }) {
+  const t = useT();
+  return (
+    <div className="space-y-2" data-testid="tsx-sig-active">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge tone="green">{t("tsx.sig.on")}</Badge>
+        <span className="font-mono text-xs">{k.kid}</span>
+        <span className="text-xs text-slate-500">{t("tsx.sig.created", { d: fmtDate(k.createdAt), by: k.createdByName ?? "—" })}</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <code className="break-all rounded bg-slate-50 px-2 py-1 text-xs" data-testid="tsx-sig-public">{k.publicKey}</code>
+        <CopyButton text={k.publicKey} label={t("tsx.sig.copyKey")} />
+        <CopyButton text={k.publicKeyPem} label={t("tsx.sig.copyPem")} />
+      </div>
+    </div>
+  );
+}
+
+function CopyButton({ text, label }: { text: string; label: string }) {
+  const [ok, setOk] = useState(false);
+  return (
+    <Button
+      variant="secondary"
+      className="px-2 py-1 text-xs"
+      onClick={() => {
+        void navigator.clipboard?.writeText(text).then(() => {
+          setOk(true);
+          setTimeout(() => setOk(false), 1500);
+        });
+      }}
+    >
+      {ok ? <Check size={12} /> : <Copy size={12} />} {label}
+    </Button>
   );
 }

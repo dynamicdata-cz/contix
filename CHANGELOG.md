@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.243.0
+
+Podpis úloh pro sondy TscopiX (ADR-315).
+
+- **Karta Podpis úloh pro sondy** na záložce TscopiX: správce vytvoří klíč Ed25519 a veřejný klíč zkopíruje do konfigurace sondy. Sonda s klíčem přijme jen úlohu podepsanou CONTIXem, takže rozsah nezmění nikdo mezi schválením a sondou. Sonda bez klíče funguje jako dosud.
+- Úloha nese podpis přesného těla v hlavičce `X-Contix-Signature`, ID klíče v `X-Contix-Key-Id` a v těle nově `sondaId` a `issuedAt`.
+- Soukromý klíč je uložený jen šifrovaně a nikde se nezobrazuje. Při výměně nový klíč podepisuje hned, starý se vyřadí (soukromá část se smaže) a jeho veřejná část zůstane k přechodu sond, dokud ji neodeberete. Podepisování lze vypnout. Vše je v auditním logu.
+
 ## 1.242.0
 
 Otázky analytika u alertu a IOC (ADR-314).
