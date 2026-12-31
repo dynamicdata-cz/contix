@@ -8,6 +8,7 @@ import { NeedsCompany, useGroupView } from "@/components/company";
 import { DocumentVersions } from "@/components/documents";
 import { ComplianceBadge, ComplianceBar, ComplianceLegend, ControlStatusBadge, ScoreValue, SignalsBadge, SignalsList } from "@/components/compliance";
 import { PositionSelect } from "@/components/pickers";
+import { askConfirm, toast } from "@/components/ui/overlay";
 import { Badge, Button, Card, Checkbox, EmptyState, ErrorBox, Field, Input, Modal, PageHeader, Select, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useCan } from "@/lib/auth";
@@ -215,6 +216,21 @@ function FragmentRow({ r, showHeader, onEdit, isDecree }: { r: RequirementRow; s
           {r.applicable && (
             <div className={`mt-1 text-[11px] ${r.evidenceCount ? "text-slate-500" : "text-amber-700"}`}>{r.evidenceCount ? t("soa.dukazy", { evidenceCount: r.evidenceCount }) : t("soa.bezDukazu")}</div>
           )}
+          {r.applicable && !!r.documents?.length && (
+            <div className="mt-0.5 text-[11px] text-slate-500" data-testid="soa-docs">
+              {t("soa.dolozenoDokumentem")}{" "}
+              {r.documents.map((d, i) => (
+                <span key={d.id}>
+                  {i > 0 && ", "}
+                  <Link to="/policies/$policyId" params={{ policyId: d.id }} onClick={(e) => e.stopPropagation()} className="text-brand-700 hover:underline">
+                    {d.code ? `${d.code} ` : ""}
+                    {d.title}
+                  </Link>
+                </span>
+              ))}
+            </div>
+          )}
+          <AdoptButtons r={r} />
           {r.implementationNote && <div className="mt-1 text-xs text-slate-600">{r.implementationNote}</div>}
           {r.ownerPositionName && <div className="mt-1 text-[11px] text-slate-500">{t("soa.odpovida", { ownerPositionName: r.ownerPositionName })}</div>}
         </td>
@@ -474,5 +490,53 @@ function SoaPrefillBanner({ framework, source }: { framework: FrameworkId; sourc
         </Modal>
       )}
     </Card>
+  );
+}
+
+/**
+ * Převzetí ručního posouzení do opatření (v1.244, ADR-316): když se ruční posouzení požadavku liší od stavu opatření,
+ * nabídne se jedním krokem přenést do opatření (stav, ručně psaný způsob plnění, vlastník).
+ */
+function AdoptButtons({ r }: { r: RequirementRow }) {
+  const t = useT();
+  const can = useCan();
+  const qc = useQueryClient();
+  const adopt = useMutation({
+    mutationFn: (id: string) => api.controls.adoptAssessments(id),
+    onSuccess: (x) => {
+      toast(
+        [
+          x.status ? t("soa.adopt.status", { s: CONTROL_LABELS.status[x.status] }) : "",
+          x.appended ? t("soa.adopt.texts", { n: x.appended }) : "",
+          x.owner ? t("soa.adopt.owner") : "",
+          x.cleared ? t("soa.adopt.cleared", { n: x.cleared }) : "",
+        ]
+          .filter(Boolean)
+          .join(" ") || t("soa.adopt.nothing"),
+      );
+      qc.invalidateQueries({ queryKey: ["controls"] });
+      qc.invalidateQueries({ queryKey: ["soa"] });
+    },
+  });
+  const mismatch = !!r.manualCompliance && r.manualCompliance !== r.derivedCompliance;
+  const own = r.controls.filter((c) => !c.inherited);
+  if (!can("controls:write") || !r.applicable || !own.length || !mismatch) return null;
+  return (
+    <div className="mt-1.5 space-y-1" onClick={(e) => e.stopPropagation()}>
+      {mismatch && <div className="text-[11px] text-amber-800">{t("soa.adopt.mismatch", { manual: CONTROL_LABELS.compliance[r.manualCompliance!].toLowerCase(), derived: CONTROL_LABELS.compliance[r.derivedCompliance].toLowerCase() })}</div>}
+      {own.map((c) => (
+        <Button
+          key={c.id}
+          variant="secondary"
+          className="px-2 py-1 text-[11px]"
+          data-testid="soa-adopt"
+          disabled={adopt.isPending}
+          onClick={async () => (await askConfirm(t("soa.adopt.confirm", { c: c.code ?? c.name }), { confirmLabel: t("soa.adopt.button", { c: c.code ?? c.name }) })) && adopt.mutate(c.id)}
+        >
+          {t("soa.adopt.button", { c: c.code ?? c.name })}
+        </Button>
+      ))}
+      <ErrorBox error={adopt.error} />
+    </div>
   );
 }

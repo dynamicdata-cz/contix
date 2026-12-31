@@ -6836,3 +6836,15 @@ describe("otázky analytika (v1.242, ADR-314)", () => {
     expect(questionSummary("exposure", [src("surface", null, "done", { names: ["www.example.com"], assets: ["Web"] }), src("cortex", "suspicious")])).toEqual({ kind: "exposure", names: ["www.example.com"], assets: ["Web"], external: 1, bad: 1 });
   });
 });
+
+describe("převzetí ručního posouzení do opatření (v1.244, ADR-316)", () => {
+  test("stav opatření z ručních posouzení", async () => {
+    const { adoptedControlStatus } = await import("@contix/shared");
+    expect(adoptedControlStatus(["compliant", "compliant"])).toBe("implemented");
+    expect(adoptedControlStatus(["compliant", "partial"])).toBe("in_progress");
+    expect(adoptedControlStatus(["compliant", "non_compliant"])).toBe("in_progress");
+    expect(adoptedControlStatus(["non_compliant"])).toBe("not_implemented");
+    expect(adoptedControlStatus(["not_applicable"])).toBeNull();
+    expect(adoptedControlStatus([])).toBeNull();
+  });
+});

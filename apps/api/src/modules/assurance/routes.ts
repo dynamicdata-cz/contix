@@ -1,3 +1,4 @@
+import { controlsWithDocuments } from "../controls/documentProof";
 import { secTestPackageExtras } from "../sectests/report";
 import {
   AuditPackageQuery,
@@ -179,7 +180,8 @@ export async function assuranceStats(db: Db, companyIds: string[]) {
         ),
       ),
   ]);
-  const ev = new Set(withEvidence.map((x) => x.id));
+  // v1.244 (ADR-316): platný dokument namapovaný k opatření je také doklad
+  const ev = new Set([...withEvidence.map((x) => x.id), ...(await controlsWithDocuments(db, implemented.map((x) => x.id)))]);
   const te = new Set(tested.map((x) => x.id));
   return {
     testsOpen: planned[0]!.n,

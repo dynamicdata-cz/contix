@@ -2,6 +2,14 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.244.0
+
+Srozumitelnější propojení požadavku a opatření (ADR-316).
+
+- **Platný dokument je doklad:** dokument ve stavu *platný* namapovaný k požadavku nebo k jeho opatření se v přehledu bezpečnostních opatření zobrazí („Doloženo dokumentem“) a počítá se jako doklad – zmizí „bez důkazu“, i v přehledu Testy a důkazy a v průvodci. Návrh ani zrušený dokument se nepočítá.
+- **Převzít do opatření:** když se ruční posouzení požadavku liší od stavu opatření, řádek to řekne („Ručně: splněno, podle opatření: nesplněno“) a jedním krokem nabídne převzetí. Stav opatření se nastaví podle ručního posouzení jeho požadavků, ručně psané způsoby plnění se připíšou do opatření s označením požadavku, chybějící vlastník se doplní a ruční posouzení, které pak s opatřením souhlasí, se zruší (texty zůstanou). Je to v auditním logu.
+- Nápověda: nová sekce *Požadavek a opatření – jak spolu souvisí*.
+
 ## 1.243.0
 
 Podpis úloh pro sondy TscopiX (ADR-315).

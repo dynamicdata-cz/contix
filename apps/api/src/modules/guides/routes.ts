@@ -61,7 +61,8 @@ export async function guideFacts(db: Db, companyId: string, wanted?: Set<string>
         and not exists (select 1 from control_tests t where t.control_id = k.id and t.status = 'completed' and t.performed_at >= (${year})::date)
         and not exists (select 1 from control_monitors m where m.control_id = k.id and m.enabled)) as "controlsImplUntested",
       (select count(*) from controls k where k.company_id = ${c} and k.status = 'implemented' and coalesce(k.evidence, '') = ''
-        and not exists (select 1 from evidence_controls e where e.control_id = k.id)) as "controlsImplNoEvidence",
+        and not exists (select 1 from evidence_controls e where e.control_id = k.id)
+        and not exists (select 1 from policy_controls pc join policies p on p.id = pc.policy_id where pc.control_id = k.id and p.status = 'active')) as "controlsImplNoEvidence",
       (select count(*) from control_monitors where company_id = ${c} and enabled) as "monitors",
       (select count(*) from audits where company_id = ${c} and status <> 'cancelled' and extract(year from coalesce(performed_start, planned_start)) = extract(year from now())) as "auditsThisYear",
       (select count(*) from audits where company_id = ${c} and status = 'completed' and coalesce(performed_end, planned_end, updated_at::date) >= (${year})::date) as "auditsCompleted12",

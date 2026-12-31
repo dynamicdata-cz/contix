@@ -8648,6 +8648,59 @@ describe.skipIf(!url)("API (integrace)", () => {
     for (const r of [r0, r1, r2, r3]) await admin.json(`/api/security-tests/tscopix/runs/${r.id}/cancel`, { method: "POST", headers: H });
   });
 
+  test("Požadavek a opatření v1.244 (ADR-316): platný dokument jako doklad, převzetí ručního posouzení do opatření", async () => {
+    // vlastní společnost; skupinová opatření holdingu k § 6 se dočasně vyřadí, aby nemíchala odvozený stav
+    const co = await admin.json("/api/companies", { method: "POST", json: { name: "Nižší režim 1.244 s.r.o.", regime: "lower" } });
+    expect(co.status).toBe(201);
+    const root = co.body;
+    const H = { "x-contix-company": root.id };
+    const unit = (await admin.json("/api/org/units", { method: "POST", headers: H, json: { name: "IT (test 1.244)", unitType: "department" } })).body;
+    const pos = (await admin.json("/api/org/positions", { method: "POST", headers: H, json: { orgUnitId: unit.id, name: "Vedoucí IT oddělení (test 1.244)" } })).body;
+    const ctl = (await admin.json("/api/controls", { method: "POST", headers: H, json: { code: "N-06T", name: "Řízení kontinuity (test)", requirementIds: ["cz410:6/b", "cz410:6/c"] } })).body;
+    const inherited = (await db.select({ id: schema.controlRequirements.controlId, status: schema.controls.status }).from(schema.controlRequirements).innerJoin(schema.controls, eq(schema.controls.id, schema.controlRequirements.controlId)).where(and(inArray(schema.controlRequirements.requirementId, ["cz410:6/b", "cz410:6/c"]), sql`${schema.controls.companyId} <> ${root.id}`)));
+    if (inherited.length) await db.update(schema.controls).set({ status: "not_applicable" }).where(inArray(schema.controls.id, inherited.map((x) => x.id)));
+    const row = async (rid: string) => ((await admin.json("/api/controls/requirements?framework=cz410", { headers: H })).body as any[]).find((r) => r.id === rid);
+    expect(await row("cz410:6/b")).toMatchObject({ derivedCompliance: "non_compliant", evidenceCount: 0, documents: [] });
+    // dokument: návrh se nepočítá, platný ano (přímo k požadavku i přes opatření)
+    const [draft] = await db.insert(schema.policies).values({ companyId: root.id, code: "PO-T1", title: "Pořadí obnovy (návrh)", status: "draft" }).returning();
+    const [plan] = await db.insert(schema.policies).values({ companyId: root.id, code: "PO-T2", title: "Plán obnovy technických aktiv", status: "active" }).returning();
+    await db.insert(schema.policyRequirements).values([{ policyId: draft!.id, requirementId: "cz410:6/b" }, { policyId: plan!.id, requirementId: "cz410:6/b" }]);
+    expect(await row("cz410:6/b")).toMatchObject({ evidenceCount: 1, documents: [{ id: plan!.id, code: "PO-T2", title: "Plán obnovy technických aktiv" }] });
+    expect((await row("cz410:6/c")).evidenceCount).toBe(0);
+    await db.insert(schema.policyControls).values({ policyId: plan!.id, controlId: ctl.id });
+    expect((await row("cz410:6/c")).documents.map((d: any) => d.id)).toEqual([plan!.id]);
+    expect((await row("cz410:6/b")).documents.length).toBe(1); // bez duplicit
+    // ruční posouzení se liší od opatření
+    await admin.json("/api/controls/assessments", { method: "PUT", headers: H, json: { requirementId: "cz410:6/b", applicable: true, compliance: "compliant", implementationNote: "Osoby jsou uvedeny u aktiv v CONTIXu.", ownerPositionId: pos.id } });
+    await admin.json("/api/controls/assessments", { method: "PUT", headers: H, json: { requirementId: "cz410:6/c", applicable: true, compliance: "compliant", implementationNote: "Zálohování přes Veeam, izolovaná síť.", ownerPositionId: pos.id } });
+    expect(await row("cz410:6/b")).toMatchObject({ compliance: "compliant", manualCompliance: "compliant", derivedCompliance: "non_compliant" });
+    const ad = await admin.json(`/api/controls/${ctl.id}/adopt-assessments`, { method: "POST", headers: H });
+    expect(ad.status).toBe(200);
+    expect(ad.body).toEqual({ status: "implemented", appended: 2, owner: true, cleared: 2, requirements: 2 });
+    const d = (await admin.json(`/api/controls/${ctl.id}`, { headers: H })).body;
+    expect(d).toMatchObject({ status: "implemented", ownerPositionId: pos.id });
+    expect(d.implementation).toBe("§ 6 písm. b): Osoby jsou uvedeny u aktiv v CONTIXu.\n\n§ 6 písm. c): Zálohování přes Veeam, izolovaná síť.");
+    expect(await row("cz410:6/b")).toMatchObject({ compliance: "compliant", manualCompliance: null, derivedCompliance: "compliant", implementationNote: "Osoby jsou uvedeny u aktiv v CONTIXu." });
+    // nic k převzetí po opakování (texty už v opatření jsou, ruční posouzení zrušené)
+    const again = (await admin.json(`/api/controls/${ctl.id}/adopt-assessments`, { method: "POST", headers: H })).body;
+    expect(again).toMatchObject({ status: null, appended: 0, owner: false, cleared: 0 });
+    // částečné ruční posouzení → V procesu
+    await admin.json("/api/controls/assessments", { method: "PUT", headers: H, json: { requirementId: "cz410:6/c", applicable: true, compliance: "partial", implementationNote: "Zálohování přes Veeam, izolovaná síť." } });
+    expect((await admin.json(`/api/controls/${ctl.id}/adopt-assessments`, { method: "POST", headers: H })).body).toMatchObject({ status: "in_progress", appended: 0, cleared: 1 });
+    // opatření bez ručních posouzení → 400
+    const empty = (await admin.json("/api/controls", { method: "POST", headers: H, json: { code: "N-99T", name: "Bez posouzení", requirementIds: ["cz409:27/a"] } })).body;
+    expect((await admin.json(`/api/controls/${empty.id}/adopt-assessments`, { method: "POST", headers: H })).status).toBe(400);
+    const log = (await admin.json("/api/admin/audit-log?q=control.assessments_adopted")).body as any[];
+    expect(log.filter((l) => l.entityId === ctl.id).length).toBe(3);
+    // přehled Testy a důkazy: zavedené opatření s platným dokumentem není „bez důkazu“
+    await admin.json(`/api/controls/${ctl.id}`, { method: "PATCH", headers: H, json: { status: "implemented" } });
+    const before = (await admin.json("/api/assurance/overview", { headers: H })).body.implementedWithoutEvidence;
+    await db.update(schema.policies).set({ status: "retired" }).where(eq(schema.policies.id, plan!.id));
+    expect((await admin.json("/api/assurance/overview", { headers: H })).body.implementedWithoutEvidence).toBe(before + 1);
+    expect((await row("cz410:6/b")).documents).toEqual([]);
+    for (const x of inherited) await db.update(schema.controls).set({ status: x.status }).where(eq(schema.controls.id, x.id));
+  });
+
   test("TscopiX v1.159 (ADR-248): webhook stavu běhu z control API (push) a schválení kroku přes control API", async () => {
     const root = ((await admin.json("/api/companies")).body as any[]).find((x) => !x.parentId);
     const H = { "x-contix-company": root.id };

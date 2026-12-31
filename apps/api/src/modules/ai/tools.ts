@@ -1,3 +1,4 @@
+import { controlsWithDocuments } from "../controls/documentProof";
 import { TUNING_LABELS, effectiveLevel, SOC_LABELS, SOC_SEVERITIES, socSeverity, attackTactic, FrameworkIdSchema, IDENTITY_LABELS, IDENTITY_RULES, IDENTITY_RULE_INFO, IDENTITY_SEVERITIES, type IdentityRule, CONTROL_LABELS, OBLIGATION_LABELS, type ObligationKind, INCIDENT_LABELS, LABELS, RISK_LABELS, VULN_LABELS, dpiaRequired, AiScreening, AIACT_LABELS, MONITOR_LABELS, SUPPLIER_REPORT_LABELS, classifyAiSystem, isAcceptable, riskScore, type Permission, type RiskLevel } from "@contix/shared";
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
@@ -236,7 +237,7 @@ const tools: QueryTool[] = [
           ])
         : [[], []];
       const t = new Set(tested.map((x) => x.id));
-      const e = new Set(withEv.map((x) => x.id));
+      const e = new Set([...withEv.map((x) => x.id), ...(await controlsWithDocuments(ctx.db, ids))]);
       const res = rows.filter((r) => (!a.untested || !t.has(r.id)) && (!a.withoutEvidence || !e.has(r.id)));
       return out(
         ["Opatření", "Stav", "Účinnost", "Test 12 m.", "Důkaz"],

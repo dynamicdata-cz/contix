@@ -4141,6 +4141,22 @@ test("otázky analytika u alertu: ATT&CK, odpověď jednou větou, uložení do 
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("požadavek a opatření: platný dokument jako doklad, převzetí ručního posouzení do opatření (v1.244)", async () => {
+  await page.goto("/controls/soa");
+  const origin = { origin: new URL(page.url()).origin };
+  const ctl = await (await page.request.post("/api/controls", { data: { code: "E2E-KONT", name: "E2E kontinuita", requirementIds: ["cz410:12/a"] }, headers: origin })).json();
+  const put = await page.request.put("/api/controls/assessments", { data: { requirementId: "cz410:12/a", applicable: true, compliance: "compliant", implementationNote: "E2E záloha na pásku" }, headers: { ...origin, "x-contix-company": ctl.companyId } });
+  expect(put.status(), await put.text()).toBe(200);
+  await page.goto("/controls/soa?framework=cz410&section=%C2%A7%2012");
+  const row = page.locator("tr", { hasText: "E2E záloha na pásku" });
+  await expect(row.getByTestId("soa-adopt")).toBeVisible();
+  await row.getByTestId("soa-adopt").click(); // potvrzení odklikne obsluha alertdialogu
+  await expect(page.getByText(/Stav opatření: Zavedeno\./)).toBeVisible();
+  const d = await (await page.request.get(`/api/controls/${ctl.id}`)).json();
+  expect(d.implementation).toContain("E2E záloha na pásku");
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("podpis úloh pro sondy: vytvoření klíče a veřejný klíč (v1.243)", async () => {
   await page.goto("/security-tests?tab=tscopix");
   await expect(page.getByTestId("tsx-signing")).toContainText("Úlohy se nepodepisují");

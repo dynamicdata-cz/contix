@@ -169,7 +169,10 @@ export interface RequirementRow {
   /** Opatření společnosti a opatření zděděná od nadřazené společnosti (holdingu) – `inherited`. */
   controls: { id: string; code: string | null; name: string; status: ControlStatus; inherited?: boolean }[];
   /** Počet důkazů – přímo k požadavku a přes namapovaná opatření. */
+  /** Záznamy důkazů + platné namapované dokumenty (v1.244, ADR-316). */
   evidenceCount: number;
+  /** Platné dokumenty, které požadavek dokládají (přímo nebo přes opatření). */
+  documents?: { id: string; code: string | null; title: string }[];
   /** Signály navázaných opatření a neshody auditů přímo k požadavku (v1.88). */
   signals?: ControlSignals;
   /** Míra shody je splněno / částečně, ale existuje závažný signál – k přehodnocení (v1.88). */
@@ -292,4 +295,28 @@ export function mergeSignals(list: (ControlSignals | undefined)[]): ControlSigna
     for (const [k, v] of Object.entries(s.kinds) as [ControlSignalKind, number][]) out.kinds[k] = (out.kinds[k] ?? 0) + v;
   }
   return Object.keys(out.kinds).length ? out : undefined;
+}
+
+/* ---------- převzetí ručního posouzení do opatření (v1.244, ADR-316) ---------- */
+
+/** Stav opatření podle ručních posouzení jeho požadavků: vše splněno = zavedeno, vše nesplněno = nezavedeno, jinak v procesu. */
+export function adoptedControlStatus(manual: Compliance[]): ControlStatus | null {
+  const m = manual.filter((x) => x !== "not_applicable");
+  if (!m.length) return null;
+  if (m.every((x) => x === "compliant")) return "implemented";
+  if (m.every((x) => x === "non_compliant")) return "not_implemented";
+  return "in_progress";
+}
+
+export interface ControlAdoptResult {
+  /** Nový stav opatření (null = beze změny). */
+  status: ControlStatus | null;
+  /** Kolik textů „způsob plnění“ se připsalo do opatření. */
+  appended: number;
+  /** Doplněn vlastník opatření. */
+  owner: boolean;
+  /** U kolika požadavků se zrušilo ruční posouzení, které teď souhlasí s opatřením. */
+  cleared: number;
+  /** Kolik požadavků s ručním posouzením se převzalo. */
+  requirements: number;
 }

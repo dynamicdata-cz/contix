@@ -2,6 +2,8 @@ import { controlSignals, requirementFindingSignals } from "./signals";
 import { unitPositionsSql } from "../org/hierarchy";
 import { findingsOtherSql, findingsSeriousSql } from "./findings";
 import { profileOf, allRequirements,
+  adoptedControlStatus,
+  type ControlAdoptResult,
   asvsLevelOf,
   cisIgOf,
   frameworksInScope,
@@ -63,6 +65,7 @@ import {
   evidenceRequirements,
 } from "../../db/schema";
 import { assertLinkable, assertLinkableAll, assertUuids } from "../links/single";
+import { documentsForControls, documentsForRequirements, type ProofDoc } from "./documentProof";
 
 type Ctx = Context<AppEnv>;
 const FrameworkParam = FrameworkIdSchema;
@@ -119,7 +122,7 @@ export async function loadRequirementRows(db: Db, companyId: string, fw?: Framew
   // důkazy: přímo k požadavku + přes namapovaná opatření (bez duplicit)
   const shown = [...byReq.values()].flat();
   const ctlIds = [...new Set(shown.map((l) => l.id))];
-  const [direct, viaCtl, sigCtl, sigReq] = await Promise.all([
+  const [direct, viaCtl, sigCtl, sigReq, docReq, docCtl] = await Promise.all([
     db
       .select({ requirementId: evidenceRequirements.requirementId, evidenceId: evidence.id })
       .from(evidenceRequirements)
@@ -128,11 +131,21 @@ export async function loadRequirementRows(db: Db, companyId: string, fw?: Framew
     ctlIds.length ? db.select({ controlId: evidenceControls.controlId, evidenceId: evidenceControls.evidenceId }).from(evidenceControls).where(inArray(evidenceControls.controlId, ctlIds)) : [],
     controlSignals(db, ctlIds),
     requirementFindingSignals(db, companyId),
+    // v1.244 (ADR-316): platný dokument namapovaný k požadavku nebo k opatření je doklad
+    documentsForRequirements(db, ids, lineage),
+    documentsForControls(db, ctlIds),
   ]);
   const evByReq = new Map<string, Set<string>>();
   const addEv = (req: string, ev: string) => (evByReq.get(req) ?? evByReq.set(req, new Set()).get(req)!).add(ev);
   for (const d of direct) addEv(d.requirementId, d.evidenceId);
   for (const l of shown) for (const v of viaCtl) if (v.controlId === l.id) addEv(l.requirementId, v.evidenceId);
+  const docsByReq = new Map<string, ProofDoc[]>();
+  const addDoc = (req: string, d: ProofDoc) => {
+    const l = docsByReq.get(req) ?? [];
+    if (!l.some((x) => x.id === d.id)) docsByReq.set(req, [...l, d]);
+  };
+  for (const [req, l] of docReq) for (const d of l) addDoc(req, d);
+  for (const l of shown) for (const d of docCtl.get(l.id) ?? []) addDoc(l.requirementId, d);
   // SOC 2: volitelné kategorie mimo rozsah zprávy jsou bez výslovného posouzení neaplikovatelné
   const st = reqs.some((r) => r.framework === "soc2" || r.framework === "cis8" || r.framework === "asvs5") ? await settingsFor(db, null, companyId) : null;
   const soc2Scope = new Set<string>(st?.soc2Scope ?? []);
@@ -172,7 +185,8 @@ export async function loadRequirementRows(db: Db, companyId: string, fw?: Framew
       ownerPositionId: a?.a.ownerPositionId ?? null,
       ownerPositionName: a?.ownerPositionName ?? null,
       controls: ctl.map(({ id, code, name, status, companyId: co }) => ({ id, code, name, status, ...(co !== companyId ? { inherited: true } : {}) })),
-      evidenceCount: evByReq.get(r.id)?.size ?? 0,
+      evidenceCount: (evByReq.get(r.id)?.size ?? 0) + (docsByReq.get(r.id)?.length ?? 0),
+      documents: (docsByReq.get(r.id) ?? []).slice(0, 5),
       ...(signals ? { signals, ...(signals.serious && (compliance === "compliant" || compliance === "partial") ? { atRisk: true } : {}) } : {}),
       updatedAt: a?.a.updatedAt.toISOString() ?? null,
     };
@@ -601,6 +615,57 @@ export function controlRoutes(db: Db) {
         await setLinks(id, { requirementIds, assetIds });
         await audit(db, { c, user: currentUser(c), action: "control.updated", entityType: "control", entityId: id, details: { ...input, requirementIds, assetIds } });
         return c.json(await detail(c, id));
+      })
+      /**
+       * Převzetí ručního posouzení do opatření (v1.244, ADR-316): stav opatření podle ručních posouzení jeho požadavků,
+       * texty „způsob plnění“ se připíšou do opatření s označením požadavku, vlastník se doplní, chybí-li a mají-li
+       * požadavky stejného odpovědného. Ruční posouzení, které pak souhlasí se stavem z opatření, se zruší (text zůstane).
+       * Jen opatření vlastní společnosti (zděděné skupinové opatření se tu nemění).
+       */
+      .post("/:id/adopt-assessments", requirePerm("controls:write"), async (c) => {
+        const id = c.req.param("id");
+        assertUuids(id);
+        const [cur] = await db.select().from(controls).where(eq(controls.id, id));
+        if (!cur) throw new HTTPException(404, { message: "Opatření nenalezeno" });
+        assertScope(c, cur.companyId, "Opatření nenalezeno");
+        const reqIds = (await db.select({ r: controlRequirements.requirementId }).from(controlRequirements).where(eq(controlRequirements.controlId, id))).map((x) => x.r);
+        const assessed = reqIds.length
+          ? await db.select().from(requirementAssessments).where(and(eq(requirementAssessments.companyId, cur.companyId), inArray(requirementAssessments.requirementId, reqIds)))
+          : [];
+        const withManual = assessed.filter((a) => a.applicable && a.compliance);
+        const withNote = assessed.filter((a) => a.applicable && a.implementationNote?.trim());
+        if (!withManual.length && !withNote.length) throw new HTTPException(400, { message: "U požadavků tohoto opatření není ruční posouzení ani způsob plnění k převzetí." });
+        const status = adoptedControlStatus(withManual.map((a) => a.compliance as Compliance));
+        // texty s označením požadavku; co už v opatření je, se nepřidává
+        const fws = new Set(withNote.map((a) => requirementById(a.requirementId)?.framework).filter(Boolean));
+        const label = (rid: string) => {
+          const r = requirementById(rid);
+          if (!r) return rid;
+          return fws.size > 1 ? `${FRAMEWORKS.find((f) => f.id === r.framework)?.shortName ?? r.framework} ${r.ref}` : r.ref;
+        };
+        const order = new Map(reqIds.map((r, i) => [r, i]));
+        const lines = withNote
+          .sort((a, b) => (order.get(a.requirementId) ?? 0) - (order.get(b.requirementId) ?? 0))
+          .map((a) => `${label(a.requirementId)}: ${a.implementationNote!.trim()}`)
+          .filter((l) => !(cur.implementation ?? "").includes(l));
+        const owners = [...new Set(assessed.map((a) => a.ownerPositionId).filter((x): x is string => !!x))];
+        const owner = !cur.ownerPositionId && owners.length === 1 ? owners[0]! : null;
+        const set: Partial<typeof controls.$inferInsert> = {};
+        if (status && status !== cur.status) set.status = status;
+        if (lines.length) set.implementation = [cur.implementation?.trim(), ...lines].filter(Boolean).join("\n\n").slice(0, 20_000);
+        if (owner) set.ownerPositionId = owner;
+        if (Object.keys(set).length) await db.update(controls).set({ ...set, updatedAt: new Date() }).where(eq(controls.id, id));
+        // ruční posouzení, které teď souhlasí se stavem z opatření, už není potřeba
+        const rows = await loadRequirementRows(db, cur.companyId);
+        const agree = rows.filter((r) => withManual.some((a) => a.requirementId === r.id) && r.manualCompliance && r.manualCompliance === r.derivedCompliance).map((r) => r.id);
+        if (agree.length)
+          await db
+            .update(requirementAssessments)
+            .set({ compliance: null, updatedById: currentUser(c).id, updatedAt: new Date() })
+            .where(and(eq(requirementAssessments.companyId, cur.companyId), inArray(requirementAssessments.requirementId, agree)));
+        const out: ControlAdoptResult = { status: set.status ?? null, appended: lines.length, owner: !!owner, cleared: agree.length, requirements: withManual.length };
+        await audit(db, { c, user: currentUser(c), action: "control.assessments_adopted", entityType: "control", entityId: id, details: { ...out, requirementIds: withManual.map((a) => a.requirementId), clearedIds: agree } });
+        return c.json(out);
       })
       .delete("/:id", requirePerm("controls:write"), async (c) => {
         const id = c.req.param("id");
