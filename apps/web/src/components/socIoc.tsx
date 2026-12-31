@@ -1,3 +1,4 @@
+import { QuestionsButton } from "@/components/socQuestions";
 import { askConfirm } from "@/components/ui/overlay";
 /** Indikátory kompromitace (ADR-054): evidence, zpětné hledání, export a feedy k blokaci; kandidáti z alertu. */
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorBox, Field, Input, Modal, Select, Textarea, type Tone } from "@/components/ui";
@@ -151,6 +152,7 @@ function IocRow({ i, w, open, onToggle, onHunt, hunting, onRevoke, onAction }: {
                 <Button variant="secondary" onClick={onHunt} disabled={hunting} title={t("soc.ioc.huntHint")}>
                   <Search size={14} /> {t("soc.ioc.hunt")}
                 </Button>
+                <QuestionsButton type={i.type} value={i.value} iocId={i.id} compact />
                 <EnrichButton type={i.type} value={i.value} iocId={i.id} compact />
                 <Button variant="secondary" onClick={() => onAction(i.action === "block" ? "monitor" : "block")} title={i.action === "block" ? t("soc.ioc.toMonitor") : t("soc.ioc.toBlock")} aria-label={i.action === "block" ? t("soc.ioc.toMonitor") : t("soc.ioc.toBlock")}>
                   <Ban size={14} />
@@ -369,6 +371,7 @@ export function AlertIocCard({ alertId, canWrite }: { alertId: string; canWrite:
             <span className="text-xs text-slate-400">{t.lbl(SOC_IOC_LABELS.reason[x.reason])}</span>
             {x.existingId && <Badge tone="green">{t("soc.ioc.inList")}</Badge>}
             <span className="ml-auto">
+              <QuestionsButton type={x.type} value={x.value} alertId={alertId} compact />{" "}
               <EnrichButton type={x.type} value={x.value} alertId={alertId} compact />
             </span>
           </li>

@@ -90,6 +90,7 @@ export * from "./socResponse";
 export * from "./incidentSoc";
 export * from "./threatIntel";
 export * from "./socEnrich";
+export * from "./socQuestions";
 export * from "./vulnAdvice";
 export * from "./riskTriggers";
 export * from "./socHunts";

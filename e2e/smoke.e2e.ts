@@ -4125,6 +4125,22 @@ test("phishing jedním krokem a moje hlášení (v1.235)", async () => {
   expect(errors, errors.join("\n")).toEqual([]);
 });
 
+test("otázky analytika u alertu: ATT&CK, odpověď jednou větou, uložení do poznámky (v1.242)", async () => {
+  await page.goto("/soc");
+  const origin = { origin: new URL(page.url()).origin };
+  const al = await (await page.request.post("/api/soc/alerts", { data: { title: "E2E otázky hrubá síla", severity: "medium", mitreIds: ["T1110"] }, headers: origin })).json();
+  await page.goto(`/soc/alerts/${al.id}`);
+  await page.getByRole("button", { name: "Otázky k alertu" }).click();
+  await expect(page.getByTestId("soc-q-attack")).toBeVisible();
+  await page.getByTestId("soc-q-ask-attack").click();
+  await expect(page.getByTestId("soc-q-answer")).toContainText("T1110");
+  await page.getByTestId("soc-q-save-attack").click();
+  await expect(page.getByText("Uloženo do poznámky.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText(/Která technika ATT&CK to je\? T1110/)).toBeVisible();
+  expect(errors, errors.join("\n")).toEqual([]);
+});
+
 test("povrch útoku z certifikátů a předkontrola cílů TscopiX (v1.241)", async () => {
   // doména jen s potvrzením, že patří společnosti
   await page.goto("/discovery");

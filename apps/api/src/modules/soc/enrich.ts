@@ -48,13 +48,14 @@ import { alertSuggestions, appSettings, socEnrichments, socIocs, users } from ".
 
 type Ctx = Context<AppEnv>;
 export type FetchTls = (input: string, init?: RequestInit & { tls?: { rejectUnauthorized?: boolean } }) => Promise<Response>;
+export type EnrichDeps = { db: Db; config: Config; fetchImpl?: FetchTls };
 type Deps = { db: Db; config: Config; fetchImpl?: FetchTls };
 
 const KEY = "soc.integrations";
 const REPORT_MAX = 200_000;
 const WAIT_SECONDS = 40;
 
-interface Stored {
+export interface Stored {
   internalDomains: string[];
   cortex: Omit<SocIntegrationsDto["cortex"], "hasApiKey"> & { apiKeyEnc: string | null };
   misp: Omit<SocIntegrationsDto["misp"], "hasApiKey"> & { apiKeyEnc: string | null };
@@ -324,6 +325,25 @@ async function dtos(db: Db, where: SQL | undefined, withReport = false): Promise
   }));
 }
 
+/* ---------- spuštění (sdílí i otázky analytika, ADR-314) ---------- */
+
+/** Založí záznam obohacení, zapíše audit a spustí Cortex / dotaz do MISP. Hodnota už musí projít `enrichGuard`. */
+export async function startEnrichment(
+  deps: Deps,
+  c: Ctx,
+  s: Stored,
+  e: { companyId: string; provider: EnrichProvider; analyzer: string; analyzerId?: string; dataType: string; type: SocIocType; value: string; alertId?: string; iocId?: string; question?: string },
+): Promise<SocEnrichmentDto> {
+  const { db } = deps;
+  const [row] = await db
+    .insert(socEnrichments)
+    .values({ companyId: e.companyId, provider: e.provider, analyzer: e.analyzer, type: e.type, value: e.value, alertId: e.alertId ?? null, iocId: e.iocId ?? null, createdById: currentUser(c).id })
+    .returning();
+  await audit(db, { c, user: currentUser(c), action: "soc.enrichment_run", entityType: "soc_enrichment", entityId: row!.id, details: { provider: e.provider, analyzer: e.analyzer, type: e.type, value: e.value, alertId: e.alertId, iocId: e.iocId, question: e.question } });
+  const done = e.provider === "cortex" ? await runCortex(deps, s, row!, e.dataType, e.analyzerId!) : await runMispLookup(deps, s, row!);
+  return (await dtos(db, eq(socEnrichments.id, done.id), true))[0]!;
+}
+
 /* ---------- routy ---------- */
 
 export function enrichRoutes(deps: Deps) {
@@ -417,13 +437,7 @@ export function enrichRoutes(deps: Deps) {
         dataType = dt;
         analyzer = a.name;
       } else if (!s.misp.lookup) throw new HTTPException(400, { message: "Dotazy do MISP jsou vypnuté." });
-      const [row] = await db
-        .insert(socEnrichments)
-        .values({ companyId, provider: input.provider, analyzer, type: input.type, value: g.value, alertId: input.alertId ?? null, iocId: input.iocId ?? null, createdById: currentUser(c).id })
-        .returning();
-      await audit(db, { c, user: currentUser(c), action: "soc.enrichment_run", entityType: "soc_enrichment", entityId: row!.id, details: { provider: input.provider, analyzer, type: input.type, value: g.value, alertId: input.alertId, iocId: input.iocId } });
-      const done = input.provider === "cortex" ? await runCortex(deps, s, row!, dataType, input.analyzerId!) : await runMispLookup(deps, s, row!);
-      return c.json((await dtos(db, eq(socEnrichments.id, done.id), true))[0]!, 201);
+      return c.json(await startEnrichment(deps, c, s, { companyId, provider: input.provider, analyzer, analyzerId: input.analyzerId, dataType, type: input.type, value: g.value, alertId: input.alertId, iocId: input.iocId }), 201);
     })
     .post("/enrichments/:id/refresh", requirePerm("soc:write"), async (c) => {
       const [row] = await db.select().from(socEnrichments).where(eq(socEnrichments.id, c.req.param("id")));

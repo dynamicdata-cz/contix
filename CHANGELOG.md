@@ -2,6 +2,15 @@
 
 Přehled vydání CONTIXu. Podrobnosti ke každé změně jsou v rozhodnutích [docs/05_decisions](docs/05_decisions/) (ADR).
 
+## 1.242.0
+
+Otázky analytika u alertu a IOC (ADR-314).
+
+- **Tlačítko Otázky** u IOC, u kandidáta v detailu alertu a v hlavičce alertu: analytik vybere otázku místo analyzátoru – *Je tahle hodnota škodlivá?*, *Skenuje tahle IP nás?*, *Je hash známý malware?*, *Co otevře tenhle odkaz?*, *Kde jinde se to v logech objevilo?*, *Která technika ATT&CK to je?*, *Co ten server ukazuje do internetu?*. Nabídnou se jen otázky k danému typu hodnoty.
+- **Lokální zdroje** (zdroje hrozeb a vlastní IOC, MISP, alerty ve Wazuhu a v CONTIXu, ATT&CK a lovy, povrch útoku a aktiva) odpovídají vždy a nic neodesílají. Nenastavený zdroj je šedý s odkazem na nastavení.
+- **Externí zdroje** (povolené analyzátory Cortexu, které posílají hodnotu třetí straně) jen po zaškrtnutí a nikdy při TLP:RED nebo PAP:RED ani u interní adresy či jména.
+- Odpověď je jedna věta s detailem zdrojů a jde jedním krokem uložit do poznámky alertu nebo IOC. Každý dotaz je v auditním logu. Seznam analyzátorů pro pokročilé zůstává.
+
 ## 1.241.1
 
 - Oprava: jména na stránce Povrch útoku a domény mají stejné pořadí na každé databázi (porovnání po znacích, zástupná jména první). Na databázi s jinou výchozí collation dřív padal test v CI.

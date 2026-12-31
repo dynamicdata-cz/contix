@@ -9,6 +9,7 @@ import { cn, fmtDate } from "@/lib/utils";
 import { hostKeyOf, ATTACK_ID_RE, isPrivateIp, SOC_LABELS, SOC_SUPPRESSIBLE_SOURCES, type SocAiTriage, SOC_VERDICTS, type SocAlertDetailDto, type SocVerdict, PHISHING_VERDICTS, type PhishingFeedback, type PhishingVerdict, type SocPhishingSweep } from "@contix/shared";
 import { AlertIocCard } from "@/components/socIoc";
 import { AlertEnrichmentsCard } from "@/components/socEnrich";
+import { QuestionsButton } from "@/components/socQuestions";
 import { AlertActionsCard } from "@/components/socResponse";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
@@ -49,6 +50,7 @@ export function SocAlertPage() {
         actions={
           w && (
             <>
+              <QuestionsButton alertId={a.id} />
               {open && a.assigneeId !== me.user.id && (
                 <Button variant="secondary" onClick={() => update.mutate({ assigneeId: me.user.id })} disabled={update.isPending}>
                   <UserCheck size={15} /> {t("soc.takeOver")}

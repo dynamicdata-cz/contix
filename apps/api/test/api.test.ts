@@ -9042,6 +9042,110 @@ describe.skipIf(!url)("API (integrace)", () => {
     }
   });
 
+  test("Otázky analytika v1.242 (ADR-314): otázky podle typu, lokální zdroje, externí jen na volbu a ne při TLP:RED, uložení do poznámky", async () => {
+    const calls: string[] = [];
+    const srv = Bun.serve({
+      port: 0,
+      async fetch(req) {
+        const u = new URL(req.url);
+        const body = req.method === "POST" ? await req.text() : "";
+        calls.push(`${u.pathname} ${body}`);
+        const j = (x: unknown) => Response.json(x);
+        if (u.pathname === "/cortex/api/status") return j({ versions: { Cortex: "3.1.8" } });
+        if (u.pathname === "/cortex/api/analyzer")
+          return j([
+            { id: "ab", name: "AbuseIPDB_1_0", dataTypeList: ["ip"], description: "AbuseIPDB" },
+            { id: "vt", name: "VirusTotal_GetReport_3_1", dataTypeList: ["ip", "domain", "hash"], description: "VT" },
+            { id: "sh", name: "Shodan_Host_1_0", dataTypeList: ["ip"], description: "Shodan" },
+          ]);
+        if (u.pathname.match(/^\/cortex\/api\/analyzer\/(ab|vt|sh)\/run$/)) return j({ id: `job-${u.pathname.split("/")[4]}`, status: "Waiting" });
+        if (u.pathname === "/cortex/api/job/job-ab/waitreport") return j({ status: "Success", report: { summary: { taxonomies: [{ level: "malicious", namespace: "AbuseIPDB", predicate: "Records", value: "57" }] }, full: {} } });
+        if (u.pathname.startsWith("/cortex/api/job/")) return j({ status: "Success", report: { summary: { taxonomies: [{ level: "safe", namespace: "X", predicate: "Score", value: "0" }] }, full: {} } });
+        if (u.pathname === "/misp/servers/getVersion") return j({ version: "2.5.2" });
+        if (u.pathname === "/misp/attributes/restSearch") return j({ response: { Attribute: JSON.parse(body).value === "203.0.113.66" ? [{ event_id: "91", to_ids: true }] : [] } });
+        return new Response("nf", { status: 404 });
+      },
+    });
+    const base = `http://127.0.0.1:${srv.port}`;
+    try {
+      await admin.json("/api/soc/integrations", { method: "PUT", json: { internalDomains: ["firma.cz"], cortex: { enabled: true, url: `${base}/cortex`, apiKey: "cx-key", tlp: 2, pap: 2 }, misp: { enabled: true, url: `${base}/misp`, apiKey: "misp-key", lookup: true } } });
+      await admin.json("/api/soc/integrations/cortex/test", { method: "POST" });
+      await admin.json("/api/soc/integrations", { method: "PUT", json: { cortex: { allowed: ["ab", "vt", "sh"] } } });
+      await db.insert(schema.threatIntel).values({ source: "feodotracker", type: "ip", value: "203.0.113.66", threat: "Emotet C2", firstSeen: new Date("2026-12-20T08:00:00Z") }).onConflictDoNothing();
+
+      // nabídka otázek podle typu
+      const opts = (await admin.json("/api/soc/questions?type=ip&value=203.0.113.66")).body;
+      expect(opts.questions.map((q: any) => q.id)).toEqual(["malicious", "scanning", "seen", "exposure"]);
+      const mal = opts.questions.find((q: any) => q.id === "malicious");
+      expect(mal).toMatchObject({ local: [{ id: "ti", available: true }, { id: "misp", available: true }], external: [{ id: "ab" }, { id: "vt" }], externalBlock: null });
+      expect((await admin.json("/api/soc/questions?type=ip&value=10.0.0.5")).body.questions.find((q: any) => q.id === "malicious").externalBlock).toBe("guard");
+      expect((await admin.json("/api/soc/questions?type=hash&value=44d88612fea8a8f36de82e1278abb02f")).body.questions.map((q: any) => q.id)).toEqual(["malware", "seen"]);
+
+      // bez volby externích zdrojů nic neodejde do Cortexu
+      calls.length = 0;
+      const a1 = await admin.json("/api/soc/questions/ask", { method: "POST", json: { question: "malicious", type: "ip", value: "203.0.113.66" } });
+      expect(a1.status).toBe(200);
+      expect(a1.body.sources.map((x: any) => [x.id, x.reach, x.status, x.verdict])).toEqual([["ti", "local", "done", "malicious"], ["misp", "local", "done", "malicious"]]);
+      expect(a1.body.sources[0].facts).toMatchObject({ hits: 1, threats: ["Emotet C2"], sources: ["feodotracker"] });
+      expect(a1.body.summary).toMatchObject({ kind: "verdict", level: "malicious", bad: 2, of: 2, pending: 0 });
+      expect(calls.some((x) => x.startsWith("/cortex/"))).toBe(false);
+      // s volbou externích – jen analyzátory k otázce (ne Shodan)
+      calls.length = 0;
+      const a2 = (await admin.json("/api/soc/questions/ask", { method: "POST", json: { question: "malicious", type: "ip", value: "203.0.113.66", external: true } })).body;
+      expect(a2.sources.filter((x: any) => x.id === "cortex").map((x: any) => [x.name, x.reach, x.verdict])).toEqual([["AbuseIPDB_1_0", "external", "malicious"], ["VirusTotal_GetReport_3_1", "external", "safe"]]);
+      expect(a2.summary).toMatchObject({ bad: 3, of: 4 });
+      expect(calls.filter((x) => x.includes("/run ")).map((x) => x.split(" ")[0])).toEqual(["/cortex/api/analyzer/ab/run", "/cortex/api/analyzer/vt/run"]);
+      // interní adresa: jen lokální, nic ven ani do MISP
+      calls.length = 0;
+      const a3 = (await admin.json("/api/soc/questions/ask", { method: "POST", json: { question: "malicious", type: "ip", value: "10.0.0.5", external: true } })).body;
+      expect(a3.externalBlock).toBe("guard");
+      expect(a3.sources.map((x: any) => [x.id, x.status])).toEqual([["ti", "done"], ["misp", "unavailable"]]);
+      expect(calls).toEqual([]);
+      // TLP:RED → externí vypnuté
+      await admin.json("/api/soc/integrations", { method: "PUT", json: { cortex: { tlp: 3 } } });
+      calls.length = 0;
+      const a4 = (await admin.json("/api/soc/questions/ask", { method: "POST", json: { question: "malicious", type: "ip", value: "203.0.113.66", external: true } })).body;
+      expect(a4.externalBlock).toBe("tlp");
+      expect(a4.sources.some((x: any) => x.id === "cortex")).toBe(false);
+      expect(calls.some((x) => x.startsWith("/cortex/"))).toBe(false);
+      expect((await admin.json("/api/soc/questions?type=ip&value=203.0.113.66")).body.questions.find((q: any) => q.id === "malicious").externalBlock).toBe("tlp");
+      await admin.json("/api/soc/integrations", { method: "PUT", json: { cortex: { tlp: 2 } } });
+      // otázka se k typu nehodí
+      expect((await admin.json("/api/soc/questions/ask", { method: "POST", json: { question: "malware", type: "ip", value: "203.0.113.66" } })).status).toBe(400);
+      expect((await admin.json("/api/soc/questions/ask", { method: "POST", json: { question: "attack" } })).status).toBe(400);
+
+      // kde jinde: alerty CONTIXu (Wazuh v testu nemusí být dostupný)
+      const al = (await admin.json("/api/soc/alerts", { method: "POST", json: { title: "Přihlášení z 203.0.113.66", description: "Opakované neúspěšné přihlášení z 203.0.113.66.", severity: "medium", mitreIds: ["T1110"] } })).body;
+      const seen = (await admin.json("/api/soc/questions/ask", { method: "POST", json: { question: "seen", type: "ip", value: "203.0.113.66" } })).body;
+      expect(seen.summary).toMatchObject({ kind: "hunt", days: 30 });
+      expect(seen.summary.contix).toBeGreaterThanOrEqual(1);
+      // ATT&CK u alertu
+      const opA = (await admin.json(`/api/soc/questions?alertId=${al.id}`)).body;
+      expect(opA.questions.map((q: any) => q.id)).toEqual(["attack"]);
+      const att = (await admin.json("/api/soc/questions/ask", { method: "POST", json: { question: "attack", alertId: al.id } })).body;
+      expect(att.summary.kind).toBe("attack");
+      expect(att.summary.techniques[0]).toMatch(/^T1110 /);
+      // povrch útoku: jméno z CT vedoucí na IP
+      const { ROOT_COMPANY_ID: ROOT } = await import("@contix/shared");
+      await db.insert(schema.surfaceNames).values({ companyId: ROOT, domainId: (await db.insert(schema.companyDomains).values({ companyId: ROOT, domain: "otazky.example" }).returning())[0]!.id, name: "vpn.otazky.example", dnsA: ["203.0.113.66"], status: "new" });
+      const exp = (await admin.json("/api/soc/questions/ask", { method: "POST", json: { question: "exposure", type: "ip", value: "203.0.113.66" } })).body;
+      expect(exp.summary).toMatchObject({ kind: "exposure", names: ["vpn.otazky.example"], external: 0 });
+
+      // uložení do poznámky IOC
+      await admin.json("/api/soc/iocs", { method: "POST", json: { action: "monitor", items: [{ value: "203.0.113.66" }] } });
+      const ioc = ((await admin.json("/api/soc/iocs")).body as any[]).find((x) => x.value === "203.0.113.66");
+      const n1 = await admin.json("/api/soc/questions/ioc-note", { method: "POST", json: { iocId: ioc.id, text: "Je tahle hodnota škodlivá? 2 z 2 zdrojů: škodlivá." } });
+      expect(n1.status).toBe(200);
+      expect(n1.body.note).toContain("2 z 2 zdrojů");
+      expect((await admin.json("/api/soc/questions/ioc-note", { method: "POST", json: { iocId: ioc.id, text: "x".repeat(990) } })).status).toBe(400);
+      const log = (await admin.json("/api/admin/audit-log?q=soc.question_asked")).body as any[];
+      expect(log.filter((l) => l.action === "soc.question_asked").length).toBeGreaterThanOrEqual(6);
+      await admin.json("/api/soc/integrations", { method: "PUT", json: { internalDomains: ["firma.cz"], cortex: { enabled: false, allowed: ["mm"] }, misp: { enabled: false } } });
+    } finally {
+      srv.stop(true);
+    }
+  });
+
   test("uložené pohledy seznamů incidentů a SOC; filtr zdroje a období alertů (ADR-075)", async () => {
     const v = await admin.json("/api/incidents/views", { method: "POST", json: { name: "Otevřené phishingy", state: { view: "open", category: "phishing", sort: { key: "detectedAt", dir: "desc" } }, shared: true } });
     expect(v.status).toBe(201);

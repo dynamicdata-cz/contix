@@ -86,6 +86,7 @@ import { publicSocFeedRoutes, socIocRoutes } from "./modules/soc/iocs";
 import { socResponseRoutes } from "./modules/soc/response";
 import { threatIntelRoutes } from "./modules/soc/threatIntel";
 import { enrichRoutes } from "./modules/soc/enrich";
+import { questionRoutes } from "./modules/soc/questions";
 import { savedViewRoutes } from "./modules/views/routes";
 import { socHuntRoutes } from "./modules/soc/hunts";
 import { socTuningRoutes } from "./modules/soc/tuning";
@@ -254,6 +255,7 @@ export function createApp(deps: { db: Db; config: Config; mailer?: Mailer; teams
     .route("/soc", socResponseRoutes(deps))
     .route("/soc", threatIntelRoutes(deps))
     .route("/soc", enrichRoutes(deps))
+    .route("/soc", questionRoutes(deps))
     .route("/soc", socHuntRoutes(deps))
     /** Ladění pravidel Wazuh – návrhy, simulace, schválení, export (ADR-111). */
     .route("/soc", socTuningRoutes(deps))

@@ -6793,3 +6793,46 @@ describe("povrch útoku z CT (v1.241, ADR-313)", () => {
     expect(CompanyDomainInput.safeParse({ domain: "example.com", confirmed: true }).success).toBe(true);
   });
 });
+
+describe("otázky analytika (v1.242, ADR-314)", () => {
+  test("výběr otázek podle typu, analyzátory podle otázky, TLP/PAP a ochrana interních údajů", async () => {
+    const { questionsForType, questionAnalyzers, externalBlock, socQuestion } = await import("@contix/shared");
+    expect(questionsForType("ip", false).map((q) => q.id)).toEqual(["malicious", "scanning", "seen", "exposure"]);
+    expect(questionsForType("hash", false).map((q) => q.id)).toEqual(["malware", "seen"]);
+    expect(questionsForType("url", false).map((q) => q.id)).toEqual(["link", "seen"]);
+    expect(questionsForType("email", false).map((q) => q.id)).toEqual(["seen"]);
+    expect(questionsForType(null, true).map((q) => q.id)).toEqual(["attack"]);
+    expect(questionsForType(null, false)).toEqual([]);
+    const allowed = [
+      { id: "vt", name: "VirusTotal_GetReport_3_1", dataTypes: ["ip", "domain", "hash"], reach: "external" as const },
+      { id: "ab", name: "AbuseIPDB_1_0", dataTypes: ["ip"], reach: "external" as const },
+      { id: "mm", name: "MaxMind_GeoIP_4_0", dataTypes: ["ip"], reach: "local" as const },
+      { id: "sh", name: "Shodan_Host_1_0", dataTypes: ["ip"], reach: "external" as const },
+    ];
+    expect(questionAnalyzers(socQuestion("malicious"), "ip", allowed).external.map((a) => a.id)).toEqual(["vt", "ab"]);
+    expect(questionAnalyzers(socQuestion("malware"), "hash", allowed).external.map((a) => a.id)).toEqual(["vt"]);
+    expect(questionAnalyzers(socQuestion("exposure"), "ip", allowed).external.map((a) => a.id)).toEqual(["sh"]);
+    expect(questionAnalyzers(socQuestion("seen"), "ip", allowed)).toEqual({ local: [], external: [] });
+    expect(externalBlock(2, 2, true)).toBeNull();
+    expect(externalBlock(3, 0, true)).toBe("tlp");
+    expect(externalBlock(1, 3, true)).toBe("pap");
+    expect(externalBlock(1, 1, false)).toBe("guard");
+  });
+
+  test("shrnutí odpovědi do jedné věty", async () => {
+    const { questionSummary } = await import("@contix/shared");
+    const src = (id: any, verdict: any, status: any = "done", facts: any = {}) => ({ id, name: id, reach: "local" as const, status, verdict, facts });
+    expect(questionSummary("malicious", [src("ti", "malicious", "done", { last: "2026-12-29T10:00:00Z" }), src("misp", "safe"), src("cortex", "suspicious", "done", {}), src("cortex", null, "running")])).toEqual({
+      kind: "verdict",
+      level: "malicious",
+      bad: 2,
+      of: 3,
+      pending: 1,
+      last: "2026-12-29T10:00:00Z",
+    });
+    expect(questionSummary("malicious", [src("ti", null, "unavailable")])).toMatchObject({ kind: "verdict", of: 0, bad: 0, level: null });
+    expect(questionSummary("seen", [{ ...src("hunt", null, "done", { days: 30, total: 12, agents: 3, contix: 2 }), error: "Wazuh Indexer není nastaven" }])).toEqual({ kind: "hunt", days: 30, total: 12, agents: 3, contix: 2, error: true });
+    expect(questionSummary("attack", [src("attack", null, "done", { techniques: ["T1110 Brute Force"], tactics: ["Přístup k přihlašovacím údajům"], alerts: 4, hunts: 1 })])).toMatchObject({ kind: "attack", alerts: 4, hunts: 1 });
+    expect(questionSummary("exposure", [src("surface", null, "done", { names: ["www.example.com"], assets: ["Web"] }), src("cortex", "suspicious")])).toEqual({ kind: "exposure", names: ["www.example.com"], assets: ["Web"], external: 1, bad: 1 });
+  });
+});
